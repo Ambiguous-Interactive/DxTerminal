@@ -1479,36 +1479,44 @@ test("an unacknowledged uncertain start refuses a stale zero-total status", asyn
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an acknowledged Pipeline start reports zero matches before the claim grace", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dxt-no-tests-match-"));
-  const reporter = runClaimPaths(root);
-  const token = "playmode-no-match";
-  const summary = { total: 0, passed: 0, failed: 0, skipped: 0, inconclusive: 0 };
-  let statusCalls = 0;
-  try {
-    fs.writeFileSync(reporter.request, `token=${token} mode=playmode`);
-    const result = await awaitTestRunResult({
-      label: "playmode",
-      client: {
-        callTool: async ({ name }) => {
-          assert.equal(name, "test_status");
-          ++statusCalls;
-          return { content: [{ text: JSON.stringify({ status: "completed", duration: 0, summary, results: [] }) }] };
-        }
-      },
-      reporter,
-      token,
-      expectMode: "playmode",
-      initial: JSON.stringify({
-        Success: true, Command: "run_tests", Mode: "PlayMode",
-        Result: "running", StatusPath: "Temp/pipeline_test_status.json"
-      }),
-      deadline: Date.now() + 1000
-    });
-    assert.deepEqual(result, { summary, detail: null });
-    assert.equal(statusCalls, 1);
-    assert.equal(fs.existsSync(reporter.request), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
+for (const claimWins of [false, true]) {
+  const outcome = claimWins ? "gives an arriving owner claim priority over zero matches" : "reports zero matches before the claim grace";
+  test(`an acknowledged Pipeline start ${outcome}`, async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dxt-no-tests-match-"));
+    const reporter = runClaimPaths(root);
+    const token = "playmode-no-match";
+    const empty = { total: 0, passed: 0, failed: 0, skipped: 0, inconclusive: 0 };
+    let statusCalls = 0;
+    try {
+      fs.writeFileSync(reporter.request, `token=${token} mode=playmode`);
+      const result = await awaitTestRunResult({
+        label: "playmode",
+        client: {
+          callTool: async ({ name }) => {
+            assert.equal(name, "test_status");
+            ++statusCalls;
+            if (claimWins) {
+              fs.writeFileSync(reporter.claim, `pass=2 fail=0 skipped=0 inconclusive=0 token=${token} mode=PlayMode`);
+            }
+            return { content: [{ text: JSON.stringify({ status: "completed", duration: 0, summary: empty, results: [] }) }] };
+          }
+        },
+        reporter,
+        token,
+        expectMode: "playmode",
+        filter: "old-name",
+        initial: JSON.stringify({
+          success: true, Mode: "PlayMode", FilterApplied: "testname: old-name",
+          result: "running", StatusPath: "Temp/pipeline_test_status.json"
+        }),
+        deadline: Date.now() + 1000
+      });
+      assert.equal(result.detail, null);
+      assert.equal(result.summary.total, claimWins ? 2 : 0);
+      assert.equal(statusCalls, 1);
+      assert.equal(fs.existsSync(reporter.request), false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
