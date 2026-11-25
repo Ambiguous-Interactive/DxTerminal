@@ -3046,7 +3046,8 @@ function assertClaimMode(mode, expected) {
 }
 
 /**
- * Wait for the claim of one run, reading only the file.
+ * Wait for the claim of one run. A confirmed Pipeline start can also report
+ * an empty run before the editor starts a test job.
  *
  * Inspects every payload handed to it, including one read after the deadline
  * passed (the same rule the bridge wait follows: a loop that tests the deadline
@@ -3081,6 +3082,7 @@ export async function awaitRunClaim({
   deadline,
   read = readClaimFile,
   consume = consumeRequestFile,
+  pollNoMatch = null,
   startGraceMs = RUN_START_GRACE_MS,
   pollIntervalMs = 2_000,
   now = () => Date.now(),
@@ -3138,6 +3140,19 @@ export async function awaitRunClaim({
       sawForeign = true;
     }
 
+    if (pollNoMatch !== null && !started && !sawForeign && now() < deadline && now() - requested < startGraceMs) {
+      const summary = await pollNoMatch();
+      if (summary !== null) {
+        // A claim written during the status request still owns the result.
+        text = read(claim);
+        if (parseRunClaim(text).state !== "unreadable") continue;
+        if (read(request) === `token=${token} mode=${expectMode}`) {
+          consume(request);
+          return { state: "finished", summary };
+        }
+      }
+    }
+
     if (!started && startGraceMs <= now() - requested) {
       return {
         state: "no-start",
@@ -3179,6 +3194,49 @@ export async function awaitRunClaim({
 export function noTestsMatchedSummary(initial) {
   const status = parseTestStatus(initial, false);
   return status.finished && Number(status.summary?.total ?? -1) === 0 ? status.summary : null;
+}
+
+function acknowledgedPipelineStart(initial, mode, filter) {
+  try {
+    const reply = JSON.parse(initial);
+    return reply?.success === true
+      && reply.result === "running"
+      && reply.StatusPath === "Temp/pipeline_test_status.json"
+      && reply.Mode?.toLowerCase() === mode
+      && reply.FilterApplied === (filter ? `testname: ${filter}` : null);
+  } catch {
+    return false;
+  }
+}
+
+function pipelineNoMatchSummary(payload) {
+  try {
+    const reply = JSON.parse(payload);
+    const summary = reply?.summary;
+    return reply.status === "completed" && reply.duration === 0
+      && Array.isArray(reply.results) && reply.results.length === 0
+      && ["total", "passed", "failed", "skipped", "inconclusive"].every((key) => summary?.[key] === 0)
+      ? summary
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function pollPipelineNoMatch(client, signal, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const timeout = AbortSignal.timeout(Math.min(750, remaining));
+  try {
+    const answer = await client.callTool(
+      { name: "test_status", arguments: {} },
+      undefined,
+      { signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]) }
+    );
+    return answer.isError ? null : pipelineNoMatchSummary(extractText(answer));
+  } catch {
+    return null;
+  }
 }
 
 /*
@@ -3648,6 +3706,7 @@ export async function awaitRunResult({
   deadline,
   read,
   beforePoll = null,
+  acceptPipelineNoMatch = false,
   pollIntervalMs = 2_000,
   now = () => Date.now(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -3661,6 +3720,11 @@ export async function awaitRunResult({
    */
   let seenRunning = false;
   for (;;) {
+    if (acceptPipelineNoMatch) {
+      const empty = pipelineNoMatchSummary(payload);
+      if (empty !== null) return empty;
+    }
+
     const observed = parseTestStatus(payload, seenRunning);
     /*
         Only a finished, non-in-flight payload can be a result - one still
@@ -3706,6 +3770,7 @@ export async function awaitTestRunResult({
   reporter = null,
   token = null,
   expectMode = null,
+  filter = "",
   initial = null,
   uncertain = false,
   previousKey = null,
@@ -3713,6 +3778,9 @@ export async function awaitTestRunResult({
   deadline,
   beforePoll = null
 }) {
+  // Pipeline deletes its previous status before sending this receipt. A
+  // zero-match result never starts a Unity test job or writes a run claim.
+  const pipelineStarted = !uncertain && acknowledgedPipelineStart(initial, expectMode, filter);
   const paths = reporter ?? null;
   if (paths === null) {
     if (uncertain) {
@@ -3723,6 +3791,7 @@ export async function awaitTestRunResult({
       previousKey,
       deadline,
       beforePoll,
+      acceptPipelineNoMatch: pipelineStarted,
       read: () => pollTestStatus(client, signal)
     });
     return {
@@ -3740,7 +3809,10 @@ export async function awaitTestRunResult({
     token,
     expectMode,
     requestedAt,
-    deadline
+    deadline,
+    pollNoMatch: pipelineStarted
+      ? () => pollPipelineNoMatch(client, signal, Math.min(deadline, (requestedAt ?? Date.now()) + RUN_START_GRACE_MS))
+      : null
   });
   if (claim.state === "finished") {
     return { summary: claim.summary, detail: null };
@@ -3816,6 +3888,7 @@ async function runTestLeg(client, signal, leg, filter, deadline, reporter = null
     reporter: paths,
     token,
     expectMode: leg,
+    filter,
     initial: extractText(run.call),
     uncertain: run.uncertain ?? false,
     previousKey,

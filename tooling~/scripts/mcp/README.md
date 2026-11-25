@@ -103,8 +103,8 @@ Until the editor acknowledges that token, the wait is bounded by `RUN_START_GRAC
 a named reason rather than a long silence. A claim that arrives after the grace never fails on it. A refused claim ends the wait with the editor's reason and the request path it
 used. `token=none` is the usual answer when something other than the MCP tooling started the run; on the first leg it means the two sides resolved different claim directories.
 
-A run that matches no test never starts, so there is no claim at all. That case takes the bridge's own zero-total answer and reports the leg, which keeps a mode-specific `--filter`
-from reading as a failure.
+A filter that matches no tests produces no run claim. After Pipeline acknowledges the start, the CLI checks `test_status` for the zero total while it waits for a claim. An owner
+claim takes priority. A zero-match leg fails the command only when every leg matches zero tests.
 
 Without the reporter compiled in the editor, the command falls back to polling the bridge (`test_status` plus a run key). The claim path replaces that poll, not the `run_tests`
 request.
