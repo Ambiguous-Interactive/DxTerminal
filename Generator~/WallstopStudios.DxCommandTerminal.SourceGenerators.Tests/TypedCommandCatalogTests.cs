@@ -66,6 +66,7 @@ namespace Fixtures
             [Arg(Choices = new[] { ""1"", ""2"" })] int slot = 1,
             [Arg(ChoicesFrom = nameof(QuestNames))] string quest = null,
             [Arg(ChoicesFrom = nameof(ItemIds))] int itemId = 0,
+            [Arg(Min = 3000000000UL, Max = 4000000000UL)] ulong weight = 3000000000UL,
             [Arg(Help = ""the flag"")] bool flag = true,
             Mode mode = Mode.Slow,
             params int[] tags)
@@ -126,6 +127,11 @@ namespace Fixtures
                 source,
                 StringComparison.Ordinal
             );
+            int weightIndex = source.IndexOf("\"weight\"", StringComparison.Ordinal);
+            Assert.True(
+                0 <= weightIndex,
+                "weight emission missing. Window:\n" + (weightIndex == -1 ? "" : source[Math.Max(0, weightIndex - 300)..Math.Min(source.Length, weightIndex + 200)])
+            );
             Assert.Contains(".Arg<bool>(\"flag\", static spec => spec.Default(true).BoolChoices().Describe(\"the flag\"))", source, StringComparison.Ordinal);
             Assert.Contains(
                 ".Arg<global::Fixtures.MatrixCommands.Mode>(\"mode\", static spec => spec.Default((global::Fixtures.MatrixCommands.Mode)(1)).EnumChoices())",
@@ -145,7 +151,7 @@ namespace Fixtures
             Assert.Contains(".AddToHistory(false)", source, StringComparison.Ordinal);
             Assert.Contains(".Hint(\"custom hint\")", source, StringComparison.Ordinal);
             Assert.Contains(
-                ".Handler(static (context, arguments) => global::Fixtures.MatrixCommands.Matrix(arguments.Get<int>(\"amount\"), arguments.Get<string>(\"target\"), arguments.Get<int>(\"slot\"), arguments.Get<string>(\"quest\"), arguments.Get<int>(\"itemId\"), arguments.Get<bool>(\"flag\"), arguments.Get<global::Fixtures.MatrixCommands.Mode>(\"mode\"), arguments.Get<int[]>(\"tags\")))",
+                ".Handler(static (context, arguments) => global::Fixtures.MatrixCommands.Matrix(arguments.Get<int>(\"amount\"), arguments.Get<string>(\"target\"), arguments.Get<int>(\"slot\"), arguments.Get<string>(\"quest\"), arguments.Get<int>(\"itemId\"), arguments.Get<ulong>(\"weight\"), arguments.Get<bool>(\"flag\"), arguments.Get<global::Fixtures.MatrixCommands.Mode>(\"mode\"), arguments.Get<int[]>(\"tags\")))",
                 source,
                 StringComparison.Ordinal
             );
