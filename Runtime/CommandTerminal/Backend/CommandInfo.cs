@@ -46,8 +46,9 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         /// <summary>
         ///     Environments the command may run in. Commands registered without
-        ///     explicit context metadata keep <see cref="CommandExecutionContextSets.All"/>,
-        ///     their previous availability everywhere.
+        ///     explicit context metadata keep
+        ///     <see cref="CommandExecutionContextSets.Gameplay"/>, so Edit
+        ///     Mode execution requires explicit opt-in.
         /// </summary>
         public readonly CommandExecutionContexts executionContexts;
 
@@ -63,7 +64,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         internal readonly string defaultGroup;
 
         public CommandInfo(Action<CommandArg[]> proc, int minArgCount, int? maxArgCount, string help, string hint, bool addToHistory = true)
-            : this(proc, handler: null, completionProvider: null, CommandExecutionContextSets.All, minArgCount, maxArgCount, help, hint, addToHistory) { }
+            : this(proc, handler: null, completionProvider: null, CommandExecutionContextSets.Gameplay, minArgCount, maxArgCount, help, hint, addToHistory) { }
 
         public CommandInfo(
             Action<CommandArg[]> proc,

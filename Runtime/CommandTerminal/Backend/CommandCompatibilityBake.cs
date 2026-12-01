@@ -111,6 +111,16 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             does not contain are inert through ignoreIfMissing="1".
          */
 
+        /*
+            Preserves every attributed static handler a reflection-by-name bind
+            can reach, whatever its availability flags. The obsolete
+            EditorOnly/DevelopmentOnly flags map to contexts and tier at
+            registration (#237 E3b2); contexts gate dispatch, not
+            registration, so an editor-scoped command still binds its handler
+            when a player registers it. Dropping any of them from the manifest
+            turns that bind into a per-session registration error.
+         */
+
         internal static List<PreservationEntry> CollectPreservations(IReadOnlyList<AttributedCommand> commands)
         {
             List<PreservationEntry> entries = new();
@@ -135,7 +145,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 RegisterCommandAttribute attribute = command.Attribute;
-                if (attribute == null || attribute.EditorOnly)
+                if (attribute == null)
                 {
                     continue;
                 }

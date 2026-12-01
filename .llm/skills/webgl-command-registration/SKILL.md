@@ -47,8 +47,8 @@ generated catalogs of accessible handlers; with the bake, the reflection-bound p
   `GeneratedCatalogCarriesStrippingPreservation`); the payload byte-compare lane fails on a stale shipped analyzer DLL.
 - The bake's rooting rules (`HasDirectBindableShape`, the companion-binder probe, `CommandShell.CatalogTypeName`) mirror the emitter's binding forms. Change them together: a new
   binder form in `CatalogEmitter` must update the bake in the same change, and the bake tests pin the public / companion / inaccessible cases against the real generator.
-- `EditorOnly`/`DevelopmentOnly` commands are filtered by build target, not by stripping; generated catalogs carry the same `[Preserve]` regardless (the bake preserves
-  `DevelopmentOnly` handlers because dev builds register them, and skips `EditorOnly`).
+- `EditorOnly`/`DevelopmentOnly` map at registration to `Contexts` without `Player` and `Tier = Developer` (#237); contexts gate dispatch, not registration, so the bake preserves
+  every reflection-bound handler, `EditorOnly` included (players still bind those commands).
 - After touching the registration path, the generator, or the bake, validate on an IL2CPP player build with a private attributed command before merging (the IL2CPP/WebGL strip
   matrix on issue #38 tracks the drill evidence). Strip drills must use **release** builds: `BuildOptions.Development` clamps IL2CPP stripping to Minimal, so a stripped-method
   negative control survives and the drill proves nothing (session-048).

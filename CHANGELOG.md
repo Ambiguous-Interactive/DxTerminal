@@ -64,6 +64,10 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Change the `Contexts` default on `[RegisterCommand]` and on legacy `CommandInfo`/`AddCommand` registrations from every environment to gameplay (Editor Play Mode and players);
+  Edit Mode execution needs explicit `Contexts` opt-in ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
+- Change `EditorOnly` commands to register with `Contexts` without `Player` and `DevelopmentOnly` commands to register at the `Developer` tier; both map at registration on every
+  discovery path ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Change log rows to show a timestamp with milliseconds, a per-type glyph, and a ×N repeat badge ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241),
   [#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Change selecting an error row to expand its captured trace with Copy line and Copy with trace actions ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241),
@@ -81,6 +85,11 @@ lines. Details live in the docs and the linked issue.
 - Rename the user-facing product name to DxTerminal: the Package Manager display name, the Assets > Create menus, the README and docs titles, and the `[DxTerminal]` console
   diagnostics prefix; package id, namespaces, type names, and persisted paths keep their old names so existing projects and saved settings upgrade in place
   ([#232](https://github.com/wallstop/DxCommandTerminal/issues/232)).
+
+### Deprecated
+
+- Deprecate `RegisterCommandAttribute.EditorOnly` and `RegisterCommandAttribute.DevelopmentOnly`; declare `Contexts` and `Tier` directly, and the obsolete properties still map at
+  registration ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 
 ### Fixed
 

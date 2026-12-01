@@ -15,10 +15,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         internal const string ArgumentMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandArg";
 
         /*
-           Matches RegisterCommandAttribute's Contexts default so attributed
-           commands that omit Contexts keep unrestricted eligibility.
+            Matches RegisterCommandAttribute's Contexts default so attributed
+            commands that omit Contexts keep gameplay eligibility (Editor
+            Play Mode and players; Edit Mode stays opt-in).
         */
-        internal const int AllExecutionContexts = 7;
+        internal const int GameplayExecutionContexts = 6;
 
         internal const int DefaultCommandTier = 3;
 
@@ -131,7 +132,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     attribute.DevelopmentOnly = argument.Value is bool developmentOnly && developmentOnly;
                     break;
                 case "Contexts":
-                    attribute.Contexts = argument.Value is int contexts ? contexts : AllExecutionContexts;
+                    attribute.Contexts = argument.Value is int contexts ? contexts : GameplayExecutionContexts;
                     break;
                 case "Tier":
                     attribute.Tier = argument.Value is int tier ? tier : DefaultCommandTier;
@@ -276,7 +277,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         public bool AddToHistory = true;
         public bool EditorOnly;
         public bool DevelopmentOnly;
-        public int Contexts = CommandCatalogGenerator.AllExecutionContexts;
+        public int Contexts = CommandCatalogGenerator.GameplayExecutionContexts;
         public int Tier = CommandCatalogGenerator.DefaultCommandTier;
         public string Group;
         public bool HideFromActions;
