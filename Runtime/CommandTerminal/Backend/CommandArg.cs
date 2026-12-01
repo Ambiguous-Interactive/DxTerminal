@@ -440,6 +440,30 @@
         }
 
         /// <summary>
+        ///     Parses one <c>[Arg(Choices)]</c> entry with
+        ///     <typeparamref name="T"/>'s own parser, the same table
+        ///     <see cref="TryGet{T}(out T)"/> uses. The generated builder
+        ///     factory for a typed command calls this at registration, so a
+        ///     choice the parameter cannot parse surfaces as a
+        ///     definition-time <see cref="CommandConfigurationException"/>,
+        ///     never at invocation.
+        /// </summary>
+        public static T ParseChoice<T>(string text, string argumentName)
+        {
+            if (new CommandArg(text).TryGet(out T value))
+            {
+                return value;
+            }
+
+            throw new CommandConfigurationException(
+                CommandConfigurationFailure.InvalidChoices,
+                $"Argument '{argumentName}' choice '{text}' does not parse as {typeof(T).Name}.",
+                argumentName: argumentName,
+                argumentType: typeof(T)
+            );
+        }
+
+        /// <summary>
         ///     Replaces the contents of <see cref="Delimiters" /> with
         ///     <paramref name="delimiters" />. The set stays the same instance,
         ///     so references to it keep working; a null array throws, and an
