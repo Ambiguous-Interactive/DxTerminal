@@ -358,9 +358,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static CommandShell.AutoCommand CreateInvokableCommand(string name, Action invoked)
         {
+            /*
+               All contexts: the collision case dispatches in the editor's
+               ambient environment, and catalog entries now default to
+               gameplay, which Edit Mode is not part of (#237 E3b2).
+             */
             Action<CommandArg[]> handler = _ => invoked();
             return CommandShell.AutoCommand.FromCatalog(
-                new CommandCatalogEntry(name, $"{name}-method", 0, -1, "Provider test command", null, true, false, false, false, () => handler, null)
+                new CommandCatalogEntry(
+                    name,
+                    $"{name}-method",
+                    0,
+                    -1,
+                    "Provider test command",
+                    null,
+                    true,
+                    false,
+                    false,
+                    false,
+                    () => handler,
+                    null,
+                    CommandExecutionContextSets.All
+                )
             );
         }
 

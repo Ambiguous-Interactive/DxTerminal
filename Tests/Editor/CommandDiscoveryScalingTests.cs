@@ -92,7 +92,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static readonly Assembly[] FillerAssemblies = CreateFillerAssemblies();
 
+        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+
         private readonly List<IDisposable> _handles = new();
+
+        private Func<CommandExecutionContext> _previousAmbientProvider;
 
         /*
             Budgets are absolute tripwires for the pinned local editor
@@ -368,9 +372,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
         }
 
+        [SetUp]
+        public void SetUp()
+        {
+            _handles.Clear();
+            /*
+               Emitted volume commands carry the Gameplay contexts default
+               (#237 E3b2); readiness measures registration, so the ambient
+               environment stands in for a play session where dispatch runs.
+             */
+            _previousAmbientProvider = CommandExecutionContext.AmbientContextProvider;
+            CommandExecutionContext.AmbientContextProvider = GameplayContext;
+        }
+
         [TearDown]
         public void TearDown()
         {
+            CommandExecutionContext.AmbientContextProvider = _previousAmbientProvider;
             foreach (IDisposable handle in _handles)
             {
                 handle.Dispose();

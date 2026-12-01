@@ -64,12 +64,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 #endif
 
+        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+
         private readonly List<IDisposable> _handles = new();
+
+        private Func<CommandExecutionContext> _previousAmbientProvider;
 
         [SetUp]
         public void SetUp()
         {
             _handles.Clear();
+            /*
+               The emitted command carries the Gameplay contexts default
+               (#237 E3b2); the suite asserts discovery and inclusion, so the
+               ambient environment stands in for a play session.
+             */
+            _previousAmbientProvider = CommandExecutionContext.AmbientContextProvider;
+            CommandExecutionContext.AmbientContextProvider = GameplayContext;
 #if UNITY_EDITOR
             InvokedField().SetValue(null, false);
 #endif
@@ -78,6 +89,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [TearDown]
         public void TearDown()
         {
+            CommandExecutionContext.AmbientContextProvider = _previousAmbientProvider;
             foreach (IDisposable handle in _handles)
             {
                 handle.Dispose();

@@ -35,7 +35,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private const string HolderNamespace = "WallstopStudios.DxCommandTerminal.Tests";
 
+        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+
         private readonly List<IDisposable> _handles = new();
+
+        private Func<CommandExecutionContext> _previousAmbientProvider;
 
 #if UNITY_EDITOR
         /*
@@ -159,11 +163,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
              */
             CounterAssembly.GetType(CounterHolderTypeName).GetField("Invocations", BindingFlags.Public | BindingFlags.Static).SetValue(null, 0);
 #endif
+            /*
+               The emitted commands carry the Gameplay contexts default
+               (#237 E3b2); the suite asserts binding, so the ambient
+               environment stands in for a play session where dispatch runs.
+             */
+            _previousAmbientProvider = CommandExecutionContext.AmbientContextProvider;
+            CommandExecutionContext.AmbientContextProvider = GameplayContext;
         }
 
         [TearDown]
         public void TearDown()
         {
+            CommandExecutionContext.AmbientContextProvider = _previousAmbientProvider;
             foreach (IDisposable handle in _handles)
             {
                 handle.Dispose();

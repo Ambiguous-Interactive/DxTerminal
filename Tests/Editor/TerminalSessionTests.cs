@@ -1,5 +1,6 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
+    using System;
     using System.Collections.Generic;
     using System.Linq;
     using Backend;
@@ -27,10 +28,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             TerminalLogType.ShellMessage,
         };
 
+        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+
         private CommandLog _originalBuffer;
         private CommandShell _originalShell;
         private CommandHistory _originalHistory;
         private CommandAutoComplete _originalAutoComplete;
+
+        private Func<CommandExecutionContext> _previousAmbientProvider;
 
         private static TerminalSession.Config Config(
             int logBufferSize = 64,
@@ -51,11 +56,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _originalShell = Terminal.Shell;
             _originalHistory = Terminal.History;
             _originalAutoComplete = Terminal.AutoComplete;
+            /*
+               Built-ins and legacy registrations default to the gameplay
+               contexts (#237 E3b2); the suite asserts session state, so the
+               ambient environment stands in for a play session.
+             */
+            _previousAmbientProvider = CommandExecutionContext.AmbientContextProvider;
+            CommandExecutionContext.AmbientContextProvider = GameplayContext;
         }
 
         [TearDown]
         public void TearDown()
         {
+            CommandExecutionContext.AmbientContextProvider = _previousAmbientProvider;
             Terminal.Buffer = _originalBuffer;
             Terminal.Shell = _originalShell;
             Terminal.History = _originalHistory;
