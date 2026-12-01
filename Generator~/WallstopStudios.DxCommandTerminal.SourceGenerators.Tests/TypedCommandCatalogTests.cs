@@ -226,6 +226,8 @@ namespace Fixtures
         [InlineData("public static void Mixed(int value, CommandArg[] args) { }", "keeps the legacy path")]
         [InlineData("public static void MidArray(int[] first, string last) { }", "only use an array for the trailing parameter")]
         [InlineData("public static void DefaultedRemaining(params int[] tags = null) { }", "must not give the trailing array")]
+        [InlineData("public static void GenericBound<T>(int level) { }", "must not be generic")]
+        [InlineData("public static void Grid(int[,] cells) { }", "one-dimensional array")]
         public void TypedSignatureMisuseIsAGeneratorError(string method, string expectedFragment)
         {
             string fixture =
@@ -330,6 +332,70 @@ namespace Fixtures
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("PartialRange", fixture));
             Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+        }
+
+        [Fact]
+        public void NonPrimitiveAttributeValueIsAGeneratorErrorWithoutAborting()
+        {
+            string fixture =
+                @"
+namespace Fixtures
+{
+    using WallstopStudios.DxCommandTerminal.Attributes;
+    using WallstopStudios.DxCommandTerminal.Backend;
+
+    public static class ArrayBoundCommands
+    {
+        [RegisterCommand]
+        public static void Ranged([Arg(Min = new int[] { 1 }, Max = 2)] int amount) { }
+    }
+}";
+            ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("ArrayBound", fixture));
+            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+        }
+
+        [Fact]
+        public void StringBoundsAreAGeneratorError()
+        {
+            string fixture =
+                @"
+namespace Fixtures
+{
+    using System;
+    using WallstopStudios.DxCommandTerminal.Attributes;
+    using WallstopStudios.DxCommandTerminal.Backend;
+
+    public static class StringBoundCommands
+    {
+        [RegisterCommand]
+        public static void Ranged([Arg(Min = ""a"", Max = ""z"")] Guid value) { }
+    }
+}";
+            ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("StringBound", fixture));
+            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+        }
+
+        [Fact]
+        public void GenericChoicesFromMemberIsAGeneratorError()
+        {
+            string fixture =
+                @"
+namespace Fixtures
+{
+    using System.Collections.Generic;
+    using WallstopStudios.DxCommandTerminal.Attributes;
+    using WallstopStudios.DxCommandTerminal.Backend;
+
+    public static class GenericProviderCommands
+    {
+        public static string[] Options<T>() { return null; }
+
+        [RegisterCommand]
+        public static void Choiced([Arg(ChoicesFrom = nameof(Options))] string mode = ""a"") { }
+    }
+}";
+            ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("GenericChoicesFrom", fixture));
+            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1004");
         }
 
         [Fact]

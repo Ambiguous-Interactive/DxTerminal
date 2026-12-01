@@ -2026,6 +2026,12 @@
          */
         private bool RegisterBuilderCommand(AutoCommand command, string commandName)
         {
+            if (string.IsNullOrWhiteSpace(commandName))
+            {
+                IssueErrorMessage($"Invalid Command Name: {commandName}");
+                return false;
+            }
+
             CommandDefinition definition;
             try
             {
@@ -2037,11 +2043,17 @@
                 return false;
             }
 
+            /*
+                Contexts and tier come from the AutoCommand, not the builder:
+                they carry the obsolete-flag mapping (EditorOnly removes
+                Player, DevelopmentOnly pins Developer) that registration
+                must keep, and otherwise equal the builder's own values.
+             */
             CommandInfo info = new(
                 null,
                 definition.Handler,
                 definition.CompletionProvider,
-                definition.Contexts,
+                command.Contexts,
                 definition.MinArgCount,
                 definition.MaxArgCount,
                 definition.Help,
@@ -2049,7 +2061,7 @@
                 definition.AddToHistory,
                 definition.SyntaxRoute,
                 definition.Group,
-                definition.Tier,
+                command.Tier,
                 definition.HideFromActions,
                 command.DefaultGroup
             );

@@ -38,6 +38,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             LastHealTarget = target;
         }
 
+        /*
+            The obsolete flags map at registration like every other path:
+            EditorOnly removes Player from the typed command's contexts and
+            DevelopmentOnly pins the Developer tier.
+         */
+#pragma warning disable 618
+        [RegisterCommand("typedsafe", Help = "Never runs outside the editor", Tier = CommandTier.Tester, EditorOnly = true, DevelopmentOnly = true)]
+#pragma warning restore 618
+        public static void TypedSafe() { }
+
         [RegisterCommand("typedtravel", Help = "Sends the hero somewhere")]
         public static void TypedTravel(
             CommandExecutionContext context = default,
@@ -155,6 +165,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 Assert.AreEqual(builderError, typedError, "Typed and builder commands must report identical errors for '" + line + "'");
             }
+        }
+
+        [Test]
+        public void TypedCommandFlagsMapAtRegistration()
+        {
+            CommandShell shell = Shell();
+
+            Assert.IsTrue(shell.Commands.TryGetValue("typedsafe", out CommandInfo safe), "The flagged typed command was not registered");
+            Assert.AreEqual(CommandExecutionContexts.EditorPlayMode, safe.executionContexts, "EditorOnly removes Player from the typed command's contexts");
+            Assert.AreEqual(CommandTier.Developer, safe.tier, "DevelopmentOnly pins the Developer tier");
         }
 
         [Test]

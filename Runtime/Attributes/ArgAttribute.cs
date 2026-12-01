@@ -17,9 +17,11 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
     /// </summary>
     /// <remarks>
     ///     <see cref="Min"/> and <see cref="Max"/> are typed as
-    ///     <see cref="object"/> so numeric constants of any argument type
-    ///     are legal attribute arguments; the generator reports a diagnostic
-    ///     when a bound's type does not match its parameter's type.
+    ///     <see cref="object"/> so numeric constants of every
+    ///     attribute-legal type (<c>byte</c> through <c>double</c>) are
+    ///     accepted; <c>decimal</c> is not a legal attribute argument type
+    ///     in C#, and a bound that does not match its parameter's own
+    ///     numeric type is a generator diagnostic.
     ///     <see cref="UnityEngine.RangeAttribute"/> cannot target
     ///     parameters, which is why this attribute exists.
     /// </remarks>

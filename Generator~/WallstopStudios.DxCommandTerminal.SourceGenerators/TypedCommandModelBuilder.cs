@@ -164,6 +164,20 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return false;
             }
 
+            /*
+                A generic method cannot infer its type arguments from the
+                emitted bridge call, and an open generic holder cannot be
+                named by generated code; both close the door on every
+                emission form, so they report before any parameter work.
+             */
+            if (method.IsGenericMethod || model.ContainingTypeIsUnbound)
+            {
+                diagnostics.Add(
+                    Diagnostic.Create(TypedSignature, methodLocation, methodDisplay, "must not be generic; the generated builder factory cannot name an open generic definition")
+                );
+                return false;
+            }
+
             ImmutableArray<IParameterSymbol> parameters = method.Parameters;
             List<TypedParameterModel> typedParameters = new List<TypedParameterModel>(parameters.Length);
             int firstUserParameter = 0;
@@ -257,7 +271,20 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     return false;
                 }
 
-                bool isRemaining = i == parameters.Length - 1 && parameter.Type is IArrayTypeSymbol;
+                bool isRemaining = i == parameters.Length - 1 && parameter.Type is IArrayTypeSymbol { Rank: 1 };
+                if (i == parameters.Length - 1 && parameter.Type is IArrayTypeSymbol { Rank: not 1 })
+                {
+                    diagnostics.Add(
+                        Diagnostic.Create(
+                            TypedSignature,
+                            GetParameterLocation(parameter, methodLocation),
+                            methodDisplay,
+                            $"must use a one-dimensional array for the trailing parameter ('{parameter.Name}' is {parameter.Type.ToDisplayString()})"
+                        )
+                    );
+                    return false;
+                }
+
                 if (isRemaining)
                 {
                     if (parameterSyntax.Default != null)
@@ -335,6 +362,34 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             {
                 foreach (KeyValuePair<string, TypedConstant> namedArgument in argAttribute.NamedArguments)
                 {
+                    switch (namedArgument.Key)
+                    {
+                        case "Min":
+                        case "Max":
+                        case "ChoicesFrom":
+                        case "Help":
+                            /*
+                                Scalar settings read TypedConstant.Value,
+                                which throws on composite constants (an
+                                array-typed Min is legal C# because the
+                                property is object); the diagnostic keeps the
+                                generator alive.
+                             */
+                            if (!namedArgument.Value.IsNull && namedArgument.Value.Kind != TypedConstantKind.Primitive)
+                            {
+                                diagnostics.Add(
+                                    Diagnostic.Create(
+                                        TypedArgumentRule,
+                                        parameterSyntax.GetLocation(),
+                                        $"[Arg] {namedArgument.Key} on '{parameterName}' must be a compile-time constant"
+                                    )
+                                );
+                                return null;
+                            }
+
+                            break;
+                    }
+
                     switch (namedArgument.Key)
                     {
                         case "Min":
@@ -501,6 +556,19 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             SpecialType minType = GetNumericSpecialType(min);
             SpecialType maxType = GetNumericSpecialType(max);
+            if (minType == SpecialType.None || maxType == SpecialType.None)
+            {
+                diagnostics.Add(
+                    Diagnostic.Create(
+                        TypedArgumentRule,
+                        parameterSyntax.GetLocation(),
+                        $"[Arg(Min, Max)] on '{parameterName}' needs numeric bounds; string and other non-numeric constants cannot bound a range"
+                    )
+                );
+                range = null;
+                return false;
+            }
+
             bool matchesParameter = minType == maxType && (elementType.SpecialType == minType || MatchesEnumUnderlying(elementType, minType));
             if (!matchesParameter)
             {
@@ -595,7 +663,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                         break;
                     }
 
-                    if (member is IMethodSymbol candidate && candidate.IsStatic && candidate.Parameters.Length == 0 && IsListShape(candidate.ReturnType, elementType))
+                    if (
+                        member is IMethodSymbol candidate
+                        && candidate.IsStatic
+                        && candidate.Parameters.Length == 0
+                        && !candidate.IsGenericMethod
+                        && IsListShape(candidate.ReturnType, elementType)
+                    )
                     {
                         expression = holderDisplay + "." + EscapeIdentifier(member.Name) + "()";
                         resolvedMember = candidate;
