@@ -192,6 +192,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void ProviderCandidatesMapLegacyFlagsAtRegistration()
+        {
+            MethodInfo method = typeof(CommandDiscoveryProviderTests).GetMethod(nameof(FlagMappingCommand), BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method != null, "Sanity: expected the flag-mapping fixture method");
+            RegisterCommandAttribute attribute = new RegisterCommandAttribute();
+            attribute.NormalizeName(method);
+#pragma warning disable 618
+            /*
+                Provider candidates flow through the same registration pipeline
+                as catalog and reflection discovery, so the obsolete flags must
+                map into contexts and tier there too.
+             */
+            attribute.EditorOnly = true;
+            attribute.DevelopmentOnly = true;
+            attribute.Tier = CommandTier.Player;
+#pragma warning restore 618
+
+            StubProvider provider = new StubProvider { Producer = _ => new List<CommandShell.AutoCommand> { CommandShell.AutoCommand.FromReflected(method, attribute) } };
+            Register(provider);
+
+            CommandShell shell = CreateShell();
+
+            Assert.IsTrue(shell.Commands.TryGetValue(attribute.Name, out CommandInfo info), "The mapped candidate should register under its normalized name");
+            Assert.AreEqual(CommandExecutionContexts.EditorPlayMode, info.executionContexts, "EditorOnly maps the default Gameplay contexts to Editor Play Mode only");
+            Assert.AreEqual(CommandTier.Developer, info.tier, "DevelopmentOnly maps to the Developer tier at registration");
+        }
+
+        [Test]
         public void ProvidersApplyAtReadinessNotAtInitialization()
         {
             CommandShell shell = new CommandShell(new CommandHistory(16));
@@ -318,6 +346,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
            ones.
         */
         private static void InvalidSignatureMethod(string args) { }
+
+        private static void FlagMappingCommand(CommandArg[] arguments) { }
 
         private static CommandShell CreateShell()
         {
