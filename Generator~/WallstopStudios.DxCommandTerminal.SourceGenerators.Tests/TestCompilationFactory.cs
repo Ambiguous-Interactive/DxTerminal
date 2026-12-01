@@ -28,6 +28,7 @@
             new[]
             {
                 "Runtime/Attributes/RegisterCommandAttribute.cs",
+                "Runtime/Attributes/ArgAttribute.cs",
                 "Runtime/CommandTerminal/Backend/CommandArg.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParsers.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs",
@@ -211,13 +212,13 @@
         public Assembly Assembly { get; }
         public IReadOnlyList<object> Entries { get; }
 
-        private readonly Type _entryType;
+        public Type EntryType { get; }
 
         private CatalogView(Assembly assembly, IReadOnlyList<object> entries, Type entryType)
         {
             Assembly = assembly;
             Entries = entries;
-            _entryType = entryType;
+            EntryType = entryType;
         }
 
         public static CatalogView Load(Assembly assembly)
@@ -305,7 +306,7 @@
         */
         public (object first, object second) GetHandlerPairOf(object entry)
         {
-            MethodInfo getHandler = _entryType.GetMethod("GetHandler", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo getHandler = EntryType.GetMethod("GetHandler", BindingFlags.Public | BindingFlags.Instance);
             if (getHandler == null)
             {
                 throw new InvalidOperationException("The entry type does not expose a public GetHandler bind.");
@@ -318,7 +319,7 @@
 
         private object GetValue(object entry, string propertyName)
         {
-            return _entryType.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance).GetValue(entry);
+            return EntryType.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance).GetValue(entry);
         }
     }
 }
