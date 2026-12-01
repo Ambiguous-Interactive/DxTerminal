@@ -32,8 +32,12 @@
       - CA1720: CommandArgParsers deliberately names each parser after the type it parses
         (CommandArgParsers.Int, .Float, ...); that naming IS the API.
       - CA1716: the shim must carry UnityEngine's own type name (Object) so analyzer
-        fixtures bind against the exact metadata name the real engine ships. -->
-        <NoWarn>$(NoWarn);CA1002;CA1051;CA1515;CA1815;CA2225;CA1019;CA1510;CA2211;CA1720;CA1716</NoWarn>
+        fixtures bind against the exact metadata name the real engine ships.
+      - CA1822: the builder shim mirrors the runtime's instance-member shape; its
+        stub bodies intentionally touch no instance state.
+      - CA1032: CommandConfigurationException exposes only the constructors its
+        throw sites use; the standard exceptions would be dead code. -->
+        <NoWarn>$(NoWarn);CA1002;CA1032;CA1051;CA1515;CA1815;CA1822;CA2225;CA1019;CA1510;CA2211;CA1720;CA1716</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <!-- The real runtime sources, compiled Unity-free. CommandArg.cs is the one file that
@@ -41,9 +45,13 @@
          touches. Sources are named one by one so a new dependency of one of them fails HERE
          and nowhere else. -->
         <Compile Include="$(RepoRoot)/Runtime/Attributes/RegisterCommandAttribute.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/Attributes/ArgAttribute.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArg.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationException.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArgParsers.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContext.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContextSets.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContextsExtensions.cs" />

@@ -38,6 +38,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         [RegisterCommand(Help = "Invalid signature")]
         public static void FixtureBrokenCommand(int wrong, List<string> alsoWrong) { }
 
+        /*
+            A typed method the generator compiles into a builder factory
+            (#237 E3c). List<string> has no parser, so registration reports
+            the unparseable argument type - the same containment a builder
+            command with an unparseable argument hits.
+        */
+
         [RegisterCommand]
         public static void FixtureGenericCommand<T>(CommandArg[] args) { }
 
@@ -166,15 +173,22 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
 
             foreach (CommandCatalogEntry entry in Collect())
             {
-                if (entry.IsValid)
+                if (entry.Binder != null)
                 {
                     Assert.Null(entry.MethodAccessor);
                     continue;
                 }
 
-                MethodInfo accessorMethod = entry.MethodAccessor();
+                /*
+                    Typed entries (builder factory) keep the exact-signature
+                    accessor so the RegisteredCommands preview resolves them;
+                    rejected entries carry it for the invalid-signature
+                    diagnostic. Either way the accessor names the same method
+                    the reflection oracle finds.
+                 */
+                MethodInfo accessorMethod = entry.MethodAccessor?.Invoke();
                 Assert.NotNull(accessorMethod);
-                Assert.True(legacy.TryGetValue(entry.Name, out MethodInfo legacyMethod), $"Rejected command {entry.Name} was not discovered by the reflection oracle.");
+                Assert.True(legacy.TryGetValue(entry.Name, out MethodInfo legacyMethod), $"Non-bound command {entry.Name} was not discovered by the reflection oracle.");
                 Assert.Equal(legacyMethod.Name, accessorMethod.Name);
                 ParameterInfo[] accessorParameters = accessorMethod.GetParameters();
                 ParameterInfo[] legacyParameters = legacyMethod.GetParameters();

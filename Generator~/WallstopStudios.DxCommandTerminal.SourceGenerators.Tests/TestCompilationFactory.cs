@@ -30,10 +30,13 @@
                 "Runtime/Attributes/RegisterCommandAttribute.cs",
                 "Runtime/Attributes/ArgAttribute.cs",
                 "Runtime/CommandTerminal/Backend/CommandArg.cs",
+                "Runtime/CommandTerminal/Backend/CommandConfigurationException.cs",
+                "Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParsers.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContextSets.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContextsExtensions.cs",
+                "Runtime/CommandTerminal/Backend/CommandExecutionContext.cs",
                 "Runtime/CommandTerminal/Backend/CommandTier.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParser.cs",
             }
@@ -43,6 +46,10 @@
 
         private static readonly List<SyntaxTree> UnityShimSources = LoadRuntimeSources(
             new[] { "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/UnityScriptingShim.cs" }
+        );
+
+        private static readonly List<SyntaxTree> BuilderShimSources = LoadRuntimeSources(
+            new[] { "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/CommandBuilderShim.cs" }
         );
 
         public static (SyntaxTree generated, CSharpCompilation output) RunGenerator(CSharpCompilation compilation)
@@ -66,6 +73,14 @@
             return (generated, output);
         }
 
+        public static ImmutableArray<Diagnostic> RunGeneratorWithDiagnostics(CSharpCompilation compilation)
+        {
+            CommandCatalogGenerator generator = new CommandCatalogGenerator();
+            CSharpGeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out ImmutableArray<Diagnostic> generatorDiagnostics);
+            return generatorDiagnostics;
+        }
+
         public static CSharpCompilation CreateCompilation(
             string assemblyName,
             string fixtureSource,
@@ -80,6 +95,7 @@
                 syntaxTrees.AddRange(UnityShimSources);
             }
 
+            syntaxTrees.AddRange(BuilderShimSources);
             syntaxTrees.AddRange(CoreRuntimeSources);
             if (includeCommandCatalogEntry)
             {
@@ -295,6 +311,17 @@
             }
 
             return (MethodInfo)accessorFactory.DynamicInvoke();
+        }
+
+        public Delegate BuilderFactoryOf(object entry)
+        {
+            Delegate factory = (Delegate)GetValue(entry, "BuilderFactory");
+            if (factory == null)
+            {
+                return null;
+            }
+
+            return factory;
         }
 
         public string DeclaringTypeNameOf(object entry) => (string)GetValue(entry, "DeclaringTypeName");

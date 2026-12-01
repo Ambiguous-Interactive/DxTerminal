@@ -1523,15 +1523,18 @@ namespace Fixtures {
             CatalogView catalog = CatalogView.Load(assembly);
             Assert.Equal(4, catalog.Entries.Count);
 
+            /*
+                BrokenCommand(int, List<string>) takes the typed path now
+                (#237 E3c): a valid entry carrying a builder factory. Its
+                unparseable parameter type surfaces at registration, exactly
+                like a builder command with an unparseable argument.
+             */
             object broken = catalog.Entries[0];
-            Assert.False(catalog.HasValidSignature(broken));
+            Assert.True(catalog.HasValidSignature(broken));
             Assert.Equal("BrokenCommand", catalog.MethodNameOf(broken));
-            MethodInfo brokenAccessor = catalog.MethodAccessorOf(broken);
-            Assert.NotNull(brokenAccessor);
-            Assert.Equal("BrokenCommand", brokenAccessor.Name);
-            Assert.Equal(2, brokenAccessor.GetParameters().Length);
-            Assert.Equal(typeof(int), brokenAccessor.GetParameters()[0].ParameterType);
             Assert.Equal("Broken", catalog.NameOf(broken));
+            Delegate brokenFactory = catalog.BuilderFactoryOf(broken);
+            Assert.NotNull(brokenFactory);
 
             object byRef = catalog.Entries[1];
             Assert.False(catalog.HasValidSignature(byRef));
