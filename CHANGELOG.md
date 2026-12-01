@@ -21,6 +21,8 @@ lines. Details live in the docs and the linked issue.
   ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 - Add the Actions tab with grouped typed command forms, syntax-colored previews, tier/context unavailability reasons, Recent runs, and gamepad tab/edit navigation
   ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Add typed parameters and an `[Arg]` attribute on `[RegisterCommand]` methods, compiled to the builder's argument specs with compile-time misuse diagnostics
+  ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Add `CommandTier` (`Player`, `Tester`, `Developer`), `Group`, and `HideFromActions` metadata across `[RegisterCommand]`, `CommandBuilder`, `CommandDefinition`, `CommandInfo`, and
   built-in commands ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Add `Terminal.Reset`, `TerminalCommandBehaviour`, early Play Mode session bootstrap at `SubsystemRegistration` with deferred command discovery, and typed `Terminal.Log` overloads
@@ -64,6 +66,9 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Change the built-in commands to declare typed arguments, so help cards, the Actions tab, and usage hints show each command's signature
+  ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
+- Change `get-theme`, `get-font`, and `no-op` to reject extra arguments instead of ignoring them ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Change the `Contexts` default on `[RegisterCommand]` and on legacy `CommandInfo`/`AddCommand` registrations from every environment to gameplay (Editor Play Mode and players);
   Edit Mode execution needs explicit `Contexts` opt-in ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Change `EditorOnly` commands to register with `Contexts` without `Player` and `DevelopmentOnly` commands to register at the `Developer` tier; both map at registration on every
