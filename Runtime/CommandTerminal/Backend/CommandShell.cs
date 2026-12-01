@@ -1896,6 +1896,16 @@
                     continue;
                 }
 
+                if (command.BuilderFactory != null)
+                {
+                    if (RegisterBuilderCommand(command, commandName))
+                    {
+                        ++registeredCount;
+                    }
+
+                    continue;
+                }
+
                 if (command.Binder == null)
                 {
                     RegisterRejectedCommand(command, commandName);
@@ -2003,6 +2013,72 @@
                 )
             );
 #endif
+        }
+
+        /*
+            Registers a typed command through its builder factory. Building
+            the builder runs the same definition-time validation a
+            hand-written AddCommand(CommandBuilder) would (bad ranges,
+            choices, or unparseable parameter types throw
+            CommandConfigurationException), contained here as a registration
+            error exactly like a failed handler bind. Duplicate names stay
+            user-command-wins collisions.
+         */
+        private bool RegisterBuilderCommand(AutoCommand command, string commandName)
+        {
+            if (string.IsNullOrWhiteSpace(commandName))
+            {
+                IssueErrorMessage($"Invalid Command Name: {commandName}");
+                return false;
+            }
+
+            CommandDefinition definition;
+            try
+            {
+                definition = command.BuilderFactory().Build(this);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError(LogTextSanitizer.Sanitize($"[DxTerminal] Failed to register typed command {commandName} " + $"(method {command.MethodName}): {e}"));
+                return false;
+            }
+
+            /*
+                Contexts and tier come from the AutoCommand, not the builder:
+                they carry the obsolete-flag mapping (EditorOnly removes
+                Player, DevelopmentOnly pins Developer) that registration
+                must keep, and otherwise equal the builder's own values.
+             */
+            CommandInfo info = new(
+                null,
+                definition.Handler,
+                definition.CompletionProvider,
+                command.Contexts,
+                definition.MinArgCount,
+                definition.MaxArgCount,
+                definition.Help,
+                definition.Hint,
+                definition.AddToHistory,
+                definition.SyntaxRoute,
+                definition.Group,
+                command.Tier,
+                definition.HideFromActions,
+                command.DefaultGroup
+            );
+
+            if (_commands.TryAdd(commandName, info))
+            {
+                _autoRegisteredCommands.Add(commandName);
+                ++_commandVersion;
+                return true;
+            }
+
+            Debug.LogWarning(
+                LogTextSanitizer.Sanitize(
+                    $"[DxTerminal] Auto command {commandName} " + $"(method {command.MethodName}) skipped: a command with " + $"that name is already registered"
+                )
+            );
+            return false;
         }
 
         private void RegisterRejectedCommand(AutoCommand command, string commandName)
@@ -2288,6 +2364,14 @@
             */
             public readonly Action<CommandArg[]> DeferredProc;
 
+            /*
+               Builds the typed command's registration through the builder
+               path (usage, errors, and completions cannot drift from a
+               hand-written CommandBuilder). Null for (CommandArg[]) and
+               rejected commands.
+            */
+            public readonly Func<CommandBuilder> BuilderFactory;
+
             private AutoCommand(
                 string name,
                 string methodName,
@@ -2307,7 +2391,8 @@
                 CommandTier tier = CommandTier.Developer,
                 string group = null,
                 bool hideFromActions = false,
-                string defaultGroup = null
+                string defaultGroup = null,
+                Func<CommandBuilder> builderFactory = null
             )
             {
                 Name = name;
@@ -2327,6 +2412,7 @@
                 MethodAccessor = methodAccessor;
                 DeferredProc = deferredProc;
                 CatalogEntry = catalogEntry;
+                BuilderFactory = builderFactory;
             }
 
             public static AutoCommand FromCatalog(CommandCatalogEntry entry)
@@ -2350,7 +2436,8 @@
                     entry.Tier,
                     entry.Group,
                     entry.HideFromActions,
-                    ExtractSimpleTypeName(entry.DeclaringTypeName)
+                    ExtractSimpleTypeName(entry.DeclaringTypeName),
+                    entry.BuilderFactory
                 );
             }
 

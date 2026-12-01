@@ -27,6 +27,17 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private const string EntryMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandCatalogEntry";
 
+        private const string CommandBuilderMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandBuilder";
+
+        /*
+            The runtime contract member typed emission requires. When the
+            consumer compilation carries a runtime older than the factory
+            contract, typed methods keep today's invalid-signature path
+            (registration-time diagnostics) instead of emitting code the
+            older runtime could not compile.
+        */
+        private const string EntryBuilderFactoryMemberName = "BuilderFactory";
+
         private const string ContextsMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandExecutionContexts";
 
         private const string TierMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandTier";
@@ -54,6 +65,19 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
 
             return string.Equals(attributeClass.ToDisplayString(), AttributeMetadataName, StringComparison.Ordinal);
+        }
+
+        private static bool HasPublicMember(ITypeSymbol type, string memberName)
+        {
+            foreach (ISymbol member in type.GetMembers(memberName))
+            {
+                if (member is IPropertySymbol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool TryParseAttribute(IMethodSymbol method, out CommandAttributeData attribute)
@@ -112,9 +136,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     break;
                 case "MinArgCount":
                     attribute.MinArgCount = argument.Value is int minArgCount ? minArgCount : 0;
+                    attribute.HasExplicitMinArgCount = true;
                     break;
                 case "MaxArgCount":
                     attribute.MaxArgCount = argument.Value is int maxArgCount ? maxArgCount : -1;
+                    attribute.HasExplicitMaxArgCount = true;
                     break;
                 case "Help":
                     attribute.Help = argument.Value as string;
@@ -176,6 +202,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return;
             }
 
+            bool supportTypedCommands = compilation.GetTypeByMetadataName(CommandBuilderMetadataName) != null && HasPublicMember(entryType, EntryBuilderFactoryMemberName);
+
             /*
                 Stripping preservation: the generated catalog is bound only
                 through reflection, so without [Preserve] the linker can strip
@@ -231,7 +259,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     containingType = method.ContainingType;
                     typeMetadata = CommandModelBuilder.BuildContainingTypeMetadata(containingType);
                 }
-                CommandModel model = CommandModelBuilder.Build(method, attribute, commandArgumentType, candidate, typeMetadata);
+                CommandModel model = CommandModelBuilder.Build(method, attribute, commandArgumentType, candidate, typeMetadata, supportTypedCommands, context.ReportDiagnostic);
                 if (model != null)
                 {
                     commands.Add(model);
@@ -272,6 +300,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         public bool IsDefault;
         public int MinArgCount;
         public int MaxArgCount = -1;
+        public bool HasExplicitMinArgCount;
+        public bool HasExplicitMaxArgCount;
         public string Help;
         public string Hint;
         public bool AddToHistory = true;
@@ -302,6 +332,28 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         // Non-null for valid (CommandArg[]) signatures.
         public bool HasValidSignature;
+
+        /*
+            True for a typed-parameter method the generator compiled into a
+            builder factory (carried on TypedParameters). Such an entry has
+            no (CommandArg[]) binder; the shell registers it through the
+            builder path.
+        */
+        public bool IsTyped;
+
+        /*
+            Typed methods only: one model per parameter, in declaration
+            order, with the injected CommandExecutionContext (when declared)
+            first.
+        */
+        public TypedParameterModel[] TypedParameters;
+
+        /*
+            Typed methods only: a ChoicesFrom member is inaccessible from the
+            catalog, so the factory must live in the holder's partial
+            companion where the member is in scope.
+        */
+        public bool TypedFactoryNeedsHolderScope;
 
         /*
             Valid signatures only. True when the generated catalog can bind
@@ -407,7 +459,9 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             CommandAttributeData attribute,
             ITypeSymbol commandArgumentType,
             MethodDeclarationSyntax methodDeclaration,
-            (string DeclaringTypeName, string Display, bool IsUnbound) typeMetadata
+            (string DeclaringTypeName, string Display, bool IsUnbound) typeMetadata,
+            bool supportTypedCommands,
+            Action<Diagnostic> reportDiagnostic
         )
         {
             /*
@@ -464,6 +518,54 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                    Nothing else is needed; the emitter binds the method group
                    without parameter expressions.
                 */
+                return model;
+            }
+
+            /*
+                Typed methods take the builder-factory path. When the typed
+                build reports a misuse the compilation already fails on its
+                diagnostic; the model keeps the legacy rejected emission so a
+                stale-runtime compilation (no factory contract) behaves
+                exactly like today's invalid-signature fallback.
+            */
+            bool typedCandidate = supportTypedCommands && TypedCommandModelBuilder.IsTypedSignature(method, commandArgumentType);
+            if (typedCandidate && (attribute.HasExplicitMinArgCount || attribute.HasExplicitMaxArgCount))
+            {
+                reportDiagnostic(Diagnostic.Create(TypedCommandModelBuilder.TypedArgCounts, methodDeclaration.GetLocation(), method.Name));
+                typedCandidate = false;
+            }
+
+            if (typedCandidate)
+            {
+                if (TypedCommandModelBuilder.TryBuild(method, methodDeclaration, model, reportDiagnostic))
+                {
+                    if (!IsAccessibleFromCatalog(method) || model.TypedFactoryNeedsHolderScope)
+                    {
+                        model.PartialBindable = TryBuildPartialBindable(method, methodDeclaration, model);
+                        if (model.PartialBindable)
+                        {
+                            /*
+                               The companion hosts the factory (an inaccessible
+                               handler, or a private ChoicesFrom member only
+                               the holder's scope can name); the catalog still
+                               carries the exact-signature accessor the
+                               RegisteredCommands preview resolves.
+                            */
+                            BuildParameterExpressions(method, model);
+                            return model;
+                        }
+
+                        reportDiagnostic(Diagnostic.Create(TypedCommandModelBuilder.TypedHolderNotNameable, methodDeclaration.GetLocation(), method.Name));
+                        model.IsTyped = false;
+                        BuildParameterExpressions(method, model);
+                        return model;
+                    }
+
+                    BuildParameterExpressions(method, model);
+                    return model;
+                }
+
+                BuildParameterExpressions(method, model);
                 return model;
             }
 
@@ -550,7 +652,12 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         */
         private static bool TryBuildPartialBindable(IMethodSymbol method, MethodDeclarationSyntax methodDeclaration, CommandModel model)
         {
-            if (!model.HasValidSignature || !method.ReturnsVoid || IsAccessibleFromCatalog(method) || !model.TypeChainNameable)
+            if (
+                !(model.HasValidSignature || model.IsTyped)
+                || !method.ReturnsVoid
+                || (IsAccessibleFromCatalog(method) && !model.TypedFactoryNeedsHolderScope)
+                || !model.TypeChainNameable
+            )
             {
                 return false;
             }

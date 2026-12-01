@@ -33,8 +33,7 @@
          validating. -->
         <CopyAnalyzerPayload Condition="'$(CopyAnalyzerPayload)' == ''">true</CopyAnalyzerPayload>
         <AnalyzerPayloadOutputDir Condition="'$(AnalyzerPayloadOutputDir)' == ''"
-            >$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../Runtime/Analyzers'))</AnalyzerPayloadOutputDir
-        >
+            >$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../Runtime/Analyzers'))</AnalyzerPayloadOutputDir>
         <!-- RS2008 wants an AnalyzerReleases.*.md ledger, which is for analyzer packages published
          on NuGet with a release cadence; this generator ships inside the package it belongs
          to. -->

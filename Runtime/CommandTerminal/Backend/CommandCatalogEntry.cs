@@ -110,6 +110,19 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         public Func<MethodInfo> MethodAccessor { get; }
 
         /// <summary>
+        ///     Builds the typed command's registration the way a hand-written
+        ///     <see cref="CommandBuilder"/> would. Non-null only for typed
+        ///     <c>[RegisterCommand]</c> methods, whose parameters the source
+        ///     generator compiled into argument specs; the shell runs the
+        ///     factory through the same builder path as
+        ///     <see cref="CommandShell.AddCommand(CommandBuilder, out CommandRegistrationHandle)"/>,
+        ///     so usage text, errors, and completions cannot drift from the
+        ///     builder's. Null for <c>(CommandArg[])</c> commands, which
+        ///     bind through <see cref="Binder"/>.
+        /// </summary>
+        public Func<CommandBuilder> BuilderFactory { get; }
+
+        /// <summary>
         ///     The declaring type's reflection-style full name (containing
         ///     namespace and nested chain joined by dots), as emitted by the
         ///     source generator. Catalog-backed discovery resolves valid
@@ -119,8 +132,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         /// </summary>
         public string DeclaringTypeName { get; }
 
-        /// <summary>Whether the handler has a valid <c>(CommandArg[])</c> signature.</summary>
-        public bool IsValid => Binder != null;
+        /// <summary>
+        ///     Whether the shell can register this entry: a bound
+        ///     <c>(CommandArg[])</c> handler through <see cref="Binder"/>, or
+        ///     a typed command through <see cref="BuilderFactory"/>. Rejected
+        ///     commands (neither) surface the invalid-signature diagnostic at
+        ///     registration.
+        /// </summary>
+        public bool IsValid => Binder != null || BuilderFactory != null;
 
         private Action<CommandArg[]> _boundHandler;
 
@@ -177,7 +196,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             string declaringTypeName,
             CommandTier tier,
             string group = null,
-            bool hideFromActions = false
+            bool hideFromActions = false,
+            Func<CommandBuilder> builderFactory = null
         )
         {
             /*
@@ -219,6 +239,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Tier = tier;
             Group = group;
             HideFromActions = hideFromActions;
+            BuilderFactory = builderFactory;
         }
 
         /// <summary>

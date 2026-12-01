@@ -21,6 +21,10 @@
 
         private const string BinderType = "global::System.Action<" + HandlerType + ">";
 
+        private const string BuilderFactoryType = "global::WallstopStudios.DxCommandTerminal.Backend.CommandBuilder";
+
+        private const string FactoryFuncType = "global::System.Func<" + BuilderFactoryType + ">";
+
         private const string EntryType = "global::WallstopStudios.DxCommandTerminal.Backend.CommandCatalogEntry";
 
         private const string ContextsType = "global::WallstopStudios.DxCommandTerminal.Backend.CommandExecutionContexts";
@@ -44,6 +48,9 @@
 
         private const string BinderFieldPrefix = "_boundHandler";
         private const string BinderMethodPrefix = "BindHandler";
+
+        private const string FactoryFieldPrefix = "_boundFactory";
+        private const string FactoryMethodPrefix = "CreateBuilder";
 
         /*
             Rough per-command emission budget (entry arguments plus a cached
@@ -100,7 +107,7 @@
             {
                 CommandModel command = commands[i];
                 string holderName = command.DeclaringTypeName;
-                if (!command.HasValidSignature || holderName == null)
+                if (!(command.HasValidSignature || command.IsTyped) || holderName == null)
                 {
                     holderIndicesByCommand[i] = -1;
                     continue;
@@ -233,6 +240,10 @@
                     {
                         EmitCachedBinder(builder, i, command);
                     }
+                }
+                else if (command.IsTyped)
+                {
+                    EmitTypedFactory(builder, i, command);
                 }
             }
 
@@ -521,7 +532,22 @@
                 builder.Append(command.Tier.ToString(CultureInfo.InvariantCulture)).AppendLine("),");
                 AppendLiteral(builder, command.Group);
                 builder.AppendLine(",");
-                builder.Append(Indent4).Append("    ").AppendLine(command.HideFromActions ? "true" : "false");
+                if (command.IsTyped)
+                {
+                    builder.Append(Indent4).Append("    ").AppendLine(command.HideFromActions ? "true," : "false,");
+                    builder
+                        .Append(Indent4)
+                        .Append("    builderFactory: new ")
+                        .Append(FactoryFuncType)
+                        .Append("(")
+                        .Append(FactoryMethodPrefix)
+                        .Append(commandIndex.ToString(CultureInfo.InvariantCulture))
+                        .AppendLine(")");
+                }
+                else
+                {
+                    builder.Append(Indent4).Append("    ").AppendLine(command.HideFromActions ? "true" : "false");
+                }
             }
             builder.Append(Indent4).AppendLine("));");
         }
@@ -645,6 +671,139 @@
                 .Append('.')
                 .Append(command.MethodNameIdentifierDisplay)
                 .AppendLine(");");
+        }
+
+        /*
+            Emits one typed command's Func<CommandBuilder>. Accessible
+            handlers bind the factory straight into the catalog; handlers the
+            catalog cannot name get a cached field delegating to the partial
+            companion, which lives beside the consumer's own declarations and
+            names the private method directly.
+         */
+        private static void EmitTypedFactory(StringBuilder builder, int index, CommandModel command)
+        {
+            string indexText = index.ToString(CultureInfo.InvariantCulture);
+            builder.AppendLine();
+            if (command.PartialBindable)
+            {
+                /*
+                    The companion hosts the factory (it can name the private
+                    handler or choice member); the catalog memoizes the
+                    companion's factory and returns a fresh builder per
+                    registration cycle, like the direct form.
+                 */
+                string fieldName = FactoryFieldPrefix + indexText;
+                builder.Append(Indent3).Append("private static ").Append(FactoryFuncType).Append(' ').Append(fieldName).AppendLine(";");
+                builder.AppendLine();
+                builder.Append(Indent3).Append("private static ").Append(BuilderFactoryType).Append(' ').Append(FactoryMethodPrefix).Append(indexText).AppendLine("()");
+                builder.Append(Indent3).AppendLine("{");
+                builder.Append(Indent4).Append("if (").Append(fieldName).AppendLine(" == null)");
+                builder.Append(Indent4).AppendLine("{");
+                builder
+                    .Append(Indent5)
+                    .Append(fieldName)
+                    .Append(" = ")
+                    .Append(command.ContainingTypeDisplay)
+                    .Append(".DxCommandTerminalBinder.")
+                    .Append(FactoryMethodPrefix)
+                    .Append(indexText)
+                    .AppendLine(";");
+                builder.Append(Indent4).AppendLine("}");
+                builder.AppendLine();
+                builder.Append(Indent4).Append("return ").Append(fieldName).AppendLine("();");
+                builder.Append(Indent3).AppendLine("}");
+                return;
+            }
+
+            builder.Append(Indent3).Append("private static ").Append(BuilderFactoryType).Append(' ').Append(FactoryMethodPrefix).Append(indexText).AppendLine("()");
+            builder.Append(Indent3).AppendLine("{");
+            AppendTypedFactoryBody(builder, command, Indent4);
+            builder.Append(Indent3).AppendLine("}");
+        }
+
+        /*
+            The factory body shared by the catalog's own factory method and
+            the partial companion: Create plus the metadata chain, then one
+            Arg/Remaining per user parameter, then the handler bridge that
+            injects the context and reads each parsed value by name.
+        */
+        private static void AppendTypedFactoryBody(StringBuilder builder, CommandModel command, string indent)
+        {
+            string argIndent = indent + Indent1;
+            builder.Append(indent).Append("return ").Append(BuilderFactoryType).Append(".Create(");
+            builder.Append(SymbolDisplay.FormatLiteral(command.CommandName ?? string.Empty, quote: true));
+            builder.Append(", ");
+            builder.Append(SymbolDisplay.FormatLiteral(command.Help ?? string.Empty, quote: true));
+            builder.AppendLine(")");
+
+            if (command.Contexts != CommandCatalogGenerator.GameplayExecutionContexts)
+            {
+                builder.Append(argIndent).Append(".Contexts((").Append(ContextsType).Append(")(").Append(command.Contexts.ToString(CultureInfo.InvariantCulture)).AppendLine("))");
+            }
+
+            if (command.Tier != CommandCatalogGenerator.DefaultCommandTier)
+            {
+                builder.Append(argIndent).Append(".Tier((").Append(TierType).Append(")(").Append(command.Tier.ToString(CultureInfo.InvariantCulture)).AppendLine("))");
+            }
+
+            if (command.Group != null)
+            {
+                builder.Append(argIndent).Append(".Group(").Append(SymbolDisplay.FormatLiteral(command.Group, quote: true)).AppendLine(")");
+            }
+
+            if (command.HideFromActions)
+            {
+                builder.Append(argIndent).AppendLine(".HideFromActions(true)");
+            }
+
+            if (!command.AddToHistory)
+            {
+                builder.Append(argIndent).AppendLine(".AddToHistory(false)");
+            }
+
+            if (command.Hint != null)
+            {
+                builder.Append(argIndent).Append(".Hint(").Append(SymbolDisplay.FormatLiteral(command.Hint, quote: true)).AppendLine(")");
+            }
+
+            foreach (TypedParameterModel parameter in command.TypedParameters)
+            {
+                if (parameter.IsContext)
+                {
+                    continue;
+                }
+
+                builder
+                    .Append(argIndent)
+                    .Append(parameter.IsRemaining ? ".Remaining<" : ".Arg<")
+                    .Append(parameter.TypeDisplay)
+                    .Append(">(")
+                    .Append(SymbolDisplay.FormatLiteral(parameter.ArgumentName, quote: true))
+                    .Append(", static spec => ")
+                    .Append(parameter.ConfigureChain)
+                    .AppendLine(")");
+            }
+
+            builder
+                .Append(argIndent)
+                .Append(".Handler(static (context, arguments) => ")
+                .Append(command.ContainingTypeDisplay)
+                .Append('.')
+                .Append(command.MethodNameIdentifierDisplay)
+                .Append('(');
+            bool first = true;
+            foreach (TypedParameterModel parameter in command.TypedParameters)
+            {
+                if (!first)
+                {
+                    builder.Append(", ");
+                }
+
+                builder.Append(parameter.GetterExpression);
+                first = false;
+            }
+
+            builder.AppendLine("));");
         }
 
         private static void EmitIndexedBinders(StringBuilder builder, List<CommandModel> commands, List<List<int>> chunks)
@@ -833,7 +992,14 @@
                     namespaceGroup.Chains.Add(chainGroup);
                 }
 
-                chainGroup.Commands.Add(new CompanionCommand { CommandIndex = i, MethodIdentifier = command.MethodNameIdentifierDisplay });
+                chainGroup.Commands.Add(
+                    new CompanionCommand
+                    {
+                        CommandIndex = i,
+                        MethodIdentifier = command.MethodNameIdentifierDisplay,
+                        IsFactory = command.IsTyped,
+                    }
+                );
             }
 
             if (namespaces.Count == 0)
@@ -871,6 +1037,22 @@
                     string methodIndent = indent + Indent1;
                     foreach (CompanionCommand companionCommand in chainGroup.Commands)
                     {
+                        if (companionCommand.IsFactory)
+                        {
+                            builder
+                                .Append(methodIndent)
+                                .Append("internal static ")
+                                .Append(BuilderFactoryType)
+                                .Append(' ')
+                                .Append(FactoryMethodPrefix)
+                                .Append(companionCommand.CommandIndex.ToString(CultureInfo.InvariantCulture))
+                                .AppendLine("()");
+                            builder.Append(methodIndent).AppendLine("{");
+                            AppendTypedFactoryBody(builder, commands[companionCommand.CommandIndex], methodIndent + Indent1);
+                            builder.Append(methodIndent).AppendLine("}");
+                            continue;
+                        }
+
                         builder.Append(methodIndent).Append("internal static ").Append(BinderType).Append(" Bind").Append(companionCommand.CommandIndex).AppendLine("()");
                         builder.Append(methodIndent).AppendLine("{");
                         builder
@@ -946,6 +1128,7 @@
         {
             public int CommandIndex;
             public string MethodIdentifier;
+            public bool IsFactory;
         }
 
         private sealed class CompanionChain

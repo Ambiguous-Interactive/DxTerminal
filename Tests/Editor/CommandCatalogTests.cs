@@ -65,23 +65,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void CatalogDiscoveryRegistersEveryLegacyCommandWithTheSameMetadata()
         {
             /*
-                Registration parity: RegisteredCommands is catalog-first and so
-                is the registration path, so this pins that the discovered
-                surface and the registered surface stay the same set with the
-                same metadata. Reflection parity is pinned separately by
-                RegisteredCommandsListsTheSameCommandsReflectionFinds.
+                Registration parity for LEGACY (CommandArg[]) commands:
+                RegisteredCommands is catalog-first and so is the registration
+                path, so this pins that the discovered surface and the
+                registered surface stay the same set with the same metadata.
+                Typed commands (#237 E3c) derive their bounds from their
+                signatures instead of the attribute, so they pin parity in
+                TypedCommandRegistrationTests. Reflection parity is pinned
+                separately by RegisteredCommandsListsTheSameCommandsReflectionFinds.
             */
             (MethodInfo method, RegisterCommandAttribute attribute)[] legacy = CommandShell.RegisteredCommands.Value;
+            List<(MethodInfo method, RegisterCommandAttribute attribute)> legacyShapes = new();
+            foreach ((MethodInfo method, RegisterCommandAttribute attribute) in legacy)
+            {
+                ParameterInfo[] parameters = method.GetParameters();
+                if (parameters.Length == 1 && parameters[0].ParameterType == typeof(CommandArg[]))
+                {
+                    legacyShapes.Add((method, attribute));
+                }
+            }
 
-            Assert.IsNotEmpty(legacy, "Sanity: expected the oracle to find declared commands");
+            Assert.IsNotEmpty(legacyShapes, "Sanity: expected the oracle to find declared commands");
 
             CommandHistory history = new CommandHistory(16);
             CommandShell shell = new CommandShell(history);
             shell.InitializeAutoRegisteredCommands();
 
-            List<string> legacyNames = legacy.Select(tuple => tuple.attribute.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            /*
+                Every discovered command registers (typed ones through their
+                builder factories), so the registration set matches the full
+                oracle; the metadata pins below stay scoped to the legacy
+                shapes.
+            */
+            List<string> discoveredNames = legacy.Select(tuple => tuple.attribute.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> legacyNames = legacyShapes.Select(tuple => tuple.attribute.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            foreach ((MethodInfo method, RegisterCommandAttribute attribute) in legacy)
+            foreach ((MethodInfo method, RegisterCommandAttribute attribute) in legacyShapes)
             {
                 string commandName = attribute.Name;
                 bool registered = shell.AutoRegisteredCommands.Contains(commandName);
@@ -104,7 +123,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.AreEqual(attribute.AddToHistory, info.addToHistory, $"Command '{commandName}' has mismatched history policy");
             }
 
-            Assert.AreEqual(legacyNames.Count, shell.AutoRegisteredCommands.Count, "The catalog path must register exactly the declared command set");
+            Assert.AreEqual(discoveredNames.Count, shell.AutoRegisteredCommands.Count, "The catalog path must register exactly the declared command set");
         }
 
         [Test]
@@ -116,7 +135,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             MethodInfo collect = catalogType.GetMethod("Collect", BindingFlags.Public | BindingFlags.Static);
             List<CommandCatalogEntry> entries = new();
             collect.Invoke(null, new object[] { entries });
-            CommandCatalogEntry entry = entries.Find(candidate => candidate.IsValid && 0 < candidate.Name.Length);
+            /*
+                Scope to a legacy (CommandArg[]) entry: typed entries have no
+                binder, so their GetHandler read is null by contract and the
+                memoization pin applies to the binder path.
+            */
+            CommandCatalogEntry entry = entries.Find(candidate => candidate.Binder != null && 0 < candidate.Name.Length);
             Assert.That(entry != null, "Sanity: the catalog carries a valid command");
 
             Action<CommandArg[]> first = entry.GetHandler();
