@@ -39,10 +39,17 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 yield return new EnterPlayMode(expectDomainReload: DomainReloadEnabled);
                 Assert.That(Application.isPlaying, Is.True);
                 Assert.That(TerminalUI.Instance == null, Is.True);
-                Assert.That(Terminal.Buffer, Is.Null);
-                Assert.That(Terminal.History, Is.Null);
-                Assert.That(Terminal.Shell, Is.Null);
-                Assert.That(Terminal.AutoComplete, Is.Null);
+                /*
+                    The play-session reset bootstraps default backends at
+                    SubsystemRegistration (#380), so every facade getter is
+                    non-null from Play Mode entry onward. No component exists
+                    yet, so Instance stays null.
+                 */
+                Assert.That(Terminal.Buffer, Is.Not.Null);
+                Assert.That(Terminal.History, Is.Not.Null);
+                Assert.That(Terminal.Shell, Is.Not.Null);
+                Assert.That(Terminal.AutoComplete, Is.Not.Null);
+                Assert.That(Terminal.Watches, Is.Not.Null);
                 if (previousBuffer != null)
                 {
                     Assert.That(CompatibilityProbe.ContainsLog(previousBuffer, "t13-previous-session"), Is.True);
