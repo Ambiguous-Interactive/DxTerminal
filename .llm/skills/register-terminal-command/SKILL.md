@@ -33,15 +33,17 @@ static void CommandAdd(CommandArg[] args)
 
 ## Attribute knobs
 
-| Property                      | Meaning                                                  |
-| ----------------------------- | -------------------------------------------------------- |
-| `Name`                        | Explicit command name (spaces stripped)                  |
-| `Help`                        | Help text shown by `help`                                |
-| `Hint`                        | Auto-complete hint text (defaults to `Help`)             |
-| `MinArgCount` / `MaxArgCount` | Arity bounds, validated by the shell                     |
-| `EditorOnly`                  | Command stripped from player builds                      |
-| `DevelopmentOnly`             | Command excluded from non-development builds             |
-| `AddToHistory`                | Whether invocations enter command history (default true) |
+| Property                      | Meaning                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------- |
+| `Name`                        | Explicit command name (spaces stripped)                                     |
+| `Help`                        | Help text shown by `help`                                                   |
+| `Hint`                        | Auto-complete hint text (defaults to `Help`)                                |
+| `MinArgCount` / `MaxArgCount` | Arity bounds, validated by the shell                                        |
+| `Contexts`                    | Environments the command runs in (default Gameplay; Edit Mode needs opt-in) |
+| `Tier`                        | Audience tier: `Player`, `Tester`, or `Developer` (default `Developer`)     |
+| `EditorOnly` (obsolete)       | Maps to `Contexts` without `Player` at registration                         |
+| `DevelopmentOnly` (obsolete)  | Maps to `Tier = Developer` at registration                                  |
+| `AddToHistory`                | Whether invocations enter command history (default true)                    |
 
 ## Option 2 - Manual registration (instance methods)
 

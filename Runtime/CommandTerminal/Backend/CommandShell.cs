@@ -1896,16 +1896,6 @@
                     continue;
                 }
 
-                if (command.EditorOnly && !Application.isEditor)
-                {
-                    continue;
-                }
-
-                if (command.DevelopmentOnly && !Application.isEditor && !Debug.isDebugBuild)
-                {
-                    continue;
-                }
-
                 if (command.Binder == null)
                 {
                     RegisterRejectedCommand(command, commandName);
@@ -2265,8 +2255,6 @@
             public readonly string Help;
             public readonly string Hint;
             public readonly bool AddToHistory;
-            public readonly bool EditorOnly;
-            public readonly bool DevelopmentOnly;
             public readonly bool IsDefault;
             public readonly CommandExecutionContexts Contexts;
             public readonly CommandTier Tier;
@@ -2329,11 +2317,9 @@
                 Help = help;
                 Hint = hint;
                 AddToHistory = addToHistory;
-                EditorOnly = editorOnly;
-                DevelopmentOnly = developmentOnly;
                 IsDefault = isDefault;
-                Contexts = contexts;
-                Tier = tier;
+                Contexts = ResolveContexts(contexts, editorOnly);
+                Tier = ResolveTier(tier, developmentOnly);
                 Group = group;
                 HideFromActions = hideFromActions;
                 DefaultGroup = defaultGroup;
@@ -2380,8 +2366,8 @@
                     attribute.Help,
                     attribute.Hint,
                     attribute.AddToHistory,
-                    attribute.EditorOnly,
-                    attribute.DevelopmentOnly,
+                    attribute.LegacyEditorOnly,
+                    attribute.LegacyDevelopmentOnly,
                     attribute.Default,
                     attribute.Contexts,
                     binder,
@@ -2393,6 +2379,26 @@
                     attribute.HideFromActions,
                     method.DeclaringType?.Name
                 );
+            }
+
+            /*
+                The obsolete EditorOnly/DevelopmentOnly flags map at
+                registration (#237 E3b2), for catalog and reflected commands
+                alike: EditorOnly removes Player from whatever Contexts the
+                command declares, and DevelopmentOnly pins the Developer tier
+                for build profiles to strip (D4 #246; no release-build guard
+                remains). Eligibility is enforced at
+                dispatch, so a command mapped outside the current environment
+                still registers - it just never dispatches.
+             */
+            private static CommandExecutionContexts ResolveContexts(CommandExecutionContexts contexts, bool editorOnly)
+            {
+                return editorOnly ? contexts & ~CommandExecutionContexts.Player : contexts;
+            }
+
+            private static CommandTier ResolveTier(CommandTier tier, bool developmentOnly)
+            {
+                return developmentOnly ? CommandTier.Developer : tier;
             }
 
             private static string ExtractSimpleTypeName(string fullName)

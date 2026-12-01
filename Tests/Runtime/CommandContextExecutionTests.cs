@@ -129,20 +129,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
-        public IEnumerator LegacyRegistrationsKeepUnrestrictedEligibility()
+        public IEnumerator LegacyRegistrationsDefaultToGameplayEligibility()
         {
             yield return SpawnTerminal();
 
             int invocations = 0;
             Assert.IsTrue(Terminal.Shell.AddCommand("legacy-ctx-test", arguments => ++invocations, 0, -1));
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
-            Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test"), "Commands registered without context metadata keep running in every environment");
+            Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test"), "Play Mode is the ambient environment for editor test runs, and the gameplay contexts include it");
             Assert.AreEqual(1, invocations);
             Assert.That(ConsumeError() == null);
 
+            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            Assert.IsFalse(Terminal.Shell.RunCommand("legacy-ctx-test again"), "Legacy registrations default to the gameplay contexts, so Edit Mode needs explicit opt-in");
+            Assert.AreEqual(1, invocations, "The handler must not be invoked when ineligible");
+            Assert.AreEqual("legacy-ctx-test is not available in the current execution context", ConsumeError(), "Eligibility rejections queue a descriptive error");
+
             CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
-            Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test again"));
+            Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test players"));
             Assert.AreEqual(2, invocations);
         }
 

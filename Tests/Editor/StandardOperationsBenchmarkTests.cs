@@ -56,9 +56,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string TypedAllMatchPrefix = "bench";
         private const string TypedSelectivePrefix = "bench-cmd-00";
 
+        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+
         private readonly List<string> _completionBuffer = new(ProviderCandidateCount);
         private readonly List<CommandCompletion> _providerResults = new(ProviderCandidateCount);
         private readonly List<string> _providerCandidates = new(ProviderCandidateCount);
+
+        private Func<CommandExecutionContext> _previousAmbientProvider;
 
         private CommandAutoComplete _autoComplete;
         private CommandHistory _history;
@@ -162,11 +166,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _log = new CommandLog(LogCapacity);
             _shell = new CommandShell(_history);
             _autoComplete = new CommandAutoComplete(_history, _shell);
+            /*
+               Benchmark commands register through the legacy and provider
+               paths, which default to the gameplay contexts (#237 E3b2); the
+               ambient environment stands in for a play session so dispatch
+               measures the handler, not the eligibility rejection.
+             */
+            _previousAmbientProvider = CommandExecutionContext.AmbientContextProvider;
+            CommandExecutionContext.AmbientContextProvider = GameplayContext;
             _providerCandidates.Clear();
             for (int i = 0; i < ProviderCandidateCount; ++i)
             {
                 _providerCandidates.Add($"candidate-{i:D4}");
             }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            CommandExecutionContext.AmbientContextProvider = _previousAmbientProvider;
         }
 
         [Test]

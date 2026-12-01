@@ -584,7 +584,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.That(Run("help bare"), Is.Null);
             CommandHelpCard bareCard = Newest(1)[0].HelpCard;
-            Assert.That(bareCard.DescriptionLine, Does.Contain("bare does not provide any help documentation.").And.Contain("All contexts."));
+            /*
+               Legacy registrations default to the gameplay contexts
+               (#237 E3b2), so the card names Editor Play Mode and Player
+               instead of every environment.
+             */
+            Assert.That(bareCard.DescriptionLine, Does.Contain("bare does not provide any help documentation.").And.Contain("Play Mode and Player."));
             Assert.That(bareCard.ExampleLine, Is.EqualTo("bare"));
 
             Assert.That(Run("help does-not-exist"), Is.EqualTo("Command does-not-exist could not be found."));

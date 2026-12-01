@@ -853,7 +853,7 @@ namespace Fixtures
                 Assert.False(catalog.EditorOnlyOf(entry));
                 Assert.False(catalog.DevelopmentOnlyOf(entry));
                 Assert.False(catalog.IsDefaultOf(entry));
-                Assert.Equal(7, catalog.ContextsOf(entry));
+                Assert.Equal(6, catalog.ContextsOf(entry));
                 Assert.Equal("Fixtures.PackedCommands", catalog.DeclaringTypeNameOf(entry));
                 Assert.Null(catalog.MethodAccessorOf(entry));
                 Assert.Null(cachedHandler.GetValue(entry));
@@ -1501,15 +1501,15 @@ namespace Fixtures {
 
             /*
                 Entries are emitted in declaration order. The omitted case
-                must match RegisterCommandAttribute's default (All = 7), so
-                attributed commands without Contexts keep unrestricted
+                must match RegisterCommandAttribute's default (Gameplay = 6),
+                so attributed commands without Contexts default to gameplay
                 eligibility through the catalog path too.
              */
             CatalogView catalog = CatalogView.Load(assembly);
             Assert.Equal(4, catalog.Entries.Count);
             Assert.Equal(1, catalog.ContextsOf(catalog.Entries[0]));
             Assert.Equal(6, catalog.ContextsOf(catalog.Entries[1]));
-            Assert.Equal(7, catalog.ContextsOf(catalog.Entries[2]));
+            Assert.Equal(6, catalog.ContextsOf(catalog.Entries[2]));
             Assert.Equal(5, catalog.ContextsOf(catalog.Entries[3]));
         }
 

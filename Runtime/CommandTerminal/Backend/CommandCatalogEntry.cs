@@ -54,14 +54,19 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         /// <summary>
         ///     Whether the command is available only in the Unity Editor.
-        ///     Mirrors <see cref="Attributes.RegisterCommandAttribute.EditorOnly"/>.
+        ///     Mirrors the obsolete
+        ///     <see cref="Attributes.RegisterCommandAttribute.EditorOnly"/>;
+        ///     registration maps it to <see cref="Contexts"/> without
+        ///     <see cref="CommandExecutionContexts.Player"/>.
         /// </summary>
         public bool EditorOnly { get; }
 
         /// <summary>
         ///     Whether the command is available only in development builds and
-        ///     the Editor. Mirrors
-        ///     <see cref="Attributes.RegisterCommandAttribute.DevelopmentOnly"/>.
+        ///     the Editor. Mirrors the obsolete
+        ///     <see cref="Attributes.RegisterCommandAttribute.DevelopmentOnly"/>;
+        ///     registration maps it to <see cref="Tier"/>'s
+        ///     <see cref="CommandTier.Developer"/>.
         /// </summary>
         public bool DevelopmentOnly { get; }
 
@@ -132,7 +137,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             bool isDefault,
             Func<Action<CommandArg[]>> binder,
             Func<MethodInfo> methodAccessor,
-            CommandExecutionContexts contexts = CommandExecutionContextSets.All,
+            CommandExecutionContexts contexts = CommandExecutionContextSets.Gameplay,
             string declaringTypeName = null
         )
             : this(
