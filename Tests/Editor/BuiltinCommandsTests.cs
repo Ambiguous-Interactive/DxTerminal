@@ -803,7 +803,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [TestCase("time-scale", "time-scale <timeScale:float>")]
         [TestCase("set-variable", "set-variable <variableName:string> <variableValue:string>")]
         [TestCase("help", "help [command:string]")]
-        [TestCase("copy-log", "copy-log [lineCount:int]")]
+        [TestCase("copy-log", "copy-log [lineCount:string]")]
         [TestCase("find", "find [query:string...]")]
         [TestCase("log", "log [message:string...]")]
         public void BuiltInCommandHasTypedArgumentSpec(string commandName, string expectedHint)
