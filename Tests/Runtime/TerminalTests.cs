@@ -232,13 +232,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsEmpty(shell.AutoRegisteredCommands, "Auto commands must stay unregistered before the first use");
 
             /*
-               Pick a zero-argument auto command that is safe to run inside a
-               test session (never quit/exit).
+               Pick an auto command a bare invocation can run, and that is
+               safe inside a test session (never quit/exit). The declared
+               minimum is what makes the bare line legal: typed commands
+               (#237 E3c) derive their bounds from their signatures and
+               carry no explicit count on the attribute, so a legacy
+               MaxArgCount == 0 filter reads an empty set.
             */
             string knownCommand = CommandShell
-                .RegisteredCommands.Value.Where(tuple =>
-                    tuple.attribute.MinArgCount == 0 && tuple.attribute.MaxArgCount == 0 && !tuple.attribute.Name.Equals("quit", StringComparison.OrdinalIgnoreCase)
-                )
+                .RegisteredCommands.Value.Where(tuple => tuple.attribute.MinArgCount == 0 && !tuple.attribute.Name.Equals("quit", StringComparison.OrdinalIgnoreCase))
                 .Select(tuple => tuple.attribute.Name)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .First();
