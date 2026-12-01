@@ -437,7 +437,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         internal static class BakeFixtureEditorOnly
         {
+#pragma warning disable 618
+            /* The obsolete flag is the fixture's subject: it pins the bake's preservation contract. */
             [RegisterCommand(Help = "Bake fixture that never registers in players.", Name = "bake-editor-only", EditorOnly = true)]
+#pragma warning restore 618
             private static void EditorOnlyCommand(CommandArg[] args) { }
         }
 
