@@ -2386,7 +2386,8 @@
                 registration (#237 E3b2), for catalog and reflected commands
                 alike: EditorOnly removes Player from whatever Contexts the
                 command declares, and DevelopmentOnly pins the Developer tier
-                so a build profile can strip it. Eligibility is enforced at
+                for build profiles to strip (D4 #246; no release-build guard
+                remains). Eligibility is enforced at
                 dispatch, so a command mapped outside the current environment
                 still registers - it just never dispatches.
              */

@@ -30,8 +30,8 @@ Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real buil
 
 ## Rules of thumb
 
-- Keep handlers in normal runtime assemblies; do not move commands into editor-only code you need at runtime (`Contexts` without `Player` keeps a command out of players, and the
-  obsolete `EditorOnly = true` maps to that set at registration).
+- Keep handlers in normal runtime assemblies; do not move commands into editor-only code you need at runtime (`Contexts` without `Player` prevents a command from running in
+  players; the obsolete `EditorOnly = true` maps to that set at registration).
 - Every registration path defaults to gameplay contexts; Edit Mode execution stays opt-in.
 - No runtime code may depend on `UnityEditor`.
 
