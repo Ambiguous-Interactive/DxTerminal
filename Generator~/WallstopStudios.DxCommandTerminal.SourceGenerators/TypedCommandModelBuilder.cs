@@ -997,6 +997,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 case TypeKind.Error:
                 case TypeKind.TypeParameter:
                 case TypeKind.FunctionPointer:
+                case TypeKind.Pointer:
                     return false;
             }
 

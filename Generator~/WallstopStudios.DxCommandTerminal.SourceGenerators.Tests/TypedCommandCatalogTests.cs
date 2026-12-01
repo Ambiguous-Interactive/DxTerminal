@@ -228,6 +228,7 @@ namespace Fixtures
         [InlineData("public static void DefaultedRemaining(params int[] tags = null) { }", "must not give the trailing array")]
         [InlineData("public static void GenericBound<T>(int level) { }", "must not be generic")]
         [InlineData("public static void Grid(int[,] cells) { }", "one-dimensional array")]
+        [InlineData("public static unsafe void Run(int* value) { }", "cannot address")]
         public void TypedSignatureMisuseIsAGeneratorError(string method, string expectedFragment)
         {
             string fixture =
