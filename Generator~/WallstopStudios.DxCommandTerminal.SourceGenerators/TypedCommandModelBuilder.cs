@@ -287,7 +287,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 }
 
                 ITypeSymbol elementType = isRemaining ? ((IArrayTypeSymbol)parameter.Type).ElementType : parameter.Type;
-                TypedParameterModel typed = BuildParameter(method, parameter, parameterSyntax, isRemaining, elementType, diagnostics);
+                TypedParameterModel typed = BuildParameter(method, parameter, parameterSyntax, isRemaining, elementType, diagnostics, model);
                 if (typed == null)
                 {
                     return false;
@@ -307,7 +307,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             ParameterSyntax parameterSyntax,
             bool isRemaining,
             ITypeSymbol elementType,
-            List<Diagnostic> diagnostics
+            List<Diagnostic> diagnostics,
+            CommandModel model
         )
         {
             string parameterName = parameter.Name;
@@ -372,6 +373,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
 
             StringBuilder chain = new StringBuilder("spec");
+            bool factoryNeedsHolderScope = false;
             if (parameterSyntax.Default != null)
             {
                 if (!TryFormatDefaultValue(parameter, parameterSyntax, typeDisplay, diagnostics, out string defaultExpression))
@@ -436,11 +438,12 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
             else if (choicesFrom != null)
             {
-                if (!TryBuildDynamicChoices(method, parameterSyntax, elementType, choicesFrom, diagnostics, out string providerExpression))
+                if (!TryBuildDynamicChoices(method, parameterSyntax, elementType, choicesFrom, diagnostics, out string providerExpression, out bool memberNeedsHolderScope))
                 {
                     return null;
                 }
 
+                factoryNeedsHolderScope |= memberNeedsHolderScope;
                 chain.Append(".Choices(static _ => ").Append(providerExpression).Append(')');
             }
             else if (elementType.SpecialType == SpecialType.System_Boolean)
@@ -455,6 +458,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             if (help != null)
             {
                 chain.Append(".Describe(").Append(SymbolDisplay.FormatLiteral(help, quote: true)).Append(')');
+            }
+
+            if (factoryNeedsHolderScope)
+            {
+                model.TypedFactoryNeedsHolderScope = true;
             }
 
             return new TypedParameterModel
@@ -550,7 +558,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             ITypeSymbol elementType,
             string memberName,
             List<Diagnostic> diagnostics,
-            out string providerExpression
+            out string providerExpression,
+            out bool memberNeedsHolderScope
         )
         {
             string parameterName = parameterSyntax.Identifier.ValueText;
@@ -560,11 +569,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     Diagnostic.Create(ChoicesFromMember, parameterSyntax.GetLocation(), $"[Arg(ChoicesFrom)] on '{parameterName}' needs a member name (spell it with nameof)")
                 );
                 providerExpression = null;
+                memberNeedsHolderScope = false;
                 return false;
             }
 
             string expression = null;
             string shapeError = null;
+            ISymbol resolvedMember = null;
             string holderDisplay = method.ContainingType.ToDisplayString(CatalogEmitter.FullyQualified);
             for (INamedTypeSymbol current = method.ContainingType; current != null; current = current.BaseType)
             {
@@ -573,18 +584,21 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     if (member is IPropertySymbol property && property.IsStatic && IsListShape(property.Type, elementType))
                     {
                         expression = holderDisplay + "." + EscapeIdentifier(member.Name);
+                        resolvedMember = property;
                         break;
                     }
 
                     if (member is IFieldSymbol field && field.IsStatic && IsListShape(field.Type, elementType))
                     {
                         expression = holderDisplay + "." + EscapeIdentifier(member.Name);
+                        resolvedMember = field;
                         break;
                     }
 
                     if (member is IMethodSymbol candidate && candidate.IsStatic && candidate.Parameters.Length == 0 && IsListShape(candidate.ReturnType, elementType))
                     {
                         expression = holderDisplay + "." + EscapeIdentifier(member.Name) + "()";
+                        resolvedMember = candidate;
                         break;
                     }
 
@@ -613,11 +627,26 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
                 diagnostics.Add(Diagnostic.Create(ChoicesFromMember, parameterSyntax.GetLocation(), expectation));
                 providerExpression = null;
+                memberNeedsHolderScope = false;
                 return false;
             }
 
             providerExpression = expression;
+            memberNeedsHolderScope = !IsCatalogAccessible(resolvedMember.DeclaredAccessibility);
             return true;
+        }
+
+        private static bool IsCatalogAccessible(Accessibility accessibility)
+        {
+            switch (accessibility)
+            {
+                case Accessibility.Public:
+                case Accessibility.Internal:
+                case Accessibility.ProtectedOrInternal:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static string DescribeShapeMismatch(ISymbol member)

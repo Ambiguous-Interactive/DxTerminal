@@ -81,6 +81,14 @@
             return generatorDiagnostics;
         }
 
+        public static string GeneratedSource(Compilation output)
+        {
+            SyntaxTree generated = output.SyntaxTrees.FirstOrDefault(tree =>
+                tree.FilePath == GeneratedHintName || tree.FilePath.EndsWith(GeneratedHintName, StringComparison.Ordinal)
+            );
+            return generated == null ? string.Empty : generated.ToString();
+        }
+
         public static CSharpCompilation CreateCompilation(
             string assemblyName,
             string fixtureSource,

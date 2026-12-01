@@ -158,6 +158,44 @@ namespace Fixtures
             );
         }
 
+        [Fact]
+        public void PrivateChoicesFromMemberHostsTheFactoryInTheHolder()
+        {
+            /*
+                The catalog cannot name a private choice member; the factory
+                must live in the holder's own partial companion, where the
+                private member is in scope.
+            */
+            string fixture =
+                @"
+namespace Fixtures
+{
+    using System.Collections.Generic;
+    using WallstopStudios.DxCommandTerminal.Attributes;
+    using WallstopStudios.DxCommandTerminal.Backend;
+
+    public static partial class ScopedCommands
+    {
+        private static IReadOnlyList<string> Modes { get { return new[] { ""walk"", ""fly"" }; } }
+
+        [RegisterCommand]
+        public static void Scoped([Arg(ChoicesFrom = nameof(Modes))] string mode = ""walk"") { }
+    }
+}";
+            (_, CSharpCompilation output) = TestCompilationFactory.RunGenerator(TestCompilationFactory.CreateCompilation("ScopedChoicesFrom", fixture));
+            Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
+            CatalogView catalog = CatalogView.Load(assembly);
+            object entry = catalog.Entries.Single(candidate => catalog.NameOf(candidate) == "Scoped");
+            Assert.True(catalog.HasValidSignature(entry), "Sanity: the typed command emits a factory");
+            string source = TestCompilationFactory.GeneratedSource(output);
+            int catalogIndex = source.IndexOf("internal static class CommandCatalog", StringComparison.Ordinal);
+            int companionIndex = source.IndexOf("DxCommandTerminalBinder", StringComparison.Ordinal);
+            int modesIndex = source.IndexOf(".Choices(static _ => global::Fixtures.ScopedCommands.Modes)", StringComparison.Ordinal);
+            Assert.True(0 <= modesIndex, "The dynamic choices reference the member by name");
+            Assert.True(0 <= companionIndex, "A partial companion is emitted");
+            Assert.True(catalogIndex < modesIndex && companionIndex < modesIndex, "The private member access must live in the holder's companion, not the catalog");
+        }
+
         [Theory]
         [InlineData("MinArgCount = 1")]
         [InlineData("MaxArgCount = 4")]

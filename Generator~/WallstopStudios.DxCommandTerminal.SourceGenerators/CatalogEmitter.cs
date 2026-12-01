@@ -686,10 +686,16 @@
             builder.AppendLine();
             if (command.PartialBindable)
             {
+                /*
+                    The companion hosts the factory (it can name the private
+                    handler or choice member); the catalog memoizes the
+                    companion's factory and returns a fresh builder per
+                    registration cycle, like the direct form.
+                 */
                 string fieldName = FactoryFieldPrefix + indexText;
                 builder.Append(Indent3).Append("private static ").Append(FactoryFuncType).Append(' ').Append(fieldName).AppendLine(";");
                 builder.AppendLine();
-                builder.Append(Indent3).Append("private static ").Append(FactoryFuncType).Append(' ').Append(FactoryMethodPrefix).Append(indexText).AppendLine("()");
+                builder.Append(Indent3).Append("private static ").Append(BuilderFactoryType).Append(' ').Append(FactoryMethodPrefix).Append(indexText).AppendLine("()");
                 builder.Append(Indent3).AppendLine("{");
                 builder.Append(Indent4).Append("if (").Append(fieldName).AppendLine(" == null)");
                 builder.Append(Indent4).AppendLine("{");
@@ -704,7 +710,7 @@
                     .AppendLine(";");
                 builder.Append(Indent4).AppendLine("}");
                 builder.AppendLine();
-                builder.Append(Indent4).Append("return ").Append(fieldName).AppendLine(";");
+                builder.Append(Indent4).Append("return ").Append(fieldName).AppendLine("();");
                 builder.Append(Indent3).AppendLine("}");
                 return;
             }

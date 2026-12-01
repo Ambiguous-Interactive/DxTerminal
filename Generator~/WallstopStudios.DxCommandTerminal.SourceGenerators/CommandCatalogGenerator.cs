@@ -349,6 +349,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         public TypedParameterModel[] TypedParameters;
 
         /*
+            Typed methods only: a ChoicesFrom member is inaccessible from the
+            catalog, so the factory must live in the holder's partial
+            companion where the member is in scope.
+        */
+        public bool TypedFactoryNeedsHolderScope;
+
+        /*
             Valid signatures only. True when the generated catalog can bind
             the handler without reflection: accessible method, accessible
             declaration chain, and a void return (the shell dispatches
@@ -532,26 +539,28 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             {
                 if (TypedCommandModelBuilder.TryBuild(method, methodDeclaration, model, reportDiagnostic))
                 {
-                    if (IsAccessibleFromCatalog(method))
+                    if (!IsAccessibleFromCatalog(method) || model.TypedFactoryNeedsHolderScope)
                     {
+                        model.PartialBindable = TryBuildPartialBindable(method, methodDeclaration, model);
+                        if (model.PartialBindable)
+                        {
+                            /*
+                               The companion hosts the factory (an inaccessible
+                               handler, or a private ChoicesFrom member only
+                               the holder's scope can name); the catalog still
+                               carries the exact-signature accessor the
+                               RegisteredCommands preview resolves.
+                            */
+                            BuildParameterExpressions(method, model);
+                            return model;
+                        }
+
+                        reportDiagnostic(Diagnostic.Create(TypedCommandModelBuilder.TypedHolderNotNameable, methodDeclaration.GetLocation(), method.Name));
+                        model.IsTyped = false;
                         BuildParameterExpressions(method, model);
                         return model;
                     }
 
-                    model.PartialBindable = TryBuildPartialBindable(method, methodDeclaration, model);
-                    if (model.PartialBindable)
-                    {
-                        /*
-                           The companion hosts the factory; the catalog still
-                           carries the exact-signature accessor the
-                           RegisteredCommands preview resolves.
-                        */
-                        BuildParameterExpressions(method, model);
-                        return model;
-                    }
-
-                    reportDiagnostic(Diagnostic.Create(TypedCommandModelBuilder.TypedHolderNotNameable, methodDeclaration.GetLocation(), method.Name));
-                    model.IsTyped = false;
                     BuildParameterExpressions(method, model);
                     return model;
                 }
@@ -643,7 +652,12 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         */
         private static bool TryBuildPartialBindable(IMethodSymbol method, MethodDeclarationSyntax methodDeclaration, CommandModel model)
         {
-            if (!(model.HasValidSignature || model.IsTyped) || !method.ReturnsVoid || IsAccessibleFromCatalog(method) || !model.TypeChainNameable)
+            if (
+                !(model.HasValidSignature || model.IsTyped)
+                || !method.ReturnsVoid
+                || (IsAccessibleFromCatalog(method) && !model.TypedFactoryNeedsHolderScope)
+                || !model.TypeChainNameable
+            )
             {
                 return false;
             }
