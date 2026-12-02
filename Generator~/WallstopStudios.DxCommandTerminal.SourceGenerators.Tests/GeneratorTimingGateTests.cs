@@ -28,6 +28,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         and is evidenced on the pinned local environment (PLAN.md pinned
         environments rule).
 
+        The 12 ms baseline tripwire is calibrated against the hosted CI
+        baseline, so it is enforced only where that calibration holds: CI
+        sets DX_GENERATOR_TIMING_ENFORCE_BASELINE=1. A loaded local
+        container's ambient median crosses the same 12 ms band on unchanged
+        code (issue #402: master and a branch with no generator-path change
+        both failed the tripwire at host load >= 8 and passed at ~7.3), so
+        local runs report the tripwire verdict in the test output instead of
+        asserting it. The 25 ms ceiling and the p95 < 60 ms tail tripwire
+        stay unconditional.
+
         The non-parallelized collection keeps every other test compilation
         off the CPU cores during the measured window; on two-core CI runners
         the default collection parallelism put the p95 over the gate.
@@ -47,11 +57,18 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         private const double BaselineTripwireMilliseconds = 12.0;
         private const double TripwireMilliseconds = 60.0;
 
+        private const string BaselineTripwireVariable = "DX_GENERATOR_TIMING_ENFORCE_BASELINE";
+
         private readonly ITestOutputHelper _output;
 
         public GeneratorTimingGateTests(ITestOutputHelper output)
         {
             _output = output;
+        }
+
+        internal static bool ShouldEnforceBaselineTripwire(string configured)
+        {
+            return string.Equals(configured, "1", StringComparison.Ordinal);
         }
 
         private static double RunOnce(CSharpGeneratorDriver driver, CSharpCompilation compilation)
@@ -144,6 +161,12 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                     + $"p95 < {TripwireMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} ms)"
             );
 
+            bool enforceBaselineTripwire = ShouldEnforceBaselineTripwire(Environment.GetEnvironmentVariable(BaselineTripwireVariable) ?? string.Empty);
+            string baselineMode = enforceBaselineTripwire
+                ? "enforced"
+                : "reported only - set " + BaselineTripwireVariable + "=1 to enforce (CI calibrates this tripwire against the hosted baseline, issue #402)";
+            _output.WriteLine("Baseline tripwire (median < " + BaselineTripwireMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms): " + baselineMode);
+
             Assert.True(
                 median < GateMilliseconds,
                 $"Generator execution tripwire crossed: statistic=median n={SampleCount} "
@@ -152,16 +175,20 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                     + $"margin={(GateMilliseconds - median).ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
                     + $"| median={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms p95={p95.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms max={max.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms"
             );
-            Assert.True(
-                median < BaselineTripwireMilliseconds,
-                $"Generator execution baseline tripwire crossed: statistic=median "
-                    + $"n={SampleCount} "
-                    + $"measured={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
-                    + $"budget={BaselineTripwireMilliseconds.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
-                    + $"margin={(BaselineTripwireMilliseconds - median).ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
-                    + "- a flat multi-x regression can pass the 25 ms ceiling; "
-                    + $"| median={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms p95={p95.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms max={max.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms"
-            );
+            if (enforceBaselineTripwire)
+            {
+                Assert.True(
+                    median < BaselineTripwireMilliseconds,
+                    $"Generator execution baseline tripwire crossed: statistic=median "
+                        + $"n={SampleCount} "
+                        + $"measured={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
+                        + $"budget={BaselineTripwireMilliseconds.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
+                        + $"margin={(BaselineTripwireMilliseconds - median).ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
+                        + "- a flat multi-x regression can pass the 25 ms ceiling; "
+                        + $"| median={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms p95={p95.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms max={max.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms"
+                );
+            }
+
             Assert.True(
                 p95 < TripwireMilliseconds,
                 $"Generator execution tail tripwire crossed: statistic=p95 n={SampleCount} "
@@ -170,6 +197,18 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                     + $"margin={(TripwireMilliseconds - p95).ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms "
                     + $"| median={median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms p95={p95.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms max={max.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)} ms"
             );
+        }
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("", false)]
+        [InlineData("0", false)]
+        [InlineData("true", false)]
+        [InlineData("1", true)]
+        [InlineData(" 1", false)]
+        public void BaselineTripwireEnforcementFollowsTheConfigurationVariable(string configured, bool expected)
+        {
+            Assert.Equal(expected, ShouldEnforceBaselineTripwire(configured));
         }
     }
 }
