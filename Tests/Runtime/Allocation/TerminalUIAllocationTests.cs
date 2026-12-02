@@ -321,7 +321,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _terminal._commandInput.value = SelectiveToken;
             yield return null;
 
-            AllocationAssertions.AssertZeroAllocations("per-keystroke hint sweep (Always mode)", () => _terminal.ResetAutoComplete());
+            AllocationAssertions.AssertZeroAllocations("per-keystroke hint sweep (Always mode)", () =>
+            {
+                _terminal.ResetAutoComplete();
+            });
             Assert.AreEqual(CommandCount, _terminal._lastCompletionBuffer.Count, "Sanity: the sweep must keep every prefix match as a hint");
         }
 
@@ -334,7 +337,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _terminal._commandInput.value = SelectiveToken;
             yield return null;
 
-            AllocationAssertions.AssertZeroAllocations("legacy Tab completion cycle", () => _terminal.CompleteCommand(true));
+            AllocationAssertions.AssertZeroAllocations("legacy Tab completion cycle", () =>
+            {
+                _terminal.CompleteCommand(true);
+            });
             Assert.AreEqual(CommandCount, _terminal._lastCompletionBuffer.Count, "Sanity: the cycle must keep the completion buffer populated");
         }
 
@@ -354,7 +360,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 the input line (Remove + Insert) and quotes multi-word
                 tokens; the strings ARE the feature's output.
              */
-            AllocationAssertions.AssertDetectsAllocation("provider Tab completion cycle (inserted line strings)", () => _terminal.CompleteCommand(true));
+            AllocationAssertions.AssertDetectsAllocation("provider Tab completion cycle (inserted line strings)", () =>
+            {
+                _terminal.CompleteCommand(true);
+            });
             Assert.That(_terminal._commandInput.value.StartsWith(ProviderCommandName, StringComparison.Ordinal), "Sanity: the provider cycle must apply token completions");
         }
 
@@ -373,7 +382,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             yield return null;
             yield return null;
 
-            AllocationAssertions.AssertZeroAllocations("steady-state refresh pass while open", () => _terminal.RefreshUI());
+            AllocationAssertions.AssertZeroAllocations("steady-state refresh pass while open", () =>
+            {
+                _terminal.RefreshUI();
+            });
             _terminal.SetLogFilter("bench", false);
             Button warnings = _terminal._uiDocument.rootVisualElement.Q<Button>("LogWarnings");
             using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
@@ -383,7 +395,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             }
             yield return null;
             yield return null;
-            AllocationAssertions.AssertZeroAllocations("steady-state refresh with search and severity filters", () => _terminal.RefreshUI());
+            AllocationAssertions.AssertZeroAllocations("steady-state refresh with search and severity filters", () =>
+            {
+                _terminal.RefreshUI();
+            });
             Button collapse = _terminal._uiDocument.rootVisualElement.Q<Button>("LogCollapse");
             using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
             {
@@ -393,7 +408,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _terminal.RefreshUI();
             ScrollView logs = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView");
             Assert.That(logs.contentContainer.childCount, Is.EqualTo(LogCapacity / 2), "The allocation pin must exercise collapsed rows");
-            AllocationAssertions.AssertZeroAllocations("steady-state refresh with collapse, search, and severity filters", () => _terminal.RefreshUI());
+            AllocationAssertions.AssertZeroAllocations("steady-state refresh with collapse, search, and severity filters", () =>
+            {
+                _terminal.RefreshUI();
+            });
         }
 
         [UnityTest]
@@ -412,7 +430,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             }
 
             Assert.IsTrue(_terminal.IsClosed, "Sanity: the terminal must settle closed before the pin");
-            AllocationAssertions.AssertZeroAllocations("steady-state refresh pass while closed (the pass the idle gate skips)", () => _terminal.RefreshUI());
+            AllocationAssertions.AssertZeroAllocations("steady-state refresh pass while closed (the pass the idle gate skips)", () =>
+            {
+                _terminal.RefreshUI();
+            });
         }
 
         [UnityTest]
@@ -461,7 +482,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("TerminalUI allocation pins run in the editor Play Mode suite.");
             yield break;
@@ -497,7 +521,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
 
             CommandBuilder builder = CommandBuilder
                 .Create(ProviderCommandName)
-                .Arg<string>("candidate", spec => spec.Required().Choices(context => candidates, value => value))
+                .Arg<string>("candidate", spec =>
+                {
+                    return spec.Required()
+                        .Choices(
+                            context =>
+                            {
+                                return candidates;
+                            },
+                            value =>
+                            {
+                                return value;
+                            }
+                        );
+                })
                 .Handler((context, arguments) => { });
             Assert.IsTrue(Terminal.Shell.AddCommand(builder, out _), "The provider command should register");
         }

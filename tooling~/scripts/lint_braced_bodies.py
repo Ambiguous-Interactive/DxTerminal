@@ -67,6 +67,9 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Runtime/CommandTerminal/Persistence",
     "Runtime/CommandTerminal/Themes",
     "Editor",
+    "Tests/Runtime/Allocation",
+    "Tests/Runtime/Capture",
+    "Tests/Runtime/Components",
 )
 
 # Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,
