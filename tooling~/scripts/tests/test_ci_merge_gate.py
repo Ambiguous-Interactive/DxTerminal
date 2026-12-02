@@ -75,9 +75,9 @@ class EvaluateVerdictTests(unittest.TestCase):
                 self.assertEqual(verdict.pending, ("unity",))
                 self.assertEqual(verdict.failing, ())
 
-    def test_the_gate_ignores_its_own_check_run(self) -> None:
+    def test_a_failing_check_with_the_gate_name_still_fails(self) -> None:
         verdict = state([run("merge-gate", conclusion="failure")])
-        self.assertEqual(verdict.failing, ())
+        self.assertEqual(verdict.failing, ("merge-gate",))
         self.assertEqual(verdict.pending, ())
 
     def test_review_bot_check_runs_stay_out_of_the_verdict(self) -> None:
@@ -393,7 +393,7 @@ class PublishTests(unittest.TestCase):
             publish=publish,
         )
         self.assertEqual(code, 0)
-        self.assertEqual(published, [("headsha", "success")])
+        self.assertEqual(published, [("headsha", "pending"), ("headsha", "success")])
 
     def test_a_red_verdict_publishes_failure_on_the_polled_sha(self) -> None:
         payload = {
@@ -416,7 +416,23 @@ class PublishTests(unittest.TestCase):
             publish=publish,
         )
         self.assertEqual(code, 1)
-        self.assertEqual(published, [("headsha", "failure")])
+        self.assertEqual(published, [("headsha", "pending"), ("headsha", "failure")])
+
+    def test_an_unavailable_api_replaces_the_previous_verdict_with_failure(self) -> None:
+        states: list[str] = []
+
+        def fetch(_repo: str, _sha: str, _token: str) -> dict[str, object]:
+            raise ci_merge_gate.ApiUnavailable("503 throughout the evaluation")
+
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "headsha", "--report", "headsha",
+             "--timeout-minutes", "0"],
+            token="t",
+            fetch=fetch,
+            publish=lambda _repo, _sha, _token, verdict, _summary: states.append(verdict),
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(states, ["pending", "failure"])
 
     def test_without_report_only_the_exit_code_speaks(self) -> None:
         payload = {
