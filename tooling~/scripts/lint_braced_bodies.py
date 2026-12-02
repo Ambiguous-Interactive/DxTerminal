@@ -70,6 +70,15 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Tests/Runtime/Allocation",
     "Tests/Runtime/Capture",
     "Tests/Runtime/Components",
+    # Pin flat PlayMode files until the rest of the directory passes.
+    "Tests/Runtime/CommandCompletionProviderTests.cs",
+    "Tests/Runtime/CommandContextExecutionTests.cs",
+    "Tests/Runtime/CommandPaletteTests.cs",
+    "Tests/Runtime/CommandShellTests.cs",
+    "Tests/Runtime/SceneObjectArgumentAdapterTests.cs",
+    "Tests/Runtime/TerminalUILifecycleTests.cs",
+    "Tests/Runtime/TerminalUIStandardOperationsBenchmarkTests.cs",
+    "Tests/Runtime/TerminalUITransitionTests.cs",
 )
 
 # Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,
@@ -623,9 +632,9 @@ def scan_roots() -> list[Path]:
 
 
 def collect_cs_files(root: Path) -> list[Path]:
-    """Every .cs file under `root`, sorted, skipping build output."""
-    if not root.is_dir():
-        return []
+    """Collect a validated C# file or walk a directory, skipping build output."""
+    if root.is_file():
+        return [root]
     out: list[Path] = []
     for directory, subdirectories, files in os.walk(root):
         subdirectories[:] = sorted(
@@ -651,7 +660,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     repo_root = Path(__file__).resolve().parent.parent.parent
     roots = [root if root.is_absolute() else repo_root / root for root in scan_roots()]
-    missing = [root for root in roots if not root.is_dir()]
+    missing = [root for root in roots if not root.is_dir() and not root.is_file()]
     if missing:
         # A configured root that does not exist shrinks the scan silently - exactly the
         # silent zero this linter refuses to report. A renamed tree fails loudly instead.
@@ -659,6 +668,14 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[braced-bodies] scan root(s) do not exist: {missing_text}. "
             "Fix BRACED_BODIES_ROOTS or the default roots.",
+            file=sys.stderr,
+        )
+        return 1
+    non_csharp = [root for root in roots if root.is_file() and root.suffix != ".cs"]
+    if non_csharp:
+        print(
+            "[braced-bodies] file scan root(s) must end in .cs: "
+            + ", ".join(str(root) for root in non_csharp),
             file=sys.stderr,
         )
         return 1

@@ -18,10 +18,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static IEnumerable<TestCaseData> UnsupportedTypes()
         {
-            yield return new TestCaseData(new TestDelegate(() => new SceneObjectArgumentAdapter<Texture2D>())).SetName("RejectsTexture2D");
-            yield return new TestCaseData(new TestDelegate(() => new SceneObjectArgumentAdapter<Object>())).SetName("RejectsUnityObject");
-            yield return new TestCaseData(new TestDelegate(() => new SceneObjectArgumentAdapter<ScriptableObject>())).SetName("RejectsScriptableObject");
-            yield return new TestCaseData(new TestDelegate(() => new SceneObjectArgumentAdapter<Material>())).SetName("RejectsNonComponentAsset");
+            yield return new TestCaseData(
+                new TestDelegate(() =>
+                {
+                    new SceneObjectArgumentAdapter<Texture2D>();
+                })
+            ).SetName("RejectsTexture2D");
+            yield return new TestCaseData(
+                new TestDelegate(() =>
+                {
+                    new SceneObjectArgumentAdapter<Object>();
+                })
+            ).SetName("RejectsUnityObject");
+            yield return new TestCaseData(
+                new TestDelegate(() =>
+                {
+                    new SceneObjectArgumentAdapter<ScriptableObject>();
+                })
+            ).SetName("RejectsScriptableObject");
+            yield return new TestCaseData(
+                new TestDelegate(() =>
+                {
+                    new SceneObjectArgumentAdapter<Material>();
+                })
+            ).SetName("RejectsNonComponentAsset");
         }
 
         private static CommandCompletionContext CompletionContext()
@@ -157,11 +177,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<T> sorted = new(choices);
             sorted.Sort(
                 (left, right) =>
+                {
 #if UNITY_6000_4_OR_NEWER
-                    left.GetEntityId().CompareTo(right.GetEntityId())
+                    return left.GetEntityId().CompareTo(right.GetEntityId());
 #else
-                    left.GetInstanceID().CompareTo(right.GetInstanceID())
+                    return left.GetInstanceID().CompareTo(right.GetInstanceID());
 #endif
+                }
             );
             CollectionAssert.AreEqual(sorted, choices, "Choices must keep the engine's deterministic instance-id order");
         }
@@ -211,9 +233,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             T[] resolved = null;
             int calls = 0;
             CommandBuilder builder = CommandBuilder.Create("inspect-object").Contexts(CommandExecutionContextSets.All);
-            builder = remaining
-                ? builder.Remaining<T>("target", spec => spec.RawParser(adapter.TryParse).Required())
-                : builder.Arg<T>("target", spec => spec.RawParser(adapter.TryParse).Required());
+            builder = remaining ? builder.Remaining<T>("target", spec =>
+                {
+                    return spec.RawParser(adapter.TryParse).Required();
+                }) : builder.Arg<T>("target", spec =>
+                {
+                    return spec.RawParser(adapter.TryParse).Required();
+                });
             Assert.IsTrue(
                 shell.AddCommand(
                     builder.Handler(
@@ -262,7 +288,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inspect-object")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<T>("target", spec => spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice))
+                        .Arg<T>("target", spec =>
+                        {
+                            return spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice);
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -278,14 +307,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 List<CommandCompletion> results = new();
                 const string input = "inspect-object dxadapter";
                 Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, input, input.Length, results, out _));
-                CollectionAssert.AreEqual(new[] { TargetName }, results.ConvertAll(choice => choice.InsertionText));
+                CollectionAssert.AreEqual(
+                    new[] { TargetName },
+                    results.ConvertAll(choice =>
+                    {
+                        return choice.InsertionText;
+                    })
+                );
                 CreateTarget();
                 shell.RunCommand($"inspect-object \"{TargetName}\"");
                 Assert.AreEqual(expectedCalls, calls);
                 Assert.AreEqual(expectedCalls == 0, shell.TryConsumeErrorMessage(out _));
                 target.name = "DxAdapter Renamed";
                 Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, input, input.Length, results, out _));
-                CollectionAssert.AreEquivalent(new[] { TargetName, target.name }, results.ConvertAll(choice => choice.InsertionText));
+                CollectionAssert.AreEquivalent(
+                    new[] { TargetName, target.name },
+                    results.ConvertAll(choice =>
+                    {
+                        return choice.InsertionText;
+                    })
+                );
             }
         }
 
@@ -325,7 +366,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inspect-object")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<T>("target", spec => spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice))
+                        .Arg<T>("target", spec =>
+                        {
+                            return spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice);
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -382,8 +426,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inspect-object")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<T>("target", spec => spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice))
-                        .Handler((context, arguments) => resolved = arguments.Get<T>("target")),
+                        .Arg<T>("target", spec =>
+                        {
+                            return spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                resolved = arguments.Get<T>("target");
+                            }
+                        ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -433,8 +485,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inspect-object")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<T>("target", spec => spec.Required().RawParser(adapter.TryParse))
-                        .Handler((context, arguments) => resolved = arguments.Get<T>("target")),
+                        .Arg<T>("target", spec =>
+                        {
+                            return spec.Required().RawParser(adapter.TryParse);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                resolved = arguments.Get<T>("target");
+                            }
+                        ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -490,7 +550,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [TestCase(int.MaxValue)]
         public void RejectsInvalidPolicies(int policy)
         {
-            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => new SceneObjectArgumentAdapter<T>((SceneObjectAmbiguityPolicy)policy));
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                new SceneObjectArgumentAdapter<T>((SceneObjectAmbiguityPolicy)policy);
+            });
             Assert.AreEqual("ambiguityPolicy", exception.ParamName);
         }
 
@@ -566,7 +629,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     return matches;
                 }
             );
-            spec = dynamicChoices ? spec.Choices(context => new[] { target }) : spec.Choices(target);
+            spec = dynamicChoices
+                ? spec.Choices(context =>
+                {
+                    return new[] { target };
+                })
+                : spec.Choices(target);
             List<CommandCompletion> results = new();
             spec.AppendCompletions(CompletionContext(), results);
             Assert.AreEqual(identifier, results[0].InsertionText);
@@ -581,12 +649,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             SceneObjectArgumentAdapter<T> adapter = new();
             CommandArgumentSpec<T> original = new("target");
             original = original.Choices(adapter.GetChoices, adapter.FormatChoice);
-            CommandArgumentSpec<T> copy = original.Default(target).Required().Describe("target").Validate(value => null).RawParser(adapter.TryParse);
+            CommandArgumentSpec<T> copy = original
+                .Default(target)
+                .Required()
+                .Describe("target")
+                .Validate(value =>
+                {
+                    return null;
+                })
+                .RawParser(adapter.TryParse);
             List<CommandCompletion> results = new();
             copy.AppendCompletions(CompletionContext(), results);
-            Assert.IsTrue(results.Exists(choice => string.Equals(choice.InsertionText, TargetName, StringComparison.Ordinal)));
+            Assert.IsTrue(
+                results.Exists(choice =>
+                {
+                    return string.Equals(choice.InsertionText, TargetName, StringComparison.Ordinal);
+                })
+            );
             results.Clear();
-            original.Choices(context => new[] { target }).AppendCompletions(CompletionContext(), results);
+            original
+                .Choices(context =>
+                {
+                    return new[] { target };
+                })
+                .AppendCompletions(CompletionContext(), results);
             Assert.AreEqual(target.ToString(), results[0].InsertionText);
             Assert.AreEqual(string.Empty, adapter.FormatChoice(null));
             Object.DestroyImmediate(_objects[0]);
@@ -597,8 +683,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void ChoiceFormatterRejectsNullConfiguration()
         {
             CommandArgumentSpec<T> spec = new("target");
-            Assert.Throws<ArgumentNullException>(() => spec.Choices(null, value => "name"));
-            Assert.Throws<ArgumentNullException>(() => spec.Choices(context => Array.Empty<T>(), null));
+            Assert.Throws<ArgumentNullException>(() =>
+            {
+                spec.Choices(null, value =>
+                {
+                    return "name";
+                });
+            });
+            Assert.Throws<ArgumentNullException>(() =>
+            {
+                spec.Choices(
+                    context =>
+                    {
+                        return Array.Empty<T>();
+                    },
+                    null
+                );
+            });
         }
 
         private T CreateTarget()

@@ -256,6 +256,12 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(docsCheck.cacheEnvironment, undefined);
 });
 
+test("braced-body lint runs even when preflight has cached results", () => {
+  const check = buildChecks().find(({ name }) => name === "lint-braced-bodies");
+  assert.ok(check);
+  assert.equal(isCacheableCheck(check), false);
+});
+
 test("node suite split: every suite file is assigned to exactly one gate", () => {
   const suiteDirectories = ["scripts/mcp/__tests__", "scripts/tests"];
   const onDisk = suiteDirectories.flatMap((directory) =>

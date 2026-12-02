@@ -307,6 +307,28 @@ class CommandLine(unittest.TestCase):
         self.assertIn("scan root(s) do not exist", result.stderr)
         self.assertNotIn("1 file(s)", result.stderr)
 
+    def test_a_file_root_scans_exactly_that_file(self) -> None:
+        result = run_scanner(
+            ["nested", "flat/Bodies.cs"],
+            {
+                "flat/Bodies.cs": "public int X => 1;\n",
+                "flat/Unlisted.cs": "public int Z => 3;\n",
+                "nested/Deep.cs": "public int Y => 2;\n",
+            },
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("flat/Bodies.cs:1:", result.stderr)
+        self.assertIn("nested/Deep.cs:1:", result.stderr)
+        self.assertNotIn("Unlisted.cs", result.stderr)
+
+    def test_a_non_cs_file_root_fails_among_valid_roots(self) -> None:
+        result = run_scanner(
+            ["pkg", "Notes.md"],
+            {"pkg/Clean.cs": "public int X { get { return 1; } }\n", "Notes.md": "# notes\n"},
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("file scan root(s) must end in .cs", result.stderr)
+
     def test_a_unicode_identifier_advances_instead_of_stalling(self) -> None:
         # `é` is a letter to isalpha() but not to the ASCII identifier table; the
         # scan must consume it as punctuation, never loop on it.

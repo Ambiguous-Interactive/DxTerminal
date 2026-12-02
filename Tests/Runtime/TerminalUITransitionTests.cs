@@ -362,7 +362,10 @@
             yield return SpawnTerminal(open: true);
 
             int closed = 0;
-            _terminal.Closed += _ => ++closed;
+            _terminal.Closed += _ =>
+            {
+                ++closed;
+            };
             _terminal.enabled = false;
 
             Assert.AreEqual(1, closed, "Disabling the open terminal must notify subscribers");
@@ -404,8 +407,14 @@
 
             _palette.Open();
             int opened = 0;
-            _terminal.Opened += _ => ++opened;
-            _palette.Closed += _ => _terminal.SetState(TerminalState.OpenSmall);
+            _terminal.Opened += _ =>
+            {
+                ++opened;
+            };
+            _palette.Closed += _ =>
+            {
+                _terminal.SetState(TerminalState.OpenSmall);
+            };
 
             _terminal.SetState(TerminalState.OpenFull);
 
@@ -420,10 +429,22 @@
             yield return SpawnTerminal(open: true, withPalette: true);
 
             List<string> transitions = new();
-            _terminal.Opened += _ => transitions.Add("terminal opened");
-            _terminal.Closed += _ => transitions.Add("terminal closed");
-            _palette.Opened += _ => transitions.Add("palette opened");
-            _palette.Closed += _ => transitions.Add("palette closed");
+            _terminal.Opened += _ =>
+            {
+                transitions.Add("terminal opened");
+            };
+            _terminal.Closed += _ =>
+            {
+                transitions.Add("terminal closed");
+            };
+            _palette.Opened += _ =>
+            {
+                transitions.Add("palette opened");
+            };
+            _palette.Closed += _ =>
+            {
+                transitions.Add("palette closed");
+            };
 
             _palette.Open();
             Assert.AreEqual(TerminalState.Closed, _terminal.State);
@@ -443,7 +464,19 @@
             yield return SpawnTerminal(open: false);
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("closedgate", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "closedgate",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             /*
                 The gates must neither run nor touch staged input: stage a
@@ -466,7 +499,19 @@
             yield return SpawnTerminal(open: true);
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("dupgate", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "dupgate",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             /*
                 Execution clears the input, so a second Enter on the same
@@ -486,7 +531,19 @@
             yield return SpawnTerminal(open: true);
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("conflictrun", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "conflictrun",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             ScriptedInputController controller = SpawnController();
 
@@ -699,7 +756,19 @@
             yield return WaitForFocusedInput("Sanity: the command field holds panel focus");
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("mixedgate", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "mixedgate",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             _hotkeyController.BindEnterTo("enter", "=");
             DefaultTerminalInput.Instance.CommandText = "mixedgate";
@@ -1000,7 +1069,10 @@
 
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
             if (withPalette)
             {
                 /*
@@ -1142,7 +1214,10 @@
          */
         private sealed class HotkeyController : TerminalKeyboardController
         {
-            protected override bool TextInputOwnsFocus => FocusOverride ?? base.TextInputOwnsFocus;
+            protected override bool TextInputOwnsFocus
+            {
+                get { return FocusOverride ?? base.TextInputOwnsFocus; }
+            }
 
             public string PressedHotkey;
 

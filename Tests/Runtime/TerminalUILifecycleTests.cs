@@ -348,7 +348,16 @@
 
                 Assert.IsTrue(Terminal.Shell.RunCommand("log"), "Sanity: the default 'log' command runs");
                 Assert.IsTrue(
-                    Terminal.Shell.AddCommand("scene-kept-cmd", _ => Terminal.Log("scene kept ran"), minArgs: 0, maxArgs: 0, help: "test"),
+                    Terminal.Shell.AddCommand(
+                        "scene-kept-cmd",
+                        _ =>
+                        {
+                            Terminal.Log("scene kept ran");
+                        },
+                        minArgs: 0,
+                        maxArgs: 0,
+                        help: "test"
+                    ),
                     "Sanity: the manual command registers"
                 );
 
@@ -442,7 +451,16 @@
                 int commandCount = shellA.Commands.Count;
                 Assert.AreNotEqual(0, commandCount, "Sanity: default commands register");
                 Assert.IsTrue(
-                    Terminal.Shell.AddCommand("scene-reset-cmd", _ => Terminal.Log("scene reset ran"), minArgs: 0, maxArgs: 0, help: "test"),
+                    Terminal.Shell.AddCommand(
+                        "scene-reset-cmd",
+                        _ =>
+                        {
+                            Terminal.Log("scene reset ran");
+                        },
+                        minArgs: 0,
+                        maxArgs: 0,
+                        help: "test"
+                    ),
                     "Sanity: the manual command registers"
                 );
                 CommandLog bufferA = Terminal.Buffer;
@@ -654,7 +672,13 @@
                 Awake has not run on the inactive component and the document
                 root does not exist yet; opening must not throw.
              */
-            Assert.DoesNotThrow(() => _terminal.SetState(TerminalState.OpenFull), "Opening before Awake must not throw");
+            Assert.DoesNotThrow(
+                () =>
+                {
+                    _terminal.SetState(TerminalState.OpenFull);
+                },
+                "Opening before Awake must not throw"
+            );
 
             _terminalObject.SetActive(true);
             _terminal.SetState(TerminalState.OpenFull);
@@ -682,7 +706,10 @@
             TerminalUI first = _terminal;
 
             GameObject peerObject = SpawnPeerTerminal("TerminalInstanceOwner");
-            yield return new WaitUntil(() => peerObject.GetComponent<StartTracker>().Started);
+            yield return new WaitUntil(() =>
+            {
+                return peerObject.GetComponent<StartTracker>().Started;
+            });
             TerminalUI second = TerminalUI.Instance;
             Assert.AreNotSame(first, second, "Sanity: the second terminal claims the static Instance");
 
@@ -727,7 +754,10 @@
             _spawnedObjects.Add(peerObject);
             StartTracker peerTracker = peerObject.AddComponent<StartTracker>();
             peerObject.SetActive(true);
-            yield return new WaitUntil(() => peerTracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return peerTracker.Started;
+            });
 
             peer.enabled = false;
             yield return null;
@@ -763,7 +793,10 @@
             TerminalUI first = _terminal;
 
             GameObject peerObject = SpawnPeerTerminal("TerminalInstanceReclaim");
-            yield return new WaitUntil(() => peerObject.GetComponent<StartTracker>().Started);
+            yield return new WaitUntil(() =>
+            {
+                return peerObject.GetComponent<StartTracker>().Started;
+            });
             TerminalUI peer = peerObject.GetComponent<TerminalUI>();
             Assert.AreSame(peer, TerminalUI.Instance, "Sanity: the newer enabled terminal owns Instance");
 
@@ -789,7 +822,10 @@
             TerminalUI first = _terminal;
 
             GameObject peerObject = SpawnPeerTerminal("TerminalConfigOwner", logBufferSize: 32);
-            yield return new WaitUntil(() => peerObject.GetComponent<StartTracker>().Started);
+            yield return new WaitUntil(() =>
+            {
+                return peerObject.GetComponent<StartTracker>().Started;
+            });
 
             CommandLog buffer = Terminal.Buffer;
             Assert.AreEqual(32, buffer.Capacity, "Sanity: the second component's configuration wins while it is enabled");
@@ -814,7 +850,16 @@
 
             Assert.IsTrue(Terminal.Shell.RunCommand("log"), "Sanity: the default 'log' command runs");
             Assert.IsTrue(
-                Terminal.Shell.AddCommand("session-preserved-cmd", _ => Terminal.Log("preserved ran"), minArgs: 0, maxArgs: 0, help: "test"),
+                Terminal.Shell.AddCommand(
+                    "session-preserved-cmd",
+                    _ =>
+                    {
+                        Terminal.Log("preserved ran");
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
                 "Sanity: the manual command registers"
             );
             CommandLog buffer = Terminal.Buffer;
@@ -892,7 +937,12 @@
         [UnityTest]
         public IEnumerator IgnoringEveryCommandKeepsTerminalFunctional()
         {
-            List<string> allCommands = CommandShell.RegisteredCommands.Value.Select(tuple => tuple.attribute.Name).ToList();
+            List<string> allCommands = CommandShell
+                .RegisteredCommands.Value.Select(tuple =>
+                {
+                    return tuple.attribute.Name;
+                })
+                .ToList();
             Assert.IsNotEmpty(allCommands, "Sanity: at least one command is discovered");
 
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -911,7 +961,10 @@
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 
             Terminal.Shell.EnsureAutoCommandsRegistered();
             Assert.IsEmpty(Terminal.Shell.Commands, "Ignoring every discovered command must leave no commands registered");
@@ -1199,7 +1252,10 @@
              */
             Assert.IsTrue(Terminal.Log(TerminalLogType.Message, "before-start"), "The backends created during OnEnable accept an early log");
 
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
         }
 
         private IEnumerator SpawnTerminalInActiveScene(
@@ -1231,7 +1287,10 @@
             _terminal._disabledCommands = new List<string>(disabledCommands ?? Array.Empty<string>());
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #endif
         }
 
