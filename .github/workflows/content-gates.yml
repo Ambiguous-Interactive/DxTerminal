@@ -14,6 +14,7 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - "**/*.md"
       - "*.meta"
       - "package.json"
@@ -27,19 +28,6 @@ on:
       - "tooling~/scripts/lint-md-format.mjs"
       - ".github/workflows/content-gates.yml"
   pull_request:
-    paths:
-      - "**/*.md"
-      - "*.meta"
-      - "package.json"
-      - "LICENSE"
-      - ".gitattributes"
-      - ".npmignore"
-      - ".npmrc"
-      - ".prettierrc.json"
-      - "tooling~/.npmrc"
-      - "tooling~/package.json"
-      - "tooling~/scripts/lint-md-format.mjs"
-      - ".github/workflows/content-gates.yml"
 
 permissions:
   contents: read
@@ -49,7 +37,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        **/*.md
+        *.meta
+        package.json
+        LICENSE
+        .gitattributes
+        .npmignore
+        .npmrc
+        .prettierrc.json
+        tooling~/.npmrc
+        tooling~/package.json
+        tooling~/scripts/lint-md-format.mjs
+        .github/workflows/content-gates.yml
+
   content-gates:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     name: content-gates (ubuntu-latest)
     runs-on: ubuntu-latest
     steps:

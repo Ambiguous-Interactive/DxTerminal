@@ -1,365 +1,132 @@
-"""Red-green tests for tooling~/scripts/ci_merge_gate.py (issue #391).
-
-The merge gate's contract suite. The gate blocks a PR merge unless every
-GitHub Actions check run on the head commit reports a passing conclusion,
-so the negative cases carry the weight: every non-passing conclusion
-(cancellation and timeout included) must fail the gate, review-bot check runs must stay out of the verdict, a lane that has not
-finished must keep the gate waiting, and the poll loop must never pass on
-zero observed lanes, must fail fast on the first red lane, and must keep
-waiting through the quiet window a late-registering lane needs.
-"""
+"""Contract tests for CI workflow registration and verdict publication."""
 
 from __future__ import annotations
 
 import http.client
+import os
 import json
+import re
+import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
-import unittest.mock
+import urllib.error
+from email.message import Message
 from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
-TESTS_DIR = Path(__file__).resolve().parent
-SCRIPTS_DIR = TESTS_DIR.parent
-
-sys.path.insert(0, str(SCRIPTS_DIR))
+SCRIPTS = Path(__file__).resolve().parents[1]
+WORKFLOWS = SCRIPTS.parents[1] / ".github" / "workflows"
+sys.path.insert(0, str(SCRIPTS))
 
 import ci_merge_gate  # noqa: E402
 
 
-def run(
-    name: str,
-    status: str = "completed",
-    conclusion: str | None = "success",
-    app_id: int = ci_merge_gate.ACTIONS_APP_ID,
-) -> ci_merge_gate.CheckRun:
-    return ci_merge_gate.CheckRun(name=name, status=status, conclusion=conclusion, app_id=app_id)
+def workflow(
+    name: str, status: str = "completed", conclusion: str | None = "success", number: int = 1
+) -> dict[str, Any]:
+    return {
+        "path": f".github/workflows/{name}",
+        "run_number": number,
+        "status": status,
+        "conclusion": conclusion,
+    }
 
 
-class EvaluateVerdictTests(unittest.TestCase):
-    def test_all_passing_conclusions_pass(self) -> None:
-        for conclusion in ("success", "skipped", "neutral"):
-            with self.subTest(conclusion=conclusion):
-                verdict = ci_merge_gate.evaluate([run("a", conclusion=conclusion), run("b", conclusion=conclusion)])
-                self.assertEqual(verdict.failing, ())
-                self.assertEqual(verdict.pending, ())
+def green() -> list[dict[str, Any]]:
+    return [workflow(name) for name in sorted(ci_merge_gate.REQUIRED_WORKFLOWS)]
 
-    def test_failure_fails_with_the_lane_name(self) -> None:
-        verdict = ci_merge_gate.evaluate([run("green"), run("generator-tests", conclusion="failure")])
-        self.assertEqual(verdict.failing, ("generator-tests",))
 
-    def test_every_non_passing_conclusion_fails(self) -> None:
+class WorkflowVerdictTests(unittest.TestCase):
+    def test_every_pull_request_workflow_registers_and_triggers_reevaluation(self) -> None:
+        registered: dict[str, str] = {}
+        for path in WORKFLOWS.glob("*.yml"):
+            source = path.read_text(encoding="utf-8")
+            trigger = re.search(r"(?m)^  pull_request:[^\n]*\n((?:    [^\n]+\n)*)", source)
+            if trigger:
+                self.assertNotRegex(trigger[1], r"(?m)^    (?:paths|branches)(?:-ignore)?:")
+                registered[path.name] = source.splitlines()[0].removeprefix("name: ")
+        self.assertEqual(registered.keys(), ci_merge_gate.REQUIRED_WORKFLOWS)
+
+        gate = (WORKFLOWS / "ci-merge-gate.yml").read_text(encoding="utf-8")
+        watched = set(gate.split("    workflows:\n", 1)[1].split("    types:", 1)[0].splitlines())
+        self.assertEqual(watched, {f"      - {name}" for name in registered.values()})
+
+    def test_green_snapshot_waits_for_every_missing_workflow(self) -> None:
+        self.assertEqual(ci_merge_gate.evaluate(green()), ([], []))
+        for name in ci_merge_gate.REQUIRED_WORKFLOWS:
+            runs = [run for run in green() if run["path"] != f".github/workflows/{name}"]
+            with self.subTest(name=name):
+                self.assertEqual(ci_merge_gate.evaluate(runs), ([], [name]))
+
+    def test_workflow_conclusions_are_explicitly_whitelisted(self) -> None:
         for conclusion in (
-            "failure",
-            "timed_out",
-            "cancelled",
-            "startup_failure",
-            "stale",
-            "action_required",
+            "success", "neutral", "skipped", "failure", "timed_out", "cancelled",
+            "startup_failure", "stale", "action_required", None,
         ):
             with self.subTest(conclusion=conclusion):
-                verdict = ci_merge_gate.evaluate([run("lane", conclusion=conclusion)])
-                self.assertEqual(verdict.failing, ("lane",))
-
-    def test_every_pending_status_waits(self) -> None:
-        for status in ("queued", "in_progress", "waiting", "requested", "pending"):
-            with self.subTest(status=status):
-                verdict = ci_merge_gate.evaluate([run("unity", status=status, conclusion=None)])
-                self.assertEqual(verdict.pending, ("unity",))
-                self.assertEqual(verdict.failing, ())
-
-    def test_a_failing_check_with_the_gate_name_still_fails(self) -> None:
-        verdict = ci_merge_gate.evaluate([run("merge-gate", conclusion="failure")])
-        self.assertEqual(verdict.failing, ("merge-gate",))
-        self.assertEqual(verdict.pending, ())
-
-    def test_review_bot_check_runs_stay_out_of_the_verdict(self) -> None:
-        robot = run("CodeRabbit", conclusion="failure", app_id=347564)
-        verdict = ci_merge_gate.evaluate([robot])
-        self.assertEqual(verdict.failing, ())
-        self.assertEqual(verdict.pending, ())
-
-
-class ParsePayloadTests(unittest.TestCase):
-    def test_parses_the_api_payload_and_filters_to_actions(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-                {"name": "CodeRabbit", "status": "completed", "conclusion": "failure",
-                 "app": {"id": 347564}},
-                {"name": "meta", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 3,
-        }
-        runs = ci_merge_gate.parse_check_runs(payload)
-        self.assertEqual([item.name for item in runs], ["unity", "meta"])
-
-    def test_a_missing_conclusion_is_pending_not_failing(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "in_progress", "conclusion": None,
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        verdict = ci_merge_gate.evaluate(ci_merge_gate.parse_check_runs(payload))
-        self.assertEqual(verdict.pending, ("unity",))
-
-
-class NoNetworkLoopTests(unittest.TestCase):
-    """The poll loop with a fake fetch and sleep, so no test reaches the API."""
-
-    def make_loop(
-        self,
-        pages: list[list[ci_merge_gate.CheckRun]],
-    ) -> tuple[int, int, list[float]]:
-        calls = {"polls": 0}
-        sleeps: list[float] = []
-
-        def fetch() -> list[ci_merge_gate.CheckRun]:
-            index = min(calls["polls"], len(pages) - 1)
-            calls["polls"] += 1
-            return pages[index]
-
-        clock = {"now": 0.0}
-
-        def tick() -> float:
-            return clock["now"]
-
-        def advance(seconds: float) -> None:
-            clock["now"] += seconds
-            sleeps.append(seconds)
-
-        code = ci_merge_gate.run_gate(
-            fetch,
-            advance,
-            interval_seconds=45.0,
-            timeout_seconds=600.0,
-            quiet_polls=3,
-            clock=tick,
-            log=lambda _message: None,
-        )
-        return code, calls["polls"], sleeps
-
-    def test_passes_after_the_quiet_window(self) -> None:
-        # Lanes register over the first polls, then all complete: the gate
-        # must still hold for the quiet window before it passes.
-        pages = [
-            [run("unity", status="queued", conclusion=None)],
-            [run("unity", status="queued", conclusion=None), run("meta")],
-            [run("unity", status="in_progress", conclusion=None), run("meta")],
-            [run("unity"), run("meta")],
-            [run("unity"), run("meta")],
-            [run("unity"), run("meta")],
-            [run("unity"), run("meta")],
-        ]
-        code, polls, _sleeps = self.make_loop(pages)
-        self.assertEqual(code, 0)
-        # Polls 0-2 hold the window open (a new lane, then a pending
-        # lane); the three quiet polls are 3-5.
-        self.assertEqual(polls, 6)
-
-    def test_never_passes_on_zero_observed_lanes(self) -> None:
-        # Nine pages: five empty polls, then four with the lane. The
-        # polls pin proves the gate did not pass on an empty poll - an
-        # early false pass would also report code 0 here, just sooner.
-        pages: list[list[ci_merge_gate.CheckRun]] = [[] for _ in range(5)]
-        pages.append([run("unity")])
-        pages.append([run("unity")])
-        pages.append([run("unity")])
-        pages.append([run("unity")])
-        code, polls, _sleeps = self.make_loop(pages)
-        self.assertEqual(code, 0)
-        self.assertEqual(polls, 9)
-
-    def test_fails_fast_on_the_first_red_lane(self) -> None:
-        red = run("generator-tests", conclusion="failure")
-        code, polls, _sleeps = self.make_loop([[run("meta"), red]])
-        self.assertEqual(code, 1)
-        self.assertEqual(polls, 1)
-
-    def test_times_out_listing_the_pending_lanes(self) -> None:
-        # Every poll reports the same pending lane; only the timeout ends it.
-        pending = [run("unity", status="in_progress", conclusion=None)]
-        code, _polls, _sleeps = self.make_loop([pending for _ in range(50)])
-        self.assertEqual(code, 1)
-
-    def test_a_late_registering_lane_resets_the_quiet_window(self) -> None:
-        # The window must be quiet in observed lanes, not merely complete:
-        # a green lane registering three polls late must extend the wait,
-        # so the gate cannot pass while a lane it has not seen is still
-        # on its way. Eight pages, not four: the reset is what keeps the
-        # gate waiting past the moment the window would otherwise close.
-        pages = [
-            [run("meta")],
-            [run("meta")],
-            [run("meta")],
-            [run("meta"), run("unity")],
-            [run("meta"), run("unity")],
-            [run("meta"), run("unity")],
-            [run("meta"), run("unity")],
-            [run("meta"), run("unity")],
-        ]
-        code, polls, _sleeps = self.make_loop(pages)
-        self.assertEqual(code, 0)
-        self.assertEqual(polls, 7)
-
-    def test_sleeps_between_polls_at_the_configured_interval(self) -> None:
-        pages = [
-            [run("unity", status="queued", conclusion=None)],
-            [run("unity")],
-            [run("unity")],
-            [run("unity")],
-            [run("unity")],
-        ]
-        _code, _polls, sleeps = self.make_loop(pages)
-        self.assertTrue(sleeps)
-        self.assertTrue(all(duration == 45.0 for duration in sleeps), sleeps)
-
-    def test_the_quiet_window_does_not_accrue_while_a_lane_is_pending(self) -> None:
-        # A lane that stays queued for five polls must not pre-pay the
-        # window: the gate passes only after three fully quiet polls
-        # following the moment every lane settled.
-        pages = [
-            [run("unity", status="in_progress", conclusion=None)],
-            [run("unity", status="in_progress", conclusion=None)],
-            [run("unity", status="in_progress", conclusion=None)],
-            [run("unity", status="in_progress", conclusion=None)],
-            [run("unity", status="in_progress", conclusion=None)],
-            [run("unity")],
-            [run("unity")],
-            [run("unity")],
-            [run("unity")],
-        ]
-        code, polls, _sleeps = self.make_loop(pages)
-        self.assertEqual(code, 0)
-        self.assertEqual(polls, 8)
-
-    def test_a_transient_fetch_failure_does_not_end_the_gate(self) -> None:
-        # The API can briefly fail mid-poll; within the gate's deadline a
-        # transient fetch error is one more waiting poll, never a verdict.
-        calls = {"fetches": 0}
-
-        def fetch() -> list[ci_merge_gate.CheckRun]:
-            calls["fetches"] += 1
-            if calls["fetches"] == 1:
-                raise ci_merge_gate.ApiUnavailable("503 for a moment")
-            return [run("unity")]
-
-        clock = {"now": 0.0}
-
-        def tick() -> float:
-            return clock["now"]
-
-        def advance(seconds: float) -> None:
-            clock["now"] += seconds
-
-        code = ci_merge_gate.run_gate(
-            fetch,
-            advance,
-            interval_seconds=45.0,
-            timeout_seconds=600.0,
-            quiet_polls=3,
-            clock=tick,
-            log=lambda _message: None,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(calls["fetches"], 5)
-
-
-class NextPageUrlTests(unittest.TestCase):
-    def test_an_interrupted_response_body_retries_within_the_batch(self) -> None:
-        # Headers can arrive with a truncated body: response.read()
-        # raises http.client.IncompleteRead, which is neither HTTPError
-        # nor URLError. One interrupted read must spend the attempt
-        # batch, not end the gate with an unhandled exception.
-        attempts = {"count": 0}
-
-        class InterruptedResponse:
-            def __enter__(self) -> "InterruptedResponse":
-                return self
-
-            def __exit__(self, *_args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                attempts["count"] += 1
-                raise http.client.IncompleteRead(b"")
-
-        def fake_urlopen(*_args: object, **_kwargs: object) -> InterruptedResponse:
-            return InterruptedResponse()
-
-        with unittest.mock.patch(
-            "urllib.request.urlopen", side_effect=fake_urlopen
-        ):
-            with self.assertRaises(ci_merge_gate.ApiUnavailable):
-                ci_merge_gate.fetch_one_page(
-                    "https://api.github.com/repos/o/r/check-runs",
-                    "t",
-                    sleep=lambda _seconds: None,
+                name = "example.yml"
+                runs = [*green(), workflow(name, conclusion=conclusion)]
+                expected = (
+                    ([], []) if conclusion in {"success", "neutral", "skipped"}
+                    else (([], [name]) if conclusion is None else ([name], []))
                 )
-        self.assertEqual(attempts["count"], 5)
+                self.assertEqual(ci_merge_gate.evaluate(runs), expected)
 
-    def test_a_read_timeout_retries_within_the_batch(self) -> None:
-        # A socket read that hangs past urlopen's timeout raises
-        # TimeoutError from response.read() - neither HTTPError nor
-        # URLError - and must spend the attempt batch like any other
-        # transient read failure.
-        attempts = {"count": 0}
+    def test_only_the_latest_run_decides_the_workflow(self) -> None:
+        name = "pr-copy-lint.yml"
+        superseded = workflow(name, conclusion="cancelled", number=2)
+        queued = workflow(name, status="queued", conclusion=None, number=3)
+        settled = workflow(name, number=3)
+        self.assertEqual(ci_merge_gate.evaluate([queued, *green(), superseded]), ([], [name]))
+        self.assertEqual(ci_merge_gate.evaluate([settled, superseded, *green()]), ([], []))
+        self.assertEqual(ci_merge_gate.evaluate([superseded, *green()]), ([name], []))
 
-        class TimedOutResponse:
-            def __enter__(self) -> "TimedOutResponse":
-                return self
+    def test_a_red_workflow_named_after_the_gate_still_fails(self) -> None:
+        runs = [*green(), workflow("merge-gate.yml", conclusion="failure")]
+        self.assertEqual(ci_merge_gate.evaluate(runs), (["merge-gate.yml"], []))
 
-            def __exit__(self, *_args: object) -> None:
-                return None
 
-            def read(self) -> bytes:
-                attempts["count"] += 1
-                raise TimeoutError("read timed out")
-
-        def fake_urlopen(*_args: object, **_kwargs: object) -> TimedOutResponse:
-            return TimedOutResponse()
-
-        with unittest.mock.patch(
-            "urllib.request.urlopen", side_effect=fake_urlopen
-        ):
-            with self.assertRaises(ci_merge_gate.ApiUnavailable):
-                ci_merge_gate.fetch_one_page(
-                    "https://api.github.com/repos/o/r/check-runs",
-                    "t",
-                    sleep=lambda _seconds: None,
+class PollTests(unittest.TestCase):
+    def test_late_workflow_registration_is_a_barrier(self) -> None:
+        name = "generator-tests.yml"
+        early = [run for run in green() if not run["path"].endswith(name)]
+        pending = [*early, workflow(name, status="in_progress", conclusion=None)]
+        for conclusion, expected in [("success", 0), ("failure", 1)]:
+            with self.subTest(conclusion=conclusion):
+                pages = iter([early, early, pending, [*early, workflow(name, conclusion=conclusion)]])
+                pauses = []
+                code = ci_merge_gate.run_gate(
+                    lambda: next(pages), pauses.append, interval_seconds=1, timeout_seconds=10,
+                    log=lambda _message: None,
                 )
-        self.assertEqual(attempts["count"], 5)
+                self.assertEqual(code, expected)
+                self.assertEqual(pauses, [1, 1, 1])
 
-    def test_the_next_link_is_extracted(self) -> None:
-        link = (
-            '<https://api.github.com/repos/o/r/check-runs?page=2>; rel="next", '
-            '<https://api.github.com/repos/o/r/check-runs?page=1>; rel="prev"'
+    def test_missing_workflow_at_deadline_fails_with_its_name(self) -> None:
+        snapshot = green()
+        missing = snapshot.pop()["path"].split("/")[-1]
+        log = []
+        code = ci_merge_gate.run_gate(
+            lambda: snapshot, self.fail, interval_seconds=1, timeout_seconds=0, log=log.append,
         )
-        self.assertEqual(
-            ci_merge_gate.next_page_url(link),
-            "https://api.github.com/repos/o/r/check-runs?page=2",
-        )
+        self.assertEqual(code, 1)
+        self.assertIn(f"waiting for {missing}", log[-1])
 
-    def test_the_last_page_has_no_next_link(self) -> None:
-        self.assertIsNone(ci_merge_gate.next_page_url(None))
-        self.assertIsNone(ci_merge_gate.next_page_url(""))
-        self.assertIsNone(
-            ci_merge_gate.next_page_url(
-                '<https://api.github.com/repos/o/r/check-runs?page=1>; rel="prev"'
-            )
-        )
-
-    def test_a_rel_without_a_target_is_ignored(self) -> None:
-        self.assertIsNone(ci_merge_gate.next_page_url('; rel="next"'))
+    def test_a_transient_api_outage_retries(self) -> None:
+        with patch.object(ci_merge_gate, "evaluate", side_effect=[
+            ci_merge_gate.ApiUnavailable("interrupted"), ([], []),
+        ]) as evaluate:
+            code = ci_merge_gate.run_gate(green, lambda _seconds: None, interval_seconds=0, timeout_seconds=1)
+        self.assertEqual(code, 0)
+        self.assertEqual(evaluate.call_count, 2)
 
 
 class PublishTests(unittest.TestCase):
     def test_verdict_uses_the_commit_status_endpoint(self) -> None:
-        with unittest.mock.patch("urllib.request.urlopen") as urlopen:
+        with patch("urllib.request.urlopen") as urlopen:
             ci_merge_gate.publish_status("o/r", "head", "t", "pending", "Evaluating")
         request = urlopen.call_args.args[0]
         self.assertEqual(request.full_url, "https://api.github.com/repos/o/r/statuses/head")
@@ -369,152 +136,85 @@ class PublishTests(unittest.TestCase):
             {"context": "merge-gate", "state": "pending", "description": "Evaluating"},
         )
 
-    def test_a_green_verdict_publishes_success_on_the_polled_sha(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        published: list[tuple[str, str]] = []
-
-        def publish(repo: str, sha: str, token: str, verdict: str, summary: str) -> None:
-            published.append((sha, verdict))
-
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "headsha", "--quiet-polls", "2",
-             "--report", "headsha"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-            sleep=lambda _seconds: None,
-            publish=publish,
+    def test_report_replaces_old_verdict_even_on_an_api_outage(self) -> None:
+        scenarios = (
+            (green(), "success"),
+            ([*green(), workflow("extra.yml", conclusion="failure")], "failure"),
+            (ci_merge_gate.ApiUnavailable("503 throughout the evaluation"), "failure"),
         )
-        self.assertEqual(code, 0)
-        self.assertEqual(published, [("headsha", "pending"), ("headsha", "success")])
+        for snapshot, expected in scenarios:
+            with self.subTest(expected=expected):
+                writes = []
 
-    def test_a_red_verdict_publishes_failure_on_the_polled_sha(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "generator-tests", "status": "completed",
-                 "conclusion": "failure", "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        published: list[tuple[str, str]] = []
+                def fetch(_repo: str, _sha: str, _token: str) -> list[dict[str, Any]]:
+                    if isinstance(snapshot, Exception):
+                        raise snapshot
+                    return snapshot
 
-        def publish(repo: str, sha: str, token: str, verdict: str, summary: str) -> None:
-            published.append((sha, verdict))
-
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "headsha", "--report", "headsha"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-            sleep=lambda _seconds: None,
-            publish=publish,
-        )
-        self.assertEqual(code, 1)
-        self.assertEqual(published, [("headsha", "pending"), ("headsha", "failure")])
-
-    def test_an_unavailable_api_replaces_the_previous_verdict_with_failure(self) -> None:
-        states: list[str] = []
-
-        def fetch(_repo: str, _sha: str, _token: str) -> dict[str, object]:
-            raise ci_merge_gate.ApiUnavailable("503 throughout the evaluation")
-
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "headsha", "--report", "headsha",
-             "--timeout-minutes", "0"],
-            token="t",
-            fetch=fetch,
-            publish=lambda _repo, _sha, _token, verdict, _summary: states.append(verdict),
-        )
-        self.assertEqual(code, 1)
-        self.assertEqual(states, ["pending", "failure"])
-
-    def test_a_green_snapshot_missing_workflows_cannot_pass(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-            ],
-            "workflow_runs": [
-                {"path": ".github/workflows/unity-tests.yml", "run_number": 1,
-                 "status": "completed", "conclusion": "success"},
-            ],
-        }
-
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "head", "--interval-seconds", "0",
-             "--timeout-minutes", "0.001", "--quiet-polls", "1"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-        )
-
-        self.assertEqual(code, 1)
-
-    def test_without_report_only_the_exit_code_speaks(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "abc", "--quiet-polls", "2"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-            sleep=lambda _seconds: None,
-            publish=lambda _repo, _sha, _token, _verdict, _summary: None,
-        )
-        self.assertEqual(code, 0)
+                code = ci_merge_gate.main(
+                    ["--repo", "o/r", "--sha", "head", "--report", "--timeout-minutes", "0"],
+                    token="t", fetch=fetch, publish=lambda *args: writes.append(args[1:4:2]),
+                )
+                self.assertEqual(code, int(expected == "failure"))
+                self.assertEqual(writes, [("head", "pending"), ("head", expected)])
 
 
-class CliTests(unittest.TestCase):
-    def test_missing_token_exits_2(self) -> None:
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "abc"],
-            token="",
-            fetch=lambda _repo, _sha, _token: {"check_runs": []},
-        )
-        self.assertEqual(code, 2)
 
-    def test_missing_sha_exits_2(self) -> None:
-        code = ci_merge_gate.main(["--repo", "o/r", "--sha", "  "], token="t")
-        self.assertEqual(code, 2)
+class ScopeTests(unittest.TestCase):
+    def test_pr_scope_matches_a_complete_diff_including_rename_sources(self) -> None:
+        source = (WORKFLOWS / "ci-pr-scope.yml").read_text(encoding="utf-8")
+        script = textwrap.dedent(source.split("<<'PY'\n", 1)[1].rsplit("\n          PY", 1)[0])
+        for files, expected in [
+            ([{"filename": "Runtime/Foo.cs"}], False),
+            ([{"filename": "README.md"}], True),
+            ([{"filename": ".github/workflows/ci-merge-gate.yml"}], True),
+            ([{"filename": "README.txt", "previous_filename": ".llm/deep/README.md"}], True),
+            (None, True),
+            ([{"filename": "outside"}] * 300, True),
+        ]:
+            with self.subTest(expected=expected, count=len(files or [])), tempfile.TemporaryDirectory() as temp:
+                payload = Path(temp) / "compare.json"
+                output = Path(temp) / "output"
+                payload.write_text(json.dumps({"files": files}), encoding="utf-8")
+                subprocess.run(
+                    [sys.executable, "-c", script, str(payload)],
+                    env={**os.environ, "SCOPE_GLOBS": "**/*.md\n.github/workflows/**", "GITHUB_OUTPUT": str(output)},
+                    check=True,
+                )
+                self.assertEqual(output.read_text(encoding="utf-8"), f"matches={str(expected).lower()}\n")
 
-    def test_green_payload_exits_zero(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "unity", "status": "completed", "conclusion": "success",
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "abc", "--quiet-polls", "2"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-            sleep=lambda _seconds: None,
-        )
-        self.assertEqual(code, 0)
 
-    def test_red_payload_exits_one_with_the_lane_name(self) -> None:
-        payload = {
-            "check_runs": [
-                {"name": "generator-tests", "status": "completed", "conclusion": "failure",
-                 "app": {"id": 15368}},
-            ],
-            "total_count": 1,
-        }
-        code = ci_merge_gate.main(
-            ["--repo", "o/r", "--sha", "abc"],
-            token="t",
-            fetch=lambda _repo, _sha, _token: payload,
-            sleep=lambda _seconds: None,
-        )
-        self.assertEqual(code, 1)
+class ApiTests(unittest.TestCase):
+    def test_pagination_preserves_the_latest_run_across_pages(self) -> None:
+        newer = workflow("pr-copy-lint.yml", number=2)
+        older = workflow("pr-copy-lint.yml", conclusion="cancelled")
+        with patch.object(ci_merge_gate, "fetch_one_page", side_effect=[
+            ({"workflow_runs": [newer]}, "https://api.github.com/next"),
+            ({"workflow_runs": [older]}, None),
+        ]) as pages:
+            self.assertEqual(ci_merge_gate.fetch_workflows("o/r", "head", "t"), [newer, older])
+        self.assertIn("event=pull_request&head_sha=head", pages.call_args_list[0].args[0])
+
+    def test_next_link_is_extracted_from_multiple_relations(self) -> None:
+        links = '<https://api.github.com/a>; rel="prev", <https://api.github.com/b>; rel="next"; type="json"'
+        self.assertEqual(ci_merge_gate.next_page_url(links), "https://api.github.com/b")
+        self.assertIsNone(ci_merge_gate.next_page_url('<https://api.github.com/a>; rel="last"'))
+
+    def test_transient_response_read_errors_retry_within_the_batch(self) -> None:
+        for error in (http.client.IncompleteRead(b"truncated"), TimeoutError("read timed out")):
+            with self.subTest(error=error), patch("urllib.request.urlopen") as urlopen:
+                urlopen.return_value.__enter__.return_value.read.side_effect = error
+                with self.assertRaises(ci_merge_gate.ApiUnavailable):
+                    ci_merge_gate.fetch_one_page("https://api.github.com/test", "t", lambda _seconds: None)
+                self.assertEqual(urlopen.call_count, 5)
+
+    def test_permanent_errors_fail_immediately(self) -> None:
+        url = "https://api.github.com/test"
+        error = urllib.error.HTTPError(url, 404, "not found", Message(), None)
+        with patch("urllib.request.urlopen", side_effect=error) as urlopen:
+            with self.assertRaises(urllib.error.HTTPError):
+                ci_merge_gate.fetch_one_page(url, "t", lambda _seconds: None)
+        self.assertEqual(urlopen.call_count, 1)
 
 
 if __name__ == "__main__":
