@@ -114,7 +114,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     {
                         foreach (FontType fontType in Enum.GetValues(typeof(FontType)))
                         {
-                            int removed = fontPack._fonts.RemoveAll(font => Matches(font, fontType));
+                            int removed = fontPack._fonts.RemoveAll(font =>
+                            {
+                                return Matches(font, fontType);
+                            });
                             anyChanged |= removed != 0;
                         }
                     }

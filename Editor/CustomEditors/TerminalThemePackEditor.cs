@@ -70,7 +70,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     anyChanged = true;
                     _styleCache.Clear();
-                    themePack._themes.RemoveAll(theme => theme == null || !_styleCache.Add(theme));
+                    themePack._themes.RemoveAll(theme =>
+                    {
+                        return theme == null || !_styleCache.Add(theme);
+                    });
                 }
             }
 

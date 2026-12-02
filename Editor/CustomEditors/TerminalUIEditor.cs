@@ -146,7 +146,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 if (terminal._fontPack == null)
                 {
                     TerminalFontPack[] fontPacks = LoadAll<TerminalFontPack>();
-                    int fontPackIndex = Array.FindIndex(fontPacks, fontPack => string.Equals(fontPack.name, "Minimal", StringComparison.OrdinalIgnoreCase));
+                    int fontPackIndex = Array.FindIndex(fontPacks, fontPack =>
+                    {
+                        return string.Equals(fontPack.name, "Minimal", StringComparison.OrdinalIgnoreCase);
+                    });
                     if (fontPackIndex < 0)
                     {
                         fontPackIndex = fontPacks.Length - 1;
@@ -573,12 +576,28 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private static string[] PackNames(List<TerminalThemePack> themePacks)
         {
-            return RefreshCache(themePacks, static pack => LogTextSanitizer.Sanitize(pack.name), ref _themePackNamesSource, ref _themePackNames);
+            return RefreshCache(
+                themePacks,
+                static pack =>
+                {
+                    return LogTextSanitizer.Sanitize(pack.name);
+                },
+                ref _themePackNamesSource,
+                ref _themePackNames
+            );
         }
 
         private static string[] PackNames(List<TerminalFontPack> fontPacks)
         {
-            return RefreshCache(fontPacks, static pack => LogTextSanitizer.Sanitize(pack.name), ref _fontPackNamesSource, ref _fontPackNames);
+            return RefreshCache(
+                fontPacks,
+                static pack =>
+                {
+                    return LogTextSanitizer.Sanitize(pack.name);
+                },
+                ref _fontPackNamesSource,
+                ref _fontPackNames
+            );
         }
 
         /*
@@ -1352,7 +1371,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             _seenCommands.Clear();
             _seenCommands.UnionWith(terminal._disabledCommands);
 
-            if (_seenCommands.Count != terminal._disabledCommands.Count || terminal._disabledCommands.Exists(command => !_allCommands.Contains(command)))
+            if (
+                _seenCommands.Count != terminal._disabledCommands.Count
+                || terminal._disabledCommands.Exists(command =>
+                {
+                    return !_allCommands.Contains(command);
+                })
+            )
             {
                 EditorGUILayout.BeginHorizontal();
                 try
