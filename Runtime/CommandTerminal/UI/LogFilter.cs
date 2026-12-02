@@ -44,9 +44,15 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public long Generation { get; private set; }
 
-        public bool HasQuery => !string.IsNullOrEmpty(Query);
+        public bool HasQuery
+        {
+            get { return !string.IsNullOrEmpty(Query); }
+        }
 
-        public bool IsActive => HasQuery || 0 < _excludedSeverities.Count;
+        public bool IsActive
+        {
+            get { return HasQuery || 0 < _excludedSeverities.Count; }
+        }
 
         /* Kept lines, and the lines the window held, from the same pass. */
         public int MatchCount { get; private set; }

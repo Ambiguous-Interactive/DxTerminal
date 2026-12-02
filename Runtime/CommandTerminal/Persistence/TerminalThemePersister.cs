@@ -12,7 +12,10 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
     [DisallowMultipleComponent]
     public class TerminalThemePersister : MonoBehaviour
     {
-        protected virtual string ThemeFile => Path.Join(Application.persistentDataPath, "DxCommandTerminal", "TerminalTheme.json");
+        protected virtual string ThemeFile
+        {
+            get { return Path.Join(Application.persistentDataPath, "DxCommandTerminal", "TerminalTheme.json"); }
+        }
 
         [Header("System")]
         public TerminalUI terminal;
@@ -182,8 +185,9 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                         else
                         {
                             fontIndex = terminal._fontPack._fonts.FindIndex(font =>
-                                font != null && string.Equals(font.name, existingConfiguration.font, StringComparison.OrdinalIgnoreCase)
-                            );
+                            {
+                                return font != null && string.Equals(font.name, existingConfiguration.font, StringComparison.OrdinalIgnoreCase);
+                            });
                         }
 
                         if (0 <= fontIndex)
@@ -206,7 +210,10 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                         }
                         else
                         {
-                            themeIndex = terminal._themePack._themeNames.FindIndex(theme => string.Equals(theme, existingConfiguration.theme, StringComparison.OrdinalIgnoreCase));
+                            themeIndex = terminal._themePack._themeNames.FindIndex(theme =>
+                            {
+                                return string.Equals(theme, existingConfiguration.theme, StringComparison.OrdinalIgnoreCase);
+                            });
                         }
 
                         if (0 <= themeIndex)

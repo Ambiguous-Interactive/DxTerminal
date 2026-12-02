@@ -7,8 +7,15 @@ namespace WallstopStudios.DxCommandTerminal.Themes
     [CreateAssetMenu(menuName = "Wallstop Studios/DxTerminal/Theme Pack", fileName = nameof(TerminalThemePack), order = 1_111_123)]
     public class TerminalThemePack : ScriptableObject
     {
-        public virtual IReadOnlyList<StyleSheet> Themes => _themes;
-        public virtual IReadOnlyList<string> ThemeNames => _themeNames;
+        public virtual IReadOnlyList<StyleSheet> Themes
+        {
+            get { return _themes; }
+        }
+
+        public virtual IReadOnlyList<string> ThemeNames
+        {
+            get { return _themeNames; }
+        }
 
         [SerializeField]
         protected internal List<StyleSheet> _themes = new();

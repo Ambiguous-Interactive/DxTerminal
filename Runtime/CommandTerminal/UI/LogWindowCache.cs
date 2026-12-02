@@ -39,7 +39,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public bool LastReadReused { get; private set; }
 
-        public int SourceCount => _readCount;
+        public int SourceCount
+        {
+            get { return _readCount; }
+        }
 
         private readonly LogFilter _filter;
 

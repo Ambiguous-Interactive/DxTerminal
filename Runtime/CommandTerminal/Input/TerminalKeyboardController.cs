@@ -36,7 +36,10 @@
         ///     panel focus. Overridable for test coverage; the live read is
         ///     the shipped behavior.
         /// </summary>
-        protected virtual bool TextInputOwnsFocus => TerminalUI.AnyConsoleFieldOwnsFocus();
+        protected virtual bool TextInputOwnsFocus
+        {
+            get { return TerminalUI.AnyConsoleFieldOwnsFocus(); }
+        }
 
         [Header("System")]
         public InputMode inputMode =
