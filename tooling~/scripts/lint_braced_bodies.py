@@ -623,7 +623,12 @@ def scan_roots() -> list[Path]:
 
 
 def collect_cs_files(root: Path) -> list[Path]:
-    """Every .cs file under `root`, sorted, skipping build output."""
+    """Every .cs file under `root`, sorted, skipping build output. A root
+    that names a single .cs file is that file - how a stage pins specific
+    flat files in a directory that also holds already-converted
+    subdirectories."""
+    if root.is_file():
+        return [root] if root.suffix == ".cs" else []
     if not root.is_dir():
         return []
     out: list[Path] = []
@@ -651,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     repo_root = Path(__file__).resolve().parent.parent.parent
     roots = [root if root.is_absolute() else repo_root / root for root in scan_roots()]
-    missing = [root for root in roots if not root.is_dir()]
+    missing = [root for root in roots if not root.is_dir() and not root.is_file()]
     if missing:
         # A configured root that does not exist shrinks the scan silently - exactly the
         # silent zero this linter refuses to report. A renamed tree fails loudly instead.
