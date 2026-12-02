@@ -203,6 +203,11 @@ CAUGHT: list[tuple[str, str, int]] = [
         "Func<int, int> f = mode switch { 0 => Check<int, int>(1) is int ? x => x : 0, _ => 1 };",
         1,
     ),
+    (
+        "adjacent hole and initializer closes do not swallow the rest of the file",
+        "var s = $\"{new { X = 1 }}\";\npublic int Bad => 1;",
+        1,
+    ),
 ]
 
 

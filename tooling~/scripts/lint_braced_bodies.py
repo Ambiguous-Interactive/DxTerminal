@@ -251,13 +251,16 @@ def _scan_hole(
             run = index
             while run < length and text[run] == "}":
                 run += 1
-            # A run of delimiter length closes a brace group; a longer run
-            # (`}}}` after an anonymous type inside the hole) closes with its
-            # first `delimiter` braces and leaves the rest as literal text.
+            # Delimiter-sized chunks close one brace group each; a longer run
+            # (`}}` after an anonymous type inside the hole) holds separate
+            # closes, and any remainder below a full chunk is literal text.
             if run - index >= delimiter:
-                depth -= 1
-                if depth == 0:
-                    return index, format_start
+                chunk = index
+                while chunk + delimiter <= run:
+                    depth -= 1
+                    if depth == 0:
+                        return chunk, format_start
+                    chunk += delimiter
             index = run
             continue
         if character in ('"', "'"):
