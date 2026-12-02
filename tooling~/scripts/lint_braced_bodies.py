@@ -59,6 +59,7 @@ from pathlib import Path
 DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Runtime/Helper",
     "Runtime/DataStructures",
+    "Samples~",
     "Runtime/Extensions",
     "Runtime/CommandTerminal/Backend",
     "Runtime/CommandTerminal/UI",
