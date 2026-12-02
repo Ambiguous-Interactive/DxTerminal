@@ -3,8 +3,7 @@
 The merge gate's contract suite. The gate blocks a PR merge unless every
 GitHub Actions check run on the head commit reports a passing conclusion,
 so the negative cases carry the weight: every non-passing conclusion
-(cancellation and timeout included) must fail the gate, review-bot and
-own-job check runs must stay out of the verdict, a lane that has not
+(cancellation and timeout included) must fail the gate, review-bot check runs must stay out of the verdict, a lane that has not
 finished must keep the gate waiting, and the poll loop must never pass on
 zero observed lanes, must fail fast on the first red lane, and must keep
 waiting through the quiet window a late-registering lane needs.
@@ -13,6 +12,7 @@ waiting through the quiet window a late-registering lane needs.
 from __future__ import annotations
 
 import http.client
+import json
 import sys
 import tempfile
 import unittest
@@ -36,23 +36,16 @@ def run(
     return ci_merge_gate.CheckRun(name=name, status=status, conclusion=conclusion, app_id=app_id)
 
 
-def state(
-    runs: list[ci_merge_gate.CheckRun],
-    own_name: str = "merge-gate",
-) -> ci_merge_gate.GateState:
-    return ci_merge_gate.evaluate(runs, own_name=own_name)
-
-
 class EvaluateVerdictTests(unittest.TestCase):
     def test_all_passing_conclusions_pass(self) -> None:
         for conclusion in ("success", "skipped", "neutral"):
             with self.subTest(conclusion=conclusion):
-                verdict = state([run("a", conclusion=conclusion), run("b", conclusion=conclusion)])
+                verdict = ci_merge_gate.evaluate([run("a", conclusion=conclusion), run("b", conclusion=conclusion)])
                 self.assertEqual(verdict.failing, ())
                 self.assertEqual(verdict.pending, ())
 
     def test_failure_fails_with_the_lane_name(self) -> None:
-        verdict = state([run("green"), run("generator-tests", conclusion="failure")])
+        verdict = ci_merge_gate.evaluate([run("green"), run("generator-tests", conclusion="failure")])
         self.assertEqual(verdict.failing, ("generator-tests",))
 
     def test_every_non_passing_conclusion_fails(self) -> None:
@@ -65,24 +58,24 @@ class EvaluateVerdictTests(unittest.TestCase):
             "action_required",
         ):
             with self.subTest(conclusion=conclusion):
-                verdict = state([run("lane", conclusion=conclusion)])
+                verdict = ci_merge_gate.evaluate([run("lane", conclusion=conclusion)])
                 self.assertEqual(verdict.failing, ("lane",))
 
     def test_every_pending_status_waits(self) -> None:
         for status in ("queued", "in_progress", "waiting", "requested", "pending"):
             with self.subTest(status=status):
-                verdict = state([run("unity", status=status, conclusion=None)])
+                verdict = ci_merge_gate.evaluate([run("unity", status=status, conclusion=None)])
                 self.assertEqual(verdict.pending, ("unity",))
                 self.assertEqual(verdict.failing, ())
 
     def test_a_failing_check_with_the_gate_name_still_fails(self) -> None:
-        verdict = state([run("merge-gate", conclusion="failure")])
+        verdict = ci_merge_gate.evaluate([run("merge-gate", conclusion="failure")])
         self.assertEqual(verdict.failing, ("merge-gate",))
         self.assertEqual(verdict.pending, ())
 
     def test_review_bot_check_runs_stay_out_of_the_verdict(self) -> None:
         robot = run("CodeRabbit", conclusion="failure", app_id=347564)
-        verdict = state([robot])
+        verdict = ci_merge_gate.evaluate([robot])
         self.assertEqual(verdict.failing, ())
         self.assertEqual(verdict.pending, ())
 
@@ -111,7 +104,7 @@ class ParsePayloadTests(unittest.TestCase):
             ],
             "total_count": 1,
         }
-        verdict = state(ci_merge_gate.parse_check_runs(payload))
+        verdict = ci_merge_gate.evaluate(ci_merge_gate.parse_check_runs(payload))
         self.assertEqual(verdict.pending, ("unity",))
 
 
@@ -142,7 +135,6 @@ class NoNetworkLoopTests(unittest.TestCase):
         code = ci_merge_gate.run_gate(
             fetch,
             advance,
-            own_name="merge-gate",
             interval_seconds=45.0,
             timeout_seconds=600.0,
             quiet_polls=3,
@@ -267,7 +259,6 @@ class NoNetworkLoopTests(unittest.TestCase):
         code = ci_merge_gate.run_gate(
             fetch,
             advance,
-            own_name="merge-gate",
             interval_seconds=45.0,
             timeout_seconds=600.0,
             quiet_polls=3,
@@ -367,11 +358,18 @@ class NextPageUrlTests(unittest.TestCase):
 
 
 class PublishTests(unittest.TestCase):
+    def test_verdict_uses_the_commit_status_endpoint(self) -> None:
+        with unittest.mock.patch("urllib.request.urlopen") as urlopen:
+            ci_merge_gate.publish_status("o/r", "head", "t", "pending", "Evaluating")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.github.com/repos/o/r/statuses/head")
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(
+            json.loads(request.data),
+            {"context": "merge-gate", "state": "pending", "description": "Evaluating"},
+        )
+
     def test_a_green_verdict_publishes_success_on_the_polled_sha(self) -> None:
-        # The required check must exist on the head SHA. The job's own
-        # check run lands wherever GITHUB_SHA points (the base commit
-        # under pull_request_target), so the verdict is published
-        # explicitly through the checks API.
         payload = {
             "check_runs": [
                 {"name": "unity", "status": "completed", "conclusion": "success",

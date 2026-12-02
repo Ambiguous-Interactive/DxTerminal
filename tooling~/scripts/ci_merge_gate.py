@@ -8,8 +8,8 @@ head.
 
 Scope: only the github-actions app's check runs. Review bots (CodeRabbit
 and friends) are governed by review state, not by this gate. The gate's
-own check run is excluded by name, and a lane that never registered (a
-path-filtered workflow that did not match the change) imposes nothing:
+verdict is a commit status, so every Actions check run is evaluated.
+Path-filtered workflows may leave no check runs:
 the gate waits on the lanes that did register, holds a quiet window so a
 late-registering lane is still seen, fails fast on the first red lane,
 and fails on the timeout rather than pass unknown state.
@@ -19,7 +19,7 @@ and conditional jobs). Every other conclusion - failure, timed_out,
 cancelled, startup_failure, stale, action_required - fails.
 
 Entry points:
-- the ci-merge-gate workflow, whose `merge-gate` job is the required check
+- the ci-merge-gate workflow, which publishes the `merge-gate` commit status
 - the contract suite tooling~/scripts/tests/test_ci_merge_gate.py
 """
 
@@ -34,13 +34,11 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from functools import partial
 from typing import Any, Callable
 
 ACTIONS_APP_ID = 15368
-OWN_JOB_NAME = "merge-gate"
+STATUS_CONTEXT = "merge-gate"
 PASSING_CONCLUSIONS = frozenset({"success", "skipped", "neutral"})
-PENDING_STATUSES = frozenset({"queued", "in_progress", "waiting", "requested", "pending"})
 
 
 @dataclass(frozen=True)
@@ -65,7 +63,7 @@ class GateState:
         return not self.pending
 
 
-def evaluate(runs: list[CheckRun], own_name: str) -> GateState:
+def evaluate(runs: list[CheckRun]) -> GateState:
     """Sort the runs into failing and pending; everything else passed.
 
     Only the github-actions app decides the verdict - a review bot's red
@@ -78,7 +76,6 @@ def evaluate(runs: list[CheckRun], own_name: str) -> GateState:
                 item.name
                 for item in runs
                 if item.app_id == ACTIONS_APP_ID
-                and item.name != own_name
                 and item.status == "completed"
                 and item.conclusion is not None
                 and item.conclusion not in PASSING_CONCLUSIONS
@@ -91,8 +88,7 @@ def evaluate(runs: list[CheckRun], own_name: str) -> GateState:
                 item.name
                 for item in runs
                 if item.app_id == ACTIONS_APP_ID
-                and item.name != own_name
-                and (item.status in PENDING_STATUSES or item.conclusion is None)
+                and (item.status != "completed" or item.conclusion is None)
             }
         )
     )
@@ -119,7 +115,6 @@ def run_gate(
     fetch: Callable[[], list[CheckRun]],
     sleep: Callable[[float], None],
     *,
-    own_name: str,
     interval_seconds: float,
     timeout_seconds: float,
     quiet_polls: int,
@@ -145,6 +140,7 @@ def run_gate(
         try:
             runs = fetch()
         except ApiUnavailable:
+            quiet = 0
             if clock() - start >= timeout_seconds:
                 log(
                     "[merge-gate] timed out after "
@@ -153,16 +149,16 @@ def run_gate(
                 return 1
             sleep(interval_seconds)
             continue
-        state = evaluate(runs, own_name=own_name)
+        state = evaluate(runs)
         if state.failing:
             log(f"[merge-gate] failing lane(s): {', '.join(state.failing)}")
             return 1
-        names = {item.name for item in runs} - {own_name}
+        names = {item.name for item in runs if item.app_id == ACTIONS_APP_ID}
         if names - observed:
             observed |= names
             quiet = 0
             log(f"[merge-gate] {len(observed)} lane(s) registered so far")
-        elif state.pending:
+        elif state.pending or observed != names:
             quiet = 0
         else:
             quiet += 1
@@ -240,64 +236,24 @@ def fetch_one_page(
     raise ApiUnavailable(f"the check-runs API stayed unreachable: {url}")
 
 
-def fetch_check_runs(
-    repo: str,
-    sha: str,
-    token: str,
-    retry_seconds: float = 60.0,
-) -> dict[str, Any]:
-    """Every latest check run on the commit, aggregated across pages.
-
-    An unavailable API retries inside the gate's own timeout budget and
-    fails the gate when it runs out - a gate that cannot see the lanes
-    must never report them green.
-    """
-    retry_until = time.monotonic() + retry_seconds
-    while True:
-        entries: list[Any] = []
-        url: str | None = (
-            f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs"
-            "?filter=latest&per_page=100"
-        )
-        try:
-            while url is not None:
-                payload, url = fetch_one_page(url, token)
-                entries.extend(payload.get("check_runs") or [])
-            return {"check_runs": entries, "total_count": len(entries)}
-        except ApiUnavailable:
-            if time.monotonic() >= retry_until:
-                raise SystemExit(
-                    "[merge-gate] the check-runs API never became reachable; "
-                    "fail the gate rather than pass unknown state"
-                )
-            time.sleep(30.0)
+def fetch_check_runs(repo: str, sha: str, token: str) -> dict[str, Any]:
+    """Fetch one complete snapshot, leaving outage retries to the poll loop."""
+    entries: list[Any] = []
+    url: str | None = (
+        f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs"
+        "?filter=latest&per_page=100"
+    )
+    while url is not None:
+        payload, url = fetch_one_page(url, token)
+        entries.extend(payload.get("check_runs") or [])
+    return {"check_runs": entries, "total_count": len(entries)}
 
 
-def create_check_run(
-    repo: str,
-    sha: str,
-    token: str,
-    verdict: str,
-    summary: str,
-) -> None:
-    """Publish the gate verdict as a completed merge-gate check run.
-
-    The job's own check run attaches to GITHUB_SHA, which under
-    pull_request_target is the base commit - the ruleset evaluates the
-    PR head, so the verdict must be created there explicitly.
-    """
-    url = f"https://api.github.com/repos/{repo}/check-runs"
+def publish_status(repo: str, sha: str, token: str, state: str, summary: str) -> None:
+    """Post a verdict outside Actions check suites on the evaluated commit."""
+    url = f"https://api.github.com/repos/{repo}/statuses/{sha}"
     body = json.dumps(
-        {
-            "name": OWN_JOB_NAME,
-            "head_sha": sha,
-            "status": "completed",
-            "conclusion": verdict,
-            "output": {
-                "title": f"merge gate {verdict}",
-                "summary": summary,
-            },
-        }
+        {"context": STATUS_CONTEXT, "state": state, "description": summary}
     ).encode()
     request = urllib.request.Request(
         url,
@@ -311,8 +267,18 @@ def create_check_run(
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=30):
-        return
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(request, timeout=30):
+                return
+        except urllib.error.HTTPError as error:
+            if error.code not in (403, 429) and error.code < 500:
+                raise
+        except (http.client.HTTPException, TimeoutError, urllib.error.URLError):
+            pass
+        if attempt < 4:
+            time.sleep(5.0 * (attempt + 1))
+    raise ApiUnavailable(f"could not publish the {state} status on {sha}")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -327,7 +293,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--report",
         default="",
-        help="publish the verdict as a merge-gate check run on this SHA",
+        help="publish the merge-gate commit status on the evaluated SHA",
     )
     return parser.parse_args(argv)
 
@@ -356,33 +322,38 @@ def main(
     if not resolved_token:
         print("[merge-gate] no token: set GH_TOKEN", file=sys.stderr)
         return 2
-    fetcher = (
-        fetch
-        if fetch is not None
-        else partial(fetch_check_runs, retry_seconds=args.timeout_minutes * 60.0)
-    )
+    report_sha = args.report.strip()
+    if report_sha and report_sha != sha:
+        print("[merge-gate] --report must match --sha", file=sys.stderr)
+        return 2
+    fetcher = fetch if fetch is not None else fetch_check_runs
     waiter = sleep if sleep is not None else time.sleep
-    reporter = publish if publish is not None else create_check_run
+    reporter = publish if publish is not None else publish_status
 
     def poll() -> list[CheckRun]:
         return parse_check_runs(fetcher(args.repo, sha, resolved_token))
 
-    code = run_gate(
-        poll,
-        waiter,
-        own_name=OWN_JOB_NAME,
-        interval_seconds=args.interval_seconds,
-        timeout_seconds=args.timeout_minutes * 60.0,
-        quiet_polls=args.quiet_polls,
-    )
-    if args.report.strip():
-        reporter(
-            args.repo,
-            args.report.strip(),
-            resolved_token,
-            "success" if code == 0 else "failure",
-            f"polled {sha}: {'all lanes green' if code == 0 else 'a lane failed or the gate timed out'}",
+    if report_sha:
+        reporter(args.repo, sha, resolved_token, "pending", "Evaluating Actions checks")
+
+    code = 1
+    try:
+        code = run_gate(
+            poll,
+            waiter,
+            interval_seconds=args.interval_seconds,
+            timeout_seconds=args.timeout_minutes * 60.0,
+            quiet_polls=args.quiet_polls,
         )
+    finally:
+        if report_sha:
+            reporter(
+                args.repo,
+                sha,
+                resolved_token,
+                "success" if code == 0 else "failure",
+                "All observed Actions checks passed" if code == 0 else "Actions checks did not pass",
+            )
     return code
 
 
