@@ -169,10 +169,20 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
             );
 
             bool enforceBaselineTripwire = ShouldEnforceBaselineTripwire(Environment.GetEnvironmentVariable(BaselineTripwireVariable) ?? string.Empty);
+            bool baselineCrossed = BaselineTripwireMilliseconds <= median;
             string baselineMode = enforceBaselineTripwire
                 ? "enforced"
-                : "reported only - set " + BaselineTripwireVariable + "=1 to enforce (CI calibrates this tripwire against the hosted baseline, issue #402)";
-            _output.WriteLine("Baseline tripwire (median < " + BaselineTripwireMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms): " + baselineMode);
+                : "report-only - set " + BaselineTripwireVariable + "=1 to enforce (CI calibrates this tripwire against the hosted baseline, issue #402)";
+            _output.WriteLine(
+                "Baseline tripwire (median < "
+                    + BaselineTripwireMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " ms): "
+                    + (baselineCrossed ? "CROSSED" : "below")
+                    + " at median "
+                    + median.ToString(F3, System.Globalization.CultureInfo.InvariantCulture)
+                    + " ms; "
+                    + baselineMode
+            );
 
             Assert.True(
                 median < GateMilliseconds,
