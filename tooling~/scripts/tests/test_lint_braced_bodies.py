@@ -51,6 +51,10 @@ EXEMPT: list[tuple[str, str]] = [
         "_ = x switch { 1 => Pick(() => { return 2; }), _ => 3 };",
     ),
     (
+        "an arm expression holding a nested switch expression",
+        "_ = x switch { 1 => y switch { 2 => 3, _ => 4 }, _ => 5 };",
+    ),
+    (
         "a statement switch holding a braced lambda",
         "switch (value) { case 1: Run(() => { Step(); }); break; }",
     ),
@@ -58,6 +62,22 @@ EXEMPT: list[tuple[str, str]] = [
     (
         "arrows inside an interpolated literal around the hole",
         "var text = $\"() => 1 {x} => 2\";",
+    ),
+    (
+        "a closing brace inside a hole comment is not a boundary",
+        "var f = $\"{F(/* }} */ x => { return x; })}\";",
+    ),
+    (
+        "holes of a raw interpolated literal are scanned",
+        "var f = $\"\"\"intro {x => { return x; }} outro\"\"\";",
+    ),
+    (
+        "raw interpolated holes take doubled braces for two dollars",
+        "var f = $$\"\"\"{{ list.Count(x => { return x.Live; }) }}\"\"\";",
+    ),
+    (
+        "escaped braces stay literal text",
+        "var text = $\"{{x}}\";",
     ),
     ("arrows inside comments", "// x => x\n/* => */ int a = 1;"),
     (
@@ -112,9 +132,29 @@ CAUGHT: list[tuple[str, str, int]] = [
         1,
     ),
     (
+        "an arm whose whole expression is an unbraced lambda",
+        "System.Func<int, int> f = value switch { 0 => x => x, _ => x => x + 1 };",
+        2,
+    ),
+    (
         "lambdas nested in lambdas, one violation each",
         "Feed(x => G(y => y));",
         2,
+    ),
+    (
+        "an unbraced lambda inside a raw interpolated hole",
+        "var f = $\"\"\"{x => x}\"\"\";",
+        1,
+    ),
+    (
+        "a hole comment does not end the hole early",
+        "var f = $\"{F(/* }} */ x => x)}\";",
+        1,
+    ),
+    (
+        "raw interpolated holes with doubled braces",
+        "var f = $$\"\"\"{{x => x}}\"\"\";",
+        1,
     ),
 ]
 

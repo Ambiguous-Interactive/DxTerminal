@@ -19,17 +19,13 @@ lines never reach the analysis. One pass classifies every arrow:
     legal C# expression starts with `{`, so every other arrow is either an
     arm or a violation.
   * a `{` whose previous token spells `switch` opens a switch-expression
-    body; its arrows at the entry paren depth are arms. A statement
+    body. Within it, at the entry paren depth, the first arrow after each
+    arm separator is the arm - a pattern never holds two arrows - and a
+    later arrow there is a lambda inside the arm's expression (`1 => x => x`),
+    which is flagged. Arrows deeper than the entry paren depth sit inside an
+    arm's expression too (`1 => Pick(() => 2)`) and are flagged. A statement
     `switch (x) { ... }` holds no arms and its brace follows `)`, so its
     arrows stay ordinary code.
-  * an arrow deeper than the entry paren depth inside a switch body sits in
-    an arm's expression - `1 => Pick(() => 2)` - and is an ordinary lambda:
-    flagged.
-
-Accepted blind spot, per the family's false-negative policy: an arm whose
-whole expression is an unbraced lambda without intervening parentheses
-(`1 => x => x`) sits at arm depth and stays silent. It costs a conversion,
-not a broken verdict.
 
 Per-file counts match a Roslyn ground-truth scan of the tree exactly
 (1,160 = 1,160 across 258 tracked files on the stage-1 base commit), which
@@ -117,11 +113,14 @@ class Literal:
 
 @dataclass(frozen=True)
 class BraceContext:
-    """One open `{`: whether it is a switch-expression body, and the paren
-    depth it was opened at (its arms live there)."""
+    """One open `{`: whether it is a switch-expression body, the paren depth
+    it was opened at (its arms live there), and whether an arm expression is
+    in progress (its first arrow was the arm; a later arrow at the entry
+    depth is a lambda inside that arm's expression)."""
 
     switch_body: bool
     switch_paren_depth: int
+    arm_in_progress: bool = False
 
 
 @dataclass(frozen=True)
@@ -132,17 +131,130 @@ class Violation:
     column: int
 
 
+def _skip_line_comment(text: str, index: int) -> int:
+    end = text.find("\n", index)
+    return len(text) if end < 0 else end
+
+
+def _skip_block_comment(text: str, index: int) -> int:
+    end = text.find("*/", index + 2)
+    return len(text) if end < 0 else end + 2
+
+
+def _scan_hole(
+    text: str,
+    index: int,
+    delimiter: int,
+    verbatim_escapes: bool,
+) -> int:
+    """Scan one interpolation hole from just after its opening delimiter run.
+    Returns the index of the matching closing brace run (the hole span
+    excludes both delimiters, matching the .mjs tokenizer this ports). Braces
+    only count when they form a delimiter-sized run - smaller runs are
+    literal text in raw interpolated literals, where `$` plus a triple-quote
+    fence delimits holes with doubled braces. Holes are code: line and block
+    comments are skipped whole (a closing brace inside one is data, not a
+    boundary), and quotes open nested literals whose ends the scanner
+    consumes, so an escaped or commented quote cannot start a phantom
+    literal that swallows the rest of the file."""
+    depth = 1
+    length = len(text)
+    while index < length:
+        character = text[index]
+        if verbatim_escapes and character == "\\":
+            index += 2
+            continue
+        if character == "/" and index + 1 < length and text[index + 1] == "/":
+            index = _skip_line_comment(text, index)
+            continue
+        if character == "/" and index + 1 < length and text[index + 1] == "*":
+            index = _skip_block_comment(text, index)
+            continue
+        if character == "{":
+            run = index
+            while run < length and text[run] == "{":
+                run += 1
+            if run - index == delimiter:
+                depth += 1
+            index = run
+            continue
+        if character == "}":
+            run = index
+            while run < length and text[run] == "}":
+                run += 1
+            if run - index == delimiter:
+                depth -= 1
+                if depth == 0:
+                    return index
+            index = run
+            continue
+        if character in ('"', "'"):
+            nested = consume_literal(text, index)
+            if nested is not None:
+                index = nested.end
+                continue
+        index += 1
+    return index
+
+
+def _consume_raw_holes(
+    text: str,
+    body_start: int,
+    fence: int,
+    dollar_order: int,
+) -> tuple[tuple[int, int], ...]:
+    """Holes of a raw interpolated literal, scanned before the closing fence
+    is looked for: the `$` count is the delimiter brace count - one `$`
+    before a triple-quote fence delimits holes with single braces, two `$`
+    with doubled braces. A quote run of fence length outside a hole closes
+    the literal; inside hole code the scanner consumed quotes as nested
+    literals first."""
+    delimiter = dollar_order
+    holes: list[tuple[int, int]] = []
+    index = body_start
+    length = len(text)
+    while index < length:
+        character = text[index]
+        if character == "{":
+            run = index
+            while run < length and text[run] == "{":
+                run += 1
+            if run - index == delimiter:
+                hole_start = run
+                scan_end = _scan_hole(text, run, delimiter, verbatim_escapes=False)
+                holes.append((hole_start, scan_end))
+                index = length if scan_end >= length else scan_end + delimiter
+                continue
+            index = run
+            continue
+        if character == '"':
+            run = index
+            while run < length and text[run] == '"':
+                run += 1
+            if run - index >= fence:
+                break
+            index = run
+            continue
+        index += 1
+    return tuple(holes)
+
+
 def consume_literal(text: str, start: int) -> Literal | None:
     """Consume a string or char literal starting at `start`; None when the
     quote opens nothing (or is unterminated on its line, like the .mjs
     tokenizer this ports - swallowing the rest of the file would hide every
-    later arrow)."""
+    later arrow). Interpolated literals - `$` before a quote or before a
+    triple-quote fence - record their holes so the caller tokenizes the code
+    inside them; the raw branch scans them too, which the .mjs tokenizer it
+    ports does not."""
     index = start
     interpolated = False
     verbatim = False
+    dollar_order = 0
     while index < len(text) and text[index] in ("@", "$"):
         if text[index] == "$":
             interpolated = True
+            dollar_order += 1
         else:
             verbatim = True
         index += 1
@@ -158,9 +270,11 @@ def consume_literal(text: str, start: int) -> Literal | None:
         fence = 0
         while index + fence < len(text) and text[index + fence] == '"':
             fence += 1
-        found = text.find('"' * fence, index + fence)
+        raw_holes = _consume_raw_holes(text, index + fence, fence, dollar_order) if interpolated else ()
+        body_end = max(index + fence, max((hole_end for _, hole_end in raw_holes), default=0))
+        found = text.find('"' * fence, body_end)
         end = len(text) if found < 0 else found + fence
-        return Literal(end=end, holes=())
+        return Literal(end=end, holes=raw_holes)
 
     index += 1
     holes: list[tuple[int, int]] = []
@@ -177,28 +291,7 @@ def consume_literal(text: str, start: int) -> Literal | None:
                 index += 2
                 continue
             hole_start = index + 1
-            depth = 1
-            index += 1
-            while index < len(text) and 0 < depth:
-                # Holes live inside the literal, so (for non-verbatim literals) the
-                # literal's escape rules still apply inside them: `\\` and `\\"` must be
-                # consumed as data before the quote check, or an escaped quote inside a
-                # hole starts a phantom nested literal that swallows the rest of the file.
-                if not verbatim and text[index] == "\\":
-                    index += 2
-                    continue
-                if text[index] == "{":
-                    depth += 1
-                elif text[index] == "}":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                elif text[index] in ('"', "'"):
-                    nested = consume_literal(text, index)
-                    if nested is not None:
-                        index = nested.end
-                        continue
-                index += 1
+            index = _scan_hole(text, index + 1, 1, verbatim_escapes=not verbatim)
             holes.append((hole_start, index))
             index += 1
             continue
@@ -300,8 +393,11 @@ def tokenize(text: str) -> list[Token]:
 
 
 def expression_body_violations(text: str) -> list[Violation]:
-    """Every `=>` that is neither a braced lambda body nor a switch arm at
-    its entry paren depth starts an expression body."""
+    """Every `=>` that is neither a braced lambda body nor a switch arm
+    starts an expression body. Within a switch body at its entry paren
+    depth, the first arrow after each arm separator is the arm - patterns
+    never hold two arrows - and a later arrow there is a lambda inside the
+    arm's expression (`1 => x => x`), so it is flagged like any other."""
     tokens = tokenize(text)
     violations: list[Violation] = []
     braces: list[BraceContext] = []
@@ -328,18 +424,39 @@ def expression_body_violations(text: str) -> list[Violation]:
         if token.text == ")":
             paren_depth = max(0, paren_depth - 1)
             continue
+        if token.text == ",":
+            innermost = braces[-1] if braces else None
+            if (
+                innermost is not None
+                and innermost.switch_body
+                and paren_depth == innermost.switch_paren_depth
+            ):
+                braces[-1] = (
+                    BraceContext(
+                        switch_body=True,
+                        switch_paren_depth=innermost.switch_paren_depth,
+                        arm_in_progress=False,
+                    )
+                )
+            continue
         if token.text != "=>":
             continue
         following = tokens[index + 1] if index + 1 < len(tokens) else None
         if following is not None and following.text == "{":
             continue
         innermost = braces[-1] if braces else None
-        if (
-            innermost is not None
-            and innermost.switch_body
-            and paren_depth == innermost.switch_paren_depth
-        ):
-            continue
+        if innermost is not None and innermost.switch_body:
+            if paren_depth != innermost.switch_paren_depth:
+                # An arrow deeper than the entry depth sits in an arm's expression:
+                # `1 => Pick(() => 2)` - an ordinary lambda.
+                pass
+            elif not innermost.arm_in_progress:
+                braces[-1] = BraceContext(
+                    switch_body=True,
+                    switch_paren_depth=innermost.switch_paren_depth,
+                    arm_in_progress=True,
+                )
+                continue
         line = text.count("\n", 0, token.start) + 1
         column = token.start - (text.rfind("\n", 0, token.start) + 1) + 1
         violations.append(Violation(line=line, column=column))
