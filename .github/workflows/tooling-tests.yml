@@ -165,7 +165,7 @@ jobs:
         run: node tooling~/scripts/release/validate-package-contents.mjs
 
   csharp-lints:
-    # The ten C# linters that ran inside both OS legs of node-tests run
+    # The eleven C# linters that ran inside both OS legs of node-tests run
     # once here instead. They read tracked bytes,
     # which are OS-identical by checkout (no CRLF rewrite without a matching
     # .gitattributes pin), so the second leg was a duplicate bill - Windows
@@ -186,6 +186,13 @@ jobs:
 
       - name: Lint comparison direction
         run: node tooling~/scripts/lint-comparison-direction.mjs
+
+      - name: Lint braced bodies
+        # Issue #325: no expression-bodied members and no expression lambdas;
+        # switch-expression arms keep their required `=>`. Default roots cover
+        # the directories the #325 migration already converted and widen per
+        # stage. No --fix by design; the body shape is a per-site edit.
+        run: node tooling~/scripts/lint-braced-bodies.mjs
 
       - name: Lint member ordering
         run: node tooling~/scripts/lint-member-ordering.mjs
