@@ -157,7 +157,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             scroller.value = parked;
             yield return WaitForLogValue(parked, "The developer's scroll landed");
 
-            Assert.IsTrue(Terminal.Shell.AddCommand(ProbeName, _ => Terminal.Log(ProbeLine), minArgs: 0, maxArgs: 0, help: "Log tail probe"), "The probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    ProbeName,
+                    _ =>
+                    {
+                        Terminal.Log(ProbeLine);
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "Log tail probe"
+                ),
+                "The probe command registers"
+            );
 
             DefaultTerminalInput.Instance.CommandText = ProbeName;
             _terminal.EnterCommand();
@@ -329,7 +341,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("The log tail needs the editor Play Mode suite.");
             yield break;

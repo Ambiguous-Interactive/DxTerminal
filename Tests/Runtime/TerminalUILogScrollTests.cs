@@ -110,7 +110,18 @@
             yield return WaitForLogAtEnd(FillMarker, "The log starts at the end");
             const string draft = "jump-input-probe";
             int commandRuns = 0;
-            Assert.That(Terminal.Shell.AddCommand(draft, _ => ++commandRuns, minArgs: 0, maxArgs: 0), Is.True);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    draft,
+                    _ =>
+                    {
+                        ++commandRuns;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0
+                ),
+                Is.True
+            );
             DefaultTerminalInput.Instance.CommandText = draft;
             yield return null;
             yield return null;
@@ -494,7 +505,10 @@
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("Log scrolling needs the editor Play Mode suite.");
             yield break;

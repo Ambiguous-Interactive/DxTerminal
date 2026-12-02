@@ -199,7 +199,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             CommandDefinition definition = DefinePickupWithStagedInventory();
             definition.CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+            {
                 results.Add(new CommandCompletion("pickaxe", replacement: new CommandCompletionReplacement(0, 14)));
+            };
             Assert.IsTrue(Terminal.Shell.AddCommand(definition));
 
             yield return SetInput("pickup pickaxe", 14);
@@ -247,7 +249,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("Token completion UI coverage runs in the editor Play Mode suite.");
             yield break;

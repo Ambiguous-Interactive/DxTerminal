@@ -67,18 +67,7 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Runtime/CommandTerminal/Persistence",
     "Runtime/CommandTerminal/Themes",
     "Editor",
-    "Tests/Runtime/Allocation",
-    "Tests/Runtime/Capture",
-    "Tests/Runtime/Components",
-    # Pin flat PlayMode files until the rest of the directory passes.
-    "Tests/Runtime/CommandCompletionProviderTests.cs",
-    "Tests/Runtime/CommandContextExecutionTests.cs",
-    "Tests/Runtime/CommandPaletteTests.cs",
-    "Tests/Runtime/CommandShellTests.cs",
-    "Tests/Runtime/SceneObjectArgumentAdapterTests.cs",
-    "Tests/Runtime/TerminalUILifecycleTests.cs",
-    "Tests/Runtime/TerminalUIStandardOperationsBenchmarkTests.cs",
-    "Tests/Runtime/TerminalUITransitionTests.cs",
+    "Tests/Runtime",
 )
 
 # Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,

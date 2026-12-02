@@ -132,7 +132,19 @@
             yield return SpawnOpenTerminal();
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("semanticrun", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "semanticrun",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             DefaultTerminalInput.Instance.CommandText = "semanticrun";
             _terminal.EnterCommand();
@@ -167,7 +179,19 @@
             yield return SpawnOpenTerminal();
 
             int runs = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("semanticafter", _ => ++runs, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the probe command registers");
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "semanticafter",
+                    _ =>
+                    {
+                        ++runs;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
+                "Sanity: the probe command registers"
+            );
 
             DefaultTerminalInput.Instance.CommandText = "not-a-real-command-058";
             _terminal.EnterCommand();
@@ -229,7 +253,16 @@
             yield return SpawnOpenTerminal();
 
             Assert.IsTrue(
-                Terminal.Shell.AddCommand("semanticthrow", _ => throw new InvalidOperationException("semantic explosion"), minArgs: 0, maxArgs: 0, help: "test"),
+                Terminal.Shell.AddCommand(
+                    "semanticthrow",
+                    _ =>
+                    {
+                        throw new InvalidOperationException("semantic explosion");
+                    },
+                    minArgs: 0,
+                    maxArgs: 0,
+                    help: "test"
+                ),
                 "Sanity: the throwing command registers"
             );
             Assert.IsTrue(Terminal.Shell.AddCommand("semanticafterthrow", _ => { }, minArgs: 0, maxArgs: 0, help: "test"), "Sanity: the command that runs afterwards registers");
@@ -1305,7 +1338,10 @@
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("Terminal UI semantic coverage runs in the editor Play Mode suite.");
             yield break;
