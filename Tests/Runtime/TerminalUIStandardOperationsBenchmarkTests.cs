@@ -190,7 +190,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminal.hintDisplayMode = HintDisplayMode.Always;
                 _terminal._commandInput.value = tier.Token;
                 yield return null;
-                OperationReport sweep = Measure(() => _terminal.ResetAutoComplete(), tier.Samples);
+                OperationReport sweep = Measure(
+                    () =>
+                    {
+                        _terminal.ResetAutoComplete();
+                    },
+                    tier.Samples
+                );
                 LogScale("ui-keystroke-sweep", $"commands={tier.Commands} token='{tier.Token}' mode=Always", sweep);
 
                 /*
@@ -231,7 +237,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminal._commandInput.value = tier.Token;
                 yield return null;
 
-                OperationReport report = Measure(() => _terminal.CompleteCommand(true), tier.Samples);
+                OperationReport report = Measure(
+                    () =>
+                    {
+                        _terminal.CompleteCommand(true);
+                    },
+                    tier.Samples
+                );
                 Assert.That(_terminal._commandInput.value.StartsWith(tier.Token, StringComparison.Ordinal), "Sanity: the legacy cycle must keep the input on a prefix completion");
                 LogScale("ui-tab-legacy", $"commands={tier.Commands} token='{tier.Token}'", report);
                 ParkCompletionState();
@@ -253,7 +265,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminal._commandInput.value = input;
                 yield return null;
 
-                OperationReport report = Measure(() => _terminal.CompleteCommand(true), tier.Samples);
+                OperationReport report = Measure(
+                    () =>
+                    {
+                        _terminal.CompleteCommand(true);
+                    },
+                    tier.Samples
+                );
                 Assert.That(_terminal._commandInput.value.StartsWith(ProviderCommandName, StringComparison.Ordinal), "Sanity: the provider cycle must apply token completions");
                 LogScale("ui-tab-provider", $"commands={tier.Commands} candidates={ProviderCandidateCount}", report);
                 ParkCompletionState();
@@ -301,7 +319,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return null;
             yield return null;
 
-            OperationReport report = Measure(() => _terminal.RefreshUI(), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _terminal.RefreshUI();
+                },
+                DefaultSampleCount
+            );
             AssertP95UnderTripwire(report, SteadyRefreshTripwireMilliseconds, "Steady refresh");
         }
 
@@ -320,7 +344,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return null;
             yield return null;
 
-            OperationReport clean = Measure(() => _terminal.RefreshUI(), DefaultSampleCount);
+            OperationReport clean = Measure(
+                () =>
+                {
+                    _terminal.RefreshUI();
+                },
+                DefaultSampleCount
+            );
             LogScale("ui-refresh-clean", $"state=open hints={SelectiveMatchCount} logs={SteadyStateLogCount}", clean);
 
             int logSequence = 0;
@@ -346,7 +376,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Assert.IsTrue(_terminal.IsClosed, "Sanity: the terminal must settle closed before the idle row");
-            OperationReport closed = Measure(() => _terminal.RefreshUI(), DefaultSampleCount);
+            OperationReport closed = Measure(
+                () =>
+                {
+                    _terminal.RefreshUI();
+                },
+                DefaultSampleCount
+            );
             LogScale("ui-refresh-closed", "gate=LateUpdate-skips-this-pass", closed);
         }
 
@@ -372,10 +408,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
             LogScale("ui-first-open-build", "tree=full rebuild", firstOpen);
 
-            OperationReport openToggle = Measure(() => _terminal.SetState(TerminalState.OpenFull), DefaultSampleCount);
+            OperationReport openToggle = Measure(
+                () =>
+                {
+                    _terminal.SetState(TerminalState.OpenFull);
+                },
+                DefaultSampleCount
+            );
             LogScale("ui-open-toggle", "tree=prebuilt", openToggle);
 
-            OperationReport closeToggle = Measure(() => _terminal.SetState(TerminalState.Closed), DefaultSampleCount);
+            OperationReport closeToggle = Measure(
+                () =>
+                {
+                    _terminal.SetState(TerminalState.Closed);
+                },
+                DefaultSampleCount
+            );
             Assert.That(_terminal._commandInput != null, "Sanity: closing keeps the built tree (teardown happens on disable)");
             LogScale("ui-close-toggle", "tree=kept", closeToggle);
         }
@@ -399,7 +447,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("TerminalUI-level benchmarks run in the editor Play Mode suite.");
             yield break;
@@ -453,7 +504,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             CommandBuilder builder = CommandBuilder
                 .Create(ProviderCommandName)
-                .Arg<string>("candidate", spec => spec.Required().Choices(context => candidates, value => value))
+                .Arg<string>("candidate", spec =>
+                {
+                    return spec.Required()
+                        .Choices(
+                            context =>
+                            {
+                                return candidates;
+                            },
+                            value =>
+                            {
+                                return value;
+                            }
+                        );
+                })
                 .Handler((context, arguments) => { });
             Assert.IsTrue(Terminal.Shell.AddCommand(builder, out _), "The provider command should register");
         }

@@ -80,8 +80,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("invalid-context")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<bool>("enabled", spec => spec.BoolChoices())
-                        .Handler((context, arguments) => ++invocations),
+                        .Arg<bool>("enabled", spec =>
+                        {
+                            return spec.BoolChoices();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -121,7 +129,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(CommandExecutionContexts.EditorPlayMode, observed, "The handler should observe the resolved Editor Play Mode environment");
             Assert.That(ConsumeError() == null, "Running an eligible command queues no error");
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
 
             Assert.IsFalse(Terminal.Shell.RunCommand("ctx-test beta"), "A gameplay command must not run in Edit Mode without explicit opt-in");
             Assert.AreEqual(1, invocations, "The handler must not be invoked when ineligible");
@@ -134,18 +145,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnTerminal();
 
             int invocations = 0;
-            Assert.IsTrue(Terminal.Shell.AddCommand("legacy-ctx-test", arguments => ++invocations, 0, -1));
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    "legacy-ctx-test",
+                    arguments =>
+                    {
+                        ++invocations;
+                    },
+                    0,
+                    -1
+                )
+            );
 
             Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test"), "Play Mode is the ambient environment for editor test runs, and the gameplay contexts include it");
             Assert.AreEqual(1, invocations);
             Assert.That(ConsumeError() == null);
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
             Assert.IsFalse(Terminal.Shell.RunCommand("legacy-ctx-test again"), "Legacy registrations default to the gameplay contexts, so Edit Mode needs explicit opt-in");
             Assert.AreEqual(1, invocations, "The handler must not be invoked when ineligible");
             Assert.AreEqual("legacy-ctx-test is not available in the current execution context", ConsumeError(), "Eligibility rejections queue a descriptive error");
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.Player);
+            };
             Assert.IsTrue(Terminal.Shell.RunCommand("legacy-ctx-test players"));
             Assert.AreEqual(2, invocations);
         }
@@ -163,7 +190,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     {
                         Name = "ctx-all",
                         Contexts = CommandExecutionContextSets.All,
-                        Handler = (context, arguments) => ++allContextsRuns,
+                        Handler = (context, arguments) =>
+                        {
+                            ++allContextsRuns;
+                        },
                     }
                 )
             );
@@ -173,24 +203,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     {
                         Name = "ctx-player",
                         Contexts = CommandExecutionContexts.Player,
-                        Handler = (context, arguments) => ++playerOnlyRuns,
+                        Handler = (context, arguments) =>
+                        {
+                            ++playerOnlyRuns;
+                        },
                     }
                 )
             );
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
             Assert.IsTrue(Terminal.Shell.RunCommand("ctx-all"), "Explicit All opt-in includes Edit Mode");
             Assert.AreEqual(1, allContextsRuns);
             Assert.IsFalse(Terminal.Shell.RunCommand("ctx-player"), "Player-only commands stay rejected in Edit Mode");
             Assert.AreEqual(0, playerOnlyRuns);
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+            };
             Assert.IsTrue(Terminal.Shell.RunCommand("ctx-all"));
             Assert.IsFalse(Terminal.Shell.RunCommand("ctx-player"));
             Assert.AreEqual(2, allContextsRuns);
             Assert.AreEqual(0, playerOnlyRuns);
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.Player);
+            };
             Assert.IsTrue(Terminal.Shell.RunCommand("ctx-player"));
             Assert.AreEqual(1, playerOnlyRuns);
         }
@@ -289,7 +331,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnTerminal();
 
             List<CommandArg[]> observedArrays = new();
-            CommandDefinition definition = new() { Name = "fresh-array", LegacyHandler = arguments => observedArrays.Add(arguments) };
+            CommandDefinition definition = new()
+            {
+                Name = "fresh-array",
+                LegacyHandler = arguments =>
+                {
+                    observedArrays.Add(arguments);
+                },
+            };
             Assert.IsTrue(Terminal.Shell.AddCommand(definition));
 
             List<CommandArg> callerArguments = new() { new CommandArg("first") };
@@ -308,7 +357,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnTerminal();
 
             List<CommandArg[]> retained = new();
-            Assert.IsTrue(Terminal.Shell.AddCommand(new CommandDefinition { Name = "copy-out", Handler = (context, arguments) => retained.Add(arguments.ToArray()) }));
+            Assert.IsTrue(
+                Terminal.Shell.AddCommand(
+                    new CommandDefinition
+                    {
+                        Name = "copy-out",
+                        Handler = (context, arguments) =>
+                        {
+                            retained.Add(arguments.ToArray());
+                        },
+                    }
+                )
+            );
 
             List<CommandArg> callerArguments = new() { new CommandArg("one") };
             CommandExecutionContext context = CommandExecutionContext.Current;
@@ -321,7 +381,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(2, retained.Count);
             CollectionAssert.AreEqual(
                 new[] { "one" },
-                retained[0].Select(argument => argument.contents).ToArray(),
+                retained[0]
+                    .Select(argument =>
+                    {
+                        return argument.contents;
+                    })
+                    .ToArray(),
                 "The copy taken during the first invocation is unaffected by later buffers"
             );
         }
@@ -370,10 +435,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                The command declares Player-only eligibility, so the eligible
                ambient here is a player.
             */
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.Player);
+            };
             Assert.IsTrue(Terminal.Shell.RunCommand("ctx-history-reject"), "An eligible command runs normally");
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
             Assert.IsFalse(Terminal.Shell.RunCommand("ctx-history-reject again"));
 
             string[] successfulHistory = Terminal.History.GetHistory(true, true).ToArray();
@@ -386,7 +457,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnTerminal();
 
             int invocations = 0;
-            CommandDefinition definition = new() { Name = "ctx-snapshot", Handler = (context, arguments) => ++invocations };
+            CommandDefinition definition = new()
+            {
+                Name = "ctx-snapshot",
+                Handler = (context, arguments) =>
+                {
+                    ++invocations;
+                },
+            };
             Assert.IsTrue(Terminal.Shell.AddCommand(definition));
 
             /*
@@ -407,7 +485,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnTerminal();
 
-            Assert.Throws<ArgumentNullException>(() => Terminal.Shell.AddCommand(null), "A null definition is rejected");
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    Terminal.Shell.AddCommand(null);
+                },
+                "A null definition is rejected"
+            );
 
             Assert.IsFalse(Terminal.Shell.AddCommand(new CommandDefinition { Name = "ctx-no-handler" }), "A definition without any handler must be rejected");
             Assert.AreEqual("Command ctx-no-handler must declare exactly one handler (Handler or LegacyHandler).", ConsumeErrorOrEmpty());

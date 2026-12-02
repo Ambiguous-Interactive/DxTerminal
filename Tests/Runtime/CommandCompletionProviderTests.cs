@@ -64,19 +64,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     {
                         Name = "pickup",
                         Handler = (context, arguments) => { },
-                        CompletionProvider = CommandCompletionProviders.Staged(
-                            InventoryProvider(),
-                            (in CommandCompletionContext context, List<CommandCompletion> results) =>
-                            {
-                                CollectionAssert.AreEqual(
-                                    new[] { "pickaxe" },
-                                    context.PrecedingArguments.Select(argument => argument.contents).ToArray(),
-                                    "Stage 1 receives the completed first argument"
-                                );
-                                results.Add(new CommandCompletion("sharpened"));
-                                results.Add(new CommandCompletion("broken"));
-                            }
-                        ),
+                        CompletionProvider = CommandCompletionProviders.Staged(InventoryProvider(), (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            CollectionAssert.AreEqual(
+                                new[] { "pickaxe" },
+                                context
+                                    .PrecedingArguments.Select(argument =>
+                                    {
+                                        return argument.contents;
+                                    })
+                                    .ToArray(),
+                                "Stage 1 receives the completed first argument"
+                            );
+                            results.Add(new CommandCompletion("sharpened"));
+                            results.Add(new CommandCompletion("broken"));
+                        }),
                     }
                 )
             );
@@ -86,11 +88,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             // Stage 0: completing the first argument.
             Assert.IsTrue(Terminal.Shell.TryComplete(context, "pickup ", 7, results, out _));
-            CollectionAssert.AreEqual(Inventory, results.Select(completion => completion.InsertionText).ToArray(), "Stage 0 completes from the inventory");
+            CollectionAssert.AreEqual(
+                Inventory,
+                results
+                    .Select(completion =>
+                    {
+                        return completion.InsertionText;
+                    })
+                    .ToArray(),
+                "Stage 0 completes from the inventory"
+            );
 
             // Stage 1: 'pickaxe' is a preceding argument, the caret opens a new one.
             Assert.IsTrue(Terminal.Shell.TryComplete(context, "pickup pickaxe ", 15, results, out _));
-            CollectionAssert.AreEqual(new[] { "sharpened", "broken" }, results.Select(completion => completion.InsertionText).ToArray(), "Stage 1 completes the second argument");
+            CollectionAssert.AreEqual(
+                new[] { "sharpened", "broken" },
+                results
+                    .Select(completion =>
+                    {
+                        return completion.InsertionText;
+                    })
+                    .ToArray(),
+                "Stage 1 completes the second argument"
+            );
 
             /*
                Requests past the last stage produce no candidates but still
@@ -112,7 +132,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     {
                         Name = "ctx-complete",
                         Handler = (context, arguments) => { },
-                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => observed.Add(context),
+                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            observed.Add(context);
+                        },
                     }
                 )
             );
@@ -133,7 +156,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(recorded.IsQuoted);
             Assert.AreEqual('"', recorded.QuoteCharacter);
             Assert.AreEqual(1, recorded.ActiveArgumentIndex, "The second argument is stage 1");
-            CollectionAssert.AreEqual(new[] { "pick axe" }, recorded.PrecedingArguments.Select(argument => argument.contents).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "pick axe" },
+                recorded
+                    .PrecedingArguments.Select(argument =>
+                    {
+                        return argument.contents;
+                    })
+                    .ToArray()
+            );
             Assert.AreEqual('"', recorded.PrecedingArguments[0].startQuote, "Preceding arguments preserve their quoting");
             Assert.AreSame(completionContext.Token, recorded.Token, "The returned context is the one the provider saw");
 
@@ -146,7 +177,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(0, recorded.ReplacementLength);
             Assert.IsFalse(recorded.IsQuoted);
             Assert.That(recorded.QuoteCharacter == null);
-            CollectionAssert.AreEqual(new[] { "pick" }, recorded.PrecedingArguments.Select(argument => argument.contents).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "pick" },
+                recorded
+                    .PrecedingArguments.Select(argument =>
+                    {
+                        return argument.contents;
+                    })
+                    .ToArray()
+            );
         }
 
         [UnityTest]
@@ -202,7 +241,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             List<CommandCompletion> results = new();
             Assert.IsTrue(Terminal.Shell.TryComplete(CommandExecutionContext.Current, "ctx-empty ", 10, results, out _));
-            CollectionAssert.AreEqual(new[] { "kept" }, results.Select(completion => completion.InsertionText).ToArray(), "Empty insertions are filtered out");
+            CollectionAssert.AreEqual(
+                new[] { "kept" },
+                results
+                    .Select(completion =>
+                    {
+                        return completion.InsertionText;
+                    })
+                    .ToArray(),
+                "Empty insertions are filtered out"
+            );
         }
 
         [UnityTest]
@@ -241,7 +289,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             // Later requests are unaffected.
             Assert.IsTrue(Terminal.Shell.TryComplete(CommandExecutionContext.Current, "ctx-throwing ", 13, results, out _));
-            CollectionAssert.AreEqual(new[] { "before-failure" }, results.Select(completion => completion.InsertionText).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "before-failure" },
+                results
+                    .Select(completion =>
+                    {
+                        return completion.InsertionText;
+                    })
+                    .ToArray()
+            );
             Assert.AreEqual(2, invocations);
         }
 
@@ -256,7 +312,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     {
                         Name = "ctx-reuse",
                         Handler = (context, arguments) => { },
-                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => results.Add(new CommandCompletion("candidate")),
+                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            results.Add(new CommandCompletion("candidate"));
+                        },
                     }
                 )
             );
@@ -292,7 +351,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnTerminal();
 
             Assert.Throws<ArgumentNullException>(
-                () => Terminal.Shell.TryComplete(CommandExecutionContext.Current, "help ", 5, null, out _),
+                () =>
+                {
+                    Terminal.Shell.TryComplete(CommandExecutionContext.Current, "help ", 5, null, out _);
+                },
                 "A null results buffer is a caller error"
             );
         }
@@ -309,19 +371,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Name = "ctx-ineligible",
                         Contexts = CommandExecutionContexts.Player,
                         Handler = (context, arguments) => { },
-                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => results.Add(new CommandCompletion("suggestion")),
+                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            results.Add(new CommandCompletion("suggestion"));
+                        },
                     }
                 )
             );
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
 
             List<CommandCompletion> results = new();
             Assert.IsTrue(
                 Terminal.Shell.TryComplete(CommandExecutionContext.Current, "ctx-ineligible ", 15, results, out _),
                 "Completion may surface candidates that execution later rejects"
             );
-            CollectionAssert.AreEqual(new[] { "suggestion" }, results.Select(completion => completion.InsertionText).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "suggestion" },
+                results
+                    .Select(completion =>
+                    {
+                        return completion.InsertionText;
+                    })
+                    .ToArray()
+            );
 
             Assert.IsFalse(Terminal.Shell.RunCommand("ctx-ineligible"), "Execution re-validates availability independently of completion");
             StringAssert.Contains(

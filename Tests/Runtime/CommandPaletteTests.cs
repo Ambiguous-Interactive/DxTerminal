@@ -197,7 +197,10 @@
                         Name = "editcommand",
                         Contexts = CommandExecutionContexts.EditorEditMode,
                         Handler = (context, arguments) => { },
-                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => results.Add(new CommandCompletion("editvalue")),
+                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            results.Add(new CommandCompletion("editvalue"));
+                        },
                     }
                 )
             );
@@ -374,7 +377,10 @@
             Terminal.Shell.AddCommand("paletteping", _ => { }, help: "test command");
 
             int openedCount = 0;
-            _palette.Opened += _ => ++openedCount;
+            _palette.Opened += _ =>
+            {
+                ++openedCount;
+            };
             _palette.Open();
             yield return null;
 
@@ -638,7 +644,14 @@
         {
             yield return SpawnPalette();
             int executed = 0;
-            Terminal.Shell.AddCommand("paletteping", _ => ++executed, help: "test command");
+            Terminal.Shell.AddCommand(
+                "paletteping",
+                _ =>
+                {
+                    ++executed;
+                },
+                help: "test command"
+            );
 
             _palette.Open();
             yield return null;
@@ -655,8 +668,30 @@
         {
             yield return SpawnPalette();
             int executions = 0;
-            Assert.That(Terminal.Shell.AddCommand("palettecustomkeys1", _ => ++executions, minArgs: 0, maxArgs: 0), Is.True);
-            Assert.That(Terminal.Shell.AddCommand("palettecustomkeys2", _ => ++executions, minArgs: 0, maxArgs: 0), Is.True);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    "palettecustomkeys1",
+                    _ =>
+                    {
+                        ++executions;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0
+                ),
+                Is.True
+            );
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    "palettecustomkeys2",
+                    _ =>
+                    {
+                        ++executions;
+                    },
+                    minArgs: 0,
+                    maxArgs: 0
+                ),
+                Is.True
+            );
             _palette.keyBindings.paletteNext = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F6), new ConsoleKeyBindings.Shortcut(KeyCode.F11) };
             _palette.keyBindings.palettePrevious = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F7) };
             _palette.keyBindings.paletteSubmit = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F8) };
@@ -853,8 +888,14 @@
 
                 yield return SendPaletteClipboardKey(
                     KeyCode.V,
-                    () => SetClipboard("palette\tping\n1 2"),
-                    () => string.Equals(_palette._input.value, "palette ping 1 2", StringComparison.Ordinal),
+                    () =>
+                    {
+                        return SetClipboard("palette\tping\n1 2");
+                    },
+                    () =>
+                    {
+                        return string.Equals(_palette._input.value, "palette ping 1 2", StringComparison.Ordinal);
+                    },
                     "no paste held the flattened text"
                 );
 
@@ -894,9 +935,11 @@
                     KeyCode.V,
                     ArrangePasteIntoParkedQuery,
                     () =>
-                        string.Equals(_palette._input.value, "spawnitem to 1", StringComparison.Ordinal)
-                        && _palette._completionMode
-                        && _palette._completionContext.ReplacementStart == 10,
+                    {
+                        return string.Equals(_palette._input.value, "spawnitem to 1", StringComparison.Ordinal)
+                            && _palette._completionMode
+                            && _palette._completionContext.ReplacementStart == 10;
+                    },
                     "no paste left \"spawnitem to 1\" serving the argument the pasted caret sits in"
                 );
 
@@ -942,12 +985,17 @@
 
                 yield return SendPaletteClipboardKey(
                     KeyCode.X,
-                    () => SetQueryWithCaret("spawnitem torch 1", 14, 10),
                     () =>
-                        string.Equals(GUIUtility.systemCopyBuffer, "torc", StringComparison.Ordinal)
-                        && string.Equals(_palette._input.value, "spawnitem h 1", StringComparison.Ordinal)
-                        && _palette._completionMode
-                        && _palette._completionContext.ReplacementStart == 10,
+                    {
+                        return SetQueryWithCaret("spawnitem torch 1", 14, 10);
+                    },
+                    () =>
+                    {
+                        return string.Equals(GUIUtility.systemCopyBuffer, "torc", StringComparison.Ordinal)
+                            && string.Equals(_palette._input.value, "spawnitem h 1", StringComparison.Ordinal)
+                            && _palette._completionMode
+                            && _palette._completionContext.ReplacementStart == 10;
+                    },
                     "no cut left \"torc\" on the clipboard and \"spawnitem h 1\" in the bar"
                 );
 
@@ -1178,7 +1226,10 @@
                     {
                         Name = "rowescape",
                         Handler = (context, arguments) => { },
-                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => results.Add(new CommandCompletion(hostileCandidate)),
+                        CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                        {
+                            results.Add(new CommandCompletion(hostileCandidate));
+                        },
                     }
                 ),
                 "Sanity: the completion command registers"
@@ -1213,7 +1264,13 @@
             yield return SpawnPalette();
             Assert.IsTrue(
                 Terminal.Shell.AddCommand(
-                    CommandBuilder.Create("paletteamount").Arg<int>("amount", spec => spec.Required().Range(1, 10)).Handler((context, arguments) => { }),
+                    CommandBuilder
+                        .Create("paletteamount")
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required().Range(1, 10);
+                        })
+                        .Handler((context, arguments) => { }),
                     out _
                 ),
                 "The typed command should register cleanly"
@@ -2077,7 +2134,10 @@
             _terminalObject = new GameObject("Terminal", typeof(StartTracker), typeof(TerminalUI));
             _terminalObject.SetActive(true);
             StartTracker tracker = _terminalObject.GetComponent<StartTracker>();
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
         }
 
         private string[] CollectHistory()
@@ -2266,7 +2326,13 @@
         private void ArmKeyDownWitness()
         {
             _keyRouted = false;
-            _palette._paletteRoot.RegisterCallback<KeyDownEvent>(_ => _keyRouted = true, TrickleDown.TrickleDown);
+            _palette._paletteRoot.RegisterCallback<KeyDownEvent>(
+                _ =>
+                {
+                    _keyRouted = true;
+                },
+                TrickleDown.TrickleDown
+            );
         }
 
         /*

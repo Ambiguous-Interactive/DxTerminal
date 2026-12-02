@@ -308,72 +308,26 @@ class CommandLine(unittest.TestCase):
         self.assertNotIn("1 file(s)", result.stderr)
 
     def test_a_file_root_scans_exactly_that_file(self) -> None:
-        # A stage pins specific flat files in a directory whose
-        # subdirectories are already converted: the file root contributes
-        # that file alone, so the directory root beside it does not widen
-        # the pin.
-        with tempfile.TemporaryDirectory() as temporary:
-            fixture_root = Path(temporary)
-            (fixture_root / "flat").mkdir()
-            (fixture_root / "nested").mkdir()
-            (fixture_root / "flat" / "Bodies.cs").write_text(
-                "public int X => 1;\n", encoding="utf-8"
-            )
-            (fixture_root / "flat" / "Clean.cs").write_text(
-                "public int X { get { return 1; } }\n", encoding="utf-8"
-            )
-            (fixture_root / "nested" / "Deep.cs").write_text(
-                "public int Y => 2;\n", encoding="utf-8"
-            )
-            environment = dict(os.environ)
-            environment["BRACED_BODIES_ROOTS"] = os.pathsep.join(
-                [str(fixture_root / "nested"), str(fixture_root / "flat" / "Bodies.cs")]
-            )
-            result = subprocess.run(
-                [sys.executable, str(LINTER_SCRIPT)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                env=environment,
-                timeout=120,
-            )
+        result = run_scanner(
+            ["nested", "flat/Bodies.cs"],
+            {
+                "flat/Bodies.cs": "public int X => 1;\n",
+                "flat/Unlisted.cs": "public int Z => 3;\n",
+                "nested/Deep.cs": "public int Y => 2;\n",
+            },
+        )
         self.assertEqual(result.returncode, 1)
         self.assertIn("flat/Bodies.cs:1:", result.stderr)
         self.assertIn("nested/Deep.cs:1:", result.stderr)
-        self.assertNotIn("Clean.cs", result.stderr)
+        self.assertNotIn("Unlisted.cs", result.stderr)
 
-    def test_a_non_cs_file_root_is_a_loud_nothing_not_a_pass(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            fixture_root = Path(temporary)
-            (fixture_root / "Notes.md").write_text("# nothing\n", encoding="utf-8")
-            environment = dict(os.environ)
-            environment["BRACED_BODIES_ROOTS"] = str(fixture_root / "Notes.md")
-            result = subprocess.run(
-                [sys.executable, str(LINTER_SCRIPT)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                env=environment,
-                timeout=120,
-            )
+    def test_a_non_cs_file_root_fails_among_valid_roots(self) -> None:
+        result = run_scanner(
+            ["pkg", "Notes.md"],
+            {"pkg/Clean.cs": "public int X { get { return 1; } }\n", "Notes.md": "# notes\n"},
+        )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no C# files were found", result.stderr)
-
-    def test_a_missing_file_root_fails_instead_of_scanning_less(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            fixture_root = Path(temporary)
-            environment = dict(os.environ)
-            environment["BRACED_BODIES_ROOTS"] = str(fixture_root / "gone" / "Late.cs")
-            result = subprocess.run(
-                [sys.executable, str(LINTER_SCRIPT)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                env=environment,
-                timeout=120,
-            )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("scan root(s) do not exist", result.stderr)
+        self.assertIn("file scan root(s) must end in .cs", result.stderr)
 
     def test_a_unicode_identifier_advances_instead_of_stalling(self) -> None:
         # `é` is a letter to isalpha() but not to the ASCII identifier table; the

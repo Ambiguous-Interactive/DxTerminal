@@ -376,13 +376,12 @@ export function buildChecks() {
         "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests"
       ]
     },
-    csharpCheck(
-      "lint-braced-bodies",
-      "uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py",
-      "lint_braced_bodies.py",
-      ["Runtime/Helper", "Runtime/DataStructures", "Runtime/Extensions"],
-      ["BRACED_BODIES_ROOTS"]
-    ),
+    {
+      name: "lint-braced-bodies",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py",
+      // The linter owns its roots, and the environment can point outside the repo.
+      cache: false
+    },
     csharpCheck(
       "lint-comparison-direction",
       "node tooling~/scripts/lint-comparison-direction.mjs",

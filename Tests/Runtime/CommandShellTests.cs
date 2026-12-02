@@ -48,7 +48,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(history != null, "Terminal.History should not be null after SpawnTerminal");
 
                 int expectedLogCount = 0;
-                assertion = message => Assert.AreEqual(string.Empty, message, "Expected empty log message for lone single-quote argument");
+                assertion = message =>
+                {
+                    Assert.AreEqual(string.Empty, message, "Expected empty log message for lone single-quote argument");
+                };
                 string command = "log '             ";
                 shell.RunCommand(command);
                 Assert.AreEqual(++expectedLogCount, logCount, $"Log count mismatch after running: {command}");
@@ -58,7 +61,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(logs.Contains("log"), $"Expected history to contain 'log':{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
                 string expected = "' abd      \"   ";
-                assertion = message => Assert.AreEqual(expected.Substring(1), message, "Unescaped quote should consume rest of string excluding opening quote");
+                assertion = message =>
+                {
+                    Assert.AreEqual(expected.Substring(1), message, "Unescaped quote should consume rest of string excluding opening quote");
+                };
                 command = "log " + expected;
                 shell.RunCommand(command);
                 Assert.AreEqual(++expectedLogCount, logCount, $"Log count mismatch after running: {command}");
@@ -169,7 +175,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(history != null);
 
                 int expectedLogCount = 0;
-                assertion = message => Assert.AreEqual(string.Empty, message);
+                assertion = message =>
+                {
+                    Assert.AreEqual(string.Empty, message);
+                };
                 string command = "log";
                 shell.RunCommand(command);
                 Assert.That(exception == null, $"Error running {command}: {exception}");
@@ -178,7 +187,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.AreEqual(expectedLogCount, logs.Length, $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
                 Assert.IsTrue(logs.Contains("log"), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
-                assertion = message => Assert.AreEqual("test", message);
+                assertion = message =>
+                {
+                    Assert.AreEqual("test", message);
+                };
                 command = "log test";
                 shell.RunCommand(command);
                 Assert.AreEqual(++expectedLogCount, logCount);
@@ -188,7 +200,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(logs.Contains("log"), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
                 Assert.IsTrue(logs.Contains("log test"), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
-                assertion = message => Assert.AreEqual("quoted argument", message);
+                assertion = message =>
+                {
+                    Assert.AreEqual("quoted argument", message);
+                };
                 command = "log \"quoted argument\"";
                 shell.RunCommand(command);
                 Assert.AreEqual(++expectedLogCount, logCount);
@@ -199,7 +214,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(logs.Contains("log test"), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
                 Assert.IsTrue(logs.Contains("log \"quoted argument\""), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
-                assertion = message => Assert.AreEqual("multi argument", message);
+                assertion = message =>
+                {
+                    Assert.AreEqual("multi argument", message);
+                };
                 command = "log multi argument";
                 shell.RunCommand("log multi argument");
                 Assert.AreEqual(++expectedLogCount, logCount);
@@ -211,7 +229,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(logs.Contains("log \"quoted argument\""), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
                 Assert.IsTrue(logs.Contains("log multi argument"), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
-                assertion = message => Assert.AreEqual("a a a a a a aaaa aa aaa d", message);
+                assertion = message =>
+                {
+                    Assert.AreEqual("a a a a a a aaaa aa aaa d", message);
+                };
                 command = "log a a a a a a aaaa aa aaa d";
                 shell.RunCommand(command);
                 Assert.AreEqual(++expectedLogCount, logCount);
@@ -240,6 +261,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                         expected += $" {quote}{quote} final string";
                         assertion = message =>
+                        {
                             Assert.AreEqual(
                                 /*
                                     The console shows the sanitized text: the log
@@ -253,6 +275,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                                 LogTextSanitizer.Sanitize(expected.Replace(quote.ToString(), string.Empty)),
                                 message
                             );
+                        };
                         command = "log " + expected;
                         shell.RunCommand(command);
                         Assert.AreEqual(++expectedLogCount, logCount);
@@ -263,6 +286,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                         expected = $"{quote}{quote}";
                         assertion = message =>
+                        {
                             Assert.AreEqual(
                                 /*
                                     The console shows the sanitized text: the log
@@ -276,6 +300,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                                 LogTextSanitizer.Sanitize(expected.Replace(quote.ToString(), string.Empty)),
                                 message
                             );
+                        };
                         command = "log " + expected;
                         shell.RunCommand(command);
                         Assert.AreEqual(++expectedLogCount, logCount);
@@ -285,7 +310,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Assert.IsTrue(logs.Contains(command), $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
 
                         expected = $"{quote}";
-                        assertion = message => Assert.AreEqual(string.Empty, message);
+                        assertion = message =>
+                        {
+                            Assert.AreEqual(string.Empty, message);
+                        };
                         command = "log " + expected;
                         shell.RunCommand(command);
                         Assert.AreEqual(++expectedLogCount, logCount);
@@ -294,7 +322,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Assert.AreEqual(expectedLogCount, logs.Length, $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}");
                         Assert.AreEqual(
                             ++simpleCommandCount,
-                            logs.Count(message => string.Equals(message, "log")),
+                            logs.Count(message =>
+                            {
+                                return string.Equals(message, "log");
+                            }),
                             $"Unexpected logs:{Environment.NewLine}{string.Join(Environment.NewLine, logs)}"
                         );
                     }
@@ -354,8 +385,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             int invocations = 0;
             Assert.IsTrue(
                 contextAware
-                    ? shell.AddCommand(new CommandDefinition { Name = "throwingCommand", Handler = (context, arguments) => Throw() })
-                    : shell.AddCommand("throwingCommand", arguments => Throw()),
+                    ? shell.AddCommand(
+                        new CommandDefinition
+                        {
+                            Name = "throwingCommand",
+                            Handler = (context, arguments) =>
+                            {
+                                Throw();
+                            },
+                        }
+                    )
+                    : shell.AddCommand("throwingCommand", arguments =>
+                    {
+                        Throw();
+                    }),
                 "Sanity: the throwing command registers"
             );
             Assert.IsTrue(shell.AddCommand("recoverCommand", arguments => { }), "Sanity: the command that runs afterwards registers");

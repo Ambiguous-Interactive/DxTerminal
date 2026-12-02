@@ -632,14 +632,9 @@ def scan_roots() -> list[Path]:
 
 
 def collect_cs_files(root: Path) -> list[Path]:
-    """Every .cs file under `root`, sorted, skipping build output. A root
-    that names a single .cs file is that file - how a stage pins specific
-    flat files in a directory that also holds already-converted
-    subdirectories."""
+    """Collect a validated C# file or walk a directory, skipping build output."""
     if root.is_file():
-        return [root] if root.suffix == ".cs" else []
-    if not root.is_dir():
-        return []
+        return [root]
     out: list[Path] = []
     for directory, subdirectories, files in os.walk(root):
         subdirectories[:] = sorted(
@@ -673,6 +668,14 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[braced-bodies] scan root(s) do not exist: {missing_text}. "
             "Fix BRACED_BODIES_ROOTS or the default roots.",
+            file=sys.stderr,
+        )
+        return 1
+    non_csharp = [root for root in roots if root.is_file() and root.suffix != ".cs"]
+    if non_csharp:
+        print(
+            "[braced-bodies] file scan root(s) must end in .cs: "
+            + ", ".join(str(root) for root in non_csharp),
             file=sys.stderr,
         )
         return 1
