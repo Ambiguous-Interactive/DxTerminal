@@ -271,6 +271,30 @@ class NoNetworkLoopTests(unittest.TestCase):
         self.assertEqual(calls["fetches"], 5)
 
 
+class NextPageUrlTests(unittest.TestCase):
+    def test_the_next_link_is_extracted(self) -> None:
+        link = (
+            '<https://api.github.com/repos/o/r/check-runs?page=2>; rel="next", '
+            '<https://api.github.com/repos/o/r/check-runs?page=1>; rel="prev"'
+        )
+        self.assertEqual(
+            ci_merge_gate.next_page_url(link),
+            "https://api.github.com/repos/o/r/check-runs?page=2",
+        )
+
+    def test_the_last_page_has_no_next_link(self) -> None:
+        self.assertIsNone(ci_merge_gate.next_page_url(None))
+        self.assertIsNone(ci_merge_gate.next_page_url(""))
+        self.assertIsNone(
+            ci_merge_gate.next_page_url(
+                '<https://api.github.com/repos/o/r/check-runs?page=1>; rel="prev"'
+            )
+        )
+
+    def test_a_rel_without_a_target_is_ignored(self) -> None:
+        self.assertIsNone(ci_merge_gate.next_page_url('; rel="next"'))
+
+
 class CliTests(unittest.TestCase):
     def test_missing_token_exits_2(self) -> None:
         code = ci_merge_gate.main(
