@@ -155,7 +155,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<T> choices = new(adapter.GetChoices(CompletionContext()));
             Assert.GreaterOrEqual(choices.Count, 3, "Sanity: expected the fixture objects among the choices");
             List<T> sorted = new(choices);
-            sorted.Sort((left, right) =>
+            sorted.Sort(
+                (left, right) =>
 #if UNITY_6000_4_OR_NEWER
                     left.GetEntityId().CompareTo(right.GetEntityId())
 #else
