@@ -14,7 +14,10 @@ namespace WallstopStudios.DxCommandTerminal.Helper
 
         internal static string FindPackageRootPath(string startDirectory)
         {
-            return FindRootPath(startDirectory, path => File.Exists(Path.Combine(path, "package.json")));
+            return FindRootPath(startDirectory, path =>
+            {
+                return File.Exists(Path.Combine(path, "package.json"));
+            });
         }
 
         internal static string FindRootPath(string startDirectory, Func<string, bool> terminalCondition)

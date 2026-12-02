@@ -5,8 +5,14 @@ namespace WallstopStudios.DxCommandTerminal.Helper
 
     internal static class ThreadLocalRandom
     {
-        internal static Random Instance => LocalInstance.Value;
+        internal static Random Instance
+        {
+            get { return LocalInstance.Value; }
+        }
 
-        internal static readonly ThreadLocal<Random> LocalInstance = new(() => new Random());
+        internal static readonly ThreadLocal<Random> LocalInstance = new(() =>
+        {
+            return new Random();
+        });
     }
 }

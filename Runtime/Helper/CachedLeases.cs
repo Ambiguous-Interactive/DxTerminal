@@ -29,11 +29,14 @@ namespace WallstopStudios.DxCommandTerminal.Helper
         public bool IsHeld
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _slot != 0 && CachedLeases.CurrentGeneration(_slot) == _generation;
+            get { return _slot != 0 && CachedLeases.CurrentGeneration(_slot) == _generation; }
         }
 
         /// <summary>The slot behind this lease, for slot-indexed storage.</summary>
-        internal int Slot => _slot;
+        internal int Slot
+        {
+            get { return _slot; }
+        }
 
         // Slot 0 is never handed out, so default reads as "not held".
         private readonly int _slot;

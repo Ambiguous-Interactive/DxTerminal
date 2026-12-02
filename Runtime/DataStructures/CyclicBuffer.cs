@@ -263,9 +263,15 @@ namespace WallstopStudios.DxCommandTerminal.DataStructures
 
         public struct CyclicBufferEnumerator : IEnumerator<T>
         {
-            public T Current => _current;
+            public T Current
+            {
+                get { return _current; }
+            }
 
-            object IEnumerator.Current => Current;
+            object IEnumerator.Current
+            {
+                get { return Current; }
+            }
 
             private readonly CyclicBuffer<T> _buffer;
 

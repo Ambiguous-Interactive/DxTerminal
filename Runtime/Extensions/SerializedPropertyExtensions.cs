@@ -111,7 +111,17 @@ namespace WallstopStudios.DxCommandTerminal.Extensions
                         if (!fieldProducersByName.TryGetValue(name, out Func<object, object> fieldProducer))
                         {
                             FieldInfo field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                            fieldProducer = field == null ? _ => null : FieldAccessorFactory.CreateFieldGetter(field);
+                            if (field == null)
+                            {
+                                fieldProducer = _ =>
+                                {
+                                    return null;
+                                };
+                            }
+                            else
+                            {
+                                fieldProducer = FieldAccessorFactory.CreateFieldGetter(field);
+                            }
                             fieldProducersByName[name] = fieldProducer;
                         }
 
