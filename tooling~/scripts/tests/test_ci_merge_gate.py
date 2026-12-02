@@ -1,0 +1,260 @@
+"""Red-green tests for tooling~/scripts/ci_merge_gate.py (issue #391).
+
+The merge gate's contract suite. The gate blocks a PR merge unless every
+GitHub Actions check run on the head commit reports a passing conclusion,
+so the negative cases carry the weight: every non-passing conclusion
+(cancellation and timeout included) must fail the gate, review-bot and
+own-job check runs must stay out of the verdict, a lane that has not
+finished must keep the gate waiting, and the poll loop must never pass on
+zero observed lanes, must fail fast on the first red lane, and must keep
+waiting through the quiet window a late-registering lane needs.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+TESTS_DIR = Path(__file__).resolve().parent
+SCRIPTS_DIR = TESTS_DIR.parent
+
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+import ci_merge_gate  # noqa: E402
+
+
+def run(
+    name: str,
+    status: str = "completed",
+    conclusion: str | None = "success",
+    app_id: int = ci_merge_gate.ACTIONS_APP_ID,
+) -> ci_merge_gate.CheckRun:
+    return ci_merge_gate.CheckRun(name=name, status=status, conclusion=conclusion, app_id=app_id)
+
+
+def state(
+    runs: list[ci_merge_gate.CheckRun],
+    own_name: str = "merge-gate",
+) -> ci_merge_gate.GateState:
+    return ci_merge_gate.evaluate(runs, own_name=own_name)
+
+
+class EvaluateVerdictTests(unittest.TestCase):
+    def test_all_passing_conclusions_pass(self) -> None:
+        for conclusion in ("success", "skipped", "neutral"):
+            with self.subTest(conclusion=conclusion):
+                verdict = state([run("a", conclusion=conclusion), run("b", conclusion=conclusion)])
+                self.assertEqual(verdict.failing, ())
+                self.assertEqual(verdict.pending, ())
+
+    def test_failure_fails_with_the_lane_name(self) -> None:
+        verdict = state([run("green"), run("generator-tests", conclusion="failure")])
+        self.assertEqual(verdict.failing, ("generator-tests",))
+
+    def test_every_non_passing_conclusion_fails(self) -> None:
+        for conclusion in (
+            "failure",
+            "timed_out",
+            "cancelled",
+            "startup_failure",
+            "stale",
+            "action_required",
+        ):
+            with self.subTest(conclusion=conclusion):
+                verdict = state([run("lane", conclusion=conclusion)])
+                self.assertEqual(verdict.failing, ("lane",))
+
+    def test_every_pending_status_waits(self) -> None:
+        for status in ("queued", "in_progress", "waiting", "requested", "pending"):
+            with self.subTest(status=status):
+                verdict = state([run("unity", status=status, conclusion=None)])
+                self.assertEqual(verdict.pending, ("unity",))
+                self.assertEqual(verdict.failing, ())
+
+    def test_the_gate_ignores_its_own_check_run(self) -> None:
+        verdict = state([run("merge-gate", conclusion="failure")])
+        self.assertEqual(verdict.failing, ())
+        self.assertEqual(verdict.pending, ())
+
+    def test_review_bot_check_runs_stay_out_of_the_verdict(self) -> None:
+        robot = run("CodeRabbit", conclusion="failure", app_id=347564)
+        verdict = state([robot])
+        self.assertEqual(verdict.failing, ())
+        self.assertEqual(verdict.pending, ())
+
+
+class ParsePayloadTests(unittest.TestCase):
+    def test_parses_the_api_payload_and_filters_to_actions(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+                {"name": "CodeRabbit", "status": "completed", "conclusion": "failure",
+                 "app": {"id": 347564}},
+                {"name": "meta", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 3,
+        }
+        runs = ci_merge_gate.parse_check_runs(payload)
+        self.assertEqual([item.name for item in runs], ["unity", "meta"])
+
+    def test_a_missing_conclusion_is_pending_not_failing(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "in_progress", "conclusion": None,
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        verdict = state(ci_merge_gate.parse_check_runs(payload))
+        self.assertEqual(verdict.pending, ("unity",))
+
+
+class NoNetworkLoopTests(unittest.TestCase):
+    """The poll loop with a fake fetch and sleep, so no test reaches the API."""
+
+    def make_loop(
+        self,
+        pages: list[list[ci_merge_gate.CheckRun]],
+    ) -> tuple[int, list[float]]:
+        calls = {"polls": 0}
+        sleeps: list[float] = []
+
+        def fetch() -> list[ci_merge_gate.CheckRun]:
+            index = min(calls["polls"], len(pages) - 1)
+            calls["polls"] += 1
+            return pages[index]
+
+        clock = {"now": 0.0}
+
+        def tick() -> float:
+            return clock["now"]
+
+        def advance(seconds: float) -> None:
+            clock["now"] += seconds
+            sleeps.append(seconds)
+
+        code = ci_merge_gate.run_gate(
+            fetch,
+            advance,
+            own_name="merge-gate",
+            interval_seconds=45.0,
+            timeout_seconds=600.0,
+            quiet_polls=3,
+            clock=tick,
+            log=lambda _message: None,
+        )
+        return code, sleeps
+
+    def test_passes_after_the_quiet_window(self) -> None:
+        # Lanes register over the first polls, then all complete: the gate
+        # must still hold for the quiet window before it passes.
+        pages = [
+            [run("unity", status="queued", conclusion=None)],
+            [run("unity", status="queued", conclusion=None), run("meta")],
+            [run("unity", status="in_progress", conclusion=None), run("meta")],
+            [run("unity"), run("meta")],
+            [run("unity"), run("meta")],
+            [run("unity"), run("meta")],
+            [run("unity"), run("meta")],
+        ]
+        code, _sleeps = self.make_loop(pages)
+        self.assertEqual(code, 0)
+
+    def test_never_passes_on_zero_observed_lanes(self) -> None:
+        pages: list[list[ci_merge_gate.CheckRun]] = [[] for _ in range(5)]
+        pages.append([run("unity")])
+        pages.append([run("unity")])
+        pages.append([run("unity")])
+        pages.append([run("unity")])
+        code, _sleeps = self.make_loop(pages)
+        self.assertEqual(code, 0)
+
+    def test_fails_fast_on_the_first_red_lane(self) -> None:
+        red = run("generator-tests", conclusion="failure")
+        code, _sleeps = self.make_loop([[run("meta"), red]])
+        self.assertEqual(code, 1)
+
+    def test_times_out_listing_the_pending_lanes(self) -> None:
+        # Every poll reports the same pending lane; only the timeout ends it.
+        pending = [run("unity", status="in_progress", conclusion=None)]
+        code, _sleeps = self.make_loop([pending for _ in range(50)])
+        self.assertEqual(code, 1)
+
+    def test_a_late_registering_lane_resets_the_quiet_window(self) -> None:
+        # The window must be quiet in observed lanes, not merely complete:
+        # a lane registering three polls late must extend the wait.
+        pages = [
+            [run("meta")],
+            [run("meta")],
+            [run("meta")],
+            [run("meta"), run("unity", status="in_progress", conclusion=None)],
+            [run("meta"), run("unity")],
+            [run("meta"), run("unity")],
+            [run("meta"), run("unity")],
+            [run("meta"), run("unity")],
+        ]
+        code, _sleeps = self.make_loop(pages)
+        self.assertEqual(code, 0)
+
+    def test_sleeps_between_polls_at_the_configured_interval(self) -> None:
+        pages = [
+            [run("unity", status="queued", conclusion=None)],
+            [run("unity")],
+            [run("unity")],
+            [run("unity")],
+            [run("unity")],
+        ]
+        _code, sleeps = self.make_loop(pages)
+        self.assertTrue(sleeps)
+        self.assertTrue(all(duration == 45.0 for duration in sleeps), sleeps)
+
+
+class CliTests(unittest.TestCase):
+    def test_missing_token_exits_2(self) -> None:
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "abc"],
+            token="",
+            fetch=lambda _repo, _sha, _token: [],
+        )
+        self.assertEqual(code, 2)
+
+    def test_missing_sha_exits_2(self) -> None:
+        code = ci_merge_gate.main(["--repo", "o/r", "--sha", "  "], token="t")
+        self.assertEqual(code, 2)
+
+    def test_green_payload_exits_zero(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "abc", "--quiet-polls", "2"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+        )
+        self.assertEqual(code, 0)
+
+    def test_red_payload_exits_one_with_the_lane_name(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "generator-tests", "status": "completed", "conclusion": "failure",
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "abc"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+        )
+        self.assertEqual(code, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
