@@ -232,6 +232,45 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no C# files were found", result.stderr)
 
+    def test_a_missing_configured_root_fails_instead_of_scanning_less(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture_root = Path(temporary)
+            (fixture_root / "pkg").mkdir()
+            (fixture_root / "pkg" / "Clean.cs").write_text(
+                "public int X { get { return 1; } }\n", encoding="utf-8"
+            )
+            environment = dict(os.environ)
+            environment["BRACED_BODIES_ROOTS"] = os.pathsep.join(
+                [str(fixture_root / "pkg"), str(fixture_root / "missing")]
+            )
+            result = subprocess.run(
+                [sys.executable, str(LINTER_SCRIPT)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=environment,
+                timeout=120,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("scan root(s) do not exist", result.stderr)
+        self.assertNotIn("1 file(s)", result.stderr)
+
+    def test_a_unicode_identifier_advances_instead_of_stalling(self) -> None:
+        # `é` is a letter to isalpha() but not to the ASCII identifier table; the
+        # scan must consume it as punctuation, never loop on it.
+        self.assertEqual(
+            violations_of("class Caf\u00e9 { public int X { get { return 1; } } }"),
+            [],
+        )
+
+    def test_hole_violations_report_whole_file_positions(self) -> None:
+        source = "int a;\nvar f = $\"{list.Count(x => x.Live)}\";"
+        (violation,) = violations_of(source)
+        self.assertEqual(violation.line, 2)
+        arrow = source.index("=>")
+        line_start = source.rfind("\n", 0, arrow) + 1
+        self.assertEqual(violation.column, arrow - line_start + 1)
+
     def test_build_output_is_skipped(self) -> None:
         result = run_scanner(
             ["pkg"],

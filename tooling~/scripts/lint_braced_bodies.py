@@ -92,6 +92,10 @@ _PUNCTUATORS: tuple[str, ...] = (
 _IDENT_CHARACTERS = frozenset(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 )
+# Identifier entry characters. ASCII-only, matching the .mjs tokenizer this ports: a
+# Unicode letter (`class Café`) falls through to single-character punctuation and the
+# scan advances, so the arrow analysis never stalls on it and never loses its place.
+_IDENT_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
 
 
 @dataclass(frozen=True)
@@ -316,9 +320,11 @@ def _consume_preprocessor(text: str, index: int) -> int | None:
     return len(text) if end < 0 else end
 
 
-def tokenize(text: str) -> list[Token]:
+def tokenize(text: str, offset: int = 0) -> list[Token]:
     """One left-to-right pass. Literals and comments become `other` spans;
-    interpolated holes are tokenized in place before their literal."""
+    interpolated holes are tokenized in place before their literal, with
+    their tokens' `start` moved by `offset` so violation positions read
+    against the whole file, not the hole substring."""
     tokens: list[Token] = []
     index = 0
     length = len(text)
@@ -348,23 +354,23 @@ def tokenize(text: str) -> list[Token]:
             literal = consume_literal(text, index)
             if literal is not None:
                 for hole_start, hole_end in literal.holes:
-                    tokens.extend(tokenize(text[hole_start:hole_end]))
-                tokens.append(Token(kind="other", text=text[index:literal.end], start=index))
+                    tokens.extend(tokenize(text[hole_start:hole_end], offset=hole_start))
+                tokens.append(Token(kind="other", text=text[index:literal.end], start=index + offset))
                 index = literal.end
                 continue
 
-        if character.isalpha() or character == "_" or (
+        if character in _IDENT_START or (
             character == "@" and index + 1 < length and text[index + 1] in _IDENT_CHARACTERS
         ):
             word_start = index + 1 if character == "@" else index
             word_end = word_start
             while word_end < length and text[word_end] in _IDENT_CHARACTERS:
                 word_end += 1
-            tokens.append(Token(kind="ident", text=text[word_start:word_end], start=index))
+            tokens.append(Token(kind="ident", text=text[word_start:word_end], start=index + offset))
             index = word_end
             continue
 
-        if character.isdigit():
+        if character in "0123456789":
             word_end = index + 1
             while word_end < length and (
                 text[word_end] in _IDENT_CHARACTERS or text[word_end] == "."
@@ -374,7 +380,7 @@ def tokenize(text: str) -> list[Token]:
                 ):
                     break
                 word_end += 1
-            tokens.append(Token(kind="other", text=text[index:word_end], start=index))
+            tokens.append(Token(kind="other", text=text[index:word_end], start=index + offset))
             index = word_end
             continue
 
@@ -383,11 +389,11 @@ def tokenize(text: str) -> list[Token]:
             None,
         )
         if punctuator is not None:
-            tokens.append(Token(kind="punct", text=punctuator, start=index))
+            tokens.append(Token(kind="punct", text=punctuator, start=index + offset))
             index += len(punctuator)
             continue
 
-        tokens.append(Token(kind="punct", text=character, start=index))
+        tokens.append(Token(kind="punct", text=character, start=index + offset))
         index += 1
     return tokens
 
@@ -501,6 +507,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     repo_root = Path(__file__).resolve().parent.parent.parent
     roots = [root if root.is_absolute() else repo_root / root for root in scan_roots()]
+    missing = [root for root in roots if not root.is_dir()]
+    if missing:
+        # A configured root that does not exist shrinks the scan silently - exactly the
+        # silent zero this linter refuses to report. A renamed tree fails loudly instead.
+        missing_text = ", ".join(str(root) for root in missing)
+        print(
+            f"[braced-bodies] scan root(s) do not exist: {missing_text}. "
+            "Fix BRACED_BODIES_ROOTS or the default roots.",
+            file=sys.stderr,
+        )
+        return 1
     files = sorted({path for root in roots for path in collect_cs_files(root)})
 
     manual: list[str] = []
