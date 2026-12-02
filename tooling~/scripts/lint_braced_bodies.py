@@ -97,6 +97,10 @@ _IDENT_CHARACTERS = frozenset(
 # scan advances, so the arrow analysis never stalls on it and never loses its place.
 _IDENT_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
 
+# Punctuation allowed inside a type-argument list, matching the comparison-direction
+# linter's TYPE_ARGUMENT_PUNCTUATION set.
+_TYPE_ARGUMENT_PUNCTUATION = frozenset((".", ",", "?", "[", "]", "*", "::", "(", ")"))
+
 
 @dataclass(frozen=True)
 class Token:
@@ -466,13 +470,64 @@ def tokenize(text: str, offset: int = 0) -> list[Token]:
     return tokens
 
 
+def mark_generics(tokens: list[Token]) -> set[int]:
+    """Indexes of the angle tokens that open or close type-argument lists,
+    ported from the comparison-direction linter's markGenerics: a `<` after an
+    identifier scans forward over identifier/keyword/punctuation-only tokens
+    (with balanced parentheses) and is a generic only when a matching `>` ends
+    it. Deliberately permissive toward 'this looks like a generic' - reading a
+    comparison as a generic costs a conversion, never a broken verdict - which
+    is exactly the error direction an arm-boundary read of the same comma can
+    afford."""
+    generic: set[int] = set()
+    for index, token in enumerate(tokens):
+        if token.kind != "punct" or token.text != "<" or index in generic:
+            continue
+        previous = tokens[index - 1] if index > 0 else None
+        if previous is None or previous.kind != "ident":
+            continue
+
+        depth = 0
+        group = 0
+        matched = -1
+        for scan in range(index, len(tokens)):
+            inner = tokens[scan]
+            if inner.kind == "punct" and inner.text == "<":
+                depth += 1
+                continue
+            if inner.kind == "punct" and inner.text == ">":
+                depth -= 1
+                if depth == 0 and group == 0:
+                    matched = scan
+                if depth <= 0:
+                    break
+                continue
+            if inner.kind == "punct" and inner.text == "(":
+                group += 1
+            elif inner.kind == "punct" and inner.text == ")":
+                group -= 1
+                # An unmatched `)` means the scan has left the expression that
+                # opened it, so this `<` was a comparison: `if (a < b) M(c > d)`.
+                if group < 0:
+                    break
+            if inner.kind == "punct" and inner.text not in _TYPE_ARGUMENT_PUNCTUATION:
+                break
+        if matched < 0:
+            continue
+        for close in range(index, matched + 1):
+            if tokens[close].kind == "punct" and tokens[close].text in ("<", ">"):
+                generic.add(close)
+    return generic
+
+
 def expression_body_violations(text: str) -> list[Violation]:
     """Every `=>` that is neither a braced lambda body nor a switch arm
-    starts an expression body. Within a switch body at its entry paren
+    starts an expression body. Within a switch body at its entry grouping
     depth, the first arrow after each arm separator is the arm - patterns
     never hold two arrows - and a later arrow there is a lambda inside the
     arm's expression (`1 => x => x`), so it is flagged like any other."""
     tokens = tokenize(text)
+    generic = mark_generics(tokens)
     violations: list[Violation] = []
     braces: list[BraceContext] = []
     paren_depth = 0
@@ -491,6 +546,14 @@ def expression_body_violations(text: str) -> list[Violation]:
         if token.text == "}":
             if braces:
                 braces.pop()
+            continue
+        if token.text == "<":
+            if index in generic:
+                paren_depth += 1
+            continue
+        if token.text == ">":
+            if index in generic:
+                paren_depth = max(0, paren_depth - 1)
             continue
         if token.text in ("(", "["):
             paren_depth += 1

@@ -198,6 +198,11 @@ CAUGHT: list[tuple[str, str, int]] = [
         "var s = $$\"\"\" {{{x => x}}} \"\"\";",
         1,
     ),
+    (
+        "generic commas do not reset a switch arm",
+        "Func<int, int> f = mode switch { 0 => Check<int, int>(1) is int ? x => x : 0, _ => 1 };",
+        1,
+    ),
 ]
 
 
