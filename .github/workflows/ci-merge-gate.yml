@@ -32,6 +32,14 @@ name: CI Merge Gate
 # failed jobs, re-run this job to re-poll. Review bots stay out: the
 # gate reads only the github-actions app, so review feedback keeps its
 # own governance.
+#
+# Accepted residual: a lane whose workflow registers minutes late can
+# complete its first verdict after the gate passed and the PR merged -
+# the quiet window bounds the registration gap, and the workflow_run
+# entry point re-evaluates when the lane completes, but the API offers
+# no authoritative "every applicable workflow has started" signal for
+# path-filtered lanes. The residual is a rare race, not a silent pass:
+# the late verdict lands on the head and fails master's lane record.
 on:
   pull_request_target:
     types:

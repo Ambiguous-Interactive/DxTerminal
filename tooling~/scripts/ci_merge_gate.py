@@ -230,10 +230,11 @@ def fetch_one_page(
                 sleep(min(30.0, 5.0 * (attempt + 1)))
                 continue
             raise
-        except (http.client.HTTPException, urllib.error.URLError):
+        except (http.client.HTTPException, TimeoutError, urllib.error.URLError):
             # A truncated body surfaces as IncompleteRead (an
-            # HTTPException), not as URLError; both are transient read
-            # failures the attempt batch absorbs.
+            # HTTPException) and a hung read as TimeoutError; neither is
+            # a URLError, and both are transient read failures the
+            # attempt batch absorbs.
             sleep(min(30.0, 5.0 * (attempt + 1)))
             continue
     raise ApiUnavailable(f"the check-runs API stayed unreachable: {url}")

@@ -311,6 +311,38 @@ class NextPageUrlTests(unittest.TestCase):
                 )
         self.assertEqual(attempts["count"], 5)
 
+    def test_a_read_timeout_retries_within_the_batch(self) -> None:
+        # A socket read that hangs past urlopen's timeout raises
+        # TimeoutError from response.read() - neither HTTPError nor
+        # URLError - and must spend the attempt batch like any other
+        # transient read failure.
+        attempts = {"count": 0}
+
+        class TimedOutResponse:
+            def __enter__(self) -> "TimedOutResponse":
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                attempts["count"] += 1
+                raise TimeoutError("read timed out")
+
+        def fake_urlopen(*_args: object, **_kwargs: object) -> TimedOutResponse:
+            return TimedOutResponse()
+
+        with unittest.mock.patch(
+            "urllib.request.urlopen", side_effect=fake_urlopen
+        ):
+            with self.assertRaises(ci_merge_gate.ApiUnavailable):
+                ci_merge_gate.fetch_one_page(
+                    "https://api.github.com/repos/o/r/check-runs",
+                    "t",
+                    sleep=lambda _seconds: None,
+                )
+        self.assertEqual(attempts["count"], 5)
+
     def test_the_next_link_is_extracted(self) -> None:
         link = (
             '<https://api.github.com/repos/o/r/check-runs?page=2>; rel="next", '
