@@ -34,7 +34,7 @@ def evaluate(runs: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
     """Return failing and unverified workflows using the latest run per file."""
     latest: dict[str, dict[str, Any]] = {}
     for run in runs:
-        path = run["path"].removeprefix(".github/workflows/")
+        path = run["path"].split("@", 1)[0].removeprefix(".github/workflows/")
         if path not in latest or run["run_number"] > latest[path]["run_number"]:
             latest[path] = run
     failing = []

@@ -84,6 +84,12 @@ class WorkflowVerdictTests(unittest.TestCase):
         self.assertEqual(ci_merge_gate.evaluate([settled, superseded, *green()]), ([], []))
         self.assertEqual(ci_merge_gate.evaluate([superseded, *green()]), ([name], []))
 
+    def test_workflow_api_paths_can_include_the_ref_suffix(self) -> None:
+        runs = green()
+        for run in runs:
+            run["path"] += "@refs/pull/12/merge"
+        self.assertEqual(ci_merge_gate.evaluate(runs), ([], []))
+
     def test_a_red_workflow_named_after_the_gate_still_fails(self) -> None:
         runs = [*green(), workflow("merge-gate.yml", conclusion="failure")]
         self.assertEqual(ci_merge_gate.evaluate(runs), (["merge-gate.yml"], []))
