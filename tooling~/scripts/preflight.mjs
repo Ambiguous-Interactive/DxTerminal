@@ -87,7 +87,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/analyzer-placement.test.mjs",
     "tooling~/scripts/tests/display-text.test.mjs",
     "tooling~/scripts/tests/export-unitypackage-real.test.mjs",
-    "tooling~/scripts/tests/lint-braced-bodies.test.mjs",
     "tooling~/scripts/tests/lint-exception-tostring.test.mjs",
     "tooling~/scripts/tests/lint-member-ordering.test.mjs",
     "tooling~/scripts/tests/lint-minimal-comments.test.mjs",
@@ -199,7 +198,6 @@ export function buildChecks() {
         "tooling~/scripts/preflight.mjs",
         "tooling~/scripts/preflight-cache.mjs",
         "tooling~/scripts/lint-comparison-direction.mjs",
-        "tooling~/scripts/lint-braced-bodies.mjs",
         "tooling~/scripts/lint-exception-tostring.mjs",
         "tooling~/scripts/lint-member-ordering.mjs",
         "tooling~/scripts/lint-minimal-comments.mjs",
@@ -246,7 +244,7 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_lint_braced_bodies test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
       cachePaths: [".devcontainer", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
@@ -380,8 +378,8 @@ export function buildChecks() {
     },
     csharpCheck(
       "lint-braced-bodies",
-      "node tooling~/scripts/lint-braced-bodies.mjs",
-      "lint-braced-bodies.mjs",
+      "uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py",
+      "lint_braced_bodies.py",
       ["Runtime/Helper", "Runtime/DataStructures", "Runtime/Extensions"],
       ["BRACED_BODIES_ROOTS"]
     ),

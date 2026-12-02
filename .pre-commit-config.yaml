@@ -27,7 +27,7 @@ repos:
       # on every push and PR, which keeps the full-repo scan as the backstop.
       - id: braced-bodies-lint
         name: Lint braced C# bodies (no expression-bodied members or lambdas; rule 3, issue #325)
-        entry: node tooling~/scripts/lint-braced-bodies.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
         language: system
         files: \.cs$
         pass_filenames: false
