@@ -139,7 +139,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         ///     commands (neither) surface the invalid-signature diagnostic at
         ///     registration.
         /// </summary>
-        public bool IsValid => Binder != null || BuilderFactory != null;
+        public bool IsValid
+        {
+            get { return Binder != null || BuilderFactory != null; }
+        }
 
         private Action<CommandArg[]> _boundHandler;
 

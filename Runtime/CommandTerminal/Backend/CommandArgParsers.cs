@@ -57,46 +57,95 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return true;
         }
 
-        public static bool Decimal(string input, out decimal parsed) => decimal.TryParse(input, NumberStyles.Number, CultureInfo.InvariantCulture, out parsed);
+        public static bool Decimal(string input, out decimal parsed)
+        {
+            return decimal.TryParse(input, NumberStyles.Number, CultureInfo.InvariantCulture, out parsed);
+        }
 
         public static bool Int(string input, out int parsed)
         {
             return Int(input.AsSpan(), out parsed);
         }
 
-        public static bool Uint(string input, out uint parsed) => uint.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Uint(string input, out uint parsed)
+        {
+            return uint.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Long(string input, out long parsed) => long.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Long(string input, out long parsed)
+        {
+            return long.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Ulong(string input, out ulong parsed) => ulong.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Ulong(string input, out ulong parsed)
+        {
+            return ulong.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Short(string input, out short parsed) => short.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Short(string input, out short parsed)
+        {
+            return short.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Ushort(string input, out ushort parsed) => ushort.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Ushort(string input, out ushort parsed)
+        {
+            return ushort.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Byte(string input, out byte parsed) => byte.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Byte(string input, out byte parsed)
+        {
+            return byte.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Sbyte(string input, out sbyte parsed) => sbyte.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool Sbyte(string input, out sbyte parsed)
+        {
+            return sbyte.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool BigInteger(string input, out System.Numerics.BigInteger parsed) =>
-            System.Numerics.BigInteger.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        public static bool BigInteger(string input, out System.Numerics.BigInteger parsed)
+        {
+            return System.Numerics.BigInteger.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool DateTime(string input, out System.DateTime parsed) => System.DateTime.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        public static bool DateTime(string input, out System.DateTime parsed)
+        {
+            return System.DateTime.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        }
 
-        public static bool DateTimeOffset(string input, out System.DateTimeOffset parsed) =>
-            System.DateTimeOffset.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        public static bool DateTimeOffset(string input, out System.DateTimeOffset parsed)
+        {
+            return System.DateTimeOffset.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        }
 
-        public static bool TimeSpan(string input, out System.TimeSpan parsed) => System.TimeSpan.TryParse(input, CultureInfo.InvariantCulture, out parsed);
+        public static bool TimeSpan(string input, out System.TimeSpan parsed)
+        {
+            return System.TimeSpan.TryParse(input, CultureInfo.InvariantCulture, out parsed);
+        }
 
-        public static bool Bool(string input, out bool parsed) => bool.TryParse(input, out parsed);
+        public static bool Bool(string input, out bool parsed)
+        {
+            return bool.TryParse(input, out parsed);
+        }
 
-        public static bool Char(string input, out char parsed) => char.TryParse(input, out parsed);
+        public static bool Char(string input, out char parsed)
+        {
+            return char.TryParse(input, out parsed);
+        }
 
-        public static bool Guid(string input, out System.Guid parsed) => System.Guid.TryParse(input, out parsed);
+        public static bool Guid(string input, out System.Guid parsed)
+        {
+            return System.Guid.TryParse(input, out parsed);
+        }
 
-        public static bool Version(string input, out System.Version parsed) => System.Version.TryParse(input, out parsed);
+        public static bool Version(string input, out System.Version parsed)
+        {
+            return System.Version.TryParse(input, out parsed);
+        }
 
-        public static bool IPAddress(string input, out System.Net.IPAddress parsed) => System.Net.IPAddress.TryParse(input, out parsed);
+        public static bool IPAddress(string input, out System.Net.IPAddress parsed)
+        {
+            return System.Net.IPAddress.TryParse(input, out parsed);
+        }
 
         /// <summary>
         ///     Parses two or three components: "1.5, 2.5" is (1.5, 2.5) and a

@@ -59,7 +59,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         ///     argument: every token after the declared arguments parses and
         ///     validates as this argument's type and collects into one array.
         /// </summary>
-        internal virtual bool IsRemaining => false;
+        internal virtual bool IsRemaining
+        {
+            get { return false; }
+        }
 
         internal virtual string[] StaticChoiceTexts
         {

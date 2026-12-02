@@ -21,14 +21,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         public CommandExecutionContext Context { get; }
 
         /// <summary>Number of parsed arguments, always matching the definition.</summary>
-        public int Count => _values?.Length ?? 0;
+        public int Count
+        {
+            get { return _values?.Length ?? 0; }
+        }
 
         /// <summary>
         ///     The raw, invocation-scoped borrowed view over the input
         ///     arguments, for handlers that need original text or quoting.
         ///     Valid only during the handler callback.
         /// </summary>
-        public BorrowedCommandArguments Raw => _raw;
+        public BorrowedCommandArguments Raw
+        {
+            get { return _raw; }
+        }
 
         private readonly CommandArgument[] _specs;
         private readonly object[] _values;

@@ -130,7 +130,10 @@
             }
         }
 
-        public IReadOnlyDictionary<string, CommandArg> Variables => _variables;
+        public IReadOnlyDictionary<string, CommandArg> Variables
+        {
+            get { return _variables; }
+        }
 
         /// <summary>
         ///     Auto commands registered by this shell. Empty until registration
@@ -153,7 +156,10 @@
         /// </summary>
         public bool AutoCommandsRegistered { get; private set; }
 
-        public bool HasErrors => 0 < _errorMessages.Count;
+        public bool HasErrors
+        {
+            get { return 0 < _errorMessages.Count; }
+        }
 
         /// <summary>
         ///     Active audience tier for this shell. Defaults to
@@ -174,9 +180,15 @@
             the Keys copy. Invariant: every mutation of the returned table
             must bump _commandVersion, or name caches go stale.
          */
-        internal SortedDictionary<string, CommandInfo> CommandsSorted => _commands;
+        internal SortedDictionary<string, CommandInfo> CommandsSorted
+        {
+            get { return _commands; }
+        }
 
-        internal long CommandsVersion => _commandVersion;
+        internal long CommandsVersion
+        {
+            get { return _commandVersion; }
+        }
 
         internal long VariablesVersion
         {
@@ -2444,7 +2456,18 @@
             public static AutoCommand FromReflected(MethodInfo method, RegisterCommandAttribute attribute)
             {
                 bool valid = IsValidSignature(method);
-                Func<Action<CommandArg[]>> binder = valid ? () => (Action<CommandArg[]>)Delegate.CreateDelegate(typeof(Action<CommandArg[]>), method) : null;
+                Func<Action<CommandArg[]>> binder;
+                if (valid)
+                {
+                    binder = () =>
+                    {
+                        return (Action<CommandArg[]>)Delegate.CreateDelegate(typeof(Action<CommandArg[]>), method);
+                    };
+                }
+                else
+                {
+                    binder = null;
+                }
                 return new AutoCommand(
                     attribute.Name,
                     method.Name,
@@ -2458,7 +2481,10 @@
                     attribute.Default,
                     attribute.Contexts,
                     binder,
-                    () => method,
+                    () =>
+                    {
+                        return method;
+                    },
                     valid ? new DeferredCommandHandler(attribute.Name, method.Name, binder).Invoke : null,
                     null,
                     attribute.Tier,

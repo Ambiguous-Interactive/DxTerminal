@@ -33,10 +33,16 @@
         /// </summary>
         public CommandCompletionReplacement? Replacement { get; }
 
-        public bool HasReplacementOverride => Replacement is CommandCompletionReplacement;
+        public bool HasReplacementOverride
+        {
+            get { return Replacement is CommandCompletionReplacement; }
+        }
 
         /// <summary>Label the palette renders; never null.</summary>
-        public string EffectiveDisplayLabel => DisplayLabel ?? InsertionText;
+        public string EffectiveDisplayLabel
+        {
+            get { return DisplayLabel ?? InsertionText; }
+        }
 
         public CommandCompletion(string insertionText, string displayLabel = null, string description = null, CommandCompletionReplacement? replacement = null)
             : this(insertionText ?? throw new ArgumentNullException(nameof(insertionText)), displayLabel, description, replacement, hint: null) { }

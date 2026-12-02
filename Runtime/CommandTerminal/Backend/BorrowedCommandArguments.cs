@@ -42,7 +42,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         /// <summary>True when the invocation carries no arguments.</summary>
-        public bool IsEmpty => Count == 0;
+        public bool IsEmpty
+        {
+            get { return Count == 0; }
+        }
 
         /// <summary>
         ///     The argument at <paramref name="index"/>, in input order.
@@ -255,9 +258,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         /// </summary>
         public struct Enumerator : IEnumerator<CommandArg>
         {
-            public CommandArg Current => _current;
+            public CommandArg Current
+            {
+                get { return _current; }
+            }
 
-            object IEnumerator.Current => _current;
+            object IEnumerator.Current
+            {
+                get { return _current; }
+            }
 
             private readonly CommandArg[] _array;
             private readonly List<CommandArg> _list;

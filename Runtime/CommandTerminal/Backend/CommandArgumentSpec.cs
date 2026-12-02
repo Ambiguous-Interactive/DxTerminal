@@ -45,11 +45,17 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             [typeof(ushort)] = "ushort",
         };
 
-        public override bool IsRequired => _required;
+        public override bool IsRequired
+        {
+            get { return _required; }
+        }
 
         public override string Description { get; }
 
-        public override bool HasChoices => _staticChoices != null || _dynamicChoices != null;
+        public override bool HasChoices
+        {
+            get { return _staticChoices != null || _dynamicChoices != null; }
+        }
 
         internal override string SignatureType
         {
@@ -92,11 +98,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        internal override Type DeclaredType => typeof(T);
+        internal override Type DeclaredType
+        {
+            get { return typeof(T); }
+        }
 
-        internal override CommandSyntaxRole SyntaxRole => TypeSyntaxRole;
+        internal override CommandSyntaxRole SyntaxRole
+        {
+            get { return TypeSyntaxRole; }
+        }
 
-        internal override bool HasSyntaxComponents => TypeHasSyntaxComponents;
+        internal override bool HasSyntaxComponents
+        {
+            get { return TypeHasSyntaxComponents; }
+        }
 
         internal override bool CanCacheSyntax
         {
@@ -116,7 +131,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         ///     True when the argument is its command's unbounded trailing
         ///     argument; see <see cref="CommandBuilder.Remaining{T}"/>.
         /// </summary>
-        internal override bool IsRemaining => _isRemaining;
+        internal override bool IsRemaining
+        {
+            get { return _isRemaining; }
+        }
 
         /// <summary>True when an explicit default was configured for this argument.</summary>
         internal override bool HasExplicitDefault
