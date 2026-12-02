@@ -65,7 +65,10 @@ on:
       - completed
 
 permissions:
-  checks: read
+  # The verdict is published as a merge-gate check run on the PR head:
+  # the job's own check run attaches to GITHUB_SHA, which under
+  # pull_request_target is the base commit the ruleset never looks at.
+  checks: write
   contents: read
   # The re-evaluation entry point resolves the PR behind a completed
   # run's head SHA through /pulls before polling.
@@ -113,3 +116,4 @@ jobs:
           python tooling~/scripts/ci_merge_gate.py
           --repo "${{ github.repository }}"
           --sha "${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}"
+          --report "${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}"

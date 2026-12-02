@@ -273,6 +273,48 @@ def fetch_check_runs(
             time.sleep(30.0)
 
 
+def create_check_run(
+    repo: str,
+    sha: str,
+    token: str,
+    verdict: str,
+    summary: str,
+) -> None:
+    """Publish the gate verdict as a completed merge-gate check run.
+
+    The job's own check run attaches to GITHUB_SHA, which under
+    pull_request_target is the base commit - the ruleset evaluates the
+    PR head, so the verdict must be created there explicitly.
+    """
+    url = f"https://api.github.com/repos/{repo}/check-runs"
+    body = json.dumps(
+        {
+            "name": OWN_JOB_NAME,
+            "head_sha": sha,
+            "status": "completed",
+            "conclusion": verdict,
+            "output": {
+                "title": f"merge gate {verdict}",
+                "summary": summary,
+            },
+        }
+    ).encode()
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "dxterminal-ci-merge-gate",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30):
+        return
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Fail unless every Actions check run on a commit passed (issue #391).",
@@ -282,6 +324,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=45.0)
     parser.add_argument("--timeout-minutes", type=float, default=120.0)
     parser.add_argument("--quiet-polls", type=int, default=3)
+    parser.add_argument(
+        "--report",
+        default="",
+        help="publish the verdict as a merge-gate check run on this SHA",
+    )
     return parser.parse_args(argv)
 
 
@@ -290,6 +337,7 @@ def main(
     token: str | None = None,
     fetch: Callable[[str, str, str], dict[str, Any]] | None = None,
     sleep: Callable[[float], None] | None = None,
+    publish: Callable[[str, str, str, str, str], None] | None = None,
 ) -> int:
     """CLI entry: 0 pass, 1 gate failure, 2 misuse."""
     args = parse_args(argv)
@@ -314,11 +362,12 @@ def main(
         else partial(fetch_check_runs, retry_seconds=args.timeout_minutes * 60.0)
     )
     waiter = sleep if sleep is not None else time.sleep
+    reporter = publish if publish is not None else create_check_run
 
     def poll() -> list[CheckRun]:
         return parse_check_runs(fetcher(args.repo, sha, resolved_token))
 
-    return run_gate(
+    code = run_gate(
         poll,
         waiter,
         own_name=OWN_JOB_NAME,
@@ -326,6 +375,15 @@ def main(
         timeout_seconds=args.timeout_minutes * 60.0,
         quiet_polls=args.quiet_polls,
     )
+    if args.report.strip():
+        reporter(
+            args.repo,
+            args.report.strip(),
+            resolved_token,
+            "success" if code == 0 else "failure",
+            f"polled {sha}: {'all lanes green' if code == 0 else 'a lane failed or the gate timed out'}",
+        )
+    return code
 
 
 if __name__ == "__main__":

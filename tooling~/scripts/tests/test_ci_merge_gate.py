@@ -366,6 +366,76 @@ class NextPageUrlTests(unittest.TestCase):
         self.assertIsNone(ci_merge_gate.next_page_url('; rel="next"'))
 
 
+class PublishTests(unittest.TestCase):
+    def test_a_green_verdict_publishes_success_on_the_polled_sha(self) -> None:
+        # The required check must exist on the head SHA. The job's own
+        # check run lands wherever GITHUB_SHA points (the base commit
+        # under pull_request_target), so the verdict is published
+        # explicitly through the checks API.
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        published: list[tuple[str, str]] = []
+
+        def publish(repo: str, sha: str, token: str, verdict: str, summary: str) -> None:
+            published.append((sha, verdict))
+
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "headsha", "--quiet-polls", "2",
+             "--report", "headsha"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+            sleep=lambda _seconds: None,
+            publish=publish,
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(published, [("headsha", "success")])
+
+    def test_a_red_verdict_publishes_failure_on_the_polled_sha(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "generator-tests", "status": "completed",
+                 "conclusion": "failure", "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        published: list[tuple[str, str]] = []
+
+        def publish(repo: str, sha: str, token: str, verdict: str, summary: str) -> None:
+            published.append((sha, verdict))
+
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "headsha", "--report", "headsha"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+            sleep=lambda _seconds: None,
+            publish=publish,
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(published, [("headsha", "failure")])
+
+    def test_without_report_only_the_exit_code_speaks(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+            ],
+            "total_count": 1,
+        }
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "abc", "--quiet-polls", "2"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+            sleep=lambda _seconds: None,
+            publish=lambda _repo, _sha, _token, _verdict, _summary: None,
+        )
+        self.assertEqual(code, 0)
+
+
 class CliTests(unittest.TestCase):
     def test_missing_token_exits_2(self) -> None:
         code = ci_merge_gate.main(
