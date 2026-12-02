@@ -305,6 +305,14 @@ class CommandLine(unittest.TestCase):
         line_start = source.rfind("\n", 0, arrow) + 1
         self.assertEqual(violation.column, arrow - line_start + 1)
 
+    def test_nested_hole_violations_keep_the_enclosing_offset(self) -> None:
+        # A hole inside a hole tokenizes against a substring of a substring;
+        # both offsets must fold, or the diagnostic points outside the arrow.
+        source = "var f = $\"{ $\"{x => x}\" }\";"
+        (violation,) = violations_of(source)
+        self.assertEqual(violation.line, 1)
+        self.assertEqual(violation.column, source.index("=>") + 1)
+
     def test_build_output_is_skipped(self) -> None:
         result = run_scanner(
             ["pkg"],

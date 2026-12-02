@@ -413,7 +413,7 @@ def tokenize(text: str, offset: int = 0) -> list[Token]:
             literal = consume_literal(text, index)
             if literal is not None:
                 for hole_start, hole_end in literal.holes:
-                    tokens.extend(tokenize(text[hole_start:hole_end], offset=hole_start))
+                    tokens.extend(tokenize(text[hole_start:hole_end], offset=offset + hole_start))
                 tokens.append(Token(kind="other", text=text[index:literal.end], start=index + offset))
                 index = literal.end
                 continue
