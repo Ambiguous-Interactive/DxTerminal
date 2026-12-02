@@ -28,15 +28,22 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         and is evidenced on the pinned local environment (PLAN.md pinned
         environments rule).
 
-        The 12 ms baseline tripwire is calibrated against the hosted CI
-        baseline, so it is enforced only where that calibration holds: CI
-        sets DX_GENERATOR_TIMING_ENFORCE_BASELINE=1. A loaded local
-        container's ambient median crosses the same 12 ms band on unchanged
-        code (issue #402: master and a branch with no generator-path change
-        both failed the tripwire at host load >= 8 and passed at ~7.3), so
-        local runs report the tripwire verdict in the test output instead of
-        asserting it. The 25 ms ceiling and the p95 < 60 ms tail tripwire
-        stay unconditional.
+        The 12 ms baseline tripwire was calibrated against the hosted CI
+        baseline when it measured ~4 ms ("about 3x the hosted baseline");
+        the generator's cost grew with the typed-catalog work and the
+        hosted median now sits at 7.2-12.1 ms (TRX artifacts of master
+        runs 45890626223, 46595972807, 46747698136, 46810515385,
+        46824895332, Nov 26 - Dec 2). A band on the observed upper edge
+        fires on unchanged code - it did locally (issue #402: master and
+        a generator-untouched branch both failed at host load >= 8) and
+        in CI (PR #404's own lane, median 12.145 vs budget 12.000). The
+        band is recalibrated to 18 ms (1.5x the observed hosted max,
+        still under the 25 ms ceiling) and, because a loaded local
+        container's median noise is wider still, it is enforced only
+        where the calibration holds: CI sets
+        DX_GENERATOR_TIMING_ENFORCE_BASELINE=1; local runs report the
+        verdict instead of asserting it. The 25 ms ceiling and the
+        p95 < 60 ms tail tripwire stay unconditional.
 
         The non-parallelized collection keeps every other test compilation
         off the CPU cores during the measured window; on two-core CI runners
@@ -54,7 +61,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         private const string F3 = "F3";
 
         private const double GateMilliseconds = 25.0;
-        private const double BaselineTripwireMilliseconds = 12.0;
+        private const double BaselineTripwireMilliseconds = 18.0;
         private const double TripwireMilliseconds = 60.0;
 
         private const string BaselineTripwireVariable = "DX_GENERATOR_TIMING_ENFORCE_BASELINE";
