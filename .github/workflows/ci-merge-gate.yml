@@ -36,6 +36,10 @@ on:
 permissions:
   checks: read
   contents: read
+  # The script's --pr mode reads the pull request's merge-ref commit;
+  # the workflow itself runs with --sha, so this scope is unused today
+  # but keeps the --pr mode runnable if a workflow re-enables it.
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}

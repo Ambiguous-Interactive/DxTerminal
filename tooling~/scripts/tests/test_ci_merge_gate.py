@@ -167,13 +167,17 @@ class NoNetworkLoopTests(unittest.TestCase):
         self.assertEqual(polls, 6)
 
     def test_never_passes_on_zero_observed_lanes(self) -> None:
+        # Nine pages: five empty polls, then four with the lane. The
+        # polls pin proves the gate did not pass on an empty poll - an
+        # early false pass would also report code 0 here, just sooner.
         pages: list[list[ci_merge_gate.CheckRun]] = [[] for _ in range(5)]
         pages.append([run("unity")])
         pages.append([run("unity")])
         pages.append([run("unity")])
         pages.append([run("unity")])
-        code, _polls, _sleeps = self.make_loop(pages)
+        code, polls, _sleeps = self.make_loop(pages)
         self.assertEqual(code, 0)
+        self.assertEqual(polls, 9)
 
     def test_fails_fast_on_the_first_red_lane(self) -> None:
         red = run("generator-tests", conclusion="failure")
