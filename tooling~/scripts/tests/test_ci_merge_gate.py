@@ -118,7 +118,7 @@ class NoNetworkLoopTests(unittest.TestCase):
     def make_loop(
         self,
         pages: list[list[ci_merge_gate.CheckRun]],
-    ) -> tuple[int, list[float]]:
+    ) -> tuple[int, int, list[float]]:
         calls = {"polls": 0}
         sleeps: list[float] = []
 
@@ -146,7 +146,7 @@ class NoNetworkLoopTests(unittest.TestCase):
             clock=tick,
             log=lambda _message: None,
         )
-        return code, sleeps
+        return code, calls["polls"], sleeps
 
     def test_passes_after_the_quiet_window(self) -> None:
         # Lanes register over the first polls, then all complete: the gate
@@ -160,8 +160,9 @@ class NoNetworkLoopTests(unittest.TestCase):
             [run("unity"), run("meta")],
             [run("unity"), run("meta")],
         ]
-        code, _sleeps = self.make_loop(pages)
+        code, polls, _sleeps = self.make_loop(pages)
         self.assertEqual(code, 0)
+        self.assertEqual(polls, 5)
 
     def test_never_passes_on_zero_observed_lanes(self) -> None:
         pages: list[list[ci_merge_gate.CheckRun]] = [[] for _ in range(5)]
@@ -169,35 +170,40 @@ class NoNetworkLoopTests(unittest.TestCase):
         pages.append([run("unity")])
         pages.append([run("unity")])
         pages.append([run("unity")])
-        code, _sleeps = self.make_loop(pages)
+        code, _polls, _sleeps = self.make_loop(pages)
         self.assertEqual(code, 0)
 
     def test_fails_fast_on_the_first_red_lane(self) -> None:
         red = run("generator-tests", conclusion="failure")
-        code, _sleeps = self.make_loop([[run("meta"), red]])
+        code, polls, _sleeps = self.make_loop([[run("meta"), red]])
         self.assertEqual(code, 1)
+        self.assertEqual(polls, 1)
 
     def test_times_out_listing_the_pending_lanes(self) -> None:
         # Every poll reports the same pending lane; only the timeout ends it.
         pending = [run("unity", status="in_progress", conclusion=None)]
-        code, _sleeps = self.make_loop([pending for _ in range(50)])
+        code, _polls, _sleeps = self.make_loop([pending for _ in range(50)])
         self.assertEqual(code, 1)
 
     def test_a_late_registering_lane_resets_the_quiet_window(self) -> None:
         # The window must be quiet in observed lanes, not merely complete:
-        # a lane registering three polls late must extend the wait.
+        # a green lane registering three polls late must extend the wait,
+        # so the gate cannot pass while a lane it has not seen is still
+        # on its way. Eight pages, not four: the reset is what keeps the
+        # gate waiting past the moment the window would otherwise close.
         pages = [
             [run("meta")],
             [run("meta")],
             [run("meta")],
-            [run("meta"), run("unity", status="in_progress", conclusion=None)],
+            [run("meta"), run("unity")],
             [run("meta"), run("unity")],
             [run("meta"), run("unity")],
             [run("meta"), run("unity")],
             [run("meta"), run("unity")],
         ]
-        code, _sleeps = self.make_loop(pages)
+        code, polls, _sleeps = self.make_loop(pages)
         self.assertEqual(code, 0)
+        self.assertEqual(polls, 7)
 
     def test_sleeps_between_polls_at_the_configured_interval(self) -> None:
         pages = [
@@ -207,7 +213,7 @@ class NoNetworkLoopTests(unittest.TestCase):
             [run("unity")],
             [run("unity")],
         ]
-        _code, sleeps = self.make_loop(pages)
+        _code, _polls, sleeps = self.make_loop(pages)
         self.assertTrue(sleeps)
         self.assertTrue(all(duration == 45.0 for duration in sleeps), sleeps)
 
@@ -217,7 +223,7 @@ class CliTests(unittest.TestCase):
         code = ci_merge_gate.main(
             ["--repo", "o/r", "--sha", "abc"],
             token="",
-            fetch=lambda _repo, _sha, _token: [],
+            fetch=lambda _repo, _sha, _token: {"check_runs": []},
         )
         self.assertEqual(code, 2)
 
@@ -237,6 +243,7 @@ class CliTests(unittest.TestCase):
             ["--repo", "o/r", "--sha", "abc", "--quiet-polls", "2"],
             token="t",
             fetch=lambda _repo, _sha, _token: payload,
+            sleep=lambda _seconds: None,
         )
         self.assertEqual(code, 0)
 
@@ -252,6 +259,7 @@ class CliTests(unittest.TestCase):
             ["--repo", "o/r", "--sha", "abc"],
             token="t",
             fetch=lambda _repo, _sha, _token: payload,
+            sleep=lambda _seconds: None,
         )
         self.assertEqual(code, 1)
 
