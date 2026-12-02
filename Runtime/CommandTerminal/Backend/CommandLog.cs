@@ -23,8 +23,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             reader uses it.
          */
         [Obsolete("Count-then-index over the live ring can throw under a concurrent log, clear, or resize." + " Copy the window with CopyTo for a one-call consistent read.")]
-        public IReadOnlyList<LogItem> Logs => _logs;
-        public int Capacity => _logs.Capacity;
+        public IReadOnlyList<LogItem> Logs
+        {
+            get { return _logs; }
+        }
+
+        public int Capacity
+        {
+            get { return _logs.Capacity; }
+        }
 
         /*
             How many entries the visible window holds, read under the ring's
@@ -32,7 +39,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             window can grow between this read and a copy, so size a
             destination for the largest capacity the session configures.
          */
-        public int Count => _logs.Count;
+        public int Count
+        {
+            get { return _logs.Count; }
+        }
 
         /*
             The version is what tells a reader that output arrived, and the
@@ -42,7 +52,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             the read tears as well. Interlocked is the whole fix, and it costs
             no lock on the read path.
          */
-        public long Version => Interlocked.Read(ref _version);
+        public long Version
+        {
+            get { return Interlocked.Read(ref _version); }
+        }
 
         /*
             Which entries capture a caller stack trace. All keeps the
@@ -56,8 +69,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
          */
         internal TerminalStackTraceMode StackTraceMode
         {
-            get => _stackTraceMode;
-            set => _stackTraceMode = value;
+            get { return _stackTraceMode; }
+            set { _stackTraceMode = value; }
         }
 
         /*
@@ -101,7 +114,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         private TerminalStackTraceMode _stackTraceMode = TerminalStackTraceMode.All;
 
         public CommandLog(int maxItems, IEnumerable<TerminalLogType> ignoredLogTypes = null)
-            : this(maxItems, ignoredLogTypes, static () => DateTime.UtcNow) { }
+            : this(maxItems, ignoredLogTypes, static () =>
+            {
+                return DateTime.UtcNow;
+            }) { }
 
         internal CommandLog(int maxItems, IEnumerable<TerminalLogType> ignoredLogTypes, Func<DateTime> utcNow)
         {

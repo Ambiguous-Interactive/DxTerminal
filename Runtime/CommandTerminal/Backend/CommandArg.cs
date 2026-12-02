@@ -31,7 +31,10 @@
         ///     Types the built-in parser table covers. Internal for test
         ///     coverage; callers cannot mutate the returned collection.
         /// </summary>
-        internal static IReadOnlyCollection<Type> BuiltInParserTypes => BuiltInParsers.Keys;
+        internal static IReadOnlyCollection<Type> BuiltInParserTypes
+        {
+            get { return BuiltInParsers.Keys; }
+        }
 
         internal static long ParserVersion
         {

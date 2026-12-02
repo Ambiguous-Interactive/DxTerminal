@@ -20,7 +20,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         ///     <see cref="AmbientContextProvider"/> hook; otherwise the Unity
         ///     environment decides.
         /// </summary>
-        public static CommandExecutionContext Current => AmbientContextProvider?.Invoke() ?? new CommandExecutionContext(ResolveEnvironment());
+        public static CommandExecutionContext Current
+        {
+            get { return AmbientContextProvider?.Invoke() ?? new CommandExecutionContext(ResolveEnvironment()); }
+        }
 
         /// <summary>
         ///     Internal test hook. When set, <see cref="Current"/> delegates to

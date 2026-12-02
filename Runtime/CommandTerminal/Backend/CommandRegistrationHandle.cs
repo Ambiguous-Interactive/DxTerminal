@@ -19,7 +19,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     public sealed class CommandRegistrationHandle : IDisposable
     {
         /// <summary>True once this handle has disposed its registration.</summary>
-        public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+        public bool IsDisposed
+        {
+            get { return Volatile.Read(ref _disposed) != 0; }
+        }
 
         private readonly CommandShell _shell;
         private readonly string _name;

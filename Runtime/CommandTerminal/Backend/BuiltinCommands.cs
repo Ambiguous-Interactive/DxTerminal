@@ -141,7 +141,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             int newThemeIndex = -1;
             foreach (string themeName in ThemeNameHelper.GetPossibleThemeNames(theme))
             {
-                newThemeIndex = terminal._themePack._themeNames.FindIndex(existingTheme => string.Equals(existingTheme, themeName, StringComparison.OrdinalIgnoreCase));
+                newThemeIndex = terminal._themePack._themeNames.FindIndex(existingTheme =>
+                {
+                    return string.Equals(existingTheme, themeName, StringComparison.OrdinalIgnoreCase);
+                });
                 if (0 <= newThemeIndex)
                 {
                     break;
@@ -215,7 +218,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            int newFontIndex = terminal._fontPack._fonts.FindIndex(font => font != null && string.Equals(font.name, fontName, StringComparison.OrdinalIgnoreCase));
+            int newFontIndex = terminal._fontPack._fonts.FindIndex(font =>
+            {
+                return font != null && string.Equals(font.name, fontName, StringComparison.OrdinalIgnoreCase);
+            });
             if (newFontIndex < 0)
             {
                 Terminal.Log(TerminalLogType.Warning, $"Font '{fontName}' not found.");

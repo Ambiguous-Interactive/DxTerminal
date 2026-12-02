@@ -192,7 +192,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 attribute.NormalizeName(property);
-                AddDiscovered(discovered, attribute, type, property.Name, () => property.GetValue(null));
+                AddDiscovered(discovered, attribute, type, property.Name, () =>
+                {
+                    return property.GetValue(null);
+                });
             }
 
             FieldInfo[] fields = type.GetFields(memberFlags);
@@ -207,7 +210,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 attribute.NormalizeName(field);
-                AddDiscovered(discovered, attribute, type, field.Name, () => field.GetValue(null));
+                AddDiscovered(discovered, attribute, type, field.Name, () =>
+                {
+                    return field.GetValue(null);
+                });
             }
 
             MethodInfo[] methods = type.GetMethods(memberFlags);
@@ -222,7 +228,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 attribute.NormalizeName(method);
-                AddDiscovered(discovered, attribute, type, method.Name, () => method.Invoke(null, null));
+                AddDiscovered(discovered, attribute, type, method.Name, () =>
+                {
+                    return method.Invoke(null, null);
+                });
             }
         }
 
@@ -319,7 +328,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 throw new ArgumentNullException(nameof(getter));
             }
 
-            Func<object> boxedGetter = () => getter();
+            Func<object> boxedGetter = () =>
+            {
+                return getter();
+            };
             return Watch(name, boxedGetter, source, format, tier);
         }
 
@@ -615,8 +627,26 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 live as long as the registry does, and a dropped handle can
                 never remove them.
              */
-            WatchFloat("fps", () => 1f / Mathf.Max(Time.unscaledDeltaTime, MinimumDeltaTimeSeconds), BuiltInWatchSource, "F1", CommandTier.Player);
-            WatchInt("frame", () => Time.frameCount, BuiltInWatchSource, null, CommandTier.Player);
+            WatchFloat(
+                "fps",
+                () =>
+                {
+                    return 1f / Mathf.Max(Time.unscaledDeltaTime, MinimumDeltaTimeSeconds);
+                },
+                BuiltInWatchSource,
+                "F1",
+                CommandTier.Player
+            );
+            WatchInt(
+                "frame",
+                () =>
+                {
+                    return Time.frameCount;
+                },
+                BuiltInWatchSource,
+                null,
+                CommandTier.Player
+            );
         }
 
         private WatchHandle AddEntry(string name, Func<object> getter, Func<int> intGetter, Func<float> floatGetter, string source, string format, CommandTier tier)

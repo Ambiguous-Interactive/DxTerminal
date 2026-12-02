@@ -7,9 +7,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
     public sealed class CommandHistory
     {
-        public int Capacity => _history.Capacity;
+        public int Capacity
+        {
+            get { return _history.Capacity; }
+        }
 
-        public int Count => _history.Count;
+        public int Count
+        {
+            get { return _history.Count; }
+        }
 
         private readonly CyclicBuffer<(string text, bool? success, bool? errorFree)> _history;
 
@@ -222,9 +228,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public struct HistoryEnumerator : IEnumerator<string>
         {
-            public string Current => _current;
+            public string Current
+            {
+                get { return _current; }
+            }
 
-            object IEnumerator.Current => Current;
+            object IEnumerator.Current
+            {
+                get { return Current; }
+            }
 
             private readonly CyclicBuffer<(string text, bool? success, bool? errorFree)> _history;
             private readonly bool _onlySuccess;

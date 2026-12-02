@@ -376,7 +376,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
-                stages[i] = (in CommandCompletionContext context, List<CommandCompletion> results) => spec.AppendCompletions(context, results);
+                stages[i] = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                {
+                    spec.AppendCompletions(context, results);
+                };
             }
 
             return stages;
@@ -774,7 +777,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             CommandCompletionProvider provider = BuildCompletionProvider(route.CompletionStages, route.HasRemaining);
             TypedCommandHandler handler = route.Handler;
 
-            CommandHandler dispatch = (context, arguments) => RunTyped(owner, specs, name, handler, context, arguments, 0);
+            CommandHandler dispatch = (context, arguments) =>
+            {
+                RunTyped(owner, specs, name, handler, context, arguments, 0);
+            };
 
             return new CommandDefinition
             {
@@ -830,8 +836,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 MaxArgCount = null,
                 AddToHistory = _addToHistory,
                 Contexts = _contexts,
-                Handler = (context, arguments) => RouteInvocation(owner, self, context, arguments),
-                CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) => RouteCompletion(self.Lookup, context, 0, results),
+                Handler = (context, arguments) =>
+                {
+                    RouteInvocation(owner, self, context, arguments);
+                },
+                CompletionProvider = (in CommandCompletionContext context, List<CommandCompletion> results) =>
+                {
+                    RouteCompletion(self.Lookup, context, 0, results);
+                },
                 SyntaxRoute = self,
             };
         }
@@ -1125,7 +1137,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
             public Dictionary<string, SubcommandRoute> Lookup { get; internal set; }
 
-            public bool IsRouter => Children != null;
+            public bool IsRouter
+            {
+                get { return Children != null; }
+            }
         }
     }
 }

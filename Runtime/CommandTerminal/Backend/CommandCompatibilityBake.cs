@@ -57,7 +57,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-        public int callbackOrder => 0;
+        public int callbackOrder
+        {
+            get { return 0; }
+        }
 
         internal static List<AttributedCommand> CollectAttributedCommands()
         {
