@@ -162,7 +162,9 @@ class NoNetworkLoopTests(unittest.TestCase):
         ]
         code, polls, _sleeps = self.make_loop(pages)
         self.assertEqual(code, 0)
-        self.assertEqual(polls, 5)
+        # Polls 0-2 hold the window open (a new lane, then a pending
+        # lane); the three quiet polls are 3-5.
+        self.assertEqual(polls, 6)
 
     def test_never_passes_on_zero_observed_lanes(self) -> None:
         pages: list[list[ci_merge_gate.CheckRun]] = [[] for _ in range(5)]
@@ -216,6 +218,57 @@ class NoNetworkLoopTests(unittest.TestCase):
         _code, _polls, sleeps = self.make_loop(pages)
         self.assertTrue(sleeps)
         self.assertTrue(all(duration == 45.0 for duration in sleeps), sleeps)
+
+    def test_the_quiet_window_does_not_accrue_while_a_lane_is_pending(self) -> None:
+        # A lane that stays queued for five polls must not pre-pay the
+        # window: the gate passes only after three fully quiet polls
+        # following the moment every lane settled.
+        pages = [
+            [run("unity", status="in_progress", conclusion=None)],
+            [run("unity", status="in_progress", conclusion=None)],
+            [run("unity", status="in_progress", conclusion=None)],
+            [run("unity", status="in_progress", conclusion=None)],
+            [run("unity", status="in_progress", conclusion=None)],
+            [run("unity")],
+            [run("unity")],
+            [run("unity")],
+            [run("unity")],
+        ]
+        code, polls, _sleeps = self.make_loop(pages)
+        self.assertEqual(code, 0)
+        self.assertEqual(polls, 8)
+
+    def test_a_transient_fetch_failure_does_not_end_the_gate(self) -> None:
+        # The API can briefly fail mid-poll; within the gate's deadline a
+        # transient fetch error is one more waiting poll, never a verdict.
+        calls = {"fetches": 0}
+
+        def fetch() -> list[ci_merge_gate.CheckRun]:
+            calls["fetches"] += 1
+            if calls["fetches"] == 1:
+                raise ci_merge_gate.ApiUnavailable("503 for a moment")
+            return [run("unity")]
+
+        clock = {"now": 0.0}
+
+        def tick() -> float:
+            return clock["now"]
+
+        def advance(seconds: float) -> None:
+            clock["now"] += seconds
+
+        code = ci_merge_gate.run_gate(
+            fetch,
+            advance,
+            own_name="merge-gate",
+            interval_seconds=45.0,
+            timeout_seconds=600.0,
+            quiet_polls=3,
+            clock=tick,
+            log=lambda _message: None,
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(calls["fetches"], 5)
 
 
 class CliTests(unittest.TestCase):

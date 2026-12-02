@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable
 
 ACTIONS_APP_ID = 15368
@@ -128,16 +129,29 @@ def run_gate(
 
     A lane registers when its check run first appears, which can lag the
     push by minutes on a queued runner - so a pass additionally requires
-    `quiet_polls` consecutive polls in which the observed lane set neither
-    grew nor left anything pending. A lane that registers inside that
-    window resets it, which is what stops the gate from passing under a
-    lane that is still on its way.
+    `quiet_polls` consecutive fully quiet polls: the observed lane set
+    unchanged, nothing pending, and no new registration. Pending polls
+    never accrue quiet - a lane that queues for an hour has not paid the
+    window, and the gate still holds three quiet polls after it settles.
+    A lane that registers inside the window resets it, which is what
+    stops the gate from passing under a lane that is still on its way.
+    A transient fetch failure is one more waiting poll, never a verdict.
     """
     start = clock()
     observed: set[str] = set()
     quiet = 0
     while True:
-        runs = fetch()
+        try:
+            runs = fetch()
+        except ApiUnavailable:
+            if clock() - start >= timeout_seconds:
+                log(
+                    "[merge-gate] timed out after "
+                    f"{int(timeout_seconds)}s: the check-runs API stayed unreachable"
+                )
+                return 1
+            sleep(interval_seconds)
+            continue
         state = evaluate(runs, own_name=own_name)
         if state.failing:
             log(f"[merge-gate] failing lane(s): {', '.join(state.failing)}")
@@ -147,6 +161,8 @@ def run_gate(
             observed |= names
             quiet = 0
             log(f"[merge-gate] {len(observed)} lane(s) registered so far")
+        elif state.pending:
+            quiet = 0
         else:
             quiet += 1
         if observed and state.settled and quiet >= quiet_polls:
@@ -180,13 +196,17 @@ def next_page_url(link_header: str | None) -> str | None:
     return None
 
 
+class ApiUnavailable(RuntimeError):
+    """The check-runs API stayed unreachable for one attempt batch."""
+
+
 def fetch_one_page(url: str, token: str) -> tuple[dict[str, Any], str | None]:
     """One API page with its continuation URL, retrying transient errors.
 
-    Rate limits and 5xx wait out their backoff inside the caller's
-    timeout, so a busy CI hour slows the gate instead of failing it; a
-    404 (unknown SHA) or any other client error raises, because no retry
-    can make a wrong commit exist.
+    Rate limits and 5xx wait out their backoff for a bounded batch of
+    attempts and then raise ApiUnavailable, so the caller can retry
+    within its deadline; a 404 (unknown SHA) or any other client error
+    raises immediately, because no retry can make a wrong commit exist.
     """
     headers = {
         "Authorization": f"Bearer {token}",
@@ -208,20 +228,40 @@ def fetch_one_page(url: str, token: str) -> tuple[dict[str, Any], str | None]:
         except urllib.error.URLError:
             time.sleep(min(30.0, 5.0 * (attempt + 1)))
             continue
-    raise SystemExit(f"[merge-gate] the check-runs API stayed unreachable: {url}")
+    raise ApiUnavailable(f"the check-runs API stayed unreachable: {url}")
 
 
-def fetch_check_runs(repo: str, sha: str, token: str) -> dict[str, Any]:
-    """Every latest check run on the commit, aggregated across pages."""
-    entries: list[Any] = []
-    url: str | None = (
-        f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs"
-        "?filter=latest&per_page=100"
-    )
-    while url is not None:
-        payload, url = fetch_one_page(url, token)
-        entries.extend(payload.get("check_runs") or [])
-    return {"check_runs": entries, "total_count": len(entries)}
+def fetch_check_runs(
+    repo: str,
+    sha: str,
+    token: str,
+    retry_seconds: float = 60.0,
+) -> dict[str, Any]:
+    """Every latest check run on the commit, aggregated across pages.
+
+    An unavailable API retries inside the gate's own timeout budget and
+    fails the gate when it runs out - a gate that cannot see the lanes
+    must never report them green.
+    """
+    retry_until = time.monotonic() + retry_seconds
+    while True:
+        entries: list[Any] = []
+        url: str | None = (
+            f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs"
+            "?filter=latest&per_page=100"
+        )
+        try:
+            while url is not None:
+                payload, url = fetch_one_page(url, token)
+                entries.extend(payload.get("check_runs") or [])
+            return {"check_runs": entries, "total_count": len(entries)}
+        except ApiUnavailable:
+            if time.monotonic() >= retry_until:
+                raise SystemExit(
+                    "[merge-gate] the check-runs API never became reachable; "
+                    "fail the gate rather than pass unknown state"
+                )
+            time.sleep(30.0)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -259,7 +299,11 @@ def main(
     if not resolved_token:
         print("[merge-gate] no token: set GH_TOKEN", file=sys.stderr)
         return 2
-    fetcher = fetch if fetch is not None else fetch_check_runs
+    fetcher = (
+        fetch
+        if fetch is not None
+        else partial(fetch_check_runs, retry_seconds=args.timeout_minutes * 60.0)
+    )
     waiter = sleep if sleep is not None else time.sleep
 
     def poll() -> list[CheckRun]:

@@ -6,16 +6,24 @@ name: CI Merge Gate
 # the required check that closes that gap: it fails unless every GitHub
 # Actions check run on the PR head reports success, skipped, or neutral.
 #
+# The trigger is pull_request_target, and the checkout is pinned to the
+# base commit: the workflow definition GitHub runs and the script it
+# executes always come from the base branch, so a PR cannot soften the
+# gate that polices it - no PR code is ever checked out or run here.
+#
 # The gate polls the head commit's check runs (tooling~/scripts/
 # ci_merge_gate.py): it waits for lanes to register - a queued runner can
-# register minutes behind the push - holds a quiet window so a
-# late-registering lane is still seen, fails fast on the first red lane,
-# and times out failing rather than pass unknown state. A timeout or a
-# red lane keeps the PR blocked; after re-running the failed jobs, re-run
-# this job to re-poll. Review bots stay out: the gate reads only the
-# github-actions app, so review feedback keeps its own governance.
+# register minutes behind the push - holds a quiet window that only
+# accrues after every lane settled, fails fast on the first red lane,
+# retries an unavailable API inside its timeout, and times out failing
+# rather than pass unknown state. A timeout or a red lane keeps the PR
+# blocked; after re-running failed jobs, re-run this job to re-poll. A
+# lane that is manually re-run after the gate passed does not re-trigger
+# it (reruns keep the head SHA), so re-run the gate after any manual lane
+# rerun too. Review bots stay out: the gate reads only the github-actions
+# app, so review feedback keeps its own governance.
 on:
-  pull_request:
+  pull_request_target:
     types:
       - opened
       - synchronize
@@ -36,9 +44,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     steps:
-      - name: Checkout
+      - name: Checkout the base commit's gate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Setup Python
