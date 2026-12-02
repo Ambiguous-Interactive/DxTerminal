@@ -34,25 +34,24 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("find-objects", "Logs every active object on a layer")
-                    .Arg<string>(
-                        "layer",
-                        spec =>
-                            spec.Required()
-                                .Choices(context =>
+                    .Arg<string>("layer", spec =>
+                    {
+                        return spec.Required()
+                            .Choices(context =>
+                            {
+                                List<string> names = new();
+                                for (int layer = 0; layer < LayerCount; ++layer)
                                 {
-                                    List<string> names = new();
-                                    for (int layer = 0; layer < LayerCount; ++layer)
+                                    string name = LayerMask.LayerToName(layer);
+                                    if (!string.IsNullOrEmpty(name))
                                     {
-                                        string name = LayerMask.LayerToName(layer);
-                                        if (!string.IsNullOrEmpty(name))
-                                        {
-                                            names.Add(name);
-                                        }
+                                        names.Add(name);
                                     }
+                                }
 
-                                    return names;
-                                })
-                    )
+                                return names;
+                            });
+                    })
                     .Handler(
                         (context, arguments) =>
                         {
@@ -86,22 +85,21 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("find-tagged", "Logs every active object carrying a tag")
-                    .Arg<string>(
-                        "tag",
-                        spec =>
-                            spec.Required()
-                                .Choices(context =>
+                    .Arg<string>("tag", spec =>
+                    {
+                        return spec.Required()
+                            .Choices(context =>
+                            {
+                                HashSet<string> tags = new(StringComparer.Ordinal);
+                                GameObject[] objects = QuerySceneObjects();
+                                foreach (GameObject candidate in objects)
                                 {
-                                    HashSet<string> tags = new(StringComparer.Ordinal);
-                                    GameObject[] objects = QuerySceneObjects();
-                                    foreach (GameObject candidate in objects)
-                                    {
-                                        tags.Add(candidate.tag);
-                                    }
+                                    tags.Add(candidate.tag);
+                                }
 
-                                    return new List<string>(tags);
-                                })
-                    )
+                                return new List<string>(tags);
+                            });
+                    })
                     .Handler(
                         (context, arguments) =>
                         {

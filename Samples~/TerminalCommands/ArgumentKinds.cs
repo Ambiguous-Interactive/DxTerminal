@@ -20,7 +20,10 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("god", "Toggles god mode")
-                    .Arg<bool>("enabled", spec => spec.BoolChoices())
+                    .Arg<bool>("enabled", spec =>
+                    {
+                        return spec.BoolChoices();
+                    })
                     .Handler(
                         (context, arguments) =>
                         {
@@ -33,10 +36,10 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("weather", "Sets the weather")
-                    .Arg<WeatherCondition>(
-                        "condition",
-                        spec => spec.Default(WeatherCondition.Clear).Choices(WeatherCondition.Clear, WeatherCondition.Rain, WeatherCondition.Storm, WeatherCondition.Fog)
-                    )
+                    .Arg<WeatherCondition>("condition", spec =>
+                    {
+                        return spec.Default(WeatherCondition.Clear).Choices(WeatherCondition.Clear, WeatherCondition.Rain, WeatherCondition.Storm, WeatherCondition.Fog);
+                    })
                     .Handler(
                         (context, arguments) =>
                         {
@@ -49,7 +52,10 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("timescale", "Sets the time scale")
-                    .Arg<float>("multiplier", spec => spec.Range(0f, 10f).Default(1f))
+                    .Arg<float>("multiplier", spec =>
+                    {
+                        return spec.Range(0f, 10f).Default(1f);
+                    })
                     .Handler(
                         (context, arguments) =>
                         {
