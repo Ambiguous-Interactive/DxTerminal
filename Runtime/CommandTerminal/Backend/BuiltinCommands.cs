@@ -49,8 +49,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         [ThreadStatic]
         private static LogItem[] LogWindow;
 
-        [RegisterCommand(isDefault: true, Name = "list-themes", Help = "Lists all currently available themes", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandListThemes(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "list-themes", Help = "Lists all currently available themes", Tier = CommandTier.Player)]
+        public static void CommandListThemes()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -82,8 +82,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, themes.Builder.ToString());
         }
 
-        [RegisterCommand(isDefault: true, Name = "list-fonts", Help = "Lists all currently available fonts", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandListFonts(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "list-fonts", Help = "Lists all currently available fonts", Tier = CommandTier.Player)]
+        public static void CommandListFonts()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -120,8 +120,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, fontNames.Builder.ToString());
         }
 
-        [RegisterCommand(isDefault: true, Name = "set-theme", Help = "Sets the current Terminal UI theme", MinArgCount = 1, MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandSetTheme(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "set-theme", Help = "Sets the current Terminal UI theme", Tier = CommandTier.Player)]
+        public static void CommandSetTheme(string theme)
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -130,7 +130,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string theme = args[0].contents;
             string friendlyThemeName = ThemeNameHelper.GetFriendlyThemeName(theme);
 
             if (string.Equals(friendlyThemeName, terminal.CurrentFriendlyTheme, StringComparison.OrdinalIgnoreCase))
@@ -160,7 +159,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         [RegisterCommand(isDefault: true, Name = "get-theme", Help = "Gets the current Terminal UI theme", Tier = CommandTier.Player)]
-        public static void CommandGetTheme(CommandArg[] args)
+        public static void CommandGetTheme()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -173,7 +172,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         [RegisterCommand(isDefault: true, Name = "get-font", Help = "Gets the current Terminal UI font", Tier = CommandTier.Player)]
-        public static void CommandGetFont(CommandArg[] args)
+        public static void CommandGetFont()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -186,8 +185,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, $"Current terminal font is '{(currentFont == null ? "null" : currentFont.name)}'.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "set-random-theme", Help = "Sets the current Terminal UI theme to a randomly selected one", MinArgCount = 0, MaxArgCount = 0)]
-        public static void CommandSetRandomTheme(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "set-random-theme", Help = "Sets the current Terminal UI theme to a randomly selected one")]
+        public static void CommandSetRandomTheme()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -200,8 +199,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, $"Randomly selected and set theme to '{newTheme}'.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "set-font", Help = "Sets the current Terminal UI font", MinArgCount = 1, MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandSetFont(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "set-font", Help = "Sets the current Terminal UI font", Tier = CommandTier.Player)]
+        public static void CommandSetFont(string fontName)
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -216,8 +215,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string fontName = args[0].contents;
-
             int newFontIndex = terminal._fontPack._fonts.FindIndex(font => font != null && string.Equals(font.name, fontName, StringComparison.OrdinalIgnoreCase));
             if (newFontIndex < 0)
             {
@@ -231,8 +228,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, $"Font '{font.name}' set.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "set-random-font", Help = "Sets the current Terminal UI font to a randomly selected one", MinArgCount = 0, MaxArgCount = 0)]
-        public static void CommandSetRandomFont(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "set-random-font", Help = "Sets the current Terminal UI font to a randomly selected one")]
+        public static void CommandSetRandomFont()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -251,48 +248,48 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Message, $"Randomly selected and set font to '{font.name}'.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "clear-console", Help = "Clear the command console", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandClearConsole(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "clear-console", Help = "Clear the command console", Tier = CommandTier.Player)]
+        public static void CommandClearConsole()
         {
             Terminal.Buffer?.Clear();
         }
 
-        [RegisterCommand(isDefault: true, Name = "clear-history", Help = "Clear the command console's history", MaxArgCount = 0, AddToHistory = false)]
-        public static void CommandClearHistory(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "clear-history", Help = "Clear the command console's history", AddToHistory = false)]
+        public static void CommandClearHistory()
         {
             Terminal.History?.Clear();
         }
 
-        [RegisterCommand(isDefault: true, Name = "copy-last", Help = "Copy the most recent log line to the clipboard", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandCopyLast(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "copy-last", Help = "Copy the most recent log line to the clipboard", Tier = CommandTier.Player)]
+        public static void CommandCopyLast()
         {
             CopyLogLines(1);
         }
 
-        [RegisterCommand(isDefault: true, Name = "copy-log", Help = "Copy the last N log lines to the clipboard", MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandCopyLog(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "copy-log", Help = "Copy the last N log lines to the clipboard", Tier = CommandTier.Player)]
+        public static void CommandCopyLog(string lineCount = null)
         {
-            if (0 < args.Length)
+            if (lineCount == null)
             {
-                if (!args[0].TryGet(out int lineCount))
-                {
-                    Terminal.Log(TerminalLogType.Warning, $"Invalid line count {args[0]}.");
-                    return;
-                }
-
-                if (lineCount < 1)
-                {
-                    Terminal.Log(TerminalLogType.Warning, "Line count must be at least 1.");
-                    return;
-                }
-
-                CopyLogLines(lineCount);
+                /* No count is every buffered line: the gesture a developer makes
+                   when they want the log itself, not a slice of it. */
+                CopyLogLines(int.MaxValue);
                 return;
             }
 
-            /* No count is every buffered line: the gesture a developer makes
-               when they want the log itself, not a slice of it. */
-            CopyLogLines(int.MaxValue);
+            if (!new CommandArg(lineCount).TryGet(out int count))
+            {
+                Terminal.Log(TerminalLogType.Warning, $"Invalid line count {lineCount}.");
+                return;
+            }
+
+            if (count < 1)
+            {
+                Terminal.Log(TerminalLogType.Warning, "Line count must be at least 1.");
+                return;
+            }
+
+            CopyLogLines(count);
         }
 
         /*
@@ -306,7 +303,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             reason `find "two words"` searches for two words.
          */
         [RegisterCommand(isDefault: true, Name = "find", Help = "Show only the log lines that contain the text, then the next match on a repeat", Tier = CommandTier.Player)]
-        public static void CommandFind(CommandArg[] args)
+        public static void CommandFind(params string[] query)
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -315,17 +312,17 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            if (args.Length == 0)
+            if (query.Length == 0)
             {
                 terminal.StepLogFilter(forward: true);
                 return;
             }
 
-            terminal.SetLogFilter(JoinArguments(args));
+            terminal.SetLogFilter(JoinArguments(query));
         }
 
-        [RegisterCommand(isDefault: true, Name = "clear-filter", Help = "Show every log line again, dropping a find", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandClearFilter(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "clear-filter", Help = "Show every log line again, dropping a find", Tier = CommandTier.Player)]
+        public static void CommandClearFilter()
         {
             TerminalUI terminal = TerminalUI.Instance;
             if (terminal == null)
@@ -337,8 +334,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             terminal.ClearLogFilter();
         }
 
-        [RegisterCommand(isDefault: true, Name = "help", Help = "Display help information about a command", MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandHelp(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "help", Help = "Display help information about a command", Tier = CommandTier.Player)]
+        public static void CommandHelp(string command = null)
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
@@ -346,21 +343,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            if (args.Length == 0)
+            if (command == null)
             {
-                foreach (KeyValuePair<string, CommandInfo> command in shell.Commands)
+                foreach (KeyValuePair<string, CommandInfo> entry in shell.Commands)
                 {
-                    Terminal.Log($"{command.Key.ToUpperInvariant(), -16}: {command.Value.help}");
+                    Terminal.Log($"{entry.Key.ToUpperInvariant(), -16}: {entry.Value.help}");
                 }
                 return;
             }
 
-            string commandName = args[0].contents ?? string.Empty;
-            string normalized = CommandShell.NormalizeCommandName(commandName);
+            string normalized = CommandShell.NormalizeCommandName(command);
             shell.EnsureAutoCommandsRegistered();
             if (!shell.TryGetCommand(normalized, out CommandInfo info))
             {
-                shell.IssueErrorMessage($"Command {commandName} could not be found.");
+                shell.IssueErrorMessage($"Command {command} could not be found.");
                 return;
             }
 
@@ -411,39 +407,26 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log($"Time: {sw.ElapsedMilliseconds}ms");
         }
 
-        [RegisterCommand(isDefault: true, Name = "time-scale", Help = "Sets Time.timeScale", MinArgCount = 1, MaxArgCount = 1)]
-        public static void CommandTimeScale(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "time-scale", Help = "Sets Time.timeScale")]
+        public static void CommandTimeScale(float timeScale)
         {
-            CommandShell shell = Terminal.Shell;
-            if (shell == null)
-            {
-                return;
-            }
-
-            CommandArg arg = args[0];
-            if (!arg.TryGet(out float timeScale))
-            {
-                Terminal.Log(TerminalLogType.Warning, $"Invalid time scale {arg}.");
-                return;
-            }
-
             Time.timeScale = timeScale;
         }
 
         [RegisterCommand(isDefault: true, Name = "log-terminal", Help = "Output message via Terminal.Log")]
-        public static void CommandLogTerminal(CommandArg[] args)
+        public static void CommandLogTerminal(params string[] message)
         {
-            Terminal.Log(JoinArguments(args));
+            Terminal.Log(JoinArguments(message));
         }
 
         [RegisterCommand(isDefault: true, Name = "log", Help = "Output message via Debug.Log")]
-        public static void CommandLog(CommandArg[] args)
+        public static void CommandLog(params string[] message)
         {
-            UnityEngine.Debug.Log(LogTextSanitizer.Sanitize(JoinArguments(args)));
+            UnityEngine.Debug.Log(LogTextSanitizer.Sanitize(JoinArguments(message)));
         }
 
-        [RegisterCommand(isDefault: true, Name = "trace", Help = "Output the stack trace of the previous message", MaxArgCount = 0)]
-        public static void CommandTrace(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "trace", Help = "Output the stack trace of the previous message")]
+        public static void CommandTrace()
         {
             CommandLog buffer = Terminal.Buffer;
             if (buffer == null)
@@ -480,8 +463,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        [RegisterCommand(isDefault: true, Name = "clear-variable", Help = "Clears a variable value", MinArgCount = 1, MaxArgCount = 1)]
-        public static void CommandClearVariable(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "clear-variable", Help = "Clears a variable value")]
+        public static void CommandClearVariable(string variableName)
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
@@ -489,7 +472,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string variableName = args[0].contents;
             bool cleared = shell.ClearVariable(variableName);
             if (cleared)
             {
@@ -501,8 +483,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        [RegisterCommand(isDefault: true, Name = "clear-all-variables", Help = "Clears all variable values", MinArgCount = 0, MaxArgCount = 0)]
-        public static void CommandClearAllVariable(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "clear-all-variables", Help = "Clears all variable values")]
+        public static void CommandClearAllVariable()
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
@@ -515,8 +497,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(variableCount == 0 ? "No variables found - nothing to clear." : $"Cleared {variableCount} variables.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "set-variable", Help = "Sets a variable value", MinArgCount = 2, MaxArgCount = 2)]
-        public static void CommandSetVariable(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "set-variable", Help = "Sets a variable value")]
+        public static void CommandSetVariable(string variableName, string variableValue)
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
@@ -524,14 +506,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string variableName = args[0].contents;
-
             if (string.IsNullOrWhiteSpace(variableName) || variableName.StartsWith('$'))
             {
                 Terminal.Log(TerminalLogType.Warning, $"Warning: Possibly invalid variable name '{variableName}'.");
             }
 
-            string variableValue = JoinArguments(args, 1);
             bool set = shell.SetVariable(variableName, variableValue);
             if (set)
             {
@@ -547,16 +526,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        [RegisterCommand(isDefault: true, Name = "get-variable", Help = "Gets a variable value", MinArgCount = 1, MaxArgCount = 1)]
-        public static void CommandGetVariable(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "get-variable", Help = "Gets a variable value")]
+        public static void CommandGetVariable(string variableName)
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
             {
                 return;
             }
-
-            string variableName = args[0].contents;
 
             if (shell.Variables.TryGetValue(variableName, out CommandArg variable))
             {
@@ -568,8 +545,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        [RegisterCommand(isDefault: true, Name = "list-variables", Help = "Gets all variables and their associated values", MinArgCount = 0, MaxArgCount = 0)]
-        public static void CommandGetAllVariables(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "list-variables", Help = "Gets all variables and their associated values")]
+        public static void CommandGetAllVariables()
         {
             CommandShell shell = Terminal.Shell;
             if (shell == null)
@@ -589,8 +566,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        [RegisterCommand(isDefault: true, Name = "watch", Help = "Pins a watch to the HUD", MinArgCount = 1, MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandWatch(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "watch", Help = "Pins a watch to the HUD", Tier = CommandTier.Player)]
+        public static void CommandWatch(string name)
         {
             CommandWatchRegistry watches = Terminal.Watches;
             if (watches == null)
@@ -599,7 +576,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string name = args[0].contents;
             if (watches.SetPinned(name, true))
             {
                 Terminal.Log(TerminalLogType.Message, $"Watch '{name}' pinned.");
@@ -609,8 +585,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Error, $"No watch named '{name}'. Run 'watches' to list the registered watches.");
         }
 
-        [RegisterCommand(isDefault: true, Name = "unwatch", Help = "Unpins a watch from the HUD", MinArgCount = 1, MaxArgCount = 1, Tier = CommandTier.Player)]
-        public static void CommandUnwatch(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "unwatch", Help = "Unpins a watch from the HUD", Tier = CommandTier.Player)]
+        public static void CommandUnwatch(string name)
         {
             CommandWatchRegistry watches = Terminal.Watches;
             if (watches == null)
@@ -619,7 +595,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return;
             }
 
-            string name = args[0].contents;
             if (watches.SetPinned(name, false))
             {
                 Terminal.Log(TerminalLogType.Message, $"Watch '{name}' unpinned.");
@@ -629,15 +604,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Terminal.Log(TerminalLogType.Error, $"No watch named '{name}'. Run 'watches' to list the registered watches.");
         }
 
-        [RegisterCommand(
-            isDefault: true,
-            Name = "watches",
-            Help = "Lists the registered watches and their last sampled values",
-            MinArgCount = 0,
-            MaxArgCount = 0,
-            Tier = CommandTier.Player
-        )]
-        public static void CommandListWatches(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "watches", Help = "Lists the registered watches and their last sampled values", Tier = CommandTier.Player)]
+        public static void CommandListWatches()
         {
             CommandWatchRegistry watches = Terminal.Watches;
             if (watches == null)
@@ -659,13 +627,13 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         [RegisterCommand(isDefault: true, Name = "no-op", Help = "No operation")]
-        public static void CommandNoOperation(CommandArg[] args)
+        public static void CommandNoOperation()
         {
             // No-op
         }
 
-        [RegisterCommand(isDefault: true, Name = "quit", Help = "Quit running application", MaxArgCount = 0, Tier = CommandTier.Player)]
-        public static void CommandQuit(CommandArg[] args)
+        [RegisterCommand(isDefault: true, Name = "quit", Help = "Quit running application", Tier = CommandTier.Player)]
+        public static void CommandQuit()
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -825,11 +793,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return length;
         }
 
-        private static string JoinArguments(CommandArg[] args, int start = 0)
+        private static string JoinArguments(string[] tokens)
         {
             StringBuilder.Clear();
             bool first = true;
-            for (int i = start; i < args.Length; i++)
+            for (int i = 0; i < tokens.Length; i++)
             {
                 if (!first)
                 {
@@ -837,7 +805,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 first = false;
-                StringBuilder.Append(args[i].contents);
+                StringBuilder.Append(tokens[i]);
             }
 
             return StringBuilder.ToString();

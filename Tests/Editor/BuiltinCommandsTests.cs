@@ -797,6 +797,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(info.tier, Is.EqualTo(expectedTier));
         }
 
+        [TestCase("clear-console", "clear-console")]
+        [TestCase("set-theme", "set-theme <theme:string>")]
+        [TestCase("set-font", "set-font <fontName:string>")]
+        [TestCase("time-scale", "time-scale <timeScale:float>")]
+        [TestCase("set-variable", "set-variable <variableName:string> <variableValue:string>")]
+        [TestCase("help", "help [command:string]")]
+        [TestCase("copy-log", "copy-log [lineCount:string]")]
+        [TestCase("find", "find [query:string...]")]
+        [TestCase("log", "log [message:string...]")]
+        public void BuiltInCommandHasTypedArgumentSpec(string commandName, string expectedHint)
+        {
+            /*
+                The typed built-ins (#237 E3c): a typed command's argument
+                specs are its usage hint, so help cards and Actions read what
+                each command takes. A command without arguments derives its
+                bare name, and a legacy (CommandArg[]) built-in has no specs
+                at all.
+            */
+            Assert.That(_shell.Commands.TryGetValue(commandName, out CommandInfo info), Is.True, $"Built-in '{commandName}' must be registered");
+            Assert.That(info.hint, Is.EqualTo(expectedHint), $"Built-in '{commandName}' must carry its argument spec as the usage hint");
+        }
+
         /*
             Runs a copy command through `Run` and gates the clipboard read on
             the product's own verdict. `TryWrite`'s true answer is a read-back
