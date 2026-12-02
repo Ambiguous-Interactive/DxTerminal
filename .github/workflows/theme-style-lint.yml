@@ -6,14 +6,11 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - "Styles/**"
       - ".gitattributes"
       - ".github/workflows/theme-style-lint.yml"
   pull_request:
-    paths:
-      - "Styles/**"
-      - ".gitattributes"
-      - ".github/workflows/theme-style-lint.yml"
 
 permissions:
   contents: read
@@ -23,7 +20,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        Styles/**
+        .gitattributes
+        .github/workflows/theme-style-lint.yml
+
   theme-style:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     name: theme-style (ubuntu-latest)
     runs-on: ubuntu-latest
     steps:

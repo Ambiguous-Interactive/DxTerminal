@@ -192,9 +192,11 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
+    ".github/workflows",
     "tooling~/scripts/t13",
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
+    "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/lint_braced_bodies.py",
     "tooling~/compat/player-smoke",
     "tooling~/compat/fixture-packages.json"

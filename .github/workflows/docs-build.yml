@@ -8,6 +8,7 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - "global.json"
       - "Documentation~/**"
       - "Samples~/**"
@@ -23,21 +24,6 @@ on:
       - "tooling~/.npmrc"
       - ".github/workflows/docs-build.yml"
   pull_request:
-    paths:
-      - "global.json"
-      - "Documentation~/**"
-      - "Samples~/**"
-      - "Runtime/**"
-      - "Tests/Runtime/Capture/Baselines~/**"
-      - "tooling~/docs/**"
-      - "tooling~/scripts/t11/**"
-      - "tooling~/package.json"
-      - "package.json"
-      - ".config/dotnet-tools.json"
-      - ".gitattributes"
-      - ".npmrc"
-      - "tooling~/.npmrc"
-      - ".github/workflows/docs-build.yml"
   workflow_dispatch:
     inputs:
       licensed_run_id:
@@ -54,7 +40,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        global.json
+        Documentation~/**
+        Samples~/**
+        Runtime/**
+        Tests/Runtime/Capture/Baselines~/**
+        tooling~/docs/**
+        tooling~/scripts/t11/**
+        tooling~/package.json
+        package.json
+        .config/dotnet-tools.json
+        .gitattributes
+        .npmrc
+        tooling~/.npmrc
+        .github/workflows/docs-build.yml
+
   docs-build:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     name: docs-build
     runs-on: ubuntu-latest
     steps:

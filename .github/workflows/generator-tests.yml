@@ -6,6 +6,7 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - "global.json"
       - "Generator~/**"
       - "Runtime/Analyzers/**"
@@ -19,19 +20,6 @@ on:
       - ".github/workflows/generator-tests.yml"
       - ".gitattributes"
   pull_request:
-    paths:
-      - "global.json"
-      - "Generator~/**"
-      - "Runtime/Analyzers/**"
-      - "Runtime/Attributes/RegisterCommandAttribute.cs"
-      - "Runtime/CommandTerminal/Backend/CommandArg.cs"
-      - "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs"
-      - "Runtime/CommandTerminal/Backend/CommandTier.cs"
-      - "tooling~/scripts/verify_analyzer_payload.py"
-      - "tooling~/scripts/tests/test_verify_analyzer_payload.py"
-      - "tooling~/pyproject.toml"
-      - ".github/workflows/generator-tests.yml"
-      - ".gitattributes"
 
 permissions:
   contents: read
@@ -41,7 +29,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        global.json
+        Generator~/**
+        Runtime/Analyzers/**
+        Runtime/Attributes/RegisterCommandAttribute.cs
+        Runtime/CommandTerminal/Backend/CommandArg.cs
+        Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs
+        Runtime/CommandTerminal/Backend/CommandTier.cs
+        tooling~/scripts/verify_analyzer_payload.py
+        tooling~/scripts/tests/test_verify_analyzer_payload.py
+        tooling~/pyproject.toml
+        .github/workflows/generator-tests.yml
+        .gitattributes
+
   generator-tests:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     # Unity-free CI for the shell-discovery generator: the byte-compare needs
     # the pinned SDK (stable compilation → stable byte-compare), the test
     # suite needs the harness. Inspired by the unity-helpers'

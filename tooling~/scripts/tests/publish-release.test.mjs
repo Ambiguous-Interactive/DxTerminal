@@ -159,29 +159,36 @@ test("workflow structure: remote checks precede npm and all Release mutations", 
   assert.match(job(publishWorkflow, "publish-npm"), /--artifact "com.wallstop-studios.dxcommandterminal-\$\{version\}.tgz"/);
   assert.match(job(publishWorkflow, "github-release"), /args=\(--verify-tag --draft/);
   const ci = readWorkflow("tooling-tests.yml");
-  assert.strictEqual(ci.match(/["']\.github\/workflows\/\*\*["']/g)?.length, 2, "the suite reads .github/workflows, so every workflow change must trigger it");
+  assertWorkflowScopeIncludes(ci, ".github/workflows/**");
 });
+
+function inputsFor(workflow, event) {
+  const match = event === "push"
+    ? workflow.match(/^  push:\n([\s\S]*?)^  pull_request:/m)
+    : workflow.match(/^      paths: \|\n((?:^        [^\n]+\n)+)/m);
+  const pattern = event === "push" ? /^      - "([^"\n]+)"$/gm : /^        (.+)$/gm;
+  return Array.from((match?.[1] ?? "").matchAll(pattern), (line) => line[1]);
+}
+
+function assertWorkflowScopeIncludes(workflow, input) {
+  for (const event of ["push", "pull_request"]) {
+    assert.ok(inputsFor(workflow, event).includes(input), `${event} must cover ${input}`);
+  }
+}
 
 test("workflow path filters include repository execution inputs", () => {
   for (const name of [
-    "tooling-tests.yml",
-    "llm-instructions-lint.yml",
-    "docs-build.yml",
-    "theme-style-lint.yml",
-    "generator-tests.yml",
-    "compat-2021.yml",
-    "content-gates.yml"
+    "tooling-tests.yml", "llm-instructions-lint.yml", "docs-build.yml",
+    "theme-style-lint.yml", "generator-tests.yml", "compat-2021.yml", "content-gates.yml"
   ]) {
-    const workflow = readWorkflow(name);
-    assert.strictEqual(workflow.match(/["']\.gitattributes["']/g)?.length, 2, `${name} must trigger on .gitattributes`);
+    assertWorkflowScopeIncludes(readWorkflow(name), ".gitattributes");
   }
   for (const name of ["tooling-tests.yml", "docs-build.yml", "compat-2021.yml"]) {
     const workflow = readWorkflow(name);
-    assert.strictEqual(workflow.match(/["']\.npmrc["']/g)?.length, 2, `${name} must trigger on .npmrc`);
-    assert.strictEqual(workflow.match(/["']tooling~\/\.npmrc["']/g)?.length, 2, `${name} must trigger on tooling~/.npmrc`);
+    assertWorkflowScopeIncludes(workflow, ".npmrc");
+    assertWorkflowScopeIncludes(workflow, "tooling~/.npmrc");
   }
-  const tooling = readWorkflow("tooling-tests.yml");
-  assert.strictEqual(tooling.match(/["']\.npmignore["']/g)?.length, 2, "package input changes must trigger tooling tests");
+  assertWorkflowScopeIncludes(readWorkflow("tooling-tests.yml"), ".npmignore");
   const llm = readWorkflow("llm-instructions-lint.yml");
   const meta = readWorkflow("unity-meta-lint.yml");
   for (const event of ["push", "pull_request"]) {
@@ -189,8 +196,7 @@ test("workflow path filters include repository execution inputs", () => {
     const metaTrigger = meta.match(eventBlock)?.[1];
     assert.notStrictEqual(metaTrigger, undefined, `${event} must run the real repository meta gate`);
     assert.doesNotMatch(metaTrigger, /^\s+paths(?:-ignore)?:/m, "the real repository meta gate must cover every path");
-    const trigger = llm.match(eventBlock)?.[1];
-    const inputs = Array.from((trigger ?? "").matchAll(/^      - "([^"\n]+)"$/gm), (match) => match[1]);
+    const inputs = inputsFor(llm, event);
     for (const input of ["tooling~/**/*.py", ".devcontainer/*.py", "tooling~/pyproject.toml", "tooling~/pyrightconfig.json"]) {
       assert.ok(inputs.includes(input), `${event} must trigger on ${input}`);
     }

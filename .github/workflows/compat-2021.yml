@@ -9,6 +9,7 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - "global.json"
       - "Runtime/**"
       - "Tests/Editor/**"
@@ -22,19 +23,6 @@ on:
       - ".npmrc"
       - "tooling~/.npmrc"
   pull_request:
-    paths:
-      - "global.json"
-      - "Runtime/**"
-      - "Tests/Editor/**"
-      - "Styles/Themes/DxThemes.uss"
-      - "Generator~/**"
-      - "tooling~/compat/**"
-      - "tooling~/package.json"
-      - "package.json"
-      - ".github/workflows/compat-2021.yml"
-      - ".gitattributes"
-      - ".npmrc"
-      - "tooling~/.npmrc"
 
 permissions:
   contents: read
@@ -44,7 +32,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        global.json
+        Runtime/**
+        Tests/Editor/**
+        Styles/Themes/DxThemes.uss
+        Generator~/**
+        tooling~/compat/**
+        tooling~/package.json
+        package.json
+        .github/workflows/compat-2021.yml
+        .gitattributes
+        .npmrc
+        tooling~/.npmrc
+
   compat-2021:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     name: compat-2021
     runs-on: ubuntu-latest
     env:

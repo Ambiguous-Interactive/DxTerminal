@@ -30,30 +30,6 @@ on:
       - "tooling~/.npmrc"
       - ".github/workflows/**"
   pull_request:
-    paths:
-      - "global.json"
-      - "package.json"
-      - ".devcontainer/**"
-      - "tooling~/**"
-      - "Runtime/**"
-      - "Editor/**"
-      - "Packs/**"
-      - "Styles/**"
-      - "Fonts/**"
-      - "Samples~/**"
-      - "Tests/**"
-      - "Generator~/**"
-      - "Documentation~/**"
-      # Markdown and root .meta changes are gated by content-gates.yml
-      # (lint-md-format, issue #215, and package-validate); nothing in this
-      # suite reads them, so they do not buy a two-leg suite run.
-      - "LICENSE"
-      - ".gitignore"
-      - ".gitattributes"
-      - ".npmignore"
-      - ".npmrc"
-      - "tooling~/.npmrc"
-      - ".github/workflows/**"
 
 permissions:
   contents: read
@@ -63,7 +39,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        global.json
+        package.json
+        .devcontainer/**
+        tooling~/**
+        Runtime/**
+        Editor/**
+        Packs/**
+        Styles/**
+        Fonts/**
+        Samples~/**
+        Tests/**
+        Generator~/**
+        Documentation~/**
+        LICENSE
+        .gitignore
+        .gitattributes
+        .npmignore
+        .npmrc
+        tooling~/.npmrc
+        .github/workflows/**
+
   node-tests:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     # Run on BOTH Ubuntu and Windows so the bridge's cross-OS behavior (env
     # parsing, path handling, port derivation) is enforced in CI, not just
     # assumed. Mirrors the lint-llm-instructions matrix.
@@ -165,6 +169,8 @@ jobs:
         run: node tooling~/scripts/release/validate-package-contents.mjs
 
   csharp-lints:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     # The eleven C# linters that ran inside both OS legs of node-tests run
     # once here instead. They read tracked bytes,
     # which are OS-identical by checkout (no CRLF rewrite without a matching
@@ -210,6 +216,14 @@ jobs:
           uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
           uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_lint_braced_bodies.py" -v
 
+      - name: Test the CI merge gate contract
+        # Issue #391: the merge gate's verdict and poll-loop contract, pinned
+        # red/green in tooling~/scripts/tests/test_ci_merge_gate.py. The
+        # suite drives only fake fetch and sleep callables, so no poll
+        # reaches the API here.
+        shell: bash
+        run: uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_ci_merge_gate.py" -v
+
       - name: Lint member ordering
         run: node tooling~/scripts/lint-member-ordering.mjs
 
@@ -246,6 +260,8 @@ jobs:
         run: node tooling~/scripts/lint-unity-null-patterns.mjs
 
   devtool-grammar:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     # DxTerminalTestRunReporter only ever compiled inside a host Unity project,
     # so nothing in CI ran it (issue #167). This job links it into a Unity-free
     # project, drives it through the callbacks a real run uses, and decodes the

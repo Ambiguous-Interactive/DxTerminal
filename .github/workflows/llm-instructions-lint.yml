@@ -6,6 +6,7 @@ on:
       - master
       - main
     paths:
+      - ".github/workflows/ci-pr-scope.yml"
       - ".llm/**"
       - "AGENTS.md"
       - "CLAUDE.md"
@@ -19,19 +20,6 @@ on:
       - ".gitattributes"
       - ".github/workflows/llm-instructions-lint.yml"
   pull_request:
-    paths:
-      - ".llm/**"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - ".cursorrules"
-      - ".github/copilot-instructions.md"
-      - "tooling~/**/*.py"
-      - ".devcontainer/*.py"
-      - "tooling~/pyproject.toml"
-      - "tooling~/pyrightconfig.json"
-      - "tooling~/scripts/tests/fixtures/valid-skill.md"
-      - ".gitattributes"
-      - ".github/workflows/llm-instructions-lint.yml"
 
 permissions:
   contents: read
@@ -41,7 +29,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/ci-pr-scope.yml
+        .llm/**
+        AGENTS.md
+        CLAUDE.md
+        .cursorrules
+        .github/copilot-instructions.md
+        tooling~/**/*.py
+        .devcontainer/*.py
+        tooling~/pyproject.toml
+        tooling~/pyrightconfig.json
+        tooling~/scripts/tests/fixtures/valid-skill.md
+        .gitattributes
+        .github/workflows/llm-instructions-lint.yml
+
   lint-llm-instructions:
+    needs: scope
+    if: ${{ needs.scope.outputs.matches == 'true' }}
     # Run on BOTH Ubuntu and Windows so the skills-index generator's cross-OS
     # determinism (ordinal sort, UTF-8 no BOM, LF) is enforced in CI, not just
     # assumed. An OS-only drift (e.g. a BOM) fails exactly one leg.
