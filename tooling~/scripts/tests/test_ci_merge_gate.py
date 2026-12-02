@@ -15,7 +15,7 @@ import urllib.error
 from email.message import Message
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 WORKFLOWS = SCRIPTS.parents[1] / ".github" / "workflows"
@@ -136,6 +136,17 @@ class PublishTests(unittest.TestCase):
             {"context": "merge-gate", "state": "pending", "description": "Evaluating"},
         )
 
+    def test_failed_pending_post_still_attempts_to_publish_failure(self) -> None:
+        publisher = Mock(
+            side_effect=[ci_merge_gate.ApiUnavailable("pending failed"), None],
+        )
+        with self.assertRaises(ci_merge_gate.ApiUnavailable):
+            ci_merge_gate.main(
+                ["--repo", "o/r", "--sha", "head", "--report"],
+                token="t", fetch=lambda *_args: self.fail("gate must stay blocked"), publish=publisher,
+            )
+        self.assertEqual([call.args[3] for call in publisher.call_args_list], ["pending", "failure"])
+
     def test_report_replaces_old_verdict_even_on_an_api_outage(self) -> None:
         scenarios = (
             (green(), "success"),
@@ -207,6 +218,15 @@ class ApiTests(unittest.TestCase):
                 with self.assertRaises(ci_merge_gate.ApiUnavailable):
                     ci_merge_gate.fetch_one_page("https://api.github.com/test", "t", lambda _seconds: None)
                 self.assertEqual(urlopen.call_count, 5)
+
+    def test_connection_reset_is_followed_by_a_successful_read(self) -> None:
+        with patch("urllib.request.urlopen") as urlopen:
+            response = urlopen.return_value.__enter__.return_value
+            response.read.side_effect = [ConnectionResetError("peer reset"), b'{"workflow_runs": []}']
+            response.headers = {}
+            payload, _ = ci_merge_gate.fetch_one_page("https://api.github.com/test", "t", lambda _delay: None)
+        self.assertEqual(payload, {"workflow_runs": []})
+        self.assertEqual(urlopen.call_count, 2)
 
     def test_permanent_errors_fail_immediately(self) -> None:
         url = "https://api.github.com/test"

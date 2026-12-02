@@ -127,7 +127,7 @@ def fetch_one_page(
                 sleep(min(30.0, 5.0 * (attempt + 1)))
                 continue
             raise
-        except (http.client.HTTPException, TimeoutError, urllib.error.URLError):
+        except (ConnectionError, http.client.HTTPException, TimeoutError, urllib.error.URLError):
             # A truncated body surfaces as IncompleteRead (an
             # HTTPException) and a hung read as TimeoutError; neither is
             # a URLError, and both are transient read failures the
@@ -175,7 +175,7 @@ def publish_status(repo: str, sha: str, token: str, state: str, summary: str) ->
         except urllib.error.HTTPError as error:
             if error.code not in (403, 429) and error.code < 500:
                 raise
-        except (http.client.HTTPException, TimeoutError, urllib.error.URLError):
+        except (ConnectionError, http.client.HTTPException, TimeoutError, urllib.error.URLError):
             pass
         if attempt < 4:
             time.sleep(5.0 * (attempt + 1))
@@ -202,11 +202,10 @@ def main(
     if not args.repo or not args.sha.strip() or not resolved_token:
         parser.error("provide a repository, a head SHA, and GH_TOKEN or GITHUB_TOKEN")
 
-    if args.report:
-        publish(args.repo, args.sha, resolved_token, "pending", "Evaluating PR workflows")
-
     code = 1
     try:
+        if args.report:
+            publish(args.repo, args.sha, resolved_token, "pending", "Evaluating PR workflows")
         code = run_gate(
             lambda: fetch(args.repo, args.sha, resolved_token),
             sleep,
