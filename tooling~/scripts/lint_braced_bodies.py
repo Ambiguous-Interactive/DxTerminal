@@ -150,21 +150,45 @@ def _scan_hole(
     index: int,
     delimiter: int,
     verbatim_escapes: bool,
-) -> int:
+) -> tuple[int, int | None]:
     """Scan one interpolation hole from just after its opening delimiter run.
-    Returns the index of the matching closing brace run (the hole span
+    Returns the index of the matching closing brace run and the index where
+    format text begins (None when the whole hole is expression; the hole span
     excludes both delimiters, matching the .mjs tokenizer this ports). Braces
     only count when they form a delimiter-sized run - smaller runs are
     literal text in raw interpolated literals, where `$` plus a triple-quote
-    fence delimits holes with doubled braces. Holes are code: line and block
-    comments are skipped whole (a closing brace inside one is data, not a
-    boundary), and quotes open nested literals whose ends the scanner
-    consumes, so an escaped or commented quote cannot start a phantom
-    literal that swallows the rest of the file."""
+    fence delimits holes with braces matching the dollar count. Holes are
+    code, so the scanner skips line and block comments whole (a closing
+    brace inside one is data, not a boundary) and consumes nested literals.
+
+    Past the expression, a hole carries format text: the first top-level `:`
+    that no pending ternary claims, or a top-level alignment comma, starts
+    it. Format text is data - `{value:=>}` holds no lambda - so from there
+    only a delimiter-sized closing brace run ends the hole. Ternary colons
+    claim their `?` first, and anything inside parentheses or brackets stays
+    expression, so named-argument and ternary colons never trigger the
+    format mode."""
     depth = 1
+    group = 0
+    ternaries = 0
+    in_format = False
+    format_start: int | None = None
     length = len(text)
     while index < length:
         character = text[index]
+        if in_format:
+            # Format text is literal except the closing delimiter; doubled or
+            # longer brace runs are escapes, not boundaries.
+            if character == "}":
+                run = index
+                while run < length and text[run] == "}":
+                    run += 1
+                if run - index == delimiter and depth == 1:
+                    return index, format_start
+                index = run
+                continue
+            index += 1
+            continue
         if verbatim_escapes and character == "\\":
             index += 2
             continue
@@ -173,6 +197,34 @@ def _scan_hole(
             continue
         if character == "/" and index + 1 < length and text[index + 1] == "*":
             index = _skip_block_comment(text, index)
+            continue
+        if character in ("(", "["):
+            group += 1
+            index += 1
+            continue
+        if character in (")", "]"):
+            group = max(0, group - 1)
+            index += 1
+            continue
+        if character == "?":
+            index += 1
+            if group == 0 and depth == 1:
+                ternaries += 1
+            continue
+        if character == ":":
+            index += 1
+            if group == 0 and depth == 1:
+                if ternaries > 0:
+                    ternaries -= 1
+                else:
+                    in_format = True
+                    format_start = index
+            continue
+        if character == ",":
+            index += 1
+            if group == 0 and depth == 1:
+                in_format = True
+                format_start = index
             continue
         if character == "{":
             run = index
@@ -186,10 +238,13 @@ def _scan_hole(
             run = index
             while run < length and text[run] == "}":
                 run += 1
-            if run - index == delimiter:
+            # A run of delimiter length closes a brace group; a longer run
+            # (`}}}` after an anonymous type inside the hole) closes with its
+            # first `delimiter` braces and leaves the rest as literal text.
+            if run - index >= delimiter:
                 depth -= 1
                 if depth == 0:
-                    return index
+                    return index, format_start
             index = run
             continue
         if character in ('"', "'"):
@@ -198,7 +253,7 @@ def _scan_hole(
                 index = nested.end
                 continue
         index += 1
-    return index
+    return index, format_start
 
 
 def _consume_raw_holes(
@@ -223,11 +278,15 @@ def _consume_raw_holes(
             run = index
             while run < length and text[run] == "{":
                 run += 1
-            if run - index == delimiter:
+            if run - index >= delimiter:
+                # Runs longer than the dollar count group from inside to outside
+                # (the C# reference): the innermost `delimiter` braces are the
+                # hole delimiter and every outer brace is verbatim text, so the
+                # span starts after the whole run.
                 hole_start = run
-                scan_end = _scan_hole(text, run, delimiter, verbatim_escapes=False)
-                holes.append((hole_start, scan_end))
-                index = length if scan_end >= length else scan_end + delimiter
+                close, format_start = _scan_hole(text, run, delimiter, verbatim_escapes=False)
+                holes.append((hole_start, format_start if format_start is not None else close))
+                index = length if close >= length else close + delimiter
                 continue
             index = run
             continue
@@ -295,9 +354,9 @@ def consume_literal(text: str, start: int) -> Literal | None:
                 index += 2
                 continue
             hole_start = index + 1
-            index = _scan_hole(text, index + 1, 1, verbatim_escapes=not verbatim)
-            holes.append((hole_start, index))
-            index += 1
+            close, format_start = _scan_hole(text, index + 1, 1, verbatim_escapes=not verbatim)
+            holes.append((hole_start, format_start if format_start is not None else close))
+            index = close + 1
             continue
         if character == quote:
             return Literal(end=index + 1, holes=tuple(holes))
@@ -424,10 +483,10 @@ def expression_body_violations(text: str) -> list[Violation]:
             if braces:
                 braces.pop()
             continue
-        if token.text == "(":
+        if token.text in ("(", "["):
             paren_depth += 1
             continue
-        if token.text == ")":
+        if token.text in (")", "]"):
             paren_depth = max(0, paren_depth - 1)
             continue
         if token.text == ",":

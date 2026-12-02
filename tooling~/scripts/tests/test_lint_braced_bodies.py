@@ -79,6 +79,30 @@ EXEMPT: list[tuple[str, str]] = [
         "escaped braces stay literal text",
         "var text = $\"{{x}}\";",
     ),
+    (
+        "format text after the alignment comma is not code",
+        "var t = $\"{v,10}\";",
+    ),
+    (
+        "a format specifier holding an arrow is not a lambda",
+        "var f = $\"{value:=>}\";",
+    ),
+    (
+        "a parenthesized ternary in a hole stays expression",
+        "var t = $\"{(c ? a : b)}\";",
+    ),
+    (
+        "a switch expression's arms inside a hole stay arms",
+        "_ = $\"The policy for {s switch { > 90 => \"Unlimited\", _ => \"Limited\" }}\";",
+    ),
+    (
+        "an indexer's commas do not reset a switch arm",
+        "_ = x switch { 1 => obj[0, y => { return y; }], _ => 0 };",
+    ),
+    (
+        "literal braces around a braced lambda in a raw hole",
+        "var s = $$\"\"\" {{{x => { return x; }}}} \"\"\";",
+    ),
     ("arrows inside comments", "// x => x\n/* => */ int a = 1;"),
     (
         "generic commas between braced lambda bodies",
@@ -154,6 +178,16 @@ CAUGHT: list[tuple[str, str, int]] = [
     (
         "raw interpolated holes with doubled braces",
         "var f = $$\"\"\"{{x => x}}\"\"\";",
+        1,
+    ),
+    (
+        "an indexer comma does not hide a lambda from an arm",
+        "_ = x switch { 1 => obj[0, y => y], _ => 0 };",
+        1,
+    ),
+    (
+        "literal braces around an unbraced lambda in a raw hole",
+        "var s = $$\"\"\" {{{x => x}}} \"\"\";",
         1,
     ),
 ]
