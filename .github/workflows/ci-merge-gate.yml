@@ -1,0 +1,54 @@
+name: CI Merge Gate
+
+# Issue #391: PRs could merge while any non-required lane was red - the
+# default-branch ruleset required only Unity CI Success, and #389 merged
+# with a failing generator lane on its own head. This workflow's job is
+# the required check that closes that gap: it fails unless every GitHub
+# Actions check run on the PR head reports success, skipped, or neutral.
+#
+# The gate polls the head commit's check runs (tooling~/scripts/
+# ci_merge_gate.py): it waits for lanes to register - a queued runner can
+# register minutes behind the push - holds a quiet window so a
+# late-registering lane is still seen, fails fast on the first red lane,
+# and times out failing rather than pass unknown state. A timeout or a
+# red lane keeps the PR blocked; after re-running the failed jobs, re-run
+# this job to re-poll. Review bots stay out: the gate reads only the
+# github-actions app, so review feedback keeps its own governance.
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  checks: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge-gate:
+    name: merge-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Poll the head commit's check runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python tooling~/scripts/ci_merge_gate.py
+          --repo "${{ github.repository }}"
+          --sha "${{ github.event.pull_request.head.sha }}"

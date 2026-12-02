@@ -50,9 +50,9 @@ files.
 
 ## Merge during a CodeRabbit cooldown
 
-An authorized PR can merge during a confirmed CodeRabbit cooldown when acceptance and required checks pass on the current head and all review feedback is addressed. Verify the
-head, review threads, and cooldown. If a prior CodeRabbit change request is the sole remaining merge gate, dismiss that review with the evidence and use the normal merge path.
-Human review requirements and branch protections still apply.
+An authorized PR can merge during a confirmed CodeRabbit cooldown when acceptance passes, every Actions lane on the current head is green - the required `merge-gate` check fails on
+any red, skipped, or timed-out lane (issue #391) - and all review feedback is addressed. Verify the head, review threads, and cooldown. If a prior CodeRabbit change request is the
+sole remaining merge gate, dismiss that review with the evidence and use the normal merge path. Human review requirements and branch protections still apply.
 
 ## When an Editor runner is unavailable
 
