@@ -11,6 +11,15 @@ name: CI Merge Gate
 # executes always come from the base branch, so a PR cannot soften the
 # gate that polices it - no PR code is ever checked out or run here.
 #
+# A second entry point re-evaluates after lane completions: reruns keep
+# the head SHA, so a lane that is manually re-run after the gate passed
+# would otherwise leave a red lane under a green gate. The workflow_run
+# trigger lists every OTHER workflow by name (listing this one would
+# re-trigger itself forever), resolves the PR for the completed run's
+# head SHA, and re-polls; a new workflow that should re-evaluate on
+# rerun joins that list. Both entry points run the same job, so there is
+# exactly one merge-gate check run per evaluation.
+#
 # The gate polls the PR head commit's check runs: the lanes report on
 # the head SHA, not on the merge-ref commit (verified live 2026-12-02 on
 # this PR while its branch contained master - the lanes' check runs sat
@@ -20,11 +29,9 @@ name: CI Merge Gate
 # settled, fails fast on the first red lane, retries an unavailable API
 # inside its timeout, and times out failing rather than pass unknown
 # state. A timeout or a red lane keeps the PR blocked; after re-running
-# failed jobs, re-run this job to re-poll. A lane that is manually
-# re-run after the gate passed does not re-trigger it (reruns keep the
-# head SHA), so re-run the gate after any manual lane rerun too. Review
-# bots stay out: the gate reads only the github-actions app, so review
-# feedback keeps its own governance.
+# failed jobs, re-run this job to re-poll. Review bots stay out: the
+# gate reads only the github-actions app, so review feedback keeps its
+# own governance.
 on:
   pull_request_target:
     types:
@@ -32,17 +39,32 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+  workflow_run:
+    workflows:
+      - Compat 2021
+      - Content Gates
+      - Devcontainer Build
+      - Docs Build
+      - Generator Tests
+      - LLM Instructions Lint
+      - OpenAI Review
+      - PR Copy Lint
+      - Theme Style Lint
+      - Tooling Tests
+      - Unity Meta Lint
+      - Unity Tests
+    types:
+      - completed
 
 permissions:
   checks: read
   contents: read
-  # The script's --pr mode reads the pull request's merge-ref commit;
-  # the workflow itself runs with --sha, so this scope is unused today
-  # but keeps the --pr mode runnable if a workflow re-enables it.
+  # The re-evaluation entry point resolves the PR behind a completed
+  # run's head SHA through /pulls before polling.
   pull-requests: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 jobs:
@@ -51,10 +73,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     steps:
-      - name: Checkout the base commit's gate
+      - name: Checkout the base branch's gate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Setup Python
@@ -62,10 +84,24 @@ jobs:
         with:
           python-version: "3.15"
 
+      - name: Resolve the pull request behind the completed run
+        id: pr
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh api \
+            "repos/${{ github.repository }}/commits/${{ github.event.workflow_run.head_sha }}/pulls" \
+            --jq '[.[] | select(.state == "open")][0].number')"
+          echo "number=${number:-0}" >> "$GITHUB_OUTPUT"
+
       - name: Poll the pull request's check runs
+        if: >-
+          ${{ github.event_name == 'pull_request_target' ||
+              steps.pr.outputs.number != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python tooling~/scripts/ci_merge_gate.py
           --repo "${{ github.repository }}"
-          --sha "${{ github.event.pull_request.head.sha }}"
+          --sha "${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}"
