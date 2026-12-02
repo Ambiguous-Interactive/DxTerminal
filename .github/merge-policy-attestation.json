@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "Ambiguous-Interactive/DxTerminal",
+  "rulesets": [
+    {
+      "rulesetId": 28047556,
+      "rulesetName": "Require licensed Unity CI",
+      "enforcement": "active",
+      "requiredContexts": [
+        "Unity CI Success"
+      ],
+      "bypassActors": []
+    }
+  ]
+}
