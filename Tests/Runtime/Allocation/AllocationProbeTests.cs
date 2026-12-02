@@ -129,13 +129,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         [Test]
         public void UnavailableInstrumentCannotApproveZeroClaims()
         {
-            AllocationProbe.ControlDetectionOverride = () => false;
+            AllocationProbe.ControlDetectionOverride = () =>
+            {
+                return false;
+            };
             AllocationProbe.ResetValidation();
             try
             {
-                Assert.Catch<AssertionException>(() => AllocationAssertions.EnsureInstrumentValidated(), "A required verdict must fail when the instrument cannot measure");
                 Assert.Catch<AssertionException>(
-                    () => AllocationAssertions.AssertZeroAllocations("sealed window", () => { }),
+                    () =>
+                    {
+                        AllocationAssertions.EnsureInstrumentValidated();
+                    },
+                    "A required verdict must fail when the instrument cannot measure"
+                );
+                Assert.Catch<AssertionException>(
+                    () =>
+                    {
+                        AllocationAssertions.AssertZeroAllocations("sealed window", () => { });
+                    },
                     "An inactive instrument must not create a green zero claim"
                 );
             }
@@ -153,7 +165,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         {
             AllocationAssertions.EnsureInstrumentValidated();
             Assert.Throws<InvalidOperationException>(
-                () => AllocationProbe.Measure(() => throw new InvalidOperationException("subject failure")),
+                () =>
+                {
+                    AllocationProbe.Measure(() =>
+                    {
+                        throw new InvalidOperationException("subject failure");
+                    });
+                },
                 "The subject's exception must reach the caller"
             );
 

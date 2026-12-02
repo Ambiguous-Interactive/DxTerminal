@@ -18,11 +18,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
     internal static class AllocationProbe
     {
         /// <summary>Whether the validated instrument can observe windows.</summary>
-        public static bool InstrumentValid => _instrumentValid;
+        public static bool InstrumentValid
+        {
+            get { return _instrumentValid; }
+        }
 
         /// <summary>Whether the thread byte reader proved it detects
         /// allocations. Independent of the primary instrument.</summary>
-        public static bool ByteCapabilityValid => _byteCapabilityValid;
+        public static bool ByteCapabilityValid
+        {
+            get { return _byteCapabilityValid; }
+        }
 
         /// <summary>
         ///     Test seam replacing the live positive-control verdict. Null

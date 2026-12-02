@@ -28,12 +28,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Components
             }
 
             Random random = new();
-            foreach (int i in Enumerable.Range(0, count).OrderBy(_ => random.Next()))
+            foreach (
+                int i in Enumerable
+                    .Range(0, count)
+                    .OrderBy(_ =>
+                    {
+                        return random.Next();
+                    })
+            )
             {
-                Terminal.Shell?.RunCommand("log " + string.Join("a", Enumerable.Range(0, i).Select(_ => string.Empty)));
+                Terminal.Shell?.RunCommand(
+                    "log "
+                        + string.Join(
+                            "a",
+                            Enumerable
+                                .Range(0, i)
+                                .Select(_ =>
+                                {
+                                    return string.Empty;
+                                })
+                        )
+                );
             }
 
-            Terminal.Shell?.RunCommand("log " + string.Join("a", Enumerable.Range(0, 1_000).Select(_ => string.Empty)));
+            Terminal.Shell?.RunCommand(
+                "log "
+                    + string.Join(
+                        "a",
+                        Enumerable
+                            .Range(0, 1_000)
+                            .Select(_ =>
+                            {
+                                return string.Empty;
+                            })
+                    )
+            );
         }
 
         //[RegisterCommand(MinArgCount = 0, MaxArgCount = 1, Name = "perf-test")]
@@ -51,7 +80,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Components
             }
 
             // Construct log messages outside of timer
-            string[] logMessages = Enumerable.Range(0, count).Select(i => $"no-op {i}").ToArray();
+            string[] logMessages = Enumerable
+                .Range(0, count)
+                .Select(i =>
+                {
+                    return $"no-op {i}";
+                })
+                .ToArray();
 
             Stopwatch timer = Stopwatch.StartNew();
             try

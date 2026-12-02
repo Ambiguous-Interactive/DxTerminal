@@ -54,7 +54,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         {
             List<CommandArg> arguments = new() { new CommandArg("41") };
             CommandExecutionContext context = new(CommandExecutionContexts.Player);
-            Action dispatch = () => _shell.RunCommand(context, "alloc-free", arguments);
+            Action dispatch = () =>
+            {
+                _shell.RunCommand(context, "alloc-free", arguments);
+            };
 
             AllocationAssertions.AssertZeroAllocations("borrowed-view dispatch", dispatch);
             Assert.AreEqual(AllocationAssertions.DefaultWarmupIterations + 1, _invocations, "The handler must run once per measured invocation");
@@ -81,7 +84,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             FillHistory(DistinctHistoryEntries());
             List<string> buffer = new(HistoryCapacity);
 
-            Action copy = () => _history.CopyHistory(false, false, buffer);
+            Action copy = () =>
+            {
+                _history.CopyHistory(false, false, buffer);
+            };
             AllocationAssertions.AssertZeroAllocations("history copy", copy);
             Assert.AreEqual(HistoryCapacity, buffer.Count, "Sanity: the copy must be complete after the measured window");
         }
@@ -92,7 +98,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             FillHistory(DistinctHistoryEntries());
             string wrappedEntry = "wrap-entry";
 
-            Action push = () => _history.Push(wrappedEntry, true, true);
+            Action push = () =>
+            {
+                _history.Push(wrappedEntry, true, true);
+            };
             AllocationAssertions.AssertZeroAllocations("fixed-capacity wrap push", push);
             Assert.AreEqual(HistoryCapacity, _history.Count, "Sanity: wrap pushes must land in the wrapped buffer, not grow it");
         }
@@ -105,7 +114,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             buffer.HandleLog("repeat", string.Empty, TerminalLogType.Message);
             buffer.HandleLog("repeat", string.Empty, TerminalLogType.Message);
             Assert.That(cache.Read(buffer, true, out _), Is.EqualTo(1));
-            Action read = () => cache.Read(buffer, true, out _);
+            Action read = () =>
+            {
+                cache.Read(buffer, true, out _);
+            };
             AllocationAssertions.AssertZeroAllocations("idle collapsed log", read);
             Assert.That(cache.LastReadReused, Is.True);
 

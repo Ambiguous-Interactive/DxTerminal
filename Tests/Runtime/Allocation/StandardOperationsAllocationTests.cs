@@ -50,7 +50,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 _shell.AddCommand($"bench-cmd-{i:D4}", HandleNoop);
             }
 
-            AllocationAssertions.AssertZeroAllocations("typing completion (lowercase commands)", () => _autoComplete.Complete(TypedPrefix, _completionBuffer));
+            AllocationAssertions.AssertZeroAllocations("typing completion (lowercase commands)", () =>
+            {
+                _autoComplete.Complete(TypedPrefix, _completionBuffer);
+            });
             Assert.LessOrEqual(CommandCount, _completionBuffer.Count, "Sanity: every lowercase command should complete");
         }
 
@@ -59,7 +62,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         {
             _shell.AddCommand(CasedCommandName, HandleNoop);
 
-            AllocationAssertions.AssertZeroAllocations("typing completion (cased command name)", () => _autoComplete.Complete(TypedPrefix, _completionBuffer));
+            AllocationAssertions.AssertZeroAllocations("typing completion (cased command name)", () =>
+            {
+                _autoComplete.Complete(TypedPrefix, _completionBuffer);
+            });
             Assert.LessOrEqual(1, _completionBuffer.Count, "Sanity: the cased command should complete");
         }
 
@@ -68,7 +74,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         {
             FillLogToCapacity();
 
-            AllocationAssertions.AssertZeroAllocations("log write (empty stack trace)", () => _log.HandleLog("bench message", string.Empty, TerminalLogType.ShellMessage));
+            AllocationAssertions.AssertZeroAllocations("log write (empty stack trace)", () =>
+            {
+                _log.HandleLog("bench message", string.Empty, TerminalLogType.ShellMessage);
+            });
             Assert.AreEqual(LogCapacity, _log.Count, "Sanity: the write must land in the wrapped buffer");
         }
 
@@ -82,7 +91,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 its split/join cleanup) is the deliberate cost of attributing
                 a direct Terminal.Log call to its caller.
              */
-            AllocationAssertions.AssertDetectsAllocation("log write (stack-trace extraction)", () => _log.HandleLog("bench message", TerminalLogType.ShellMessage));
+            AllocationAssertions.AssertDetectsAllocation("log write (stack-trace extraction)", () =>
+            {
+                _log.HandleLog("bench message", TerminalLogType.ShellMessage);
+            });
         }
 
         [Test]
@@ -91,7 +103,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _log.StackTraceMode = TerminalStackTraceMode.Disabled;
             FillLogToCapacity();
 
-            AllocationAssertions.AssertZeroAllocations("log write (stack-trace mode Disabled)", () => _log.HandleLog("bench message", TerminalLogType.ShellMessage));
+            AllocationAssertions.AssertZeroAllocations("log write (stack-trace mode Disabled)", () =>
+            {
+                _log.HandleLog("bench message", TerminalLogType.ShellMessage);
+            });
             _log.TryGetLast(out LogItem stored);
             Assert.AreEqual(string.Empty, stored.stackTrace, "Sanity: mode Disabled must store no trace");
         }
@@ -102,15 +117,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             _log.StackTraceMode = TerminalStackTraceMode.ErrorsAndWarnings;
             FillLogToCapacity();
 
-            AllocationAssertions.AssertZeroAllocations(
-                "routine log write (stack-trace mode ErrorsAndWarnings)",
-                () => _log.HandleLog("bench message", TerminalLogType.ShellMessage)
-            );
+            AllocationAssertions.AssertZeroAllocations("routine log write (stack-trace mode ErrorsAndWarnings)", () =>
+            {
+                _log.HandleLog("bench message", TerminalLogType.ShellMessage);
+            });
 
-            AllocationAssertions.AssertDetectsAllocation(
-                "error log write (stack-trace mode ErrorsAndWarnings still extracts)",
-                () => _log.HandleLog("bench error", TerminalLogType.Error)
-            );
+            AllocationAssertions.AssertDetectsAllocation("error log write (stack-trace mode ErrorsAndWarnings still extracts)", () =>
+            {
+                _log.HandleLog("bench error", TerminalLogType.Error);
+            });
         }
 
         [Test]
@@ -124,7 +139,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 string. The borrowed-view no-history path is pinned
                 allocation-free in DispatchAllocationTests.
              */
-            AllocationAssertions.AssertDetectsAllocation("text command execution (parse + history line)", () => _shell.RunCommand("bench-cmd 5"));
+            AllocationAssertions.AssertDetectsAllocation("text command execution (parse + history line)", () =>
+            {
+                _shell.RunCommand("bench-cmd 5");
+            });
             Assert.Less(0, _history.Count, "Sanity: execution must push history");
         }
 
@@ -143,19 +161,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 _history.Push($"bench history {i}", true, true);
             }
 
-            AllocationAssertions.AssertZeroAllocations(
-                "history enumeration (GetHistory)",
-                () =>
+            AllocationAssertions.AssertZeroAllocations("history enumeration (GetHistory)", () =>
+            {
+                foreach (string text in _history.GetHistory(onlySuccess: true, onlyErrorFree: false))
                 {
-                    foreach (string text in _history.GetHistory(onlySuccess: true, onlyErrorFree: false))
+                    if (string.IsNullOrEmpty(text))
                     {
-                        if (string.IsNullOrEmpty(text))
-                        {
-                            break;
-                        }
+                        break;
                     }
                 }
-            );
+            });
             Assert.LessOrEqual(8, _history.Count, "Sanity: the pushed entries must be in the history");
         }
 
