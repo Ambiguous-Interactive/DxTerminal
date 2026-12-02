@@ -219,7 +219,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create(CommandName)
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<GameObject>("target", spec => spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice))
+                        .Arg<GameObject>("target", spec =>
+                        {
+                            return spec.Required().RawParser(adapter.TryParse).Choices(adapter.GetChoices, adapter.FormatChoice);
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )

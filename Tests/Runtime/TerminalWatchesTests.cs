@@ -191,7 +191,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator WatchCommandPinsUnpinsAndListsThroughTheShell()
         {
             yield return SpawnTerminal(open: false);
-            Terminal.Watches.Watch("hud.gold", () => "gold-value", source: "Tests", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "hud.gold",
+                () =>
+                {
+                    return "gold-value";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
 
             Terminal.Buffer.Clear();
             Terminal.Shell.RunCommand("watch hud.gold");
@@ -200,7 +208,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Terminal.Buffer.Clear();
             Terminal.Shell.RunCommand("watches");
-            Assert.That(LoggedMessages(), Has.Some.Matches<string>(line => line.Contains("hud.gold")), "watches lists the registered watch");
+            Assert.That(
+                LoggedMessages(),
+                Has.Some.Matches<string>(line =>
+                {
+                    return line.Contains("hud.gold");
+                }),
+                "watches lists the registered watch"
+            );
 
             Terminal.Buffer.Clear();
             Terminal.Shell.RunCommand("unwatch hud.gold");
@@ -216,7 +231,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator WatchesTabSelectsAndShowsRegistryRows()
         {
             yield return SpawnTerminal(open: true);
-            Terminal.Watches.Watch("tab.wind", () => 12, source: "Tests", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "tab.wind",
+                () =>
+                {
+                    return 12;
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
 
             _terminal.SelectTab(TerminalTab.Watches);
             yield return WaitSeconds(0.1f);
@@ -226,12 +249,40 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(root.Q("TerminalWatchesView") != null, "The Watches view exists under the terminal container");
 
             List<Label> names = root.Query<Label>("TerminalWatchesName").ToList();
-            Assert.That(names, Has.Some.Matches<Label>(label => label.text == "fps"), "The grid lists the built-in fps watch");
-            Assert.That(names, Has.Some.Matches<Label>(label => label.text == "frame"), "The grid lists the built-in frame watch");
-            Assert.That(names, Has.Some.Matches<Label>(label => label.text == "tab.wind"), "The grid lists the registered watch");
+            Assert.That(
+                names,
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "fps";
+                }),
+                "The grid lists the built-in fps watch"
+            );
+            Assert.That(
+                names,
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "frame";
+                }),
+                "The grid lists the built-in frame watch"
+            );
+            Assert.That(
+                names,
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "tab.wind";
+                }),
+                "The grid lists the registered watch"
+            );
 
             List<Label> values = root.Query<Label>("TerminalWatchesValue").ToList();
-            Assert.That(values, Has.Some.Matches<Label>(label => 0 < label.text.Length), "Sampled value cells carry text");
+            Assert.That(
+                values,
+                Has.Some.Matches<Label>(label =>
+                {
+                    return 0 < label.text.Length;
+                }),
+                "Sampled value cells carry text"
+            );
 
             Assert.That(root.Q("InputContainer") == null || root.Q("InputContainer").resolvedStyle.display == DisplayStyle.None, "The command input hides on the Watches tab");
         }
@@ -240,7 +291,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator PinToggleRowUpdatesHudAndTab()
         {
             yield return SpawnTerminal(open: true);
-            Terminal.Watches.Watch("hud.silver", () => "silver-value", source: "Tests", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "hud.silver",
+                () =>
+                {
+                    return "silver-value";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
             _terminal.SelectTab(TerminalTab.Watches);
             yield return WaitSeconds(0.1f);
 
@@ -262,10 +321,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(Terminal.Watches.IsPinned("hud.silver"), Is.True, "The row toggle pins through the registry");
             VisualElement hud = hudDocumentRoot.Q("TerminalWatchesHud");
             Assert.That(hud.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The HUD shows once a watch pins");
-            Assert.That(hudDocumentRoot.Query<Label>("TerminalWatchesHudName").ToList(), Has.Some.Matches<Label>(label => label.text == "hud.silver"));
+            Assert.That(
+                hudDocumentRoot.Query<Label>("TerminalWatchesHudName").ToList(),
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "hud.silver";
+                })
+            );
             Assert.That(
                 hudDocumentRoot.Query<Label>("TerminalWatchesHudValue").ToList(),
-                Has.Some.Matches<Label>(label => label.text == "silver-value"),
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "silver-value";
+                }),
                 "The HUD value cell carries the sampled text"
             );
 
@@ -282,7 +350,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator HudStaysVisibleWhenTerminalCloses()
         {
             yield return SpawnTerminal(open: true);
-            Terminal.Watches.Watch("hud.bronze", () => "bronze-value", source: "Tests", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "hud.bronze",
+                () =>
+                {
+                    return "bronze-value";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
             _terminal.SampleWatchesNow();
             Assert.That(Terminal.Watches.SetPinned("hud.bronze", true), Is.True);
             _terminal.SampleWatchesNow();
@@ -301,7 +377,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(hud.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The HUD stays while the terminal is closed");
             Assert.That(
                 hudDocumentRoot.Query<Label>("TerminalWatchesHudValue").ToList(),
-                Has.Some.Matches<Label>(label => label.text == "bronze-value"),
+                Has.Some.Matches<Label>(label =>
+                {
+                    return label.text == "bronze-value";
+                }),
                 "The HUD keeps updating pinned values while closed"
             );
         }
@@ -337,7 +416,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
 #if UNITY_EDITOR
             yield return SpawnTerminal(open: false);
-            Terminal.Watches.Watch("hud.kept", () => "kept-value", source: "Tests", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "hud.kept",
+                () =>
+                {
+                    return "kept-value";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
             Terminal.Shell.RunCommand("watch hud.kept");
             Assert.That(Terminal.Watches.IsPinned("hud.kept"), Is.True, "Sanity: the pin landed");
 
@@ -362,10 +449,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator IdleHudWithFourWatchesAllocatesNothingPerFrame()
         {
             yield return SpawnTerminal(open: true);
-            Terminal.Watches.Watch("bench.alpha", () => "alpha", source: "Bench", tier: CommandTier.Player);
-            Terminal.Watches.Watch("bench.bravo", () => "bravo", source: "Bench", tier: CommandTier.Player);
-            Terminal.Watches.Watch("bench.charlie", () => "charlie", source: "Bench", tier: CommandTier.Player);
-            Terminal.Watches.Watch("bench.delta", () => "delta", source: "Bench", tier: CommandTier.Player);
+            Terminal.Watches.Watch(
+                "bench.alpha",
+                () =>
+                {
+                    return "alpha";
+                },
+                source: "Bench",
+                tier: CommandTier.Player
+            );
+            Terminal.Watches.Watch(
+                "bench.bravo",
+                () =>
+                {
+                    return "bravo";
+                },
+                source: "Bench",
+                tier: CommandTier.Player
+            );
+            Terminal.Watches.Watch(
+                "bench.charlie",
+                () =>
+                {
+                    return "charlie";
+                },
+                source: "Bench",
+                tier: CommandTier.Player
+            );
+            Terminal.Watches.Watch(
+                "bench.delta",
+                () =>
+                {
+                    return "delta";
+                },
+                source: "Bench",
+                tier: CommandTier.Player
+            );
             Assert.That(Terminal.Watches.SetPinned("bench.alpha", true), Is.True);
             Assert.That(Terminal.Watches.SetPinned("bench.bravo", true), Is.True);
             Assert.That(Terminal.Watches.SetPinned("bench.charlie", true), Is.True);

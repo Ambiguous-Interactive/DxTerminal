@@ -22,8 +22,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
            with any additions/removals of default commands in BuiltinCommands.cs.
         */
         private static readonly string[] KnownDefaultCommands = CommandShell
-            .RegisteredCommands.Value.Where(tuple => tuple.attribute.Default)
-            .Select(tuple => tuple.attribute.Name)
+            .RegisteredCommands.Value.Where(tuple =>
+            {
+                return tuple.attribute.Default;
+            })
+            .Select(tuple =>
+            {
+                return tuple.attribute.Name;
+            })
             .ToArray();
 
         internal static IEnumerator SpawnTerminal(bool resetStateOnInit)
@@ -38,7 +44,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             terminal.resetStateOnInit = resetStateOnInit;
             terminal.ignoreDefaultCommands = ignoreDefaultCommands;
             StartTracker startTracker = go.GetComponent<StartTracker>();
-            yield return new WaitUntil(() => startTracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return startTracker.Started;
+            });
         }
 
         /*
@@ -64,7 +73,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             go.SetActive(true);
             StartTracker tracker = go.GetComponent<StartTracker>();
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 
             /*
                 The tree builds on the first open; Awake's TryGetComponent
@@ -240,9 +252,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                MaxArgCount == 0 filter reads an empty set.
             */
             string knownCommand = CommandShell
-                .RegisteredCommands.Value.Where(tuple => tuple.attribute.MinArgCount == 0 && !tuple.attribute.Name.Equals("quit", StringComparison.OrdinalIgnoreCase))
-                .Select(tuple => tuple.attribute.Name)
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .RegisteredCommands.Value.Where(tuple =>
+                {
+                    return tuple.attribute.MinArgCount == 0 && !tuple.attribute.Name.Equals("quit", StringComparison.OrdinalIgnoreCase);
+                })
+                .Select(tuple =>
+                {
+                    return tuple.attribute.Name;
+                })
+                .OrderBy(
+                    name =>
+                    {
+                        return name;
+                    },
+                    StringComparer.OrdinalIgnoreCase
+                )
                 .First();
 
             Assert.IsTrue(shell.RunCommand(knownCommand), $"First command request '{knownCommand}' should apply the deferred " + "registration and run");

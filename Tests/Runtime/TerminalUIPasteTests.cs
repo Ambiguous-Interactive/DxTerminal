@@ -327,7 +327,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
-            yield return new WaitUntil(() => tracker.Started);
+            yield return new WaitUntil(() =>
+            {
+                return tracker.Started;
+            });
 #else
             Assert.Ignore("Paste routing is editor Play Mode coverage.");
             yield break;
@@ -363,7 +366,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 witness fires even when the product consumes the key.
              */
             _vReached = false;
-            _terminal._commandInput.RegisterCallback<KeyDownEvent>(_ => _vReached = true, TrickleDown.TrickleDown);
+            _terminal._commandInput.RegisterCallback<KeyDownEvent>(
+                _ =>
+                {
+                    _vReached = true;
+                },
+                TrickleDown.TrickleDown
+            );
         }
 
         private IEnumerator SendKey(KeyCode keyCode, EventModifiers modifiers)

@@ -86,14 +86,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assembly testAssembly = typeof(CommandDiscoveryTests).Assembly;
             Assembly coreAssembly = typeof(int).Assembly;
             AssemblyName self = typeof(BuiltInCommands).Assembly.GetName();
-            AllocationAssertions.AssertZeroAllocations(
-                "Classified-assembly filter reads",
-                () =>
-                {
-                    CommandShell.MayContainCommands(testAssembly, self);
-                    CommandShell.MayContainCommands(coreAssembly, self);
-                }
-            );
+            AllocationAssertions.AssertZeroAllocations("Classified-assembly filter reads", () =>
+            {
+                CommandShell.MayContainCommands(testAssembly, self);
+                CommandShell.MayContainCommands(coreAssembly, self);
+            });
         }
 
         [Test]
@@ -106,12 +103,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                inferred name may preserve the declaring method's casing.
             */
             RegisterCommandAttribute inferred = discovered
-                .Select(tuple => tuple.attribute)
-                .FirstOrDefault(attribute => string.Equals(attribute.Name, "test", StringComparison.OrdinalIgnoreCase));
+                .Select(tuple =>
+                {
+                    return tuple.attribute;
+                })
+                .FirstOrDefault(attribute =>
+                {
+                    return string.Equals(attribute.Name, "test", StringComparison.OrdinalIgnoreCase);
+                });
             Assert.That(inferred != null, "Expected the inferred-name command from this test assembly to be discovered");
             Assert.AreEqual(0, inferred.MinArgCount, "Attribute bounds should carry through discovery");
 
-            RegisterCommandAttribute named = discovered.Select(tuple => tuple.attribute).FirstOrDefault(attribute => attribute.Name == "discovery-named");
+            RegisterCommandAttribute named = discovered
+                .Select(tuple =>
+                {
+                    return tuple.attribute;
+                })
+                .FirstOrDefault(attribute =>
+                {
+                    return attribute.Name == "discovery-named";
+                });
             Assert.That(named != null, "Expected the explicit-name command from this test assembly to be discovered");
         }
 
@@ -127,7 +138,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<string> legacy = new();
             Assembly ourAssembly = typeof(BuiltInCommands).Assembly;
             Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            IEnumerable<Assembly> legacyOrder = loadedAssemblies.Where(assembly => !ReferenceEquals(assembly, ourAssembly)).Append(ourAssembly);
+            IEnumerable<Assembly> legacyOrder = loadedAssemblies
+                .Where(assembly =>
+                {
+                    return !ReferenceEquals(assembly, ourAssembly);
+                })
+                .Append(ourAssembly);
 
             foreach (Assembly assembly in legacyOrder)
             {
@@ -161,7 +177,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     continue;
                 }
 
-                foreach (Type type in types.Where(type => type != null))
+                foreach (
+                    Type type in types.Where(type =>
+                    {
+                        return type != null;
+                    })
+                )
                 {
                     MethodInfo[] methods;
                     try
@@ -210,8 +231,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 .ToList();
 
             Assert.AreEqual(
-                string.Join("\n", legacy.OrderBy(name => name, StringComparer.Ordinal)),
-                string.Join("\n", actual.OrderBy(name => name, StringComparer.Ordinal)),
+                string.Join(
+                    "\n",
+                    legacy.OrderBy(
+                        name =>
+                        {
+                            return name;
+                        },
+                        StringComparer.Ordinal
+                    )
+                ),
+                string.Join(
+                    "\n",
+                    actual.OrderBy(
+                        name =>
+                        {
+                            return name;
+                        },
+                        StringComparer.Ordinal
+                    )
+                ),
                 "Filtered discovery diverged from the legacy full-domain scan"
             );
         }

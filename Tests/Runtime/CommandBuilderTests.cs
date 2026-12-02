@@ -20,7 +20,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         private Func<CommandExecutionContext> _previousAmbientProvider;
 
-        private static CommandHistory History() => new(16);
+        private static CommandHistory History()
+        {
+            return new(16);
+        }
 
         private static string ConsumeError(CommandShell shell)
         {
@@ -90,10 +93,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 "default" => original.Default(4),
                 "describe" => original.Describe("value"),
                 "staticChoices" => original.Choices(4),
-                "dynamicChoices" => original.Choices(context => new[] { 4 }),
-                "formattedChoices" => original.Choices(context => new[] { 4 }, value => input),
+                "dynamicChoices" => original.Choices(context =>
+                {
+                    return new[] { 4 };
+                }),
+                "formattedChoices" => original.Choices(
+                    context =>
+                    {
+                        return new[] { 4 };
+                    },
+                    value =>
+                    {
+                        return input;
+                    }
+                ),
                 "range" => original.Range(4, 4),
-                "validate" => original.Validate(value => value == 4 ? null : "Expected raw input"),
+                "validate" => original.Validate(value =>
+                {
+                    return value == 4 ? null : "Expected raw input";
+                }),
                 "rawParser" => original.RawParser(parser),
                 _ => throw new ArgumentOutOfRangeException(nameof(copy)),
             };
@@ -112,11 +130,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             observed.Clear();
             CommandShell shell = new(History());
             CommandBuilder builder = CommandBuilder.Create("raw-copy").Contexts(CommandExecutionContextSets.All);
-            builder = remaining ? builder.Remaining<int>("value", spec => configured) : builder.Arg<int>("value", spec => configured);
+            builder = remaining ? builder.Remaining<int>("value", spec =>
+                {
+                    return configured;
+                }) : builder.Arg<int>("value", spec =>
+                {
+                    return configured;
+                });
             int[] values = null;
             Assert.IsTrue(
                 shell.AddCommand(
-                    builder.Handler((context, arguments) => values = remaining ? arguments.Get<int[]>("value") : new[] { arguments.Get<int>("value") }),
+                    builder.Handler(
+                        (context, arguments) =>
+                        {
+                            values = remaining ? arguments.Get<int[]>("value") : new[] { arguments.Get<int>("value") };
+                        }
+                    ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -185,9 +214,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(12, originalValue);
             Assert.AreEqual(remaining, cleaned.IsRemaining);
             Assert.AreEqual(remaining, rawAgain.IsRemaining);
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => raw.RawParser(null));
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() =>
+            {
+                raw.RawParser(null);
+            });
             Assert.AreEqual("parser", exception.ParamName);
-            Assert.Throws<ArgumentNullException>(() => raw.Parser(null));
+            Assert.Throws<ArgumentNullException>(() =>
+            {
+                raw.Parser(null);
+            });
         }
 
         [Test]
@@ -200,8 +235,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("heal", "Heals a target")
-                        .Arg<int>("amount", spec => spec.Required().Range(1, 100))
-                        .Arg<string>("target", spec => spec.Default("self"))
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required().Range(1, 100);
+                        })
+                        .Arg<string>("target", spec =>
+                        {
+                            return spec.Default("self");
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -225,7 +266,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             int invocations = 0;
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("heal").Arg<int>("amount", spec => spec.Required()).Handler((context, arguments) => ++invocations), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("heal")
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
+                    out _
+                )
+            );
 
             Assert.IsFalse(shell.RunCommand("heal"), "A missing required argument must not dispatch");
             string error = ConsumeError(shell);
@@ -240,7 +297,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             int invocations = 0;
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("heal").Arg<int>("amount", spec => spec.Required()).Handler((context, arguments) => ++invocations), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("heal")
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
+                    out _
+                )
+            );
 
             Assert.IsFalse(shell.RunCommand("heal 5 extra"));
             string error = ConsumeError(shell);
@@ -258,8 +331,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("wave")
-                        .Arg<string>("target", spec => spec.Default("everyone"))
-                        .Handler((context, arguments) => observedTargets.Add(arguments.Get<string>(0))),
+                        .Arg<string>("target", spec =>
+                        {
+                            return spec.Default("everyone");
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observedTargets.Add(arguments.Get<string>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -314,7 +395,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("probe")
-                        .Arg<int>("value", spec => spec.Required())
+                        .Arg<int>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -358,7 +442,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             int invocations = 0;
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("heal").Arg<int>("amount", spec => spec.Required()).Handler((context, arguments) => ++invocations), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("heal")
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
+                    out _
+                )
+            );
 
             /*
                 Like the built-in commands' own argument handling, a parse
@@ -383,8 +483,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("pickup")
-                        .Arg<string>("item", spec => spec.Required().Choices("pickaxe", "torch"))
-                        .Handler((context, arguments) => picked.Add(arguments.Get<string>(0))),
+                        .Arg<string>("item", spec =>
+                        {
+                            return spec.Required().Choices("pickaxe", "torch");
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                picked.Add(arguments.Get<string>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -406,7 +514,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             List<CommandCompletion> results = new();
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "pickup to", 10, results, out _), "A builder command with choices should answer completion requests");
-            CollectionAssert.AreEqual(new[] { "torch" }, results.ConvertAll(completion => completion.InsertionText), "Choices filter by the active token prefix");
+            CollectionAssert.AreEqual(
+                new[] { "torch" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Choices filter by the active token prefix"
+            );
         }
 
         [Test]
@@ -418,8 +533,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("scale")
-                        .Arg<float>("factor", spec => spec.Required().Range(0.5f, 3f))
-                        .Handler((context, arguments) => observed.Add(arguments.Get<float>(0))),
+                        .Arg<float>("factor", spec =>
+                        {
+                            return spec.Required().Range(0.5f, 3f);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<float>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -445,8 +568,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("port")
-                        .Arg<int>("port", spec => spec.Required().Validate(value => (1 <= value) && (value <= 65535) ? null : "must be a valid port number"))
-                        .Handler((context, arguments) => observed.Add(arguments.Get<int>(0))),
+                        .Arg<int>("port", spec =>
+                        {
+                            return spec.Required()
+                                .Validate(value =>
+                                {
+                                    return (1 <= value) && (value <= 65535) ? null : "must be a valid port number";
+                                });
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<int>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -469,8 +604,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("equip")
-                        .Arg<WeaponType>("weapon", spec => spec.Required().EnumChoices())
-                        .Handler((context, arguments) => observed.Add(arguments.Get<WeaponType>(0))),
+                        .Arg<WeaponType>("weapon", spec =>
+                        {
+                            return spec.Required().EnumChoices();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<WeaponType>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -487,7 +630,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "equip ", 6, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "Unknown", "Bow", "Staff", "Sword" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "Enum choices list every enum name"
             );
         }
@@ -504,8 +650,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("equip")
-                        .Arg<WeaponType>("weapon", spec => spec.Required().Choices(WeaponType.Sword, WeaponType.Bow, WeaponType.Staff))
-                        .Handler((context, arguments) => ++invocations),
+                        .Arg<WeaponType>("weapon", spec =>
+                        {
+                            return spec.Required().Choices(WeaponType.Sword, WeaponType.Bow, WeaponType.Staff);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -525,14 +679,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
+            {
                 shell.AddCommand(
                     CommandBuilder
                         .Create("equip")
-                        .Arg<WeaponType>("weapon", spec => spec.Choices(WeaponType.Sword, WeaponType.Bow, WeaponType.Staff).Default(default))
+                        .Arg<WeaponType>("weapon", spec =>
+                        {
+                            return spec.Choices(WeaponType.Sword, WeaponType.Bow, WeaponType.Staff).Default(default);
+                        })
                         .Handler((context, arguments) => { }),
                     out _
-                )
-            );
+                );
+            });
             Assert.AreEqual(CommandConfigurationFailure.InvalidDefault, exception.Failure);
         }
 
@@ -554,8 +712,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("godmode")
-                        .Arg<bool>("enabled", spec => spec.Required().BoolChoices())
-                        .Handler((context, arguments) => observed.Add(arguments.Get<bool>(0))),
+                        .Arg<bool>("enabled", spec =>
+                        {
+                            return spec.Required().BoolChoices();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<bool>(0));
+                            }
+                        ),
                     out _
                 )
             );
@@ -566,7 +732,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             List<CommandCompletion> results = new();
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "godmode tr", 10, results, out _));
-            CollectionAssert.AreEqual(new[] { "true" }, results.ConvertAll(completion => completion.InsertionText));
+            CollectionAssert.AreEqual(
+                new[] { "true" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                })
+            );
         }
 
         [Test]
@@ -578,15 +750,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("summon")
-                        .Arg<string>("item", spec => spec.Required().Choices("pickaxe", "torch"))
+                        .Arg<string>("item", spec =>
+                        {
+                            return spec.Required().Choices("pickaxe", "torch");
+                        })
                         .Arg<string>("ally", spec =>
-                            spec.Required()
+                        {
+                            return spec.Required()
                                 .Choices(context =>
                                 {
                                     requests.Add(context);
                                     return new[] { "ally-" + context.PrecedingArguments.Count };
-                                })
-                        )
+                                });
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -594,7 +770,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             List<CommandCompletion> results = new();
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "summon ", 7, results, out _));
-            CollectionAssert.AreEqual(new[] { "pickaxe", "torch" }, results.ConvertAll(completion => completion.InsertionText));
+            CollectionAssert.AreEqual(
+                new[] { "pickaxe", "torch" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                })
+            );
 
             /*
                 Stage 1 sees the completed first argument as live context: the
@@ -602,11 +784,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
              */
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "summon pickaxe ", 15, results, out _));
             Assert.AreEqual(1, requests.Count, "The provider runs once per stage-1 request");
-            CollectionAssert.AreEqual(new[] { "ally-1" }, results.ConvertAll(completion => completion.InsertionText), "Dynamic providers re-query on every request");
+            CollectionAssert.AreEqual(
+                new[] { "ally-1" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Dynamic providers re-query on every request"
+            );
 
             Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, "summon torch ", 13, results, out _));
             Assert.AreEqual(2, requests.Count, "A second request queries the provider again");
-            CollectionAssert.AreEqual(new[] { "ally-1" }, results.ConvertAll(completion => completion.InsertionText), "Dynamic choices recompute instead of caching");
+            CollectionAssert.AreEqual(
+                new[] { "ally-1" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Dynamic choices recompute instead of caching"
+            );
         }
 
         [Test]
@@ -618,8 +814,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("teleport")
                         .Help("Teleports the player")
-                        .Arg<Vector3>("position", spec => spec.Required())
-                        .Arg<float>("delay", spec => spec.Default(0f))
+                        .Arg<Vector3>("position", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Arg<float>("delay", spec =>
+                        {
+                            return spec.Default(0f);
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -635,7 +837,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(History());
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("shout").Hint("shout <message...>").Arg<string>("message", spec => spec.Required()).Handler((context, arguments) => { }),
+                    CommandBuilder
+                        .Create("shout")
+                        .Hint("shout <message...>")
+                        .Arg<string>("message", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler((context, arguments) => { }),
                     out _
                 )
             );
@@ -647,7 +856,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void NoChoicesLeavesHistoryCompletionUntouched()
         {
             CommandShell shell = new(History());
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("noop-args").Arg<string>("value", spec => spec.Required()).Handler((context, arguments) => { }), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("noop-args")
+                        .Arg<string>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                )
+            );
 
             Assert.That(shell.Commands["noop-args"].completionProvider == null, "Commands without choices keep the history-based completion path");
             Assert.IsFalse(
@@ -664,8 +884,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("give")
-                        .Arg<string>("item", spec => spec.Required().Choices("pickaxe", "torch"))
-                        .Arg<int>("count", spec => spec.Default(1).Choices(1, 10))
+                        .Arg<string>("item", spec =>
+                        {
+                            return spec.Required().Choices("pickaxe", "torch");
+                        })
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Default(1).Choices(1, 10);
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -674,12 +900,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<CommandCompletion> results = new();
             CommandExecutionContext context = CommandExecutionContext.Current;
             Assert.IsTrue(shell.TryComplete(context, "give ", 5, results, out _));
-            CollectionAssert.AreEqual(new[] { "pickaxe", "torch" }, results.ConvertAll(completion => completion.InsertionText), "Stage 0 completes the first argument");
+            CollectionAssert.AreEqual(
+                new[] { "pickaxe", "torch" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Stage 0 completes the first argument"
+            );
 
             Assert.IsTrue(shell.TryComplete(context, "give pickaxe ", 13, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "1", "10" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "Stage 1 completes the second argument with formatted choices"
             );
 
@@ -698,8 +934,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("report")
-                        .Arg<int>("score", spec => spec.Required())
-                        .Arg<string>("name", spec => spec.Required())
+                        .Arg<int>("score", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Arg<string>("name", spec =>
+                        {
+                            return spec.Required();
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -734,7 +976,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void MissingHandlerFailsAtDefinitionTime()
         {
             CommandShell shell = new(History());
-            CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() => shell.AddCommand(CommandBuilder.Create("handlerless"), out _));
+            CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
+            {
+                shell.AddCommand(CommandBuilder.Create("handlerless"), out _);
+            });
             Assert.That(exception.Message, Does.Contain("Handler"), "The diagnostic should point at the missing handler");
         }
 
@@ -743,8 +988,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("dupe").Arg<int>("count").Arg<int>("count").Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(CommandBuilder.Create("dupe").Arg<int>("count").Arg<int>("count").Handler((context, arguments) => { }), out _);
+            });
             Assert.That(exception.Message, Does.Contain("count"));
         }
 
@@ -753,8 +999,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("custom").Arg<UnregisteredType>("value", spec => spec.Required()).Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("custom")
+                        .Arg<UnregisteredType>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                );
+            });
             Assert.That(exception.Message, Does.Contain("UnregisteredType"));
 
             Assert.IsTrue(
@@ -776,7 +1032,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 Assert.IsTrue(
-                    shell.AddCommand(CommandBuilder.Create("custom").Arg<UnregisteredType>("value", spec => spec.Required()).Handler((context, arguments) => { }), out _),
+                    shell.AddCommand(
+                        CommandBuilder
+                            .Create("custom")
+                            .Arg<UnregisteredType>("value", spec =>
+                            {
+                                return spec.Required();
+                            })
+                            .Handler((context, arguments) => { }),
+                        out _
+                    ),
                     "A registered parser unblocks the definition"
                 );
             }
@@ -792,7 +1057,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(History());
             int runs = 0;
             Assert.IsTrue(
-                shell.AddCommand(CommandBuilder.Create("order-omitted").Arg<int>("value", spec => spec.Required().Default(9)).Handler((context, arguments) => ++runs), out _),
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("order-omitted")
+                        .Arg<int>("value", spec =>
+                        {
+                            return spec.Required().Default(9);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++runs;
+                            }
+                        ),
+                    out _
+                ),
                 "Required().Default() ends optional: the last fluent call wins"
             );
 
@@ -806,12 +1085,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("bounded-default").Arg<int>("count", spec => spec.Default(0).Range(1, 100)).Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("bounded-default")
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Default(0).Range(1, 100);
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                );
+            });
             Assert.That(exception.Message, Does.Contain("count"), "The diagnostic names the argument whose default violates validation");
 
             Assert.IsTrue(
-                shell.AddCommand(CommandBuilder.Create("bounded-default").Arg<int>("count", spec => spec.Default(1).Range(1, 100)).Handler((context, arguments) => { }), out _),
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("bounded-default")
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Default(1).Range(1, 100);
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                ),
                 "A default inside the range registers"
             );
         }
@@ -835,7 +1133,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandHistory history = History();
             CommandShell shell = new(history);
             Assert.IsTrue(
-                shell.AddCommand(CommandBuilder.Create("quiet").AddToHistory(false).Arg<int>("value", spec => spec.Required()).Handler((context, arguments) => { }), out _)
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("quiet")
+                        .AddToHistory(false)
+                        .Arg<int>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                )
             );
 
             Assert.IsTrue(shell.RunCommand("quiet 5"));
@@ -850,7 +1158,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             string outerValue = null;
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("inner").Arg<string>("value", spec => spec.Required()).Handler((context, arguments) => innerValue = arguments.Get<string>(0)),
+                    CommandBuilder
+                        .Create("inner")
+                        .Arg<string>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                innerValue = arguments.Get<string>(0);
+                            }
+                        ),
                     out _
                 )
             );
@@ -858,7 +1177,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("outer")
-                        .Arg<string>("value", spec => spec.Required())
+                        .Arg<string>("value", spec =>
+                        {
+                            return spec.Required();
+                        })
                         .Handler(
                             (context, arguments) =>
                             {
@@ -922,18 +1244,37 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             int invocations = 0;
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("player-only").Contexts(CommandExecutionContexts.Player).Handler((context, arguments) => ++invocations), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("player-only")
+                        .Contexts(CommandExecutionContexts.Player)
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
+                    out _
+                )
+            );
 
             /*
                 The ambient provider substitutes for the Unity environment, so
                 eligibility is exercised for both sides of the gate.
              */
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.Player);
+            };
             Assert.IsTrue(shell.RunCommand("player-only"));
             Assert.AreEqual(1, invocations);
             Assert.That(ConsumeError(shell) == null);
 
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.EditorEditMode);
+            };
             Assert.IsFalse(shell.RunCommand("player-only"));
             Assert.AreEqual(1, invocations, "The handler must not run when ineligible");
             Assert.That(ConsumeError(shell) != null);
