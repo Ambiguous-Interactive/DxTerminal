@@ -52,10 +52,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Offscreen rendering needs a real graphics device; a -nographics
             editor cannot rasterize, so capture tests skip there.
          */
-        public static bool IsSupported => SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+        public static bool IsSupported
+        {
+            get { return SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null; }
+        }
 
-        public static string UnsupportedReason =>
-            "Fixture capture needs a graphics device to rasterize into an offscreen target; " + $"this editor reports {SystemInfo.graphicsDeviceType} (typically -nographics).";
+        public static string UnsupportedReason
+        {
+            get
+            {
+                return "Fixture capture needs a graphics device to rasterize into an offscreen target; "
+                    + $"this editor reports {SystemInfo.graphicsDeviceType} (typically -nographics).";
+            }
+        }
 
         public static int CountRenderTextures()
         {
@@ -559,7 +568,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
          */
         public sealed class GameViewZoomScope : IDisposable
         {
-            public float Current => _targets[0].Scale;
+            public float Current
+            {
+                get { return _targets[0].Scale; }
+            }
 
             private readonly List<GameViewZoomTarget> _targets;
 
@@ -618,9 +630,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         internal sealed class GameViewZoomTarget
         {
-            internal float Scale => ((Vector2)_scaleField.GetValue(_zoomArea)).x;
+            internal float Scale
+            {
+                get { return ((Vector2)_scaleField.GetValue(_zoomArea)).x; }
+            }
 
-            internal float MinScale => (float)_hMinScale.GetValue(_zoomArea);
+            internal float MinScale
+            {
+                get { return (float)_hMinScale.GetValue(_zoomArea); }
+            }
 
             private readonly UnityEditor.EditorWindow _gameView;
             private readonly object _zoomArea;
@@ -693,7 +711,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             private const string TextInputName = "unity-text-input";
             private const string CursorColorProperty = "cursorColor";
 
-            public bool Engaged => _cursorColor != null;
+            public bool Engaged
+            {
+                get { return _cursorColor != null; }
+            }
 
             private readonly VisualElement _textInput;
             private readonly PropertyInfo _cursorColor;
