@@ -136,7 +136,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             DateTime first = new(2000, 1, 1, 12, 34, 56, DateTimeKind.Utc);
             DateTime current = first;
-            CommandLog log = new(2, null, () => current);
+            CommandLog log = new(2, null, () =>
+            {
+                return current;
+            });
             log.HandleLog("first entry", string.Empty, TerminalLogType.Message);
             current = first.AddSeconds(1);
             log.HandleLog("second entry", string.Empty, TerminalLogType.Message);
@@ -158,8 +161,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             DateTime firstTime = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             DateTime secondTime = firstTime.AddYears(1);
-            CommandLog first = new(1, null, () => firstTime);
-            CommandLog second = new(1, null, () => secondTime);
+            CommandLog first = new(1, null, () =>
+            {
+                return firstTime;
+            });
+            CommandLog second = new(1, null, () =>
+            {
+                return secondTime;
+            });
             first.HandleLog("first", string.Empty, TerminalLogType.Message);
             second.HandleLog("second", string.Empty, TerminalLogType.Message);
             Assert.That(first.TryGetLast(out LogItem firstEntry), Is.True);
@@ -171,15 +180,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void NullClockIsRejected()
         {
-            Assert.Throws<ArgumentNullException>(() => new CommandLog(1, null, null));
+            Assert.Throws<ArgumentNullException>(() =>
+            {
+                new CommandLog(1, null, null);
+            });
         }
 
         [TestCase(DateTimeKind.Local)]
         [TestCase(DateTimeKind.Unspecified)]
         public void NonUtcClockIsRejectedWithoutChangingBuffer(DateTimeKind kind)
         {
-            CommandLog log = new(1, null, () => new DateTime(2000, 1, 1, 0, 0, 0, kind));
-            Assert.Throws<ArgumentException>(() => log.HandleLog("entry", string.Empty, TerminalLogType.Message));
+            CommandLog log = new(1, null, () =>
+            {
+                return new DateTime(2000, 1, 1, 0, 0, 0, kind);
+            });
+            Assert.Throws<ArgumentException>(() =>
+            {
+                log.HandleLog("entry", string.Empty, TerminalLogType.Message);
+            });
             Assert.That(log.Count, Is.Zero);
             Assert.That(log.Version, Is.Zero);
         }
@@ -203,7 +221,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertSeverityCounts(log, window);
             log.Resize(1);
             AssertSeverityCounts(log, window);
-            Assert.Throws<ArgumentException>(() => log.Resize(-1));
+            Assert.Throws<ArgumentException>(() =>
+            {
+                log.Resize(-1);
+            });
             AssertSeverityCounts(log, window);
             log.Resize(0);
             AssertSeverityCounts(log, window);

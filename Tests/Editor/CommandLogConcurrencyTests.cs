@@ -228,7 +228,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             using ManualResetEventSlim done = new(false);
             Exception writerFailure = null;
 
-            Thread writer = StartBufferFlood(buffer, start, WriterIterations, exception => Interlocked.CompareExchange(ref writerFailure, exception, null), done);
+            Thread writer = StartBufferFlood(
+                buffer,
+                start,
+                WriterIterations,
+                exception =>
+                {
+                    Interlocked.CompareExchange(ref writerFailure, exception, null);
+                },
+                done
+            );
 
             try
             {
@@ -332,7 +341,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Interlocked.CompareExchange(ref failure, new InvalidOperationException($"A reduction carried another thread's frames: {value}"), null);
                     }
                 },
-                exception => Interlocked.CompareExchange(ref failure, exception, null)
+                exception =>
+                {
+                    Interlocked.CompareExchange(ref failure, exception, null);
+                }
             );
             Thread b = StartReducer(
                 log,
@@ -346,7 +358,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Interlocked.CompareExchange(ref failure, new InvalidOperationException($"A reduction carried another thread's frames: {value}"), null);
                     }
                 },
-                exception => Interlocked.CompareExchange(ref failure, exception, null)
+                exception =>
+                {
+                    Interlocked.CompareExchange(ref failure, exception, null);
+                }
             );
 
             a.Join();
@@ -371,7 +386,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             using ManualResetEventSlim done = new(false);
 
             Exception writerFailure = null;
-            Thread writer = StartFlood(log, start, WriterIterations, Messages, exception => Interlocked.CompareExchange(ref writerFailure, exception, null), done);
+            Thread writer = StartFlood(
+                log,
+                start,
+                WriterIterations,
+                Messages,
+                exception =>
+                {
+                    Interlocked.CompareExchange(ref writerFailure, exception, null);
+                },
+                done
+            );
 
             // Hoisted: the buffer is only ever sized down and back up, so the array never has to grow.
             LogItem[] window = new LogItem[Capacity];

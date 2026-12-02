@@ -13,7 +13,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         private static CommandCompletionProvider Record(List<int> stages)
         {
-            return (in CommandCompletionContext context, List<CommandCompletion> results) => stages.Add(context.ActiveArgumentIndex);
+            return (in CommandCompletionContext context, List<CommandCompletion> results) =>
+            {
+                stages.Add(context.ActiveArgumentIndex);
+            };
         }
 
         private static void Invoke(CommandCompletionProvider provider, int activeArgumentIndex)
@@ -50,17 +53,35 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("whitespace-choice")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<string>(
-                            "value",
-                            spec =>
-                                source switch
-                                {
-                                    "static" => spec.Required().Choices(value),
-                                    "dynamic" => spec.Required().Choices(context => new[] { value }),
-                                    _ => spec.Required().Choices(context => new[] { value }, item => item),
-                                }
-                        )
-                        .Handler((context, arguments) => received = arguments.Get<string>("value")),
+                        .Arg<string>("value", spec =>
+                        {
+                            return source switch
+                            {
+                                "static" => spec.Required().Choices(value),
+                                "dynamic" => spec.Required()
+                                    .Choices(context =>
+                                    {
+                                        return new[] { value };
+                                    }),
+                                _ => spec.Required()
+                                    .Choices(
+                                        context =>
+                                        {
+                                            return new[] { value };
+                                        },
+                                        item =>
+                                        {
+                                            return item;
+                                        }
+                                    ),
+                            };
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                received = arguments.Get<string>("value");
+                            }
+                        ),
                     out CommandRegistrationHandle handle
                 )
             );
@@ -89,12 +110,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             spec = source switch
             {
                 "static" => spec.Choices(string.Empty, "valid"),
-                "dynamic" => spec.Choices(context => new[] { string.Empty, "valid" }),
-                _ => spec.Choices(context => new[] { null, string.Empty, "valid" }, value => value),
+                "dynamic" => spec.Choices(context =>
+                {
+                    return new[] { string.Empty, "valid" };
+                }),
+                _ => spec.Choices(
+                    context =>
+                    {
+                        return new[] { null, string.Empty, "valid" };
+                    },
+                    value =>
+                    {
+                        return value;
+                    }
+                ),
             };
             List<CommandCompletion> results = new();
             spec.AppendCompletions(CreateContext(0), results);
-            CollectionAssert.AreEqual(new[] { "valid" }, results.Select(item => item.InsertionText));
+            CollectionAssert.AreEqual(
+                new[] { "valid" },
+                results.Select(item =>
+                {
+                    return item.InsertionText;
+                })
+            );
         }
 
         /*
@@ -172,30 +211,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("callback-choice")
                         .Contexts(CommandExecutionContextSets.All)
-                        .Arg<string>(
-                            "value",
-                            spec =>
-                                spec.Choices(
-                                    context =>
+                        .Arg<string>("value", spec =>
+                        {
+                            return spec.Choices(
+                                context =>
+                                {
+                                    if (fail && providerThrows)
                                     {
-                                        if (fail && providerThrows)
-                                        {
-                                            throw new InvalidOperationException("choice failed");
-                                        }
-
-                                        return fail && providerReturnsNull ? null : new[] { "first", "second" };
-                                    },
-                                    value =>
-                                    {
-                                        if (fail && formatterThrows && string.Equals(value, "second", StringComparison.Ordinal))
-                                        {
-                                            throw new InvalidOperationException("choice failed");
-                                        }
-
-                                        return value;
+                                        throw new InvalidOperationException("choice failed");
                                     }
-                                )
-                        )
+
+                                    return fail && providerReturnsNull ? null : new[] { "first", "second" };
+                                },
+                                value =>
+                                {
+                                    if (fail && formatterThrows && string.Equals(value, "second", StringComparison.Ordinal))
+                                    {
+                                        throw new InvalidOperationException("choice failed");
+                                    }
+
+                                    return value;
+                                }
+                            );
+                        })
                         .Handler((context, arguments) => { }),
                     out CommandRegistrationHandle handle
                 )
@@ -222,16 +260,37 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsEmpty(results);
                 fail = false;
                 Assert.IsTrue(shell.TryComplete(CommandExecutionContext.Current, input, input.Length, results, out _));
-                CollectionAssert.AreEqual(new[] { "first", "second" }, results.Select(item => item.InsertionText));
+                CollectionAssert.AreEqual(
+                    new[] { "first", "second" },
+                    results.Select(item =>
+                    {
+                        return item.InsertionText;
+                    })
+                );
             }
         }
 
         [Test]
         public void ReplacementOverrideValidatesBothValues()
         {
-            Assert.DoesNotThrow(() => new CommandCompletionReplacement(0, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CommandCompletionReplacement(-1, 0), "A negative start is rejected");
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CommandCompletionReplacement(0, -1), "A negative length is rejected");
+            Assert.DoesNotThrow(() =>
+            {
+                new CommandCompletionReplacement(0, 0);
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () =>
+                {
+                    new CommandCompletionReplacement(-1, 0);
+                },
+                "A negative start is rejected"
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () =>
+                {
+                    new CommandCompletionReplacement(0, -1);
+                },
+                "A negative length is rejected"
+            );
         }
 
         [Test]
@@ -254,7 +313,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<int> stages = new();
             CommandCompletionProvider provider = CommandCompletionProviders.Staged(Record(stages));
 
-            Assert.Throws<ArgumentNullException>(() => CommandCompletionProviders.Staged((CommandCompletionProvider)null), "A null single stage is rejected");
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    CommandCompletionProviders.Staged((CommandCompletionProvider)null);
+                },
+                "A null single stage is rejected"
+            );
 
             Invoke(provider, 0);
             Invoke(provider, 1);
@@ -269,7 +334,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandCompletionProvider two = CommandCompletionProviders.Staged(Record(twoStages), Record(twoStages));
             CommandCompletionProvider three = CommandCompletionProviders.Staged(Record(threeStages), Record(threeStages), Record(threeStages));
 
-            Assert.Throws<ArgumentNullException>(() => CommandCompletionProviders.Staged(Record(twoStages), null), "Null fixed stages are rejected");
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    CommandCompletionProviders.Staged(Record(twoStages), null);
+                },
+                "Null fixed stages are rejected"
+            );
 
             Invoke(two, 0);
             Invoke(two, 1);
@@ -293,7 +364,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Invoke(provider, 5);
             CollectionAssert.AreEqual(new[] { 0, 2 }, stages, "Null stages produce nothing; stages beyond the list produce nothing");
 
-            Assert.Throws<ArgumentNullException>(() => CommandCompletionProviders.Staged((CommandCompletionProvider[])null), "A null stage array is rejected");
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    CommandCompletionProviders.Staged((CommandCompletionProvider[])null);
+                },
+                "A null stage array is rejected"
+            );
         }
     }
 }

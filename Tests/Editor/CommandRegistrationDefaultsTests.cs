@@ -43,7 +43,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void CatalogEntryContextsDefaultIsGameplay()
         {
-            CommandCatalogEntry entry = new("entry-default-contexts", "EntryDefaultContexts", 0, -1, null, null, true, false, false, false, () => NoopHandler, null);
+            CommandCatalogEntry entry = new(
+                "entry-default-contexts",
+                "EntryDefaultContexts",
+                0,
+                -1,
+                null,
+                null,
+                true,
+                false,
+                false,
+                false,
+                () =>
+                {
+                    return NoopHandler;
+                },
+                null
+            );
             Assert.AreEqual(CommandExecutionContextSets.Gameplay, entry.Contexts, "Hand-built catalog entries default to the gameplay contexts");
         }
 
@@ -122,7 +138,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 true,
                 true,
                 false,
-                () => NoopHandler,
+                () =>
+                {
+                    return NoopHandler;
+                },
                 null,
                 CommandExecutionContextSets.All,
                 null,

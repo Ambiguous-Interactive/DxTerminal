@@ -92,7 +92,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static readonly Assembly[] FillerAssemblies = CreateFillerAssemblies();
 
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private readonly List<IDisposable> _handles = new();
 
