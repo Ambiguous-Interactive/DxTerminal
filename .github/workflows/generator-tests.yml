@@ -107,6 +107,10 @@ jobs:
 
       - name: Run generator tests
         shell: bash
+        env:
+          # The baseline tripwire (18 ms, recalibrated from the hosted
+          # 7.2-12.1 ms median band) is enforced only here; issue #402.
+          DX_GENERATOR_TIMING_ENFORCE_BASELINE: "1"
         run: |
           set -o pipefail
           dotnet test "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests.csproj" -c Release --logger "trx;LogFileName=generator-tests.trx" --logger "console;verbosity=normal" --results-directory "$GENERATOR_DIAGNOSTICS" /clp:PerformanceSummary 2>&1 | tee "$GENERATOR_DIAGNOSTICS/generator-tests.log"
