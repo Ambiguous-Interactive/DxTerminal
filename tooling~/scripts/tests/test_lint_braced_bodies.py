@@ -92,6 +92,14 @@ EXEMPT: list[tuple[str, str]] = [
         "var t = $\"{(c ? a : b)}\";",
     ),
     (
+        "a null-conditional operator is not a ternary opener",
+        "var t = $\"{value?.ToString():=>}\";",
+    ),
+    (
+        "null coalescing inside a hole keeps the format colon working",
+        "var t = $\"{(x ?? y).ToString(F2)}\";",
+    ),
+    (
         "a switch expression's arms inside a hole stay arms",
         "_ = $\"The policy for {s switch { > 90 => \"Unlimited\", _ => \"Limited\" }}\";",
     ),

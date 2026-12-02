@@ -207,6 +207,15 @@ def _scan_hole(
             index += 1
             continue
         if character == "?":
+            # `?.`, `?[` and `??` are operators, not ternary openers; a bare `?`
+            # at the hole's top level opens a ternary whose colon stays
+            # expression instead of starting format text.
+            if (
+                index + 1 < length
+                and text[index + 1] in (".", "?", "[")
+            ):
+                index += 2
+                continue
             index += 1
             if group == 0 and depth == 1:
                 ternaries += 1
