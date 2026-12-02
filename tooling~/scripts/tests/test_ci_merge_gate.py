@@ -432,6 +432,27 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(states, ["pending", "failure"])
 
+    def test_a_green_snapshot_missing_workflows_cannot_pass(self) -> None:
+        payload = {
+            "check_runs": [
+                {"name": "unity", "status": "completed", "conclusion": "success",
+                 "app": {"id": 15368}},
+            ],
+            "workflow_runs": [
+                {"path": ".github/workflows/unity-tests.yml", "run_number": 1,
+                 "status": "completed", "conclusion": "success"},
+            ],
+        }
+
+        code = ci_merge_gate.main(
+            ["--repo", "o/r", "--sha", "head", "--interval-seconds", "0",
+             "--timeout-minutes", "0.001", "--quiet-polls", "1"],
+            token="t",
+            fetch=lambda _repo, _sha, _token: payload,
+        )
+
+        self.assertEqual(code, 1)
+
     def test_without_report_only_the_exit_code_speaks(self) -> None:
         payload = {
             "check_runs": [
