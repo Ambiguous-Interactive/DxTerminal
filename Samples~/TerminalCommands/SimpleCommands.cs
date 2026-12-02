@@ -15,8 +15,14 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("heal", "Heals a target")
-                    .Arg<int>("amount", spec => spec.Required().Range(1, 100))
-                    .Arg<string>("target", spec => spec.Default("self").Choices("self", "ally", "enemy"))
+                    .Arg<int>("amount", spec =>
+                    {
+                        return spec.Required().Range(1, 100);
+                    })
+                    .Arg<string>("target", spec =>
+                    {
+                        return spec.Default("self").Choices("self", "ally", "enemy");
+                    })
                     .Handler(
                         (context, arguments) =>
                         {

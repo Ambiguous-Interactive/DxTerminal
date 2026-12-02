@@ -49,7 +49,10 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("list-components", "Lists every component on an object")
-                    .Arg<GameObject>("target", spec => spec.Required().RawParser(_objects.TryParse).Choices(_objects.GetChoices, _objects.FormatChoice))
+                    .Arg<GameObject>("target", spec =>
+                    {
+                        return spec.Required().RawParser(_objects.TryParse).Choices(_objects.GetChoices, _objects.FormatChoice);
+                    })
                     .Handler(
                         (context, arguments) =>
                         {

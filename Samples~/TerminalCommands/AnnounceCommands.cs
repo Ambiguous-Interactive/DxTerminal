@@ -21,9 +21,17 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                             Required() demands at least one token; without it a
                             bare `say` reads an empty array.
                          */
-                        spec => spec.Required()
+                        spec =>
+                        {
+                            return spec.Required();
+                        }
                     )
-                    .Handler((context, arguments) => Terminal.Log("Message: {0}", string.Join(" ", arguments.Get<string[]>("message"))))
+                    .Handler(
+                        (context, arguments) =>
+                        {
+                            Terminal.Log("Message: {0}", string.Join(" ", arguments.Get<string[]>("message")));
+                        }
+                    )
             );
         }
     }

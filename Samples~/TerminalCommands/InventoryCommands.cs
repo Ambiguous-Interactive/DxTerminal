@@ -19,59 +19,93 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Register(
                 CommandBuilder
                     .Create("inventory", "Manage the demo inventory")
-                    .Handler((context, arguments) => Terminal.Log("Try: inventory add <item> [count], inventory remove <item>, inventory list"))
-                    .Subcommand(
-                        "add",
-                        add =>
-                            add.Arg<string>("item", spec => spec.Required())
-                                .Arg<int>("count", spec => spec.Default(1).Range(1, 99))
-                                .Handler(
-                                    (context, arguments) =>
-                                    {
-                                        string item = arguments.Get<string>("item");
-                                        int count = arguments.Get<int>("count");
-                                        for (int i = 0; i < count; ++i)
-                                        {
-                                            _items.Add(item);
-                                        }
-
-                                        Terminal.Log("Added {0} x{1}.", item, count);
-                                    }
-                                )
+                    .Handler(
+                        (context, arguments) =>
+                        {
+                            Terminal.Log("Try: inventory add <item> [count], inventory remove <item>, inventory list");
+                        }
                     )
-                    .Subcommand(
-                        "remove",
-                        remove =>
-                            remove
-                                /*
-                                    Dynamic choices on a fixed argument: the
-                                    provider runs on every completion request, so
-                                    remove completes only what the inventory
-                                    actually holds right now.
-                                 */
-                                .Arg<string>("item", spec => spec.Required().Choices(context => _items))
-                                .Handler(
-                                    (context, arguments) =>
+                    .Subcommand("add", add =>
+                    {
+                        return add.Arg<string>("item", spec =>
+                            {
+                                return spec.Required();
+                            })
+                            .Arg<int>("count", spec =>
+                            {
+                                return spec.Default(1).Range(1, 99);
+                            })
+                            .Handler(
+                                (context, arguments) =>
+                                {
+                                    string item = arguments.Get<string>("item");
+                                    int count = arguments.Get<int>("count");
+                                    for (int i = 0; i < count; ++i)
                                     {
-                                        string item = arguments.Get<string>("item");
-                                        if (_items.Remove(item))
-                                        {
-                                            Terminal.Log("Removed {0}.", item);
-                                            return;
-                                        }
-
-                                        Terminal.Log("No {0} in the inventory.", item);
+                                        _items.Add(item);
                                     }
-                                )
-                    )
-                    .Subcommand("list", list => list.Handler((context, arguments) => LogItems()))
+
+                                    Terminal.Log("Added {0} x{1}.", item, count);
+                                }
+                            );
+                    })
+                    .Subcommand("remove", remove =>
+                    {
+                        return remove
+                            /*
+                                Dynamic choices on a fixed argument: the
+                                provider runs on every completion request, so
+                                remove completes only what the inventory
+                                actually holds right now.
+                             */
+                            .Arg<string>("item", spec =>
+                            {
+                                return spec.Required()
+                                    .Choices(context =>
+                                    {
+                                        return _items;
+                                    });
+                            })
+                            .Handler(
+                                (context, arguments) =>
+                                {
+                                    string item = arguments.Get<string>("item");
+                                    if (_items.Remove(item))
+                                    {
+                                        Terminal.Log("Removed {0}.", item);
+                                        return;
+                                    }
+
+                                    Terminal.Log("No {0} in the inventory.", item);
+                                }
+                            );
+                    })
+                    .Subcommand("list", list =>
+                    {
+                        return list.Handler(
+                            (context, arguments) =>
+                            {
+                                LogItems();
+                            }
+                        );
+                    })
             );
 
             Register(
                 CommandBuilder
                     .Create("pickup", "Picks up an item")
-                    .Arg<string>("item", spec => spec.Required().Choices(context => _items))
-                    .Arg<string>("action", spec => spec.Required().Choices("equip", "inspect", "drop"))
+                    .Arg<string>("item", spec =>
+                    {
+                        return spec.Required()
+                            .Choices(context =>
+                            {
+                                return _items;
+                            });
+                    })
+                    .Arg<string>("action", spec =>
+                    {
+                        return spec.Required().Choices("equip", "inspect", "drop");
+                    })
                     .Handler(
                         (context, arguments) =>
                         {
