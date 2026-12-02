@@ -11,17 +11,20 @@ name: CI Merge Gate
 # executes always come from the base branch, so a PR cannot soften the
 # gate that polices it - no PR code is ever checked out or run here.
 #
-# The gate polls the head commit's check runs (tooling~/scripts/
-# ci_merge_gate.py): it waits for lanes to register - a queued runner can
-# register minutes behind the push - holds a quiet window that only
-# accrues after every lane settled, fails fast on the first red lane,
-# retries an unavailable API inside its timeout, and times out failing
-# rather than pass unknown state. A timeout or a red lane keeps the PR
-# blocked; after re-running failed jobs, re-run this job to re-poll. A
-# lane that is manually re-run after the gate passed does not re-trigger
-# it (reruns keep the head SHA), so re-run the gate after any manual lane
-# rerun too. Review bots stay out: the gate reads only the github-actions
-# app, so review feedback keeps its own governance.
+# The gate polls the PR head commit's check runs: the lanes report on
+# the head SHA, not on the merge-ref commit (verified live 2026-12-02 on
+# this PR while its branch contained master - the lanes' check runs sat
+# on the head while the test-merge commit carried zero). It waits for
+# lanes to register - a queued runner can register minutes behind the
+# push - holds a quiet window that only accrues after every lane
+# settled, fails fast on the first red lane, retries an unavailable API
+# inside its timeout, and times out failing rather than pass unknown
+# state. A timeout or a red lane keeps the PR blocked; after re-running
+# failed jobs, re-run this job to re-poll. A lane that is manually
+# re-run after the gate passed does not re-trigger it (reruns keep the
+# head SHA), so re-run the gate after any manual lane rerun too. Review
+# bots stay out: the gate reads only the github-actions app, so review
+# feedback keeps its own governance.
 on:
   pull_request_target:
     types:
@@ -55,7 +58,7 @@ jobs:
         with:
           python-version: "3.15"
 
-      - name: Poll the head commit's check runs
+      - name: Poll the pull request's check runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
