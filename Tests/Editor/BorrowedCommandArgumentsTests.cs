@@ -34,7 +34,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsFalse(view.IsEmpty);
             Assert.AreEqual("a", view[0].contents);
             Assert.AreEqual("b", view[1].contents);
-            CollectionAssert.AreEqual(new[] { "a", "b" }, view.Select(argument => argument.contents).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "a", "b" },
+                view.Select(argument =>
+                    {
+                        return argument.contents;
+                    })
+                    .ToArray()
+            );
         }
 
         [Test]
@@ -44,7 +51,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             BorrowedCommandArguments view = CreateView(source);
 
             Assert.AreEqual(3, view.Count);
-            CollectionAssert.AreEqual(new[] { "x", "y", "z" }, view.Select(argument => argument.contents).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "x", "y", "z" },
+                view.Select(argument =>
+                    {
+                        return argument.contents;
+                    })
+                    .ToArray()
+            );
         }
 
         [Test]
@@ -71,11 +85,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             BorrowedCommandArguments arrayView = CreateView(new CommandArg[] { new("a") });
             BorrowedCommandArguments listView = CreateView(new List<CommandArg> { new("a") });
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = arrayView[-1]);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = arrayView[1]);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = listView[-1]);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = listView[1]);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _ = default(BorrowedCommandArguments)[0], "A default view has no arguments");
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _ = arrayView[-1];
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _ = arrayView[1];
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _ = listView[-1];
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _ = listView[1];
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () =>
+                {
+                    _ = default(BorrowedCommandArguments)[0];
+                },
+                "A default view has no arguments"
+            );
         }
 
         [Test]
@@ -111,7 +143,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 BorrowedCommandArguments tail = view.Slice(1);
 
                 Assert.AreEqual(2, tail.Count, "The slice window excludes the offset");
-                CollectionAssert.AreEqual(new[] { "one", "two" }, tail.Select(argument => argument.contents).ToArray());
+                CollectionAssert.AreEqual(
+                    new[] { "one", "two" },
+                    tail.Select(argument =>
+                        {
+                            return argument.contents;
+                        })
+                        .ToArray()
+                );
                 Assert.AreEqual("one", tail[0].contents);
                 Assert.AreEqual("two", tail[1].contents);
 
@@ -166,8 +205,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             BorrowedCommandArguments view = CreateView(new CommandArg[] { new("a") });
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => view.Slice(-1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => view.Slice(2));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                view.Slice(-1);
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                view.Slice(2);
+            });
 
             BorrowedCommandArguments empty = view.Slice(1);
             Assert.AreEqual(0, empty.Count, "Slicing at the end is an empty window");
@@ -176,9 +221,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private sealed class ListWrapper : IReadOnlyList<CommandArg>
         {
-            public CommandArg this[int index] => _inner[index];
+            public CommandArg this[int index]
+            {
+                get { return _inner[index]; }
+            }
 
-            public int Count => _inner.Count;
+            public int Count
+            {
+                get { return _inner.Count; }
+            }
 
             private readonly IReadOnlyList<CommandArg> _inner;
 
@@ -187,9 +238,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _inner = inner;
             }
 
-            public IEnumerator<CommandArg> GetEnumerator() => _inner.GetEnumerator();
+            public IEnumerator<CommandArg> GetEnumerator()
+            {
+                return _inner.GetEnumerator();
+            }
 
-            IEnumerator IEnumerable.GetEnumerator() => _inner.GetEnumerator();
+            IEnumerator IEnumerable.GetEnumerator()
+            {
+                return _inner.GetEnumerator();
+            }
         }
     }
 }

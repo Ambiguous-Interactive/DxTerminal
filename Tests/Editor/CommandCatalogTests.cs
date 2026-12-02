@@ -97,8 +97,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 oracle; the metadata pins below stay scoped to the legacy
                 shapes.
             */
-            List<string> discoveredNames = legacy.Select(tuple => tuple.attribute.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            List<string> legacyNames = legacyShapes.Select(tuple => tuple.attribute.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> discoveredNames = legacy
+                .Select(tuple =>
+                {
+                    return tuple.attribute.Name;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            List<string> legacyNames = legacyShapes
+                .Select(tuple =>
+                {
+                    return tuple.attribute.Name;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             foreach ((MethodInfo method, RegisterCommandAttribute attribute) in legacyShapes)
             {
@@ -140,7 +152,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 binder, so their GetHandler read is null by contract and the
                 memoization pin applies to the binder path.
             */
-            CommandCatalogEntry entry = entries.Find(candidate => candidate.Binder != null && 0 < candidate.Name.Length);
+            CommandCatalogEntry entry = entries.Find(candidate =>
+            {
+                return candidate.Binder != null && 0 < candidate.Name.Length;
+            });
             Assert.That(entry != null, "Sanity: the catalog carries a valid command");
 
             Action<CommandArg[]> first = entry.GetHandler();

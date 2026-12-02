@@ -13,8 +13,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
            with any additions/removals of default commands in BuiltinCommands.cs.
          */
         private static readonly string[] KnownDefaultCommands = CommandShell
-            .RegisteredCommands.Value.Where(tuple => tuple.attribute.Default)
-            .Select(tuple => tuple.attribute.Name)
+            .RegisteredCommands.Value.Where(tuple =>
+            {
+                return tuple.attribute.Default;
+            })
+            .Select(tuple =>
+            {
+                return tuple.attribute.Name;
+            })
             .ToArray();
 
         private static readonly TerminalLogType[] AllLogTypes =
@@ -28,7 +34,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             TerminalLogType.ShellMessage,
         };
 
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private CommandLog _originalBuffer;
         private CommandShell _originalShell;

@@ -295,7 +295,10 @@
         public void CollapseKeepsConsecutiveContentAndFirstCaptureIdentity()
         {
             DateTime time = new(2026, 10, 18, 0, 0, 0, DateTimeKind.Utc);
-            _buffer = new CommandLog(64, null, () => time = time.AddSeconds(1));
+            _buffer = new CommandLog(64, null, () =>
+            {
+                return time = time.AddSeconds(1);
+            });
             _buffer.HandleLog("repeat", "trace", TerminalLogType.Message);
             _buffer.HandleLog("repeat", "trace", TerminalLogType.Message);
             _buffer.HandleLog("repeat", "other trace", TerminalLogType.Message);
@@ -363,8 +366,14 @@
             _buffer.Clear();
             Assert.That(_cache.Read(_buffer, true, out _), Is.Zero);
             Assert.That(_cache.SourceCount, Is.Zero);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _cache.GetRenderedIndex(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => _cache.GetRepeatCount(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _cache.GetRenderedIndex(0);
+            });
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                _cache.GetRepeatCount(0);
+            });
         }
 
         private void Write(params string[] messages)

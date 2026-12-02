@@ -149,7 +149,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             /* A player-shaped context, so an editor-side run is not a
                context-eligibility test in disguise. */
-            CommandExecutionContext.AmbientContextProvider = () => new CommandExecutionContext(CommandExecutionContexts.Player);
+            CommandExecutionContext.AmbientContextProvider = () =>
+            {
+                return new CommandExecutionContext(CommandExecutionContexts.Player);
+            };
 
             _buffer = new CommandLog(LogCapacity);
             _history = new CommandHistory(16);
@@ -176,7 +179,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void TimeRunsTheCommandItWasGivenWithItsQuotedArgumentIntact()
         {
-            _shell.AddCommand("record", args => _recorded.Add(string.Join("|", Contents(args))), minArgs: 0);
+            _shell.AddCommand(
+                "record",
+                args =>
+                {
+                    _recorded.Add(string.Join("|", Contents(args)));
+                },
+                minArgs: 0
+            );
 
             string error = Run("time record \"two words\" plain");
 
@@ -187,7 +197,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void TimeReachesTheCommandItNamesAtAll()
         {
-            _shell.AddCommand("record", args => _recorded.Add("ran"), minArgs: 0);
+            _shell.AddCommand(
+                "record",
+                args =>
+                {
+                    _recorded.Add("ran");
+                },
+                minArgs: 0
+            );
 
             Run("time record");
 
@@ -228,7 +245,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.That(history, Does.Contain("time log-terminal once"), "The line the developer typed is in history");
             Assert.That(
-                history.Count(line => string.Equals(line, "log-terminal once", StringComparison.Ordinal)),
+                history.Count(line =>
+                {
+                    return string.Equals(line, "log-terminal once", StringComparison.Ordinal);
+                }),
                 Is.EqualTo(1),
                 "The timed command's own line reaches history once, through the same " + "funnel the string path used, so Up recalls exactly what it did before"
             );

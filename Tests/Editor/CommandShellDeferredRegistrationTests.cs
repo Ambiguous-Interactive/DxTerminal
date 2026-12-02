@@ -14,16 +14,37 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     public sealed class CommandShellDeferredRegistrationTests
     {
         private static readonly string[] KnownAutoCommandNames = CommandShell
-            .RegisteredCommands.Value.Select(tuple => tuple.attribute.Name)
+            .RegisteredCommands.Value.Select(tuple =>
+            {
+                return tuple.attribute.Name;
+            })
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(
+                name =>
+                {
+                    return name;
+                },
+                StringComparer.OrdinalIgnoreCase
+            )
             .ToArray();
 
         private static readonly string[] KnownDefaultCommandNames = CommandShell
-            .RegisteredCommands.Value.Where(tuple => tuple.attribute.Default)
-            .Select(tuple => tuple.attribute.Name)
+            .RegisteredCommands.Value.Where(tuple =>
+            {
+                return tuple.attribute.Default;
+            })
+            .Select(tuple =>
+            {
+                return tuple.attribute.Name;
+            })
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(
+                name =>
+                {
+                    return name;
+                },
+                StringComparer.OrdinalIgnoreCase
+            )
             .ToArray();
 
         [Test]

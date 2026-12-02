@@ -51,29 +51,53 @@
                 new ConsoleKeyBindings.Shortcut(KeyCode.F8),
                 new ConsoleKeyBindings.Shortcut(KeyCode.F8),
                 new ConsoleKeyBindings.Shortcut(KeyCode.F9),
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
             AssertOperators(
                 new CommandArg("value"),
                 new CommandArg("value"),
                 new CommandArg("value", startQuote: '"'),
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
             AssertOperators(
                 new CommandCompletionReplacement(1, 2),
                 new CommandCompletionReplacement(1, 2),
                 new CommandCompletionReplacement(2, 2),
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
             AssertOperators(
                 new CommandCompletion("value"),
                 new CommandCompletion("value"),
                 new CommandCompletion("value", "value"),
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
             LogItem log = new(TerminalLogType.Message, "value", "trace");
             LogItem equalLog = new(TerminalLogType.Message, "value", "trace");
@@ -82,8 +106,14 @@
                 log,
                 equalLog,
                 new LogItem(TerminalLogType.Warning, "value", "trace"),
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
             AssertOperators(
                 new TerminalThemeConfiguration
@@ -104,8 +134,14 @@
                     font = "Mono",
                     theme = "Light",
                 },
-                static (first, second) => first == second,
-                static (first, second) => first != second
+                static (first, second) =>
+                {
+                    return first == second;
+                },
+                static (first, second) =>
+                {
+                    return first != second;
+                }
             );
         }
 

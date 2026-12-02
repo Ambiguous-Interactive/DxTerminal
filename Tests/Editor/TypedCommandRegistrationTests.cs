@@ -78,7 +78,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
     public sealed class TypedCommandRegistrationTests
     {
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private Func<CommandExecutionContext> _previousAmbientProvider;
 
@@ -102,8 +105,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 .Create("typedheal", "Heals a target")
                 .Group("Cheats")
                 .Tier(CommandTier.Tester)
-                .Arg<int>("amount", spec => spec.Required().Range(1, 100))
-                .Arg<string>("target", spec => spec.Default("self").Choices("self", "ally", "enemy"))
+                .Arg<int>("amount", spec =>
+                {
+                    return spec.Required().Range(1, 100);
+                })
+                .Arg<string>("target", spec =>
+                {
+                    return spec.Default("self").Choices("self", "ally", "enemy");
+                })
                 .Handler((_, _) => { });
             Assert.IsTrue(shell.AddCommand(twin, out _), "Sanity: the builder twin registers");
             shell.InitializeAutoRegisteredCommands();
@@ -209,15 +218,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(shell.TryComplete(context, "typedheal 50 ", 13, typedResults, out _));
             Assert.IsTrue(twinShell.TryComplete(context, "typedheal 50 ", 13, builderResults, out _));
             CollectionAssert.AreEqual(
-                builderResults.ConvertAll(completion => completion.InsertionText),
-                typedResults.ConvertAll(completion => completion.InsertionText),
+                builderResults.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                typedResults.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "Stage 1 must offer the same completion candidates"
             );
-            CollectionAssert.AreEqual(new[] { "self", "ally", "enemy" }, typedResults.ConvertAll(completion => completion.InsertionText));
+            CollectionAssert.AreEqual(
+                new[] { "self", "ally", "enemy" },
+                typedResults.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                })
+            );
 
             typedResults.Clear();
             Assert.IsTrue(shell.TryComplete(context, "typedheal 50 e", 14, typedResults, out _));
-            CollectionAssert.AreEqual(new[] { "enemy" }, typedResults.ConvertAll(completion => completion.InsertionText), "The active token filters the choices");
+            CollectionAssert.AreEqual(
+                new[] { "enemy" },
+                typedResults.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "The active token filters the choices"
+            );
         }
 
         [Test]
@@ -257,7 +285,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(shell.TryComplete(context, "typedtravel ", 12, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "harbor", "summit", "vault" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "ChoicesFrom supplies the completion candidates"
             );
         }

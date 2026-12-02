@@ -64,7 +64,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 #endif
 
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private readonly List<IDisposable> _handles = new();
 
@@ -101,7 +104,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void NullAssemblyIsRejected()
         {
-            Assert.Throws<ArgumentNullException>(() => CommandShell.IncludeDiscoveryAssembly(null));
+            Assert.Throws<ArgumentNullException>(() =>
+            {
+                CommandShell.IncludeDiscoveryAssembly(null);
+            });
         }
 
 #if UNITY_EDITOR
