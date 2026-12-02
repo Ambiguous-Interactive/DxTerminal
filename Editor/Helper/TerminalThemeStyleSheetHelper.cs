@@ -100,7 +100,12 @@
                                 }
                                 string objectContents = ussContent.Substring(selectorStartIndex, nextObjectBraceIndex - selectorStartIndex);
 
-                                if (RequiredVariables.Exists(requiredVariable => !objectContents.Contains(requiredVariable, StringComparison.OrdinalIgnoreCase)))
+                                if (
+                                    RequiredVariables.Exists(requiredVariable =>
+                                    {
+                                        return !objectContents.Contains(requiredVariable, StringComparison.OrdinalIgnoreCase);
+                                    })
+                                )
                                 {
                                     return Array.Empty<string>();
                                 }
