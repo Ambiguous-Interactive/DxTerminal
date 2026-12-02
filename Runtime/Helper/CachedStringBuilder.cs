@@ -55,7 +55,10 @@ namespace WallstopStudios.DxCommandTerminal.Helper
 
         public readonly struct Scope : IDisposable
         {
-            public StringBuilder Builder => _builder;
+            public StringBuilder Builder
+            {
+                get { return _builder; }
+            }
 
             private readonly StringBuilder _builder;
             private readonly CachedLease _lease;

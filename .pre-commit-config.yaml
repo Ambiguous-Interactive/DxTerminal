@@ -25,6 +25,21 @@ repos:
       # per commit only cost wall time (the commit tax was ~25 s, paid again at
       # pre-push). CI (tooling-tests) still runs every linter unconditionally
       # on every push and PR, which keeps the full-repo scan as the backstop.
+      - id: braced-bodies-lint
+        name: Lint braced C# bodies (no expression-bodied members or lambdas; rule 3, issue #325)
+        entry: uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
+        language: system
+        files: \.cs$
+        pass_filenames: false
+        stages:
+          - pre-commit
+          - pre-push
+        description: >
+          Every C# method, property, accessor, constructor, operator, local function and
+          lambda is written with a braced body; switch expression arms keep their required
+          '=>' (context.md rule 3, issue #325). Default roots cover the directories the
+          #325 migration already converted and widen per stage. No --fix by design; the
+          body shape is a per-site edit.
       - id: comparison-direction-lint
         name: Lint C# comparison direction (only '<' and '<='; issue #51)
         entry: node tooling~/scripts/lint-comparison-direction.mjs

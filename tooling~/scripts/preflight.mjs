@@ -244,10 +244,10 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_lint_braced_bodies test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/lint_braced_bodies.py", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -376,6 +376,13 @@ export function buildChecks() {
         "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests"
       ]
     },
+    csharpCheck(
+      "lint-braced-bodies",
+      "uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py",
+      "lint_braced_bodies.py",
+      ["Runtime/Helper", "Runtime/DataStructures", "Runtime/Extensions"],
+      ["BRACED_BODIES_ROOTS"]
+    ),
     csharpCheck(
       "lint-comparison-direction",
       "node tooling~/scripts/lint-comparison-direction.mjs",

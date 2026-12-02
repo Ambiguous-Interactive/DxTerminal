@@ -20,6 +20,7 @@ const entries = [
   "scripts/lint_llm_instructions.py",
   "scripts/lint_skill_sizes.py",
   "scripts/lint_unity_meta.py",
+  "scripts/lint_braced_bodies.py",
   "scripts/generate_skills_index.py",
   "scripts/verify_analyzer_payload.py"
 ];

@@ -8,9 +8,15 @@ namespace WallstopStudios.DxCommandTerminal.DataStructures
     {
         public static ReadOnlyHashSet<T> Empty { get; } = new ReadOnlyHashSet<T>(Array.Empty<T>());
 
-        public int Count => _set.Count;
+        public int Count
+        {
+            get { return _set.Count; }
+        }
 
-        public IEqualityComparer<T> Comparer => _set.Comparer;
+        public IEqualityComparer<T> Comparer
+        {
+            get { return _set.Comparer; }
+        }
 
         private readonly HashSet<T> _set;
 
