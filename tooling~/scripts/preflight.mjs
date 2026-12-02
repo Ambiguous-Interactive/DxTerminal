@@ -199,6 +199,7 @@ export function buildChecks() {
         "tooling~/scripts/preflight.mjs",
         "tooling~/scripts/preflight-cache.mjs",
         "tooling~/scripts/lint-comparison-direction.mjs",
+        "tooling~/scripts/lint-braced-bodies.mjs",
         "tooling~/scripts/lint-exception-tostring.mjs",
         "tooling~/scripts/lint-member-ordering.mjs",
         "tooling~/scripts/lint-minimal-comments.mjs",
