@@ -79,7 +79,10 @@
         private static readonly CustomStyleProperty<Color> AccentSoftProperty = new("--dxt-accent-soft");
         private static readonly List<CommandPaletteUI> _livePalettes = new();
 
-        public bool IsOpen => _isOpen;
+        public bool IsOpen
+        {
+            get { return _isOpen; }
+        }
 
         public TerminalTextSize CurrentTextSize
         {
@@ -119,7 +122,10 @@
             }
         }
 
-        private ConsoleKeyBindings KeyBindings => keyBindings ??= new ConsoleKeyBindings();
+        private ConsoleKeyBindings KeyBindings
+        {
+            get { return keyBindings ??= new ConsoleKeyBindings(); }
+        }
 
         [Header("Window")]
         [Tooltip("Width of the palette panel in pixels, clamped to the viewport")]
