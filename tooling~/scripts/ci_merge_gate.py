@@ -140,16 +140,14 @@ def run_gate(
     start = clock()
     observed: set[str] = set()
     quiet = 0
-    last_error: str | None = None
     while True:
         try:
             runs = fetch()
-        except ApiUnavailable as error:
-            last_error = str(error)
+        except ApiUnavailable:
             if clock() - start >= timeout_seconds:
                 log(
                     "[merge-gate] timed out after "
-                    f"{int(timeout_seconds)}s: {last_error}"
+                    f"{int(timeout_seconds)}s: the check-runs API stayed unreachable"
                 )
                 return 1
             sleep(interval_seconds)
@@ -199,7 +197,7 @@ def next_page_url(link_header: str | None) -> str | None:
 
 
 class ApiUnavailable(RuntimeError):
-    """The check-runs API or the merge-ref commit stayed unavailable."""
+    """The check-runs API stayed unreachable for one attempt batch."""
 
 
 def fetch_one_page(url: str, token: str) -> tuple[dict[str, Any], str | None]:
@@ -266,41 +264,12 @@ def fetch_check_runs(
             time.sleep(30.0)
 
 
-def fetch_pull_request(repo: str, number: int, token: str) -> dict[str, Any]:
-    """One pull request payload, with its merge-ref commit SHA."""
-    url = f"https://api.github.com/repos/{repo}/pulls/{number}"
-    payload, _next_url = fetch_one_page(url, token)
-    return payload
-
-
-def merge_ref_sha(payload: dict[str, Any]) -> str:
-    """The merge-ref commit a pull_request workflow reports its runs on.
-
-    Pull-request lanes attach their check runs to the test-merge commit,
-    not to the head - the two only coincide while the branch contains
-    master. GitHub nulls the field while the merge is being recomputed
-    (a mid-review branch update), which the poll loop treats like any
-    other transient unavailability.
-    """
-    return str(payload.get("merge_commit_sha") or "").strip()
-
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Fail unless every Actions check run on a commit passed (issue #391).",
     )
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
-    parser.add_argument(
-        "--sha",
-        default="",
-        help="poll this commit; omit when --pr resolves the merge-ref commit per poll",
-    )
-    parser.add_argument(
-        "--pr",
-        type=int,
-        default=None,
-        help="resolve the pull request's merge-ref commit each poll and poll it",
-    )
+    parser.add_argument("--sha", required=True)
     parser.add_argument("--interval-seconds", type=float, default=45.0)
     parser.add_argument("--timeout-minutes", type=float, default=120.0)
     parser.add_argument("--quiet-polls", type=int, default=3)
@@ -312,13 +281,12 @@ def main(
     token: str | None = None,
     fetch: Callable[[str, str, str], dict[str, Any]] | None = None,
     sleep: Callable[[float], None] | None = None,
-    pull: Callable[[str, int, str], dict[str, Any]] | None = None,
 ) -> int:
     """CLI entry: 0 pass, 1 gate failure, 2 misuse."""
     args = parse_args(argv)
     sha = args.sha.strip()
-    if not sha and args.pr is None:
-        print("[merge-gate] one of --sha or --pr is required", file=sys.stderr)
+    if not sha:
+        print("[merge-gate] --sha is required", file=sys.stderr)
         return 2
     if not args.repo:
         print("[merge-gate] --repo (or GITHUB_REPOSITORY) is required", file=sys.stderr)
@@ -336,18 +304,10 @@ def main(
         if fetch is not None
         else partial(fetch_check_runs, retry_seconds=args.timeout_minutes * 60.0)
     )
-    puller = pull if pull is not None else fetch_pull_request
     waiter = sleep if sleep is not None else time.sleep
 
     def poll() -> list[CheckRun]:
-        ref = sha
-        if not ref:
-            ref = merge_ref_sha(puller(args.repo, args.pr, resolved_token))
-            if not ref:
-                raise ApiUnavailable(
-                    "the merge-ref commit is being recomputed; no lane can report on it"
-                )
-        return parse_check_runs(fetcher(args.repo, ref, resolved_token))
+        return parse_check_runs(fetcher(args.repo, sha, resolved_token))
 
     return run_gate(
         poll,
