@@ -20,6 +20,7 @@
     "release:gate": "node scripts/release/release.mjs tag-gate",
     "lint:comparison-direction": "node scripts/lint-comparison-direction.mjs",
     "lint:comparison-direction:fix": "node scripts/lint-comparison-direction.mjs --fix",
+    "lint:braced-bodies": "node scripts/lint-braced-bodies.mjs",
     "lint:member-ordering": "node scripts/lint-member-ordering.mjs --verbose",
     "lint:member-ordering:fix": "node scripts/lint-member-ordering.mjs --fix",
     "lint:multiline-comments": "node scripts/lint-multiline-comments.mjs",

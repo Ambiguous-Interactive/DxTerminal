@@ -87,6 +87,7 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/analyzer-placement.test.mjs",
     "tooling~/scripts/tests/display-text.test.mjs",
     "tooling~/scripts/tests/export-unitypackage-real.test.mjs",
+    "tooling~/scripts/tests/lint-braced-bodies.test.mjs",
     "tooling~/scripts/tests/lint-exception-tostring.test.mjs",
     "tooling~/scripts/tests/lint-member-ordering.test.mjs",
     "tooling~/scripts/tests/lint-minimal-comments.test.mjs",
@@ -376,6 +377,13 @@ export function buildChecks() {
         "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests"
       ]
     },
+    csharpCheck(
+      "lint-braced-bodies",
+      "node tooling~/scripts/lint-braced-bodies.mjs",
+      "lint-braced-bodies.mjs",
+      ["Runtime/Helper", "Runtime/DataStructures", "Runtime/Extensions"],
+      ["BRACED_BODIES_ROOTS"]
+    ),
     csharpCheck(
       "lint-comparison-direction",
       "node tooling~/scripts/lint-comparison-direction.mjs",
