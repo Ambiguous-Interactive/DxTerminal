@@ -195,6 +195,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/t13",
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
+    "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/lint_braced_bodies.py",
     "tooling~/compat/player-smoke",
     "tooling~/compat/fixture-packages.json"
