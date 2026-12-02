@@ -26,6 +26,7 @@ Entry points:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -200,7 +201,11 @@ class ApiUnavailable(RuntimeError):
     """The check-runs API stayed unreachable for one attempt batch."""
 
 
-def fetch_one_page(url: str, token: str) -> tuple[dict[str, Any], str | None]:
+def fetch_one_page(
+    url: str,
+    token: str,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[dict[str, Any], str | None]:
     """One API page with its continuation URL, retrying transient errors.
 
     Rate limits and 5xx wait out their backoff for a bounded batch of
@@ -222,11 +227,14 @@ def fetch_one_page(url: str, token: str) -> tuple[dict[str, Any], str | None]:
                 return payload, next_page_url(response.headers.get("link"))
         except urllib.error.HTTPError as error:
             if error.code in (403, 429) or error.code >= 500:
-                time.sleep(min(30.0, 5.0 * (attempt + 1)))
+                sleep(min(30.0, 5.0 * (attempt + 1)))
                 continue
             raise
-        except urllib.error.URLError:
-            time.sleep(min(30.0, 5.0 * (attempt + 1)))
+        except (http.client.HTTPException, urllib.error.URLError):
+            # A truncated body surfaces as IncompleteRead (an
+            # HTTPException), not as URLError; both are transient read
+            # failures the attempt batch absorbs.
+            sleep(min(30.0, 5.0 * (attempt + 1)))
             continue
     raise ApiUnavailable(f"the check-runs API stayed unreachable: {url}")
 

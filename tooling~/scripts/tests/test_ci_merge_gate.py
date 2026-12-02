@@ -12,8 +12,11 @@ waiting through the quiet window a late-registering lane needs.
 
 from __future__ import annotations
 
+import http.client
 import sys
+import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -276,6 +279,38 @@ class NoNetworkLoopTests(unittest.TestCase):
 
 
 class NextPageUrlTests(unittest.TestCase):
+    def test_an_interrupted_response_body_retries_within_the_batch(self) -> None:
+        # Headers can arrive with a truncated body: response.read()
+        # raises http.client.IncompleteRead, which is neither HTTPError
+        # nor URLError. One interrupted read must spend the attempt
+        # batch, not end the gate with an unhandled exception.
+        attempts = {"count": 0}
+
+        class InterruptedResponse:
+            def __enter__(self) -> "InterruptedResponse":
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                attempts["count"] += 1
+                raise http.client.IncompleteRead(b"")
+
+        def fake_urlopen(*_args: object, **_kwargs: object) -> InterruptedResponse:
+            return InterruptedResponse()
+
+        with unittest.mock.patch(
+            "urllib.request.urlopen", side_effect=fake_urlopen
+        ):
+            with self.assertRaises(ci_merge_gate.ApiUnavailable):
+                ci_merge_gate.fetch_one_page(
+                    "https://api.github.com/repos/o/r/check-runs",
+                    "t",
+                    sleep=lambda _seconds: None,
+                )
+        self.assertEqual(attempts["count"], 5)
+
     def test_the_next_link_is_extracted(self) -> None:
         link = (
             '<https://api.github.com/repos/o/r/check-runs?page=2>; rel="next", '
