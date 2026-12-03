@@ -31,9 +31,8 @@ Per-file counts match a Roslyn ground-truth scan of the tree exactly
 (1,160 = 1,160 across 258 tracked files on the stage-1 base commit), which
 pins the tokenizer against the real C# the repository ships.
 
-Default roots cover the directories the #325 migration has already
-converted; each migration stage widens them, and the final stage spans the
-tree. Override with BRACED_BODIES_ROOTS (os.pathsep-delimited absolute or
+Default roots cover the package, test, generator, and tooling sources.
+Override with BRACED_BODIES_ROOTS (os.pathsep-delimited absolute or
 repository-relative paths).
 
 Messages use the [braced-bodies] prefix.
@@ -57,26 +56,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
-    "Runtime/Helper",
-    "Runtime/DataStructures",
-    "Samples~",
-    "Runtime/Extensions",
-    "Runtime/CommandTerminal/Backend",
-    "Runtime/CommandTerminal/UI",
-    "Runtime/CommandTerminal/Input",
-    "Runtime/CommandTerminal/Persistence",
-    "Runtime/CommandTerminal/Themes",
+    "Runtime",
     "Editor",
-    "Tests/Runtime",
-    "Tests/Editor",
+    "Tests",
+    "Samples~",
     "Generator~",
-    "tooling~/compat/fixtures",
-    "tooling~/compat/player-smoke",
-    "tooling~/compat/tests",
-    "tooling~/compat/testhost",
-    "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
-    "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt",
-    "tooling~/scripts/mcp/grammar",
+    "tooling~/compat",
+    "tooling~/scripts",
 )
 
 _CS_FILE_SUFFIXES = (".cs", ".cs.txt")
@@ -623,7 +609,7 @@ def expression_body_violations(text: str) -> list[Violation]:
 
 
 def scan_roots() -> list[Path]:
-    """Roots from BRACED_BODIES_ROOTS, else the converted directories."""
+    """Roots from BRACED_BODIES_ROOTS, else the default source directories."""
     configured = os.environ.get("BRACED_BODIES_ROOTS", "")
     parts = [part for part in configured.split(os.pathsep) if part]
     if parts:

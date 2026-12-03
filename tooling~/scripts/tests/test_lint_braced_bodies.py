@@ -22,7 +22,6 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = TESTS_DIR.parent
-REPO_ROOT = SCRIPTS_DIR.parent
 LINTER_SCRIPT = SCRIPTS_DIR / "lint_braced_bodies.py"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -262,6 +261,25 @@ def run_scanner(roots: list[str], files: dict[str, str]) -> subprocess.Completed
 
 
 class CommandLine(unittest.TestCase):
+    def test_default_roots_include_runtime_and_tooling_sources(self) -> None:
+        expected = {
+            "Runtime/AssemblyInfo.cs",
+            "Runtime/Attributes/WatchAttribute.cs",
+            "tooling~/scripts/t7/iter-driver.cs",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture_root = Path(temporary)
+            for relative in expected:
+                target = fixture_root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
+            scanned = {
+                path.relative_to(fixture_root).as_posix()
+                for root in lint_braced_bodies.DEFAULT_SCAN_ROOTS
+                for path in lint_braced_bodies.collect_cs_files(fixture_root / root)
+            }
+        self.assertEqual(scanned, expected)
+
     def test_the_scan_reports_the_violating_file_and_exits_1(self) -> None:
         result = run_scanner(
             ["pkg"],

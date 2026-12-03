@@ -37,9 +37,8 @@ repos:
         description: >
           Every C# method, property, accessor, constructor, operator, local function and
           lambda is written with a braced body; switch expression arms keep their required
-          '=>' (context.md rule 3, issue #325). Default roots cover the directories the
-          #325 migration already converted and widen per stage. No --fix by design; the
-          body shape is a per-site edit.
+          '=>' (context.md rule 3, issue #325). The scan covers C# sources and templates.
+          No --fix by design; the body shape is a per-site edit.
       - id: comparison-direction-lint
         name: Lint C# comparison direction (only '<' and '<='; issue #51)
         entry: node tooling~/scripts/lint-comparison-direction.mjs

@@ -84,7 +84,7 @@ Install the SDK selected by root `global.json` before running .NET tooling. CI a
    hand-format.
 3. Explicit types over `var`; explicit access modifiers on every member. Use braces for all function bodies and property accessors, including small forwarding methods and lambdas.
    Expression-bodied members and expression lambdas are forbidden. Switch-expression arms keep their required `=>` syntax. Enforced by `tooling~/scripts/lint_braced_bodies.py`
-   (typed python under uv; pre-commit + CI; default roots cover the directories the #325 migration converted and widen per stage).
+   (typed Python under uv; pre-commit + CI; covers C# sources and templates).
 4. Classes/structs are `sealed`/`readonly` where possible; collections exposed immutably by default - mutable access only when necessary.
 5. Zero warnings. No dead code, no commented-out code. A Debug.Log-family call logs the exception itself, never `.Message` (the in-game funnel renders the message by design;
    enforced by `npm --prefix tooling~ run lint:exception-tostring`).
