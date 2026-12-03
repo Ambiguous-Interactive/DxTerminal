@@ -72,7 +72,7 @@ class PlayerSmokeTests(unittest.TestCase):
                     smoke.select_profile_legs({"legs": rows}, "anchor")
 
     def test_stale_or_partial_player_verdict_is_rejected(self) -> None:
-        good: dict[str, Any] = {"passed": True, "unityVersion": "2021.3.45f1", "platform": "WindowsPlayer", "developmentBuild": False, "monoBackend": True, "il2cppBackend": False, "inputSystem": False, "legacyInput": True, "catalogPresent": True, "catalogEntries": 2, "catalogBindersExecuted": 2, "generatedCalls": 1, "privateCalls": 1, "manualCalls": 1, "logs": [], "browserUserAgent": "Chromium fixture"}
+        good: dict[str, Any] = {"passed": True, "unityVersion": "2021.3.45f1", "platform": "WindowsPlayer", "developmentBuild": False, "monoBackend": True, "il2cppBackend": False, "inputSystem": False, "legacyInput": True, "catalogPresent": True, "catalogEntries": 2, "catalogBindersExecuted": 2, "generatedCalls": 1, "privateCalls": 1, "manualCalls": 1, "watchSamplesVerified": True, "logs": [], "browserUserAgent": "Chromium fixture"}
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "report.json"
             file.write_text(json.dumps(good), encoding="utf-8")
@@ -85,7 +85,7 @@ class PlayerSmokeTests(unittest.TestCase):
             file.write_text(json.dumps(good), encoding="utf-8")
             with self.assertRaises(ValueError):
                 smoke.checked_player_report(file, "legacy", "2021.3.45f1", "IL2CPP")
-            for field, value in [("il2cppBackend", True), ("passed", 1), ("catalogPresent", False), ("developmentBuild", True), ("monoBackend", False), ("privateCalls", 0), ("unityVersion", "6000.4.6f1"), ("legacyInput", False), ("failure", "Failed dispatch")]:
+            for field, value in [("il2cppBackend", True), ("passed", 1), ("catalogPresent", False), ("developmentBuild", True), ("monoBackend", False), ("privateCalls", 0), ("watchSamplesVerified", False), ("unityVersion", "6000.4.6f1"), ("legacyInput", False), ("failure", "Failed dispatch")]:
                 with self.subTest(field=field):
                     file.write_text(json.dumps(dict(good, **{field: value})), encoding="utf-8")
                     with self.assertRaises(ValueError):
@@ -259,7 +259,7 @@ class PlayerSmokeTests(unittest.TestCase):
         good = {"passed": True, "unityVersion": "2021.3.45f1", "platform": "WebGLPlayer", "developmentBuild": False,
                 "monoBackend": False, "il2cppBackend": True, "inputSystem": True, "legacyInput": False,
                 "catalogPresent": True, "catalogEntries": 2, "catalogBindersExecuted": 2, "generatedCalls": 1,
-                "privateCalls": 1, "manualCalls": 1, "logs": [], "browserUserAgent": "Chromium fixture"}
+                "privateCalls": 1, "manualCalls": 1, "watchSamplesVerified": True, "logs": [], "browserUserAgent": "Chromium fixture"}
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "report.json"
             file.write_text(json.dumps(good))

@@ -165,7 +165,7 @@ def validate_profile(project: Path, profile: str) -> None:
 
 def checked_player_report(file: Path, profile: str, version: str, backend: str = "Mono", target: str = "StandaloneWindows64") -> dict[str, Any]:
     report = json.loads(file.read_text(encoding="utf-8-sig"))
-    expected = {"passed": True, "unityVersion": version, "platform": "WebGLPlayer" if target == "WebGL" else "WindowsPlayer", "developmentBuild": False, "monoBackend": backend == "Mono", "il2cppBackend": backend == "IL2CPP", "inputSystem": profile != "legacy", "legacyInput": profile != "input-system", "catalogPresent": True, "catalogEntries": 2, "catalogBindersExecuted": 2, "generatedCalls": 1, "privateCalls": 1, "manualCalls": 1}
+    expected = {"passed": True, "unityVersion": version, "platform": "WebGLPlayer" if target == "WebGL" else "WindowsPlayer", "developmentBuild": False, "monoBackend": backend == "Mono", "il2cppBackend": backend == "IL2CPP", "inputSystem": profile != "legacy", "legacyInput": profile != "input-system", "catalogPresent": True, "catalogEntries": 2, "catalogBindersExecuted": 2, "generatedCalls": 1, "privateCalls": 1, "manualCalls": 1, "watchSamplesVerified": True}
     for name, value in expected.items():
         actual = report.get(name)
         if type(actual) is not type(value) or actual != value:
@@ -393,7 +393,7 @@ def main() -> int:
             prior[profile] = previous
     reports = [run_leg(leg, Path(leg["artifact"]), args.out / leg["inputProfile"], args.timeout, prior.get(leg["inputProfile"]), args.backend, args.stripping, args.target, args.browser) for leg in legs]
     passed = all(report["passed"] for report in reports)
-    (args.out / "matrix-manifest.json").write_text(json.dumps({"passed": passed, "coverage": [f"release-{args.target}-{args.backend}-{args.stripping}-generated-private-manual-dispatch", "consumer-generator-loading", "compiled-input-profiles", "argument-parsing-and-arity"], "legs": reports}, indent=2) + "\n", encoding="utf-8")
+    (args.out / "matrix-manifest.json").write_text(json.dumps({"passed": passed, "coverage": [f"release-{args.target}-{args.backend}-{args.stripping}-generated-private-manual-dispatch", "consumer-generator-loading", "compiled-input-profiles", "argument-parsing-and-arity", "generated-and-private-watch-sampling"], "legs": reports}, indent=2) + "\n", encoding="utf-8")
     print(f"{args.backend}/{args.stripping} player profiles: {sum(report['passed'] for report in reports)}/3 passed")
     return 0 if passed else 1
 

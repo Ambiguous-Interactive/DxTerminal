@@ -13,6 +13,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add a generated watch catalog and player stripping protection for static `[Watch]` members ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
+
 - Add the Watches tab with a name/value/source grid, per-row pin toggles, and a corner HUD that keeps pinned values on screen while the terminal is closed
   ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 - Add `Terminal.Watches`, `Terminal.Watch` with a disposable `WatchHandle`, the `[Watch]` attribute for static members, and built-in `fps` and `frame` watches

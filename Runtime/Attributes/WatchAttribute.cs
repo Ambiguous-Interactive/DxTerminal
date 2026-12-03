@@ -3,9 +3,12 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
     using System;
     using System.Reflection;
     using Backend;
+    using UnityEngine.Scripting;
 
+    // Reflection-backed watches need both the member and its custom attribute record.
+    [RequireAttributeUsages]
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class WatchAttribute : Attribute
+    public sealed class WatchAttribute : PreserveAttribute
     {
         public string Name { get; private set; }
 
@@ -40,12 +43,15 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
                 throw new ArgumentNullException(nameof(member));
             }
 
-            if (!string.IsNullOrWhiteSpace(Name))
-            {
-                return;
-            }
+            NormalizeName(member.Name);
+        }
 
-            Name = member.Name;
+        internal void NormalizeName(string memberName)
+        {
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                Name = memberName;
+            }
         }
     }
 }

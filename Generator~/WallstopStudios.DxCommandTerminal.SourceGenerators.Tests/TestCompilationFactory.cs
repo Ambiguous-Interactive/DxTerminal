@@ -44,6 +44,10 @@
             }
         );
 
+        private static readonly List<SyntaxTree> WatchSources = LoadRuntimeSources(
+            new[] { "Runtime/Attributes/WatchAttribute.cs", "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs" }
+        );
+
         private static readonly List<SyntaxTree> ContractSources = LoadRuntimeSources(new[] { "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs" });
 
         private static readonly List<SyntaxTree> UnityShimSources = LoadRuntimeSources(
@@ -118,7 +122,8 @@
             string fixtureSource,
             string[] defines = null,
             bool includeCommandCatalogEntry = true,
-            bool includeUnityShim = true
+            bool includeUnityShim = true,
+            bool includeWatchContract = false
         )
         {
             List<SyntaxTree> syntaxTrees = new List<SyntaxTree>();
@@ -129,6 +134,10 @@
 
             syntaxTrees.AddRange(BuilderShimSources);
             syntaxTrees.AddRange(CoreRuntimeSources);
+            if (includeWatchContract)
+            {
+                syntaxTrees.AddRange(WatchSources);
+            }
             if (includeCommandCatalogEntry)
             {
                 syntaxTrees.AddRange(ContractSources);

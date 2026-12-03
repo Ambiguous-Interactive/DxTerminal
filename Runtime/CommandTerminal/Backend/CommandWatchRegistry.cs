@@ -32,6 +32,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     {
         private const int InitialValueCapacity = 32;
         private const float MinimumDeltaTimeSeconds = 1e-5f;
+        private const string CatalogTypeName = "WallstopStudios.DxCommandTerminal.Generated.WatchCatalog";
+        private const BindingFlags WatchMemberFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         private const string BuiltInWatchSource = "DxTerminal built-in";
 
         /// <summary>
@@ -124,6 +126,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
+                if (TryCollectCatalog(assembly, discovered))
+                {
+                    continue;
+                }
+
                 Type[] types;
                 try
                 {
@@ -146,35 +153,78 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private static void CollectDiscoveredFromTypes(Type[] types, List<DiscoveredWatch> discovered)
         {
-            const BindingFlags MemberFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             int typeCount = types.Length;
             for (int index = 0; index < typeCount; ++index)
             {
-                Type type = types[index];
-                if (type == null)
-                {
-                    continue;
-                }
-
-                /*
-                    One try per type: a type whose members cannot reflect
-                    (linked-away metadata) must not lose the remaining
-                    types' watches.
-                 */
-                try
-                {
-                    CollectDiscoveredFromType(type, MemberFlags, discovered);
-                }
-                catch (Exception)
-                {
-                    continue;
-                }
+                TryCollectDiscoveredFromType(types[index], discovered);
             }
         }
 
-        private static void CollectDiscoveredFromType(Type type, BindingFlags memberFlags, List<DiscoveredWatch> discovered)
+        private static bool TryCollectCatalog(Assembly assembly, List<DiscoveredWatch> discovered)
         {
-            PropertyInfo[] properties = type.GetProperties(memberFlags);
+            WatchCatalogEntry[] entries;
+            try
+            {
+                Type catalog = assembly.GetType(CatalogTypeName, false);
+                MethodInfo collect = catalog?.GetMethod("Collect", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+                entries = collect?.ReturnType == typeof(WatchCatalogEntry[]) ? (WatchCatalogEntry[])collect.Invoke(null, null) : null;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return false;
+            }
+
+            if (entries == null)
+            {
+                return false;
+            }
+
+            foreach (WatchCatalogEntry entry in entries)
+            {
+                if (entry.ReflectionTypeName != null)
+                {
+                    try
+                    {
+                        TryCollectDiscoveredFromType(assembly.GetType(entry.ReflectionTypeName, false), discovered);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogException(e);
+                    }
+
+                    continue;
+                }
+
+                WatchAttribute attribute = new(entry.Name) { Format = entry.Format, Tier = entry.Tier };
+                attribute.NormalizeName(entry.MemberName);
+                AddDiscovered(discovered, attribute, entry.DeclaringType, entry.MemberName, entry.Getter);
+            }
+
+            return true;
+        }
+
+        private static void TryCollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered)
+        {
+            if (type == null)
+            {
+                return;
+            }
+
+            // Missing metadata for one partially loaded type must leave adjacent watches discoverable.
+            try
+            {
+                CollectDiscoveredFromType(type, discovered);
+            }
+            catch (Exception)
+            {
+                return;
+            }
+        }
+
+        private static void CollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered)
+        {
+            PropertyInfo[] properties = type.GetProperties(WatchMemberFlags);
             int propertyCount = properties.Length;
             for (int index = 0; index < propertyCount; ++index)
             {
@@ -198,7 +248,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 });
             }
 
-            FieldInfo[] fields = type.GetFields(memberFlags);
+            FieldInfo[] fields = type.GetFields(WatchMemberFlags);
             int fieldCount = fields.Length;
             for (int index = 0; index < fieldCount; ++index)
             {
@@ -216,7 +266,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 });
             }
 
-            MethodInfo[] methods = type.GetMethods(memberFlags);
+            MethodInfo[] methods = type.GetMethods(WatchMemberFlags);
             int methodCount = methods.Length;
             for (int index = 0; index < methodCount; ++index)
             {
