@@ -18,7 +18,10 @@ namespace DxCommandTerminal.T13.PlayerSmoke
             string path = Environment.GetEnvironmentVariable("DX_T13_PLAYER_REPORT");
             Report report = new Report();
             List<string> logs = new List<string>();
-            Application.LogCallback capture = (message, stack, type) => logs.Add($"[{type}] {message}\n{stack}");
+            Application.LogCallback capture = (message, stack, type) =>
+            {
+                logs.Add($"[{type}] {message}\n{stack}");
+            };
             Application.logMessageReceived += capture;
             try
             {
