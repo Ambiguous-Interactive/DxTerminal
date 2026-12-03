@@ -278,11 +278,14 @@ namespace UnityEngine
 
         public static ILogger unityLogger
         {
-            get => _unityLogger;
-            set => _unityLogger = value ?? DefaultLogger;
+            get { return _unityLogger; }
+            set { _unityLogger = value ?? DefaultLogger; }
         }
 
-        public static bool isDebugBuild => true;
+        public static bool isDebugBuild
+        {
+            get { return true; }
+        }
 
         public static void Log(object message)
         {
@@ -354,11 +357,17 @@ namespace UnityEngine
     {
         private static int _nextInstanceId = 1;
 
-        public int GetInstanceID() => _nextInstanceId++;
+        public int GetInstanceID()
+        {
+            return _nextInstanceId++;
+        }
 
         public string name { get; set; } = string.Empty;
 
-        public override string ToString() => string.IsNullOrEmpty(name) ? GetType().Name : name;
+        public override string ToString()
+        {
+            return string.IsNullOrEmpty(name) ? GetType().Name : name;
+        }
     }
 
     public class MonoBehaviour : Object { }
@@ -453,27 +462,60 @@ namespace UnityEngine
     {
         public const float Epsilon = float.Epsilon;
 
-        public static int Max(int a, int b) => a >= b ? a : b;
+        public static int Max(int a, int b)
+        {
+            return a >= b ? a : b;
+        }
 
-        public static int Min(int a, int b) => a <= b ? a : b;
+        public static int Min(int a, int b)
+        {
+            return a <= b ? a : b;
+        }
 
-        public static float Max(float a, float b) => (double)a >= (double)b ? a : b;
+        public static float Max(float a, float b)
+        {
+            return (double)a >= (double)b ? a : b;
+        }
 
-        public static float Min(float a, float b) => (double)a <= (double)b ? a : b;
+        public static float Min(float a, float b)
+        {
+            return (double)a <= (double)b ? a : b;
+        }
 
-        public static int Clamp(int value, int min, int max) => value < min ? min : (value > max ? max : value);
+        public static int Clamp(int value, int min, int max)
+        {
+            return value < min ? min : (value > max ? max : value);
+        }
 
-        public static float Clamp(float value, float min, float max) => (double)value < (double)min ? min : ((double)value > (double)max ? max : value);
+        public static float Clamp(float value, float min, float max)
+        {
+            return (double)value < (double)min ? min : ((double)value > (double)max ? max : value);
+        }
 
-        public static float Clamp01(float value) => Clamp(value, 0f, 1f);
+        public static float Clamp01(float value)
+        {
+            return Clamp(value, 0f, 1f);
+        }
 
-        public static bool Approximately(float a, float b) => Math.Abs((double)a - b) <= Math.Max(1e-6 * Math.Max(Math.Abs((double)a), Math.Abs((double)b)), 1e-44);
+        public static bool Approximately(float a, float b)
+        {
+            return Math.Abs((double)a - b) <= Math.Max(1e-6 * Math.Max(Math.Abs((double)a), Math.Abs((double)b)), 1e-44);
+        }
 
-        public static int RoundToInt(float value) => (int)Math.Round((double)value, MidpointRounding.AwayFromZero);
+        public static int RoundToInt(float value)
+        {
+            return (int)Math.Round((double)value, MidpointRounding.AwayFromZero);
+        }
 
-        public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float Lerp(float a, float b, float t)
+        {
+            return a + (b - a) * Clamp01(t);
+        }
 
-        public static float LerpUnclamped(float a, float b, float t) => a + (b - a) * t;
+        public static float LerpUnclamped(float a, float b, float t)
+        {
+            return a + (b - a) * t;
+        }
     }
 
     public static class GUIUtility
@@ -495,13 +537,25 @@ namespace UnityEngine
             and no TerminalUI surface exists - which is the same null-Instance
             state the fixtures that drive built-in commands target.
          */
-        public static bool isPlaying => false;
+        public static bool isPlaying
+        {
+            get { return false; }
+        }
 
-        public static bool isEditor => true;
+        public static bool isEditor
+        {
+            get { return true; }
+        }
 
-        public static string dataPath => string.Empty;
+        public static string dataPath
+        {
+            get { return string.Empty; }
+        }
 
-        public static string persistentDataPath => string.Empty;
+        public static string persistentDataPath
+        {
+            get { return string.Empty; }
+        }
 
         public static void Quit() { }
     }
@@ -525,11 +579,20 @@ namespace UnityEngine
     {
         private static readonly HashSet<KeyCode> Pressed = new HashSet<KeyCode>();
 
-        public static bool GetKey(KeyCode key) => Pressed.Contains(key);
+        public static bool GetKey(KeyCode key)
+        {
+            return Pressed.Contains(key);
+        }
 
-        public static bool GetKeyDown(KeyCode key) => Pressed.Contains(key);
+        public static bool GetKeyDown(KeyCode key)
+        {
+            return Pressed.Contains(key);
+        }
 
-        public static bool GetKeyUp(KeyCode key) => Pressed.Contains(key);
+        public static bool GetKeyUp(KeyCode key)
+        {
+            return Pressed.Contains(key);
+        }
     }
 
     public struct Vector2 : IEquatable<Vector2>
@@ -545,21 +608,45 @@ namespace UnityEngine
             this.y = y;
         }
 
-        public static Vector2 zero => new Vector2(0f, 0f);
+        public static Vector2 zero
+        {
+            get { return new Vector2(0f, 0f); }
+        }
 
-        public static Vector2 one => new Vector2(1f, 1f);
+        public static Vector2 one
+        {
+            get { return new Vector2(1f, 1f); }
+        }
 
-        public static Vector2 up => new Vector2(0f, 1f);
+        public static Vector2 up
+        {
+            get { return new Vector2(0f, 1f); }
+        }
 
-        public static Vector2 down => new Vector2(0f, -1f);
+        public static Vector2 down
+        {
+            get { return new Vector2(0f, -1f); }
+        }
 
-        public static Vector2 left => new Vector2(-1f, 0f);
+        public static Vector2 left
+        {
+            get { return new Vector2(-1f, 0f); }
+        }
 
-        public static Vector2 right => new Vector2(1f, 0f);
+        public static Vector2 right
+        {
+            get { return new Vector2(1f, 0f); }
+        }
 
-        public float magnitude => MathF.Sqrt((x * x) + (y * y));
+        public float magnitude
+        {
+            get { return MathF.Sqrt((x * x) + (y * y)); }
+        }
 
-        public float sqrMagnitude => (x * x) + (y * y);
+        public float sqrMagnitude
+        {
+            get { return (x * x) + (y * y); }
+        }
 
         public Vector2 normalized
         {
@@ -583,39 +670,90 @@ namespace UnityEngine
             }
         }
 
-        public bool Equals(Vector2 other) => x == other.x && y == other.y;
+        public bool Equals(Vector2 other)
+        {
+            return x == other.x && y == other.y;
+        }
 
-        public override bool Equals(object other) => other is Vector2 v && Equals(v);
+        public override bool Equals(object other)
+        {
+            return other is Vector2 v && Equals(v);
+        }
 
-        public override int GetHashCode() => (x.GetHashCode() * 397) ^ y.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (x.GetHashCode() * 397) ^ y.GetHashCode();
+        }
 
-        public override string ToString() => $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
+        public static Vector2 operator +(Vector2 a, Vector2 b)
+        {
+            return new Vector2(a.x + b.x, a.y + b.y);
+        }
 
-        public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
+        public static Vector2 operator -(Vector2 a, Vector2 b)
+        {
+            return new Vector2(a.x - b.x, a.y - b.y);
+        }
 
-        public static Vector2 operator -(Vector2 a) => new Vector2(-a.x, -a.y);
+        public static Vector2 operator -(Vector2 a)
+        {
+            return new Vector2(-a.x, -a.y);
+        }
 
-        public static Vector2 operator *(Vector2 a, float d) => new Vector2(a.x * d, a.y * d);
+        public static Vector2 operator *(Vector2 a, float d)
+        {
+            return new Vector2(a.x * d, a.y * d);
+        }
 
-        public static Vector2 operator *(float d, Vector2 a) => new Vector2(a.x * d, a.y * d);
+        public static Vector2 operator *(float d, Vector2 a)
+        {
+            return new Vector2(a.x * d, a.y * d);
+        }
 
-        public static Vector2 operator *(Vector2 a, Vector2 b) => new Vector2(a.x * b.x, a.y * b.y);
+        public static Vector2 operator *(Vector2 a, Vector2 b)
+        {
+            return new Vector2(a.x * b.x, a.y * b.y);
+        }
 
-        public static Vector2 operator /(Vector2 a, float d) => new Vector2(a.x / d, a.y / d);
+        public static Vector2 operator /(Vector2 a, float d)
+        {
+            return new Vector2(a.x / d, a.y / d);
+        }
 
-        public static Vector2 operator /(Vector2 a, Vector2 b) => new Vector2(a.x / b.x, a.y / b.y);
+        public static Vector2 operator /(Vector2 a, Vector2 b)
+        {
+            return new Vector2(a.x / b.x, a.y / b.y);
+        }
 
-        public static bool operator ==(Vector2 a, Vector2 b) => a.Equals(b);
+        public static bool operator ==(Vector2 a, Vector2 b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Vector2 a, Vector2 b) => !a.Equals(b);
+        public static bool operator !=(Vector2 a, Vector2 b)
+        {
+            return !a.Equals(b);
+        }
 
-        public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
+        public static implicit operator Vector2(Vector3 v)
+        {
+            return new Vector2(v.x, v.y);
+        }
 
-        public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
+        public static implicit operator Vector3(Vector2 v)
+        {
+            return new Vector3(v.x, v.y, 0f);
+        }
 
-        public static implicit operator Vector4(Vector2 v) => new Vector4(v.x, v.y, 0f, 0f);
+        public static implicit operator Vector4(Vector2 v)
+        {
+            return new Vector4(v.x, v.y, 0f, 0f);
+        }
     }
 
     public struct Vector3 : IEquatable<Vector3>
@@ -640,29 +778,65 @@ namespace UnityEngine
             this.z = 0f;
         }
 
-        public static Vector3 zero => new Vector3(0f, 0f, 0f);
+        public static Vector3 zero
+        {
+            get { return new Vector3(0f, 0f, 0f); }
+        }
 
-        public static Vector3 one => new Vector3(1f, 1f, 1f);
+        public static Vector3 one
+        {
+            get { return new Vector3(1f, 1f, 1f); }
+        }
 
-        public static Vector3 up => new Vector3(0f, 1f, 0f);
+        public static Vector3 up
+        {
+            get { return new Vector3(0f, 1f, 0f); }
+        }
 
-        public static Vector3 down => new Vector3(0f, -1f, 0f);
+        public static Vector3 down
+        {
+            get { return new Vector3(0f, -1f, 0f); }
+        }
 
-        public static Vector3 left => new Vector3(-1f, 0f, 0f);
+        public static Vector3 left
+        {
+            get { return new Vector3(-1f, 0f, 0f); }
+        }
 
-        public static Vector3 right => new Vector3(1f, 0f, 0f);
+        public static Vector3 right
+        {
+            get { return new Vector3(1f, 0f, 0f); }
+        }
 
-        public static Vector3 forward => new Vector3(0f, 0f, 1f);
+        public static Vector3 forward
+        {
+            get { return new Vector3(0f, 0f, 1f); }
+        }
 
-        public static Vector3 back => new Vector3(0f, 0f, -1f);
+        public static Vector3 back
+        {
+            get { return new Vector3(0f, 0f, -1f); }
+        }
 
-        public static Vector3 positiveInfinity => new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        public static Vector3 positiveInfinity
+        {
+            get { return new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity); }
+        }
 
-        public static Vector3 negativeInfinity => new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        public static Vector3 negativeInfinity
+        {
+            get { return new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity); }
+        }
 
-        public float magnitude => MathF.Sqrt((x * x) + (y * y) + (z * z));
+        public float magnitude
+        {
+            get { return MathF.Sqrt((x * x) + (y * y) + (z * z)); }
+        }
 
-        public float sqrMagnitude => (x * x) + (y * y) + (z * z);
+        public float sqrMagnitude
+        {
+            get { return (x * x) + (y * y) + (z * z); }
+        }
 
         public Vector3 normalized
         {
@@ -686,32 +860,70 @@ namespace UnityEngine
             }
         }
 
-        public bool Equals(Vector3 other) => x == other.x && y == other.y && z == other.z;
+        public bool Equals(Vector3 other)
+        {
+            return x == other.x && y == other.y && z == other.z;
+        }
 
-        public override bool Equals(object other) => other is Vector3 v && Equals(v);
+        public override bool Equals(object other)
+        {
+            return other is Vector3 v && Equals(v);
+        }
 
-        public override int GetHashCode() => (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ z.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ z.GetHashCode();
+        }
 
-        public override string ToString() =>
-            $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator +(Vector3 a, Vector3 b)
+        {
+            return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        }
 
-        public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator -(Vector3 a, Vector3 b)
+        {
+            return new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        }
 
-        public static Vector3 operator -(Vector3 a) => new Vector3(-a.x, -a.y, -a.z);
+        public static Vector3 operator -(Vector3 a)
+        {
+            return new Vector3(-a.x, -a.y, -a.z);
+        }
 
-        public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
+        public static Vector3 operator *(Vector3 a, float d)
+        {
+            return new Vector3(a.x * d, a.y * d, a.z * d);
+        }
 
-        public static Vector3 operator *(float d, Vector3 a) => new Vector3(a.x * d, a.y * d, a.z * d);
+        public static Vector3 operator *(float d, Vector3 a)
+        {
+            return new Vector3(a.x * d, a.y * d, a.z * d);
+        }
 
-        public static Vector3 operator /(Vector3 a, float d) => new Vector3(a.x / d, a.y / d, a.z / d);
+        public static Vector3 operator /(Vector3 a, float d)
+        {
+            return new Vector3(a.x / d, a.y / d, a.z / d);
+        }
 
-        public static bool operator ==(Vector3 a, Vector3 b) => a.Equals(b);
+        public static bool operator ==(Vector3 a, Vector3 b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Vector3 a, Vector3 b) => !a.Equals(b);
+        public static bool operator !=(Vector3 a, Vector3 b)
+        {
+            return !a.Equals(b);
+        }
 
-        public static implicit operator Vector4(Vector3 v) => new Vector4(v.x, v.y, v.z, 0f);
+        public static implicit operator Vector4(Vector3 v)
+        {
+            return new Vector4(v.x, v.y, v.z, 0f);
+        }
     }
 
     public struct Vector4 : IEquatable<Vector4>
@@ -745,17 +957,35 @@ namespace UnityEngine
             this.w = 0f;
         }
 
-        public static Vector4 zero => new Vector4(0f, 0f, 0f, 0f);
+        public static Vector4 zero
+        {
+            get { return new Vector4(0f, 0f, 0f, 0f); }
+        }
 
-        public static Vector4 one => new Vector4(1f, 1f, 1f, 1f);
+        public static Vector4 one
+        {
+            get { return new Vector4(1f, 1f, 1f, 1f); }
+        }
 
-        public static Vector4 positiveInfinity => new Vector4(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        public static Vector4 positiveInfinity
+        {
+            get { return new Vector4(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity); }
+        }
 
-        public static Vector4 negativeInfinity => new Vector4(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        public static Vector4 negativeInfinity
+        {
+            get { return new Vector4(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity); }
+        }
 
-        public float magnitude => MathF.Sqrt((x * x) + (y * y) + (z * z) + (w * w));
+        public float magnitude
+        {
+            get { return MathF.Sqrt((x * x) + (y * y) + (z * z) + (w * w)); }
+        }
 
-        public float sqrMagnitude => (x * x) + (y * y) + (z * z) + (w * w);
+        public float sqrMagnitude
+        {
+            get { return (x * x) + (y * y) + (z * z) + (w * w); }
+        }
 
         public Vector4 normalized
         {
@@ -779,38 +1009,85 @@ namespace UnityEngine
             }
         }
 
-        public bool Equals(Vector4 other) => x == other.x && y == other.y && z == other.z && w == other.w;
+        public bool Equals(Vector4 other)
+        {
+            return x == other.x && y == other.y && z == other.z && w == other.w;
+        }
 
-        public override bool Equals(object other) => other is Vector4 v && Equals(v);
+        public override bool Equals(object other)
+        {
+            return other is Vector4 v && Equals(v);
+        }
 
-        public override int GetHashCode() => (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (z.GetHashCode() * 17) ^ w.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (z.GetHashCode() * 17) ^ w.GetHashCode();
+        }
 
-        public override string ToString() =>
-            $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)}, {w.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)}, {w.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static Vector4 operator +(Vector4 a, Vector4 b) => new Vector4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+        public static Vector4 operator +(Vector4 a, Vector4 b)
+        {
+            return new Vector4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+        }
 
-        public static Vector4 operator -(Vector4 a, Vector4 b) => new Vector4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+        public static Vector4 operator -(Vector4 a, Vector4 b)
+        {
+            return new Vector4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+        }
 
-        public static Vector4 operator -(Vector4 a) => new Vector4(-a.x, -a.y, -a.z, -a.w);
+        public static Vector4 operator -(Vector4 a)
+        {
+            return new Vector4(-a.x, -a.y, -a.z, -a.w);
+        }
 
-        public static Vector4 operator *(Vector4 a, float d) => new Vector4(a.x * d, a.y * d, a.z * d, a.w * d);
+        public static Vector4 operator *(Vector4 a, float d)
+        {
+            return new Vector4(a.x * d, a.y * d, a.z * d, a.w * d);
+        }
 
-        public static Vector4 operator *(float d, Vector4 a) => new Vector4(a.x * d, a.y * d, a.z * d, a.w * d);
+        public static Vector4 operator *(float d, Vector4 a)
+        {
+            return new Vector4(a.x * d, a.y * d, a.z * d, a.w * d);
+        }
 
-        public static Vector4 operator /(Vector4 a, float d) => new Vector4(a.x / d, a.y / d, a.z / d, a.w / d);
+        public static Vector4 operator /(Vector4 a, float d)
+        {
+            return new Vector4(a.x / d, a.y / d, a.z / d, a.w / d);
+        }
 
-        public static bool operator ==(Vector4 a, Vector4 b) => a.Equals(b);
+        public static bool operator ==(Vector4 a, Vector4 b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Vector4 a, Vector4 b) => !a.Equals(b);
+        public static bool operator !=(Vector4 a, Vector4 b)
+        {
+            return !a.Equals(b);
+        }
 
-        public static implicit operator Vector4(Vector2 v) => new Vector4(v.x, v.y, 0f, 0f);
+        public static implicit operator Vector4(Vector2 v)
+        {
+            return new Vector4(v.x, v.y, 0f, 0f);
+        }
 
-        public static implicit operator Vector4(Vector3 v) => new Vector4(v.x, v.y, v.z, 0f);
+        public static implicit operator Vector4(Vector3 v)
+        {
+            return new Vector4(v.x, v.y, v.z, 0f);
+        }
 
-        public static implicit operator Vector2(Vector4 v) => new Vector2(v.x, v.y);
+        public static implicit operator Vector2(Vector4 v)
+        {
+            return new Vector2(v.x, v.y);
+        }
 
-        public static implicit operator Vector3(Vector4 v) => new Vector3(v.x, v.y, v.z);
+        public static implicit operator Vector3(Vector4 v)
+        {
+            return new Vector3(v.x, v.y, v.z);
+        }
     }
 
     public struct Vector2Int : IEquatable<Vector2Int>
@@ -824,51 +1101,120 @@ namespace UnityEngine
             this.y = y;
         }
 
-        public static Vector2Int zero => new Vector2Int(0, 0);
+        public static Vector2Int zero
+        {
+            get { return new Vector2Int(0, 0); }
+        }
 
-        public static Vector2Int one => new Vector2Int(1, 1);
+        public static Vector2Int one
+        {
+            get { return new Vector2Int(1, 1); }
+        }
 
-        public static Vector2Int up => new Vector2Int(0, 1);
+        public static Vector2Int up
+        {
+            get { return new Vector2Int(0, 1); }
+        }
 
-        public static Vector2Int down => new Vector2Int(0, -1);
+        public static Vector2Int down
+        {
+            get { return new Vector2Int(0, -1); }
+        }
 
-        public static Vector2Int left => new Vector2Int(-1, 0);
+        public static Vector2Int left
+        {
+            get { return new Vector2Int(-1, 0); }
+        }
 
-        public static Vector2Int right => new Vector2Int(1, 0);
+        public static Vector2Int right
+        {
+            get { return new Vector2Int(1, 0); }
+        }
 
-        public float magnitude => MathF.Sqrt((x * x) + (y * y));
+        public float magnitude
+        {
+            get { return MathF.Sqrt((x * x) + (y * y)); }
+        }
 
-        public int sqrMagnitude => (x * x) + (y * y);
+        public int sqrMagnitude
+        {
+            get { return (x * x) + (y * y); }
+        }
 
-        public bool Equals(Vector2Int other) => x == other.x && y == other.y;
+        public bool Equals(Vector2Int other)
+        {
+            return x == other.x && y == other.y;
+        }
 
-        public override bool Equals(object other) => other is Vector2Int v && Equals(v);
+        public override bool Equals(object other)
+        {
+            return other is Vector2Int v && Equals(v);
+        }
 
-        public override int GetHashCode() => (x * 397) ^ y;
+        public override int GetHashCode()
+        {
+            return (x * 397) ^ y;
+        }
 
-        public override string ToString() => $"({x}, {y})";
+        public override string ToString()
+        {
+            return $"({x}, {y})";
+        }
 
-        public static Vector2Int operator +(Vector2Int a, Vector2Int b) => new Vector2Int(a.x + b.x, a.y + b.y);
+        public static Vector2Int operator +(Vector2Int a, Vector2Int b)
+        {
+            return new Vector2Int(a.x + b.x, a.y + b.y);
+        }
 
-        public static Vector2Int operator -(Vector2Int a, Vector2Int b) => new Vector2Int(a.x - b.x, a.y - b.y);
+        public static Vector2Int operator -(Vector2Int a, Vector2Int b)
+        {
+            return new Vector2Int(a.x - b.x, a.y - b.y);
+        }
 
-        public static Vector2Int operator -(Vector2Int a) => new Vector2Int(-a.x, -a.y);
+        public static Vector2Int operator -(Vector2Int a)
+        {
+            return new Vector2Int(-a.x, -a.y);
+        }
 
-        public static Vector2Int operator *(Vector2Int a, int d) => new Vector2Int(a.x * d, a.y * d);
+        public static Vector2Int operator *(Vector2Int a, int d)
+        {
+            return new Vector2Int(a.x * d, a.y * d);
+        }
 
-        public static Vector2Int operator *(int d, Vector2Int a) => new Vector2Int(a.x * d, a.y * d);
+        public static Vector2Int operator *(int d, Vector2Int a)
+        {
+            return new Vector2Int(a.x * d, a.y * d);
+        }
 
-        public static Vector2Int operator *(Vector2Int a, Vector2Int b) => new Vector2Int(a.x * b.x, a.y * b.y);
+        public static Vector2Int operator *(Vector2Int a, Vector2Int b)
+        {
+            return new Vector2Int(a.x * b.x, a.y * b.y);
+        }
 
-        public static Vector2Int operator /(Vector2Int a, int d) => new Vector2Int(a.x / d, a.y / d);
+        public static Vector2Int operator /(Vector2Int a, int d)
+        {
+            return new Vector2Int(a.x / d, a.y / d);
+        }
 
-        public static bool operator ==(Vector2Int a, Vector2Int b) => a.Equals(b);
+        public static bool operator ==(Vector2Int a, Vector2Int b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Vector2Int a, Vector2Int b) => !a.Equals(b);
+        public static bool operator !=(Vector2Int a, Vector2Int b)
+        {
+            return !a.Equals(b);
+        }
 
-        public static implicit operator Vector2(Vector2Int v) => new Vector2(v.x, v.y);
+        public static implicit operator Vector2(Vector2Int v)
+        {
+            return new Vector2(v.x, v.y);
+        }
 
-        public static explicit operator Vector3Int(Vector2Int v) => new Vector3Int(v.x, v.y, 0);
+        public static explicit operator Vector3Int(Vector2Int v)
+        {
+            return new Vector3Int(v.x, v.y, 0);
+        }
     }
 
     public struct Vector3Int : IEquatable<Vector3Int>
@@ -891,53 +1237,125 @@ namespace UnityEngine
             this.z = 0;
         }
 
-        public static Vector3Int zero => new Vector3Int(0, 0, 0);
+        public static Vector3Int zero
+        {
+            get { return new Vector3Int(0, 0, 0); }
+        }
 
-        public static Vector3Int one => new Vector3Int(1, 1, 1);
+        public static Vector3Int one
+        {
+            get { return new Vector3Int(1, 1, 1); }
+        }
 
-        public static Vector3Int up => new Vector3Int(0, 1, 0);
+        public static Vector3Int up
+        {
+            get { return new Vector3Int(0, 1, 0); }
+        }
 
-        public static Vector3Int down => new Vector3Int(0, -1, 0);
+        public static Vector3Int down
+        {
+            get { return new Vector3Int(0, -1, 0); }
+        }
 
-        public static Vector3Int left => new Vector3Int(-1, 0, 0);
+        public static Vector3Int left
+        {
+            get { return new Vector3Int(-1, 0, 0); }
+        }
 
-        public static Vector3Int right => new Vector3Int(1, 0, 0);
+        public static Vector3Int right
+        {
+            get { return new Vector3Int(1, 0, 0); }
+        }
 
-        public static Vector3Int forward => new Vector3Int(0, 0, 1);
+        public static Vector3Int forward
+        {
+            get { return new Vector3Int(0, 0, 1); }
+        }
 
-        public static Vector3Int back => new Vector3Int(0, 0, -1);
+        public static Vector3Int back
+        {
+            get { return new Vector3Int(0, 0, -1); }
+        }
 
-        public int magnitude => (int)MathF.Sqrt((float)((x * x) + (y * y) + (z * z)));
+        public int magnitude
+        {
+            get { return (int)MathF.Sqrt((float)((x * x) + (y * y) + (z * z))); }
+        }
 
-        public int sqrMagnitude => (x * x) + (y * y) + (z * z);
+        public int sqrMagnitude
+        {
+            get { return (x * x) + (y * y) + (z * z); }
+        }
 
-        public bool Equals(Vector3Int other) => x == other.x && y == other.y && z == other.z;
+        public bool Equals(Vector3Int other)
+        {
+            return x == other.x && y == other.y && z == other.z;
+        }
 
-        public override bool Equals(object other) => other is Vector3Int v && Equals(v);
+        public override bool Equals(object other)
+        {
+            return other is Vector3Int v && Equals(v);
+        }
 
-        public override int GetHashCode() => (x * 397) ^ (y * 31) ^ z;
+        public override int GetHashCode()
+        {
+            return (x * 397) ^ (y * 31) ^ z;
+        }
 
-        public override string ToString() => $"({x}, {y}, {z})";
+        public override string ToString()
+        {
+            return $"({x}, {y}, {z})";
+        }
 
-        public static Vector3Int operator +(Vector3Int a, Vector3Int b) => new Vector3Int(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3Int operator +(Vector3Int a, Vector3Int b)
+        {
+            return new Vector3Int(a.x + b.x, a.y + b.y, a.z + b.z);
+        }
 
-        public static Vector3Int operator -(Vector3Int a, Vector3Int b) => new Vector3Int(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3Int operator -(Vector3Int a, Vector3Int b)
+        {
+            return new Vector3Int(a.x - b.x, a.y - b.y, a.z - b.z);
+        }
 
-        public static Vector3Int operator -(Vector3Int a) => new Vector3Int(-a.x, -a.y, -a.z);
+        public static Vector3Int operator -(Vector3Int a)
+        {
+            return new Vector3Int(-a.x, -a.y, -a.z);
+        }
 
-        public static Vector3Int operator *(Vector3Int a, int d) => new Vector3Int(a.x * d, a.y * d, a.z * d);
+        public static Vector3Int operator *(Vector3Int a, int d)
+        {
+            return new Vector3Int(a.x * d, a.y * d, a.z * d);
+        }
 
-        public static Vector3Int operator *(int d, Vector3Int a) => new Vector3Int(a.x * d, a.y * d, a.z * d);
+        public static Vector3Int operator *(int d, Vector3Int a)
+        {
+            return new Vector3Int(a.x * d, a.y * d, a.z * d);
+        }
 
-        public static Vector3Int operator *(Vector3Int a, Vector3Int b) => new Vector3Int(a.x * b.x, a.y * b.y, a.z * b.z);
+        public static Vector3Int operator *(Vector3Int a, Vector3Int b)
+        {
+            return new Vector3Int(a.x * b.x, a.y * b.y, a.z * b.z);
+        }
 
-        public static Vector3Int operator /(Vector3Int a, int d) => new Vector3Int(a.x / d, a.y / d, a.z / d);
+        public static Vector3Int operator /(Vector3Int a, int d)
+        {
+            return new Vector3Int(a.x / d, a.y / d, a.z / d);
+        }
 
-        public static bool operator ==(Vector3Int a, Vector3Int b) => a.Equals(b);
+        public static bool operator ==(Vector3Int a, Vector3Int b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Vector3Int a, Vector3Int b) => !a.Equals(b);
+        public static bool operator !=(Vector3Int a, Vector3Int b)
+        {
+            return !a.Equals(b);
+        }
 
-        public static explicit operator Vector2Int(Vector3Int v) => new Vector2Int(v.x, v.y);
+        public static explicit operator Vector2Int(Vector3Int v)
+        {
+            return new Vector2Int(v.x, v.y);
+        }
     }
 
     public struct Color : IEquatable<Color>
@@ -955,40 +1373,90 @@ namespace UnityEngine
             this.a = a;
         }
 
-        public static Color red => new Color(1f, 0f, 0f, 1f);
+        public static Color red
+        {
+            get { return new Color(1f, 0f, 0f, 1f); }
+        }
 
-        public static Color green => new Color(0f, 1f, 0f, 1f);
+        public static Color green
+        {
+            get { return new Color(0f, 1f, 0f, 1f); }
+        }
 
-        public static Color blue => new Color(0f, 0f, 1f, 1f);
+        public static Color blue
+        {
+            get { return new Color(0f, 0f, 1f, 1f); }
+        }
 
-        public static Color white => new Color(1f, 1f, 1f, 1f);
+        public static Color white
+        {
+            get { return new Color(1f, 1f, 1f, 1f); }
+        }
 
-        public static Color black => new Color(0f, 0f, 0f, 1f);
+        public static Color black
+        {
+            get { return new Color(0f, 0f, 0f, 1f); }
+        }
 
-        public static Color yellow => new Color(1f, 0.922f, 0.016f, 1f);
+        public static Color yellow
+        {
+            get { return new Color(1f, 0.922f, 0.016f, 1f); }
+        }
 
-        public static Color cyan => new Color(0f, 1f, 1f, 1f);
+        public static Color cyan
+        {
+            get { return new Color(0f, 1f, 1f, 1f); }
+        }
 
-        public static Color magenta => new Color(1f, 0f, 1f, 1f);
+        public static Color magenta
+        {
+            get { return new Color(1f, 0f, 1f, 1f); }
+        }
 
-        public static Color gray => new Color(0.5f, 0.5f, 0.5f, 1f);
+        public static Color gray
+        {
+            get { return new Color(0.5f, 0.5f, 0.5f, 1f); }
+        }
 
-        public static Color grey => new Color(0.5f, 0.5f, 0.5f, 1f);
+        public static Color grey
+        {
+            get { return new Color(0.5f, 0.5f, 0.5f, 1f); }
+        }
 
-        public static Color clear => new Color(0f, 0f, 0f, 0f);
+        public static Color clear
+        {
+            get { return new Color(0f, 0f, 0f, 0f); }
+        }
 
-        public bool Equals(Color other) => r == other.r && g == other.g && b == other.b && a == other.a;
+        public bool Equals(Color other)
+        {
+            return r == other.r && g == other.g && b == other.b && a == other.a;
+        }
 
-        public override bool Equals(object other) => other is Color c && Equals(c);
+        public override bool Equals(object other)
+        {
+            return other is Color c && Equals(c);
+        }
 
-        public override int GetHashCode() => (r.GetHashCode() * 397) ^ (g.GetHashCode() * 31) ^ (b.GetHashCode() * 17) ^ a.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (r.GetHashCode() * 397) ^ (g.GetHashCode() * 31) ^ (b.GetHashCode() * 17) ^ a.GetHashCode();
+        }
 
-        public override string ToString() =>
-            $"RGBA({r.ToString(CultureInfo.InvariantCulture)}, {g.ToString(CultureInfo.InvariantCulture)}, {b.ToString(CultureInfo.InvariantCulture)}, {a.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"RGBA({r.ToString(CultureInfo.InvariantCulture)}, {g.ToString(CultureInfo.InvariantCulture)}, {b.ToString(CultureInfo.InvariantCulture)}, {a.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static bool operator ==(Color a, Color b) => a.Equals(b);
+        public static bool operator ==(Color a, Color b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Color a, Color b) => !a.Equals(b);
+        public static bool operator !=(Color a, Color b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     public struct Rect : IEquatable<Rect>
@@ -1006,20 +1474,40 @@ namespace UnityEngine
             this.height = height;
         }
 
-        public static Rect zero => new Rect(0f, 0f, 0f, 0f);
+        public static Rect zero
+        {
+            get { return new Rect(0f, 0f, 0f, 0f); }
+        }
 
-        public bool Equals(Rect other) => x == other.x && y == other.y && width == other.width && height == other.height;
+        public bool Equals(Rect other)
+        {
+            return x == other.x && y == other.y && width == other.width && height == other.height;
+        }
 
-        public override bool Equals(object other) => other is Rect r && Equals(r);
+        public override bool Equals(object other)
+        {
+            return other is Rect r && Equals(r);
+        }
 
-        public override int GetHashCode() => (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (width.GetHashCode() * 17) ^ height.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (width.GetHashCode() * 17) ^ height.GetHashCode();
+        }
 
-        public override string ToString() =>
-            $"(x:{x.ToString(CultureInfo.InvariantCulture)}, y:{y.ToString(CultureInfo.InvariantCulture)}, width:{width.ToString(CultureInfo.InvariantCulture)}, height:{height.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"(x:{x.ToString(CultureInfo.InvariantCulture)}, y:{y.ToString(CultureInfo.InvariantCulture)}, width:{width.ToString(CultureInfo.InvariantCulture)}, height:{height.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static bool operator ==(Rect a, Rect b) => a.Equals(b);
+        public static bool operator ==(Rect a, Rect b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Rect a, Rect b) => !a.Equals(b);
+        public static bool operator !=(Rect a, Rect b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     public struct RectInt : IEquatable<RectInt>
@@ -1032,13 +1520,25 @@ namespace UnityEngine
 
         public int height { get; }
 
-        public Vector2Int position => new Vector2Int(x, y);
+        public Vector2Int position
+        {
+            get { return new Vector2Int(x, y); }
+        }
 
-        public Vector2Int size => new Vector2Int(width, height);
+        public Vector2Int size
+        {
+            get { return new Vector2Int(width, height); }
+        }
 
-        public Vector2Int min => new Vector2Int(x, y);
+        public Vector2Int min
+        {
+            get { return new Vector2Int(x, y); }
+        }
 
-        public Vector2Int max => new Vector2Int(x + width, y + height);
+        public Vector2Int max
+        {
+            get { return new Vector2Int(x + width, y + height); }
+        }
 
         public RectInt(int x, int y, int width, int height)
         {
@@ -1048,23 +1548,44 @@ namespace UnityEngine
             this.height = height;
         }
 
-        public bool Contains(Vector2Int point) => point.x >= x && point.y >= y && point.x < (x + width) && point.y < (y + height);
+        public bool Contains(Vector2Int point)
+        {
+            return point.x >= x && point.y >= y && point.x < (x + width) && point.y < (y + height);
+        }
 
-        public bool Equals(RectInt other) => x == other.x && y == other.y && width == other.width && height == other.height;
+        public bool Equals(RectInt other)
+        {
+            return x == other.x && y == other.y && width == other.width && height == other.height;
+        }
 
-        public override bool Equals(object other) => other is RectInt r && Equals(r);
+        public override bool Equals(object other)
+        {
+            return other is RectInt r && Equals(r);
+        }
 
-        public override int GetHashCode() => (x * 397) ^ (y * 31) ^ (width * 17) ^ height;
+        public override int GetHashCode()
+        {
+            return (x * 397) ^ (y * 31) ^ (width * 17) ^ height;
+        }
 
         /*
             Unity's labeled form; the parser strips these very labels, so
             the round-trip the fixtures run holds.
          */
-        public override string ToString() => $"(x:{x}, y:{y}, width:{width}, height:{height})";
+        public override string ToString()
+        {
+            return $"(x:{x}, y:{y}, width:{width}, height:{height})";
+        }
 
-        public static bool operator ==(RectInt a, RectInt b) => a.Equals(b);
+        public static bool operator ==(RectInt a, RectInt b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(RectInt a, RectInt b) => !a.Equals(b);
+        public static bool operator !=(RectInt a, RectInt b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     public struct Bounds : IEquatable<Bounds>
@@ -1073,11 +1594,20 @@ namespace UnityEngine
 
         public Vector3 size { get; }
 
-        public Vector3 extents => size * 0.5f;
+        public Vector3 extents
+        {
+            get { return size * 0.5f; }
+        }
 
-        public Vector3 min => center - extents;
+        public Vector3 min
+        {
+            get { return center - extents; }
+        }
 
-        public Vector3 max => center + extents;
+        public Vector3 max
+        {
+            get { return center + extents; }
+        }
 
         public Bounds(Vector3 center, Vector3 size)
         {
@@ -1085,20 +1615,41 @@ namespace UnityEngine
             this.size = size;
         }
 
-        public bool Contains(Vector3 point) => point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y && point.z >= min.z && point.z <= max.z;
+        public bool Contains(Vector3 point)
+        {
+            return point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y && point.z >= min.z && point.z <= max.z;
+        }
 
-        public bool Equals(Bounds other) => center == other.center && size == other.size;
+        public bool Equals(Bounds other)
+        {
+            return center == other.center && size == other.size;
+        }
 
-        public override bool Equals(object other) => other is Bounds b && Equals(b);
+        public override bool Equals(object other)
+        {
+            return other is Bounds b && Equals(b);
+        }
 
-        public override int GetHashCode() => (center.GetHashCode() * 397) ^ size.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (center.GetHashCode() * 397) ^ size.GetHashCode();
+        }
 
         /* Unity's form: center plus half-sizes, exactly what the parser doubles. */
-        public override string ToString() => $"Center: {center}, Extents: {extents}";
+        public override string ToString()
+        {
+            return $"Center: {center}, Extents: {extents}";
+        }
 
-        public static bool operator ==(Bounds a, Bounds b) => a.Equals(b);
+        public static bool operator ==(Bounds a, Bounds b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Bounds a, Bounds b) => !a.Equals(b);
+        public static bool operator !=(Bounds a, Bounds b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     public struct BoundsInt : IEquatable<BoundsInt>
@@ -1107,21 +1658,45 @@ namespace UnityEngine
 
         public Vector3Int size { get; }
 
-        public int x => position.x;
+        public int x
+        {
+            get { return position.x; }
+        }
 
-        public int y => position.y;
+        public int y
+        {
+            get { return position.y; }
+        }
 
-        public int z => position.z;
+        public int z
+        {
+            get { return position.z; }
+        }
 
-        public int width => size.x;
+        public int width
+        {
+            get { return size.x; }
+        }
 
-        public int height => size.y;
+        public int height
+        {
+            get { return size.y; }
+        }
 
-        public int depth => size.z;
+        public int depth
+        {
+            get { return size.z; }
+        }
 
-        public Vector3Int min => position;
+        public Vector3Int min
+        {
+            get { return position; }
+        }
 
-        public Vector3Int max => position + size;
+        public Vector3Int max
+        {
+            get { return position + size; }
+        }
 
         public BoundsInt(Vector3Int position, Vector3Int size)
         {
@@ -1129,20 +1704,41 @@ namespace UnityEngine
             this.size = size;
         }
 
-        public bool Contains(Vector3Int point) => point.x >= min.x && point.y >= min.y && point.z >= min.z && point.x < max.x && point.y < max.y && point.z < max.z;
+        public bool Contains(Vector3Int point)
+        {
+            return point.x >= min.x && point.y >= min.y && point.z >= min.z && point.x < max.x && point.y < max.y && point.z < max.z;
+        }
 
-        public bool Equals(BoundsInt other) => position == other.position && size == other.size;
+        public bool Equals(BoundsInt other)
+        {
+            return position == other.position && size == other.size;
+        }
 
-        public override bool Equals(object other) => other is BoundsInt b && Equals(b);
+        public override bool Equals(object other)
+        {
+            return other is BoundsInt b && Equals(b);
+        }
 
-        public override int GetHashCode() => (position.GetHashCode() * 397) ^ size.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (position.GetHashCode() * 397) ^ size.GetHashCode();
+        }
 
         /* Unity's labeled form; the parser strips these very labels. */
-        public override string ToString() => $"Position: {position.ToString()}, Size: {size.ToString()}";
+        public override string ToString()
+        {
+            return $"Position: {position.ToString()}, Size: {size.ToString()}";
+        }
 
-        public static bool operator ==(BoundsInt a, BoundsInt b) => a.Equals(b);
+        public static bool operator ==(BoundsInt a, BoundsInt b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(BoundsInt a, BoundsInt b) => !a.Equals(b);
+        public static bool operator !=(BoundsInt a, BoundsInt b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     public struct Plane
@@ -1158,7 +1754,10 @@ namespace UnityEngine
         }
 
         /* Unity's labeled form; the parser strips these very labels. */
-        public override string ToString() => $"(normal:{normal}, distance: {distance})";
+        public override string ToString()
+        {
+            return $"(normal:{normal}, distance: {distance})";
+        }
     }
 
     public struct Ray
@@ -1174,7 +1773,10 @@ namespace UnityEngine
         }
 
         /* Unity's labeled form; the parser strips these very labels. */
-        public override string ToString() => $"Origin: {origin}, Dir: {direction}";
+        public override string ToString()
+        {
+            return $"Origin: {origin}, Dir: {direction}";
+        }
     }
 
     public class RectOffset
@@ -1211,20 +1813,40 @@ namespace UnityEngine
             this.w = w;
         }
 
-        public static Quaternion identity => new Quaternion(0f, 0f, 0f, 1f);
+        public static Quaternion identity
+        {
+            get { return new Quaternion(0f, 0f, 0f, 1f); }
+        }
 
-        public bool Equals(Quaternion other) => x == other.x && y == other.y && z == other.z && w == other.w;
+        public bool Equals(Quaternion other)
+        {
+            return x == other.x && y == other.y && z == other.z && w == other.w;
+        }
 
-        public override bool Equals(object other) => other is Quaternion q && Equals(q);
+        public override bool Equals(object other)
+        {
+            return other is Quaternion q && Equals(q);
+        }
 
-        public override int GetHashCode() => (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (z.GetHashCode() * 17) ^ w.GetHashCode();
+        public override int GetHashCode()
+        {
+            return (x.GetHashCode() * 397) ^ (y.GetHashCode() * 31) ^ (z.GetHashCode() * 17) ^ w.GetHashCode();
+        }
 
-        public override string ToString() =>
-            $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)}, {w.ToString(CultureInfo.InvariantCulture)})";
+        public override string ToString()
+        {
+            return $"({x.ToString(CultureInfo.InvariantCulture)}, {y.ToString(CultureInfo.InvariantCulture)}, {z.ToString(CultureInfo.InvariantCulture)}, {w.ToString(CultureInfo.InvariantCulture)})";
+        }
 
-        public static bool operator ==(Quaternion a, Quaternion b) => a.Equals(b);
+        public static bool operator ==(Quaternion a, Quaternion b)
+        {
+            return a.Equals(b);
+        }
 
-        public static bool operator !=(Quaternion a, Quaternion b) => !a.Equals(b);
+        public static bool operator !=(Quaternion a, Quaternion b)
+        {
+            return !a.Equals(b);
+        }
     }
 
     /*
@@ -1236,9 +1858,15 @@ namespace UnityEngine
      */
     public static class StackTraceUtility
     {
-        public static string ExtractStackTrace() => Environment.StackTrace;
+        public static string ExtractStackTrace()
+        {
+            return Environment.StackTrace;
+        }
 
-        public static string ExtractStringStackTrace() => Environment.StackTrace;
+        public static string ExtractStringStackTrace()
+        {
+            return Environment.StackTrace;
+        }
     }
 }
 
@@ -1274,13 +1902,25 @@ namespace UnityEngine.UIElements
 
         public EventModifiers modifiers { get; set; }
 
-        public bool ctrlKey => (modifiers & EventModifiers.Control) != 0;
+        public bool ctrlKey
+        {
+            get { return (modifiers & EventModifiers.Control) != 0; }
+        }
 
-        public bool commandKey => (modifiers & EventModifiers.Command) != 0;
+        public bool commandKey
+        {
+            get { return (modifiers & EventModifiers.Command) != 0; }
+        }
 
-        public bool shiftKey => (modifiers & EventModifiers.Shift) != 0;
+        public bool shiftKey
+        {
+            get { return (modifiers & EventModifiers.Shift) != 0; }
+        }
 
-        public bool altKey => (modifiers & EventModifiers.Alt) != 0;
+        public bool altKey
+        {
+            get { return (modifiers & EventModifiers.Alt) != 0; }
+        }
 
         public static KeyDownEvent GetPooled(char character, KeyCode keyCode, EventModifiers modifiers)
         {
@@ -1373,31 +2013,63 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
     public sealed class TerminalUI
     {
-        public static TerminalUI Instance => null;
+        public static TerminalUI Instance
+        {
+            get { return null; }
+        }
 
         public TerminalThemePack _themePack;
 
         public TerminalFontPack _fontPack;
 
-        private static InvalidOperationException NoSurface() =>
-            new InvalidOperationException("The Unity-free test host has no Terminal UI surface; " + "run this fixture in a live editor.");
+        private static InvalidOperationException NoSurface()
+        {
+            return new InvalidOperationException("The Unity-free test host has no Terminal UI surface; " + "run this fixture in a live editor.");
+        }
 
-        public Font CurrentFont => throw NoSurface();
+        public Font CurrentFont
+        {
+            get { throw NoSurface(); }
+        }
 
-        public string CurrentFriendlyTheme => throw NoSurface();
+        public string CurrentFriendlyTheme
+        {
+            get { throw NoSurface(); }
+        }
 
-        public void SetFont(Font font) => throw NoSurface();
+        public void SetFont(Font font)
+        {
+            throw NoSurface();
+        }
 
-        public Font SetRandomFont() => throw NoSurface();
+        public Font SetRandomFont()
+        {
+            throw NoSurface();
+        }
 
-        public bool SetTheme(string themeName) => throw NoSurface();
+        public bool SetTheme(string themeName)
+        {
+            throw NoSurface();
+        }
 
-        public string SetRandomTheme() => throw NoSurface();
+        public string SetRandomTheme()
+        {
+            throw NoSurface();
+        }
 
-        public void StepLogFilter(bool forward) => throw NoSurface();
+        public void StepLogFilter(bool forward)
+        {
+            throw NoSurface();
+        }
 
-        public void SetLogFilter(string query) => throw NoSurface();
+        public void SetLogFilter(string query)
+        {
+            throw NoSurface();
+        }
 
-        public void ClearLogFilter() => throw NoSurface();
+        public void ClearLogFilter()
+        {
+            throw NoSurface();
+        }
     }
 }
