@@ -73,6 +73,7 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "tooling~/compat/fixtures",
     "tooling~/compat/player-smoke",
     "tooling~/compat/tests",
+    "tooling~/compat/testhost",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt",
     "tooling~/scripts/mcp/grammar",
