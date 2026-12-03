@@ -8,6 +8,7 @@ import sys
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
 import unittest
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from unity import activate_seat, package_tests as runner, runner_workspace
@@ -20,6 +21,39 @@ def windows_error(code: int) -> OSError:
 
 
 class PackageTests(unittest.TestCase):
+    def test_consumer_project_compiles_the_archived_terminal_sample(self) -> None:
+        with TemporaryDirectory() as directory:
+            raw = Path(directory)
+            project = raw / "project"
+            sample = "Samples~/TerminalCommands"
+            asmdef = "TerminalCommands.asmdef"
+            assembly = "WallstopStudios.DxCommandTerminal.Samples.TerminalCommands"
+            assets = {
+                asmdef: json.dumps({"name": assembly}),
+                "SimpleCommands.cs": "public class SampleCommand {}",
+            }
+            with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                for name, content in assets.items():
+                    archive.writestr(f"{sample}/{name}", content)
+
+            with patch.object(runner.subprocess, "run"):
+                package = runner.create_project(project, "2021.3.45f1", "test-revision")
+            for name, content in assets.items():
+                self.assertEqual((package / sample / name).read_text(encoding="utf-8"), content)
+                imported = project / "Assets/Samples/TerminalCommands" / name
+                self.assertTrue(imported.is_file(), f"Missing imported sample asset: {name}")
+                self.assertEqual(imported.read_text(encoding="utf-8"), content)
+
+            compiled = project / "Library/ScriptAssemblies" / (assembly + ".dll")
+            with self.assertRaisesRegex(ValueError, "TerminalCommands"):
+                runner.verify_sample_assembly(project)
+            compiled.parent.mkdir(parents=True)
+            compiled.touch()
+            with self.assertRaisesRegex(ValueError, "TerminalCommands"):
+                runner.verify_sample_assembly(project)
+            compiled.write_bytes(b"compiled sample")
+            self.assertEqual(runner.verify_sample_assembly(project), compiled.name)
+
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [
             ("2021.3.45f1", "1.15.0", "1.4.6"),

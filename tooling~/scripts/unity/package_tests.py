@@ -25,6 +25,8 @@ else:
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "tooling~" / "scripts"
 PACKAGE = "com.wallstop-studios.dxcommandterminal"
+SAMPLE_FOLDER = "TerminalCommands"
+SAMPLE_ASSEMBLY = "WallstopStudios.DxCommandTerminal.Samples.TerminalCommands.dll"
 ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
               "PlayMode": "WallstopStudios.DxCommandTerminal.Tests.Runtime"}
 
@@ -131,7 +133,8 @@ def create_project(project: Path, version: str, revision: str) -> Path:
                    cwd=ROOT, check=True, timeout=90)
     with zipfile.ZipFile(archive) as source:
         source.extractall(package)
-    (project / "Assets").mkdir(exist_ok=True)
+    # Unity compiles samples only after they move out of the tilde folder.
+    shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -146,6 +149,13 @@ def create_project(project: Path, version: str, revision: str) -> Path:
     (project / "Packages/manifest.json").write_text(
         json.dumps({"dependencies": dependencies, "testables": [PACKAGE]}, indent=2) + "\n", encoding="utf-8")
     return package
+
+
+def verify_sample_assembly(project: Path) -> str:
+    assembly = project / "Library/ScriptAssemblies" / SAMPLE_ASSEMBLY
+    if not assembly.is_file() or not assembly.stat().st_size:
+        raise ValueError(f"Unity did not compile the imported sample assembly {SAMPLE_ASSEMBLY}")
+    return assembly.name
 
 
 def run_process(command: list[str], timeout: int, console: Path) -> int:
@@ -318,6 +328,7 @@ def main() -> int:
                     report["errors"].append(str(exc))
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
+            report["sampleAssembly"] = verify_sample_assembly(project)
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

@@ -27,7 +27,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                     )
                     .Subcommand("add", add =>
                     {
-                        return add.Arg<string>("item", spec =>
+                        add.Arg<string>("item", spec =>
                             {
                                 return spec.Required();
                             })
@@ -51,7 +51,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                     })
                     .Subcommand("remove", remove =>
                     {
-                        return remove
+                        remove
                             /*
                                 Dynamic choices on a fixed argument: the
                                 provider runs on every completion request, so
@@ -82,7 +82,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                     })
                     .Subcommand("list", list =>
                     {
-                        return list.Handler(
+                        list.Handler(
                             (context, arguments) =>
                             {
                                 LogItems();
