@@ -58,18 +58,31 @@
             CSharpGeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
             driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> generatorDiagnostics);
 
-            List<Diagnostic> errors = generatorDiagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+            List<Diagnostic> errors = generatorDiagnostics
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Severity == DiagnosticSeverity.Error;
+                })
+                .ToList();
             if (0 < errors.Count)
             {
                 throw new InvalidOperationException(
-                    "The generator produced error diagnostics: " + string.Join(Environment.NewLine, errors.Select(diagnostic => diagnostic.ToString()))
+                    "The generator produced error diagnostics: "
+                        + string.Join(
+                            Environment.NewLine,
+                            errors.Select(diagnostic =>
+                            {
+                                return diagnostic.ToString();
+                            })
+                        )
                 );
             }
 
             CSharpCompilation output = (CSharpCompilation)outputCompilation;
             SyntaxTree generated = output.SyntaxTrees.FirstOrDefault(tree =>
-                tree.FilePath == GeneratedHintName || tree.FilePath.EndsWith(GeneratedHintName, StringComparison.Ordinal)
-            );
+            {
+                return tree.FilePath == GeneratedHintName || tree.FilePath.EndsWith(GeneratedHintName, StringComparison.Ordinal);
+            });
             return (generated, output);
         }
 
@@ -84,8 +97,9 @@
         public static string GeneratedSource(Compilation output)
         {
             SyntaxTree generated = output.SyntaxTrees.FirstOrDefault(tree =>
-                tree.FilePath == GeneratedHintName || tree.FilePath.EndsWith(GeneratedHintName, StringComparison.Ordinal)
-            );
+            {
+                return tree.FilePath == GeneratedHintName || tree.FilePath.EndsWith(GeneratedHintName, StringComparison.Ordinal);
+            });
             return generated == null ? string.Empty : generated.ToString();
         }
 
@@ -122,7 +136,13 @@
 
         public static Assembly CompileAndLoad(CSharpCompilation compilation, params byte[][] dependencyImages)
         {
-            List<Diagnostic> errors = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+            List<Diagnostic> errors = compilation
+                .GetDiagnostics()
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Severity == DiagnosticSeverity.Error;
+                })
+                .ToList();
             if (0 < errors.Count)
             {
                 StringBuilder message = new StringBuilder("Fixture compilation has errors:");
@@ -132,8 +152,9 @@
                 }
 
                 SyntaxTree generatedTree = compilation.SyntaxTrees.FirstOrDefault(tree =>
-                    tree.FilePath == GeneratedHintName || tree.ToString().Contains("auto-generated", StringComparison.Ordinal)
-                );
+                {
+                    return tree.FilePath == GeneratedHintName || tree.ToString().Contains("auto-generated", StringComparison.Ordinal);
+                });
                 if (generatedTree != null)
                 {
                     message.AppendLine().AppendLine("Generated source was:").Append(generatedTree.ToString());
@@ -146,11 +167,22 @@
             EmitResult emitResult = compilation.Emit(peStream);
             if (!emitResult.Success)
             {
-                List<Diagnostic> emitErrors = emitResult.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+                List<Diagnostic> emitErrors = emitResult
+                    .Diagnostics.Where(diagnostic =>
+                    {
+                        return diagnostic.Severity == DiagnosticSeverity.Error;
+                    })
+                    .ToList();
                 throw new InvalidOperationException(
                     "Fixture compilation could not be emitted to an assembly:"
                         + Environment.NewLine
-                        + string.Join(Environment.NewLine, emitErrors.Select(diagnostic => diagnostic.ToString()))
+                        + string.Join(
+                            Environment.NewLine,
+                            emitErrors.Select(diagnostic =>
+                            {
+                                return diagnostic.ToString();
+                            })
+                        )
                 );
             }
 
@@ -271,27 +303,60 @@
             return new CatalogView(assembly, snapshot, entryType);
         }
 
-        public string NameOf(object entry) => (string)GetValue(entry, "Name");
+        public string NameOf(object entry)
+        {
+            return (string)GetValue(entry, "Name");
+        }
 
-        public string MethodNameOf(object entry) => (string)GetValue(entry, "MethodName");
+        public string MethodNameOf(object entry)
+        {
+            return (string)GetValue(entry, "MethodName");
+        }
 
-        public int MinArgCountOf(object entry) => (int)GetValue(entry, "MinArgCount");
+        public int MinArgCountOf(object entry)
+        {
+            return (int)GetValue(entry, "MinArgCount");
+        }
 
-        public int MaxArgCountOf(object entry) => (int)GetValue(entry, "MaxArgCount");
+        public int MaxArgCountOf(object entry)
+        {
+            return (int)GetValue(entry, "MaxArgCount");
+        }
 
-        public string HelpOf(object entry) => (string)GetValue(entry, "Help");
+        public string HelpOf(object entry)
+        {
+            return (string)GetValue(entry, "Help");
+        }
 
-        public string HintOf(object entry) => (string)GetValue(entry, "Hint");
+        public string HintOf(object entry)
+        {
+            return (string)GetValue(entry, "Hint");
+        }
 
-        public bool AddToHistoryOf(object entry) => (bool)GetValue(entry, "AddToHistory");
+        public bool AddToHistoryOf(object entry)
+        {
+            return (bool)GetValue(entry, "AddToHistory");
+        }
 
-        public bool EditorOnlyOf(object entry) => (bool)GetValue(entry, "EditorOnly");
+        public bool EditorOnlyOf(object entry)
+        {
+            return (bool)GetValue(entry, "EditorOnly");
+        }
 
-        public bool DevelopmentOnlyOf(object entry) => (bool)GetValue(entry, "DevelopmentOnly");
+        public bool DevelopmentOnlyOf(object entry)
+        {
+            return (bool)GetValue(entry, "DevelopmentOnly");
+        }
 
-        public bool IsDefaultOf(object entry) => (bool)GetValue(entry, "IsDefault");
+        public bool IsDefaultOf(object entry)
+        {
+            return (bool)GetValue(entry, "IsDefault");
+        }
 
-        public int ContextsOf(object entry) => (int)GetValue(entry, "Contexts");
+        public int ContextsOf(object entry)
+        {
+            return (int)GetValue(entry, "Contexts");
+        }
 
         public Func<object[], object> BinderOf(object entry)
         {
@@ -307,7 +372,10 @@
             }
 
             Delegate handler = (Delegate)binderFactory.DynamicInvoke();
-            return arguments => handler.DynamicInvoke(arguments);
+            return arguments =>
+            {
+                return handler.DynamicInvoke(arguments);
+            };
         }
 
         public MethodInfo MethodAccessorOf(object entry)
@@ -332,7 +400,10 @@
             return factory;
         }
 
-        public string DeclaringTypeNameOf(object entry) => (string)GetValue(entry, "DeclaringTypeName");
+        public string DeclaringTypeNameOf(object entry)
+        {
+            return (string)GetValue(entry, "DeclaringTypeName");
+        }
 
         /*
             Invokes the entry's memoized bind (GetHandler) twice and returns
@@ -350,7 +421,10 @@
             return (getHandler.Invoke(entry, null), getHandler.Invoke(entry, null));
         }
 
-        public bool HasValidSignature(object entry) => (bool)GetValue(entry, "IsValid");
+        public bool HasValidSignature(object entry)
+        {
+            return (bool)GetValue(entry, "IsValid");
+        }
 
         private object GetValue(object entry, string propertyName)
         {

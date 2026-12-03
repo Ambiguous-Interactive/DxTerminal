@@ -219,8 +219,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         public void BindersExecutePublicAndPrivateCommands()
         {
             List<CommandCatalogEntry> entries = Collect();
-            CommandCatalogEntry publicEntry = entries.Single(entry => entry.Name == "fixture-public");
-            CommandCatalogEntry secretEntry = entries.Single(entry => entry.Name == "Secret");
+            CommandCatalogEntry publicEntry = entries.Single(entry =>
+            {
+                return entry.Name == "fixture-public";
+            });
+            CommandCatalogEntry secretEntry = entries.Single(entry =>
+            {
+                return entry.Name == "Secret";
+            });
 
             Assert.Equal(0, CatalogFixtureCommands.PublicInvocations);
             Assert.Equal(0, CatalogFixtureCommands.SecretInvocations);
@@ -235,7 +241,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                Binders are cached per command; repeated collection and binding
                reuse the same delegate without re-resolving reflection.
             */
-            Assert.Equal(1, Collect().Count(entry => entry.Name == "Secret"));
+            Assert.Equal(
+                1,
+                Collect()
+                    .Count(entry =>
+                    {
+                        return entry.Name == "Secret";
+                    })
+            );
             secretEntry.Binder()(Array.Empty<CommandArg>());
             Assert.Equal(2, CatalogFixtureCommands.SecretInvocations);
         }

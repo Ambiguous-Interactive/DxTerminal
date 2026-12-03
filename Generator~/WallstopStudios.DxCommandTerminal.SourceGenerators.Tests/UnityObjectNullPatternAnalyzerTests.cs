@@ -223,7 +223,13 @@ namespace Fixtures
                 return "(none)";
             }
 
-            return string.Join("; ", diagnostics.Select(diagnostic => diagnostic.ToString()));
+            return string.Join(
+                "; ",
+                diagnostics.Select(diagnostic =>
+                {
+                    return diagnostic.ToString();
+                })
+            );
         }
 
         [Theory]
@@ -231,8 +237,14 @@ namespace Fixtures
         public void FlagsBannedPatterns(string caseName, string source, string diagnosticId, int expectedCount)
         {
             ImmutableArray<Diagnostic> diagnostics = Analyze(source);
-            int actual = diagnostics.Count(diagnostic => diagnostic.Id == diagnosticId);
-            int total = diagnostics.Count(diagnostic => diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal));
+            int actual = diagnostics.Count(diagnostic =>
+            {
+                return diagnostic.Id == diagnosticId;
+            });
+            int total = diagnostics.Count(diagnostic =>
+            {
+                return diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal);
+            });
             Assert.True(
                 expectedCount == actual && total == expectedCount,
                 $"{caseName}: expected {expectedCount} {diagnosticId}, found {actual} (all DxCmd: " + $"{total}). All: {Describe(diagnostics)}"
@@ -244,7 +256,12 @@ namespace Fixtures
         public void AllowsCompliantPatterns(string caseName, string source)
         {
             ImmutableArray<Diagnostic> diagnostics = Analyze(source);
-            List<Diagnostic> banned = diagnostics.Where(diagnostic => diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal)).ToList();
+            List<Diagnostic> banned = diagnostics
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal);
+                })
+                .ToList();
             Assert.True(0 == banned.Count, $"{caseName}: expected no diagnostics, found: {Describe(banned.ToImmutableArray())}");
         }
 
@@ -257,7 +274,12 @@ namespace Fixtures
         public void ConsumerAssembliesAreNotAnalyzed()
         {
             ImmutableArray<Diagnostic> diagnostics = AnalyzeAs("Consumer.Game.Code", Fixture("        _target?.ToString();\n        if (_target) { }"));
-            List<Diagnostic> banned = diagnostics.Where(diagnostic => diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal)).ToList();
+            List<Diagnostic> banned = diagnostics
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal);
+                })
+                .ToList();
             Assert.True(0 == banned.Count, $"consumer assembly must not be analyzed, found: {Describe(banned.ToImmutableArray())}");
         }
 
@@ -267,7 +289,10 @@ namespace Fixtures
             foreach (string name in RepoAssemblyNames)
             {
                 ImmutableArray<Diagnostic> diagnostics = AnalyzeAs(name, Fixture("        _target?.ToString();"));
-                int actual = diagnostics.Count(diagnostic => diagnostic.Id == "DxCmd0001");
+                int actual = diagnostics.Count(diagnostic =>
+                {
+                    return diagnostic.Id == "DxCmd0001";
+                });
                 Assert.True(1 == actual, $"{name}: expected 1 DxCmd0001, found {actual}. All: {Describe(diagnostics)}");
             }
         }

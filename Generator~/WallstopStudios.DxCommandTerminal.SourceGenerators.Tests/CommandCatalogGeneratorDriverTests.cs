@@ -611,7 +611,10 @@ namespace Fixtures
 
             CatalogView catalog = CatalogView.Load(assembly);
             Assert.Equal(expectedEntryCount, catalog.Entries.Count);
-            Assert.Contains(catalog.Entries, entry => catalog.NameOf(entry) == "Always");
+            Assert.Contains(catalog.Entries, entry =>
+            {
+                return catalog.NameOf(entry) == "Always";
+            });
         }
 
         [Fact]
@@ -679,13 +682,19 @@ namespace Fixtures
                 .DescendantNodes()
                 .OfType<VariableDeclaratorSyntax>()
                 .Where(variable =>
-                    string.Equals(variable.Identifier.ValueText, "metadata", StringComparison.Ordinal)
-                    && variable.Initializer.Value is LiteralExpressionSyntax literal
-                    && literal.IsKind(SyntaxKind.StringLiteralExpression)
-                )
+                {
+                    return string.Equals(variable.Identifier.ValueText, "metadata", StringComparison.Ordinal)
+                        && variable.Initializer.Value is LiteralExpressionSyntax literal
+                        && literal.IsKind(SyntaxKind.StringLiteralExpression);
+                })
                 .ToList();
             Assert.Equal(3, tables.Count);
-            string[][] fields = tables.Select(table => ((LiteralExpressionSyntax)table.Initializer.Value).Token.ValueText.Split('\0')).ToArray();
+            string[][] fields = tables
+                .Select(table =>
+                {
+                    return ((LiteralExpressionSyntax)table.Initializer.Value).Token.ValueText.Split('\0');
+                })
+                .ToArray();
             Assert.Equal(32, fields[0].Length);
             Assert.Equal(32, fields[1].Length);
             Assert.Equal(96, fields[2].Length);
@@ -697,8 +706,9 @@ namespace Fixtures
                 BlockSyntax block = table.Ancestors().OfType<BlockSyntax>().First();
                 ForStatementSyntax loop = Assert.Single(block.Statements.OfType<ForStatementSyntax>());
                 InvocationExpressionSyntax create = Assert.Single(loop.DescendantNodes().OfType<InvocationExpressionSyntax>(), call =>
-                    call.Expression.ToString().StartsWith("CreateEntry", StringComparison.Ordinal)
-                );
+                {
+                    return call.Expression.ToString().StartsWith("CreateEntry", StringComparison.Ordinal);
+                });
                 Assert.True(create.ArgumentList.Arguments[2].Expression.IsKind(SyntaxKind.NullLiteralExpression));
                 Assert.True(create.ArgumentList.Arguments[3].Expression.IsKind(SyntaxKind.NullLiteralExpression));
                 string[] values = ((LiteralExpressionSyntax)table.Initializer.Value).Token.ValueText.Split('\0');
@@ -715,7 +725,10 @@ namespace Fixtures
                     .GetRoot(TestContext.Current.CancellationToken)
                     .DescendantNodes()
                     .OfType<InvocationExpressionSyntax>()
-                    .Count(call => string.Equals(call.Expression.ToString(), "entries.Add", StringComparison.Ordinal))
+                    .Count(call =>
+                    {
+                        return string.Equals(call.Expression.ToString(), "entries.Add", StringComparison.Ordinal);
+                    })
             );
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);
@@ -754,7 +767,10 @@ namespace Fixtures
                 handler.DynamicInvoke(arguments);
             }
             int[] calls = (int[])assembly.GetType("Fixtures.TableCommands").GetField("Calls").GetValue(null);
-            Assert.All(calls, value => Assert.Equal(1, value));
+            Assert.All(calls, value =>
+            {
+                Assert.Equal(1, value);
+            });
         }
 
         [Fact]
@@ -798,7 +814,10 @@ namespace Fixtures
                 .GetRoot(TestContext.Current.CancellationToken)
                 .DescendantNodes()
                 .OfType<VariableDeclaratorSyntax>()
-                .Where(variable => string.Equals(variable.Identifier.ValueText, "metadata", StringComparison.Ordinal))
+                .Where(variable =>
+                {
+                    return string.Equals(variable.Identifier.ValueText, "metadata", StringComparison.Ordinal);
+                })
                 .ToList();
             Assert.Equal(2, tables.Count);
             ArrayCreationExpressionSyntax fallback = Assert.IsType<ArrayCreationExpressionSyntax>(tables[0].Initializer.Value);
@@ -822,15 +841,19 @@ namespace Fixtures
                 Assert.Equal(expectedMethods[index], fields[offset + 1]);
             }
             Assert.Single(generated.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<MethodDeclarationSyntax>(), method =>
-                string.Equals(method.Identifier.ValueText, "ReadPackedMetadata", StringComparison.Ordinal)
-            );
+            {
+                return string.Equals(method.Identifier.ValueText, "ReadPackedMetadata", StringComparison.Ordinal);
+            });
             Assert.Equal(
                 2,
                 generated
                     .GetRoot(TestContext.Current.CancellationToken)
                     .DescendantNodes()
                     .OfType<InvocationExpressionSyntax>()
-                    .Count(call => string.Equals(call.Expression.ToString(), "entries.Add", StringComparison.Ordinal))
+                    .Count(call =>
+                    {
+                        return string.Equals(call.Expression.ToString(), "entries.Add", StringComparison.Ordinal);
+                    })
             );
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);
@@ -868,7 +891,10 @@ namespace Fixtures
                 handler.DynamicInvoke(arguments);
             }
             int[] calls = (int[])assembly.GetType("Fixtures.PackedCommands").GetField("Calls").GetValue(null);
-            Assert.All(calls, value => Assert.Equal(1, value));
+            Assert.All(calls, value =>
+            {
+                Assert.Equal(1, value);
+            });
         }
 
         [Theory]
@@ -927,20 +953,33 @@ namespace Fixtures
                 .DescendantNodes()
                 .OfType<MethodDeclarationSyntax>()
                 .Select(method =>
-                    method
+                {
+                    return method
                         .DescendantNodes()
                         .OfType<InvocationExpressionSyntax>()
-                        .Count(invocation => string.Equals(invocation.Expression.ToString(), "entries.Add", StringComparison.Ordinal))
-                )
-                .Where(value => 0 < value)
+                        .Count(invocation =>
+                        {
+                            return string.Equals(invocation.Expression.ToString(), "entries.Add", StringComparison.Ordinal);
+                        });
+                })
+                .Where(value =>
+                {
+                    return 0 < value;
+                })
                 .ToList();
             Assert.Equal(count, constructionCounts.Sum());
-            Assert.All(constructionCounts, value => Assert.InRange(value, 1, 64));
+            Assert.All(constructionCounts, value =>
+            {
+                Assert.InRange(value, 1, 64);
+            });
             List<MethodDeclarationSyntax> binderGroups = generated
                 .GetRoot(TestContext.Current.CancellationToken)
                 .DescendantNodes()
                 .OfType<MethodDeclarationSyntax>()
-                .Where(method => method.Identifier.ValueText.StartsWith("BindGroup", StringComparison.Ordinal))
+                .Where(method =>
+                {
+                    return method.Identifier.ValueText.StartsWith("BindGroup", StringComparison.Ordinal);
+                })
                 .ToList();
             Assert.Equal(64 < count, 0 < binderGroups.Count);
             Assert.All(binderGroups, method =>
@@ -949,9 +988,15 @@ namespace Fixtures
                 IEnumerable<string> holders = method
                     .DescendantNodes()
                     .OfType<ObjectCreationExpressionSyntax>()
-                    .Select(creation => creation.ArgumentList.Arguments[0].Expression)
+                    .Select(creation =>
+                    {
+                        return creation.ArgumentList.Arguments[0].Expression;
+                    })
                     .OfType<MemberAccessExpressionSyntax>()
-                    .Select(member => member.Expression.ToString())
+                    .Select(member =>
+                    {
+                        return member.Expression.ToString();
+                    })
                     .Distinct(StringComparer.Ordinal);
                 Assert.Single(holders);
             });
@@ -997,11 +1042,17 @@ namespace Fixtures
                     int value = (int)slot.GetValue(factory.Target);
                     Assert.True(slots.Add(value));
                     MethodDeclarationSyntax group = Assert.Single(binderGroups, method =>
-                        string.Equals(method.Identifier.ValueText, "BindGroup" + (value / 64).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                    );
+                    {
+                        return string.Equals(
+                            method.Identifier.ValueText,
+                            "BindGroup" + (value / 64).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            StringComparison.Ordinal
+                        );
+                    });
                     Assert.Contains(group.DescendantNodes().OfType<CaseSwitchLabelSyntax>(), label =>
-                        string.Equals(label.Value.ToString(), (value % 64).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                    );
+                    {
+                        return string.Equals(label.Value.ToString(), (value % 64).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                    });
                 }
                 else
                 {
@@ -1016,9 +1067,18 @@ namespace Fixtures
                 Assert.Equal(holder, handler.Method.DeclaringType.FullName);
                 handler.DynamicInvoke(arguments);
             }
-            Assert.Equal(slots.Count, binderGroups.Sum(method => method.DescendantNodes().OfType<CaseSwitchLabelSyntax>().Count()));
+            Assert.Equal(
+                slots.Count,
+                binderGroups.Sum(method =>
+                {
+                    return method.DescendantNodes().OfType<CaseSwitchLabelSyntax>().Count();
+                })
+            );
             int[] calls = (int[])assembly.GetType("Fixtures.BatchCommands").GetField("Calls").GetValue(null);
-            Assert.All(calls, value => Assert.Equal(1, value));
+            Assert.All(calls, value =>
+            {
+                Assert.Equal(1, value);
+            });
         }
 
         [Theory]
@@ -1066,9 +1126,18 @@ namespace Fixtures
                 .GetRoot(TestContext.Current.CancellationToken)
                 .DescendantNodes()
                 .OfType<MethodDeclarationSyntax>()
-                .Where(method => method.Identifier.ValueText.StartsWith("BindGroup", StringComparison.Ordinal))
-                .Select(method => method.DescendantNodes().OfType<CaseSwitchLabelSyntax>().Count())
-                .OrderBy(size => size)
+                .Where(method =>
+                {
+                    return method.Identifier.ValueText.StartsWith("BindGroup", StringComparison.Ordinal);
+                })
+                .Select(method =>
+                {
+                    return method.DescendantNodes().OfType<CaseSwitchLabelSyntax>().Count();
+                })
+                .OrderBy(size =>
+                {
+                    return size;
+                })
                 .ToArray();
             Assert.Equal(excludedCount == 1 ? 2 : 3, groupSizes.Length);
             Assert.Equal(1, groupSizes[0]);
@@ -1095,7 +1164,10 @@ namespace Fixtures
             CatalogView repeated = CatalogView.Load(missingAssembly);
             Assert.Equal(65 + excludedCount, missing.Entries.Count);
             FieldInfo cache = missing.Entries[0].GetType().GetField("_boundHandler", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.All(missing.Entries, entry => Assert.Null(cache.GetValue(entry)));
+            Assert.All(missing.Entries, entry =>
+            {
+                Assert.Null(cache.GetValue(entry));
+            });
             object[] missingArguments = { Array.CreateInstance(missingAssembly.GetType("WallstopStudios.DxCommandTerminal.Backend.CommandArg"), 0) };
             for (int index = 0; index < 65; index++)
             {
@@ -1116,7 +1188,10 @@ namespace Fixtures
                 object entry = missing.Entries[index];
                 Assert.True(missing.EditorOnlyOf(entry));
                 Assert.Null(cache.GetValue(entry));
-                TargetInvocationException failure = Assert.Throws<TargetInvocationException>(() => missing.GetHandlerPairOf(entry));
+                TargetInvocationException failure = Assert.Throws<TargetInvocationException>(() =>
+                {
+                    return missing.GetHandlerPairOf(entry);
+                });
                 Assert.True(failure.InnerException is FileNotFoundException or FileLoadException or TypeLoadException, failure.ToString());
                 Assert.Contains("OptionalCatalogDependency", failure.ToString(), StringComparison.Ordinal);
                 Assert.Null(cache.GetValue(entry));
@@ -1334,8 +1409,14 @@ namespace Fixtures {
                     string holder = firstHolder ? "First" : "Second";
                     string suffix = index % 2 == 0 ? "A" : "B";
                     string expectedName = prefix + holder + "-" + suffix;
-                    object entry = Assert.Single(catalog.Entries, candidate => string.Equals(expectedName, catalog.NameOf(candidate), StringComparison.Ordinal));
-                    object repeatedEntry = Assert.Single(repeated.Entries, candidate => string.Equals(expectedName, repeated.NameOf(candidate), StringComparison.Ordinal));
+                    object entry = Assert.Single(catalog.Entries, candidate =>
+                    {
+                        return string.Equals(expectedName, catalog.NameOf(candidate), StringComparison.Ordinal);
+                    });
+                    object repeatedEntry = Assert.Single(repeated.Entries, candidate =>
+                    {
+                        return string.Equals(expectedName, repeated.NameOf(candidate), StringComparison.Ordinal);
+                    });
                     Assert.Same(entry, repeatedEntry);
                     Assert.Equal(expectedName, catalog.NameOf(entry));
                     Assert.Equal("Command" + suffix, catalog.MethodNameOf(entry));
@@ -1576,7 +1657,12 @@ namespace Fixtures {
             );
 
             Assert.Null(generated);
-            Assert.Null(output.SyntaxTrees.FirstOrDefault(tree => tree.FilePath == TestCompilationFactory.GeneratedHintName));
+            Assert.Null(
+                output.SyntaxTrees.FirstOrDefault(tree =>
+                {
+                    return tree.FilePath == TestCompilationFactory.GeneratedHintName;
+                })
+            );
         }
 
         [Fact]
@@ -1585,7 +1671,12 @@ namespace Fixtures {
             (SyntaxTree generated, CSharpCompilation output) = TestCompilationFactory.RunGenerator(TestCompilationFactory.CreateCompilation("NoCommands", NoCommandsFixture));
 
             Assert.Null(generated);
-            Assert.Null(output.SyntaxTrees.FirstOrDefault(tree => tree.FilePath == TestCompilationFactory.GeneratedHintName));
+            Assert.Null(
+                output.SyntaxTrees.FirstOrDefault(tree =>
+                {
+                    return tree.FilePath == TestCompilationFactory.GeneratedHintName;
+                })
+            );
         }
 
         [Fact]
@@ -1594,7 +1685,12 @@ namespace Fixtures {
             (SyntaxTree generated, CSharpCompilation output) = TestCompilationFactory.RunGenerator(TestCompilationFactory.CreateCompilation("EmptyFixture", string.Empty));
 
             Assert.Null(generated);
-            Assert.Null(output.SyntaxTrees.FirstOrDefault(tree => tree.FilePath == TestCompilationFactory.GeneratedHintName));
+            Assert.Null(
+                output.SyntaxTrees.FirstOrDefault(tree =>
+                {
+                    return tree.FilePath == TestCompilationFactory.GeneratedHintName;
+                })
+            );
         }
 
         [Fact]
@@ -1670,7 +1766,10 @@ namespace Fixtures {
 
             CatalogView catalog = CatalogView.Load(assembly);
             Assert.Equal(2, catalog.Entries.Count);
-            Assert.All(catalog.Entries, entry => Assert.Equal("Heal", catalog.NameOf(entry)));
+            Assert.All(catalog.Entries, entry =>
+            {
+                Assert.Equal("Heal", catalog.NameOf(entry));
+            });
         }
 
         [Fact]
@@ -1681,10 +1780,16 @@ namespace Fixtures {
             );
 
             CatalogView catalog = CatalogView.Load(assembly);
-            object value = catalog.Entries.Single(entry => catalog.NameOf(entry) == "NonVoidValue");
+            object value = catalog.Entries.Single(entry =>
+            {
+                return catalog.NameOf(entry) == "NonVoidValue";
+            });
             Assert.True(catalog.HasValidSignature(value));
             object[] args = { Array.CreateInstance(assembly.GetType("WallstopStudios.DxCommandTerminal.Backend.CommandArg"), 0) };
-            Assert.ThrowsAny<Exception>(() => catalog.BinderOf(value)(args));
+            Assert.ThrowsAny<Exception>(() =>
+            {
+                return catalog.BinderOf(value)(args);
+            });
         }
 
         [Fact]
@@ -1695,9 +1800,15 @@ namespace Fixtures {
             );
 
             CatalogView catalog = CatalogView.Load(assembly);
-            object task = catalog.Entries.Single(entry => catalog.NameOf(entry) == "NonVoidTask");
+            object task = catalog.Entries.Single(entry =>
+            {
+                return catalog.NameOf(entry) == "NonVoidTask";
+            });
             object[] args = { Array.CreateInstance(assembly.GetType("WallstopStudios.DxCommandTerminal.Backend.CommandArg"), 0) };
-            Assert.ThrowsAny<Exception>(() => catalog.BinderOf(task)(args));
+            Assert.ThrowsAny<Exception>(() =>
+            {
+                return catalog.BinderOf(task)(args);
+            });
         }
 
         [Fact]
@@ -1708,7 +1819,10 @@ namespace Fixtures {
             );
 
             CatalogView catalog = CatalogView.Load(assembly);
-            object voidCommand = catalog.Entries.Single(entry => catalog.NameOf(entry) == "Void");
+            object voidCommand = catalog.Entries.Single(entry =>
+            {
+                return catalog.NameOf(entry) == "Void";
+            });
             Assert.True(catalog.HasValidSignature(voidCommand));
             object[] args = { Array.CreateInstance(assembly.GetType("WallstopStudios.DxCommandTerminal.Backend.CommandArg"), 0) };
             catalog.BinderOf(voidCommand)(args);
@@ -1763,7 +1877,10 @@ namespace Fixtures
     }
 }";
             CSharpCompilation compilation = TestCompilationFactory.CreateCompilation("MultidimensionalArrays" + accessibility + rank, fixture);
-            Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            {
+                return diagnostic.Severity == DiagnosticSeverity.Error;
+            });
 
             (SyntaxTree generated, CSharpCompilation output) = TestCompilationFactory.RunGenerator(compilation);
             Assert.NotNull(generated);
@@ -1918,7 +2035,10 @@ namespace Fixtures
 
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);
-            object secret = catalog.Entries.Single(entry => catalog.NameOf(entry) == "Secret");
+            object secret = catalog.Entries.Single(entry =>
+            {
+                return catalog.NameOf(entry) == "Secret";
+            });
             Assert.True(catalog.HasValidSignature(secret));
             object[] args = { Array.CreateInstance(assembly.GetType("WallstopStudios.DxCommandTerminal.Backend.CommandArg"), 0) };
             catalog.BinderOf(secret)(args);
@@ -1945,7 +2065,10 @@ namespace Fixtures
         public void FileLocalHoldersSkipTheCatalogForTheWholeAssembly()
         {
             CSharpCompilation compilation = TestCompilationFactory.CreateCompilation("FileLocalPartial", FileLocalPartialHolderFixture);
-            Assert.DoesNotContain(compilation.GetParseDiagnostics(TestContext.Current.CancellationToken), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(compilation.GetParseDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            {
+                return diagnostic.Severity == DiagnosticSeverity.Error;
+            });
 
             (SyntaxTree generated, _) = TestCompilationFactory.RunGenerator(compilation);
             Assert.Null(generated);
