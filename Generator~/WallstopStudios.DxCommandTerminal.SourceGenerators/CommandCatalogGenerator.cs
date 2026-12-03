@@ -624,6 +624,20 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return name.Trim();
         }
 
+        internal static bool TryBuildPartialCompanion(INamedTypeSymbol holder, out PartialChainLevel[] chain, out string scope)
+        {
+            if (!TryBuildPartialChain(holder.DeclaringSyntaxReferences[0].GetSyntax(), out PartialChainLevel[] levels))
+            {
+                chain = null;
+                scope = null;
+                return false;
+            }
+
+            chain = levels;
+            scope = BuildPartialNamespace(holder);
+            return true;
+        }
+
         internal static bool IsAccessibleDeclaration(Accessibility accessibility)
         {
             switch (accessibility)
@@ -679,7 +693,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return false;
             }
 
-            if (!TryBuildPartialChain(methodDeclaration, out PartialChainLevel[] chain))
+            if (!TryBuildPartialChain(methodDeclaration.Parent, out PartialChainLevel[] chain))
             {
                 return false;
             }
@@ -689,10 +703,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return true;
         }
 
-        private static bool TryBuildPartialChain(MethodDeclarationSyntax methodDeclaration, out PartialChainLevel[] chain)
+        private static bool TryBuildPartialChain(SyntaxNode declaration, out PartialChainLevel[] chain)
         {
             List<PartialChainLevel> levels = null;
-            for (SyntaxNode current = methodDeclaration.Parent; current is TypeDeclarationSyntax typeDeclaration; current = current.Parent)
+            for (SyntaxNode current = declaration; current is TypeDeclarationSyntax typeDeclaration; current = current.Parent)
             {
                 if (typeDeclaration is not (ClassDeclarationSyntax or StructDeclarationSyntax))
                 {

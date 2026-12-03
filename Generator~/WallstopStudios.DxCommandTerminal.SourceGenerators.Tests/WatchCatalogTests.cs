@@ -172,5 +172,38 @@
             Array entries = Assert.IsAssignableFrom<Array>(catalog.GetMethod("Collect").Invoke(null, null));
             Assert.Equal("IStats", Read(Assert.Single(entries), "ReflectionTypeName"));
         }
+
+        [Fact]
+        public void PrivateWatchesInAPartialHolderHaveDirectGetters()
+        {
+            const string fixture = """
+                using WallstopStudios.DxCommandTerminal.Attributes;
+
+                namespace @class
+                {
+                    internal partial class Outer
+                    {
+                        internal static partial class Stats
+                        {
+                            [Watch] private static string State { get { return "ready"; } }
+
+                            [Watch] private static int count = 3;
+
+                            [Watch] private static int Read() { return count + 1; }
+                        }
+                    }
+                }
+                """;
+            CSharpCompilation input = TestCompilationFactory.CreateCompilation("PartialWatch", fixture, includeWatchContract: true);
+            (_, CSharpCompilation output) = TestCompilationFactory.RunGenerator(input);
+            Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
+            Type catalog = assembly.GetType("WallstopStudios.DxCommandTerminal.Generated.WatchCatalog");
+            Assert.NotNull(catalog);
+            Array entries = Assert.IsAssignableFrom<Array>(catalog.GetMethod("Collect").Invoke(null, null));
+            Assert.Equal(3, entries.Length);
+            AssertGetter(entries.GetValue(0), null, "State", "ready", null, 3);
+            AssertGetter(entries.GetValue(1), null, "count", 3, null, 3);
+            AssertGetter(entries.GetValue(2), null, "Read", 4, null, 3);
+        }
     }
 }

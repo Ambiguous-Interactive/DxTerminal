@@ -11,7 +11,7 @@ namespace DxCommandTerminal.T13.PlayerSmoke
     using System.Runtime.InteropServices;
 #endif
 
-    public static class PlayerProbe
+    public static partial class PlayerProbe
     {
         private static int generatedCalls;
         private static int privateCalls;
@@ -183,7 +183,13 @@ namespace DxCommandTerminal.T13.PlayerSmoke
                 {
                     throw new InvalidOperationException("Private watch sampling failed");
                 }
-                report.watchSamplesVerified = true;
+                if (
+                    !watches.TryGetEntry("t13-partial-watch", out CommandWatchRegistry.WatchEntry partialWatch)
+                    || !string.Equals(partialWatch.ValueText, "partial", StringComparison.Ordinal)
+                )
+                {
+                    throw new InvalidOperationException("Partial watch sampling failed");
+                }
                 int manualCalls = 0;
                 if (
                     !shell.AddCommand(
@@ -243,6 +249,15 @@ namespace DxCommandTerminal.T13.PlayerSmoke
             }
         }
 
+        internal static partial class PartialWatchFixture
+        {
+            [Watch("t13-partial-watch")]
+            private static string Read()
+            {
+                return "partial";
+            }
+        }
+
         private static class PrivateWatchFixture
         {
             [Watch("t13-private-watch")]
@@ -269,7 +284,6 @@ namespace DxCommandTerminal.T13.PlayerSmoke
             public int generatedCalls;
             public int privateCalls;
             public int manualCalls;
-            public bool watchSamplesVerified;
             public string[] logs;
         }
 

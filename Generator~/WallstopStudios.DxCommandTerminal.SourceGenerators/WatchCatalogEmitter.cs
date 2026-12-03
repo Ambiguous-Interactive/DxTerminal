@@ -15,6 +15,8 @@
         private const string CatalogEntry = "WallstopStudios.DxCommandTerminal.Backend.WatchCatalogEntry";
         private const string Tier = "WallstopStudios.DxCommandTerminal.Backend.CommandTier";
         private const string AlwaysLinkAssembly = "UnityEngine.Scripting.AlwaysLinkAssemblyAttribute";
+        private const string EntryArray = "global::" + CatalogEntry + "[]";
+        private const string Companion = "DxWatchCatalogBinder";
         private const string Preserve = "[global::UnityEngine.Scripting.Preserve]";
 
         public static void Emit(GeneratorExecutionContext context, List<AttributeSyntax> candidates)
@@ -67,6 +69,8 @@
             }
 
             StringBuilder entries = new StringBuilder();
+            StringBuilder companions = new StringBuilder();
+            int entryCount = 0;
             List<(ISymbol Member, AttributeData Watch)> members = new List<(ISymbol Member, AttributeData Watch)>();
             foreach (INamedTypeSymbol holder in order)
             {
@@ -78,36 +82,34 @@
                     continue;
                 }
 
-                if (
-                    !requiresReflection
-                    && CanBindHolder(holder, obsolete)
-                    && !HasFileLocalHolder(holder)
-                    && members.All(item =>
-                    {
-                        return CanBind(item.Member, obsolete);
-                    })
-                )
+                if (!requiresReflection && CanBindHolder(holder, obsolete) && !HasFileLocalHolder(holder))
                 {
-                    foreach (
-                        (ISymbol member, AttributeData watch) in members.OrderBy(item =>
+                    if (
+                        members.All(item =>
                         {
-                            // Match the registry's precedence for duplicate names within a type.
-                            return item.Member.Kind == SymbolKind.Property ? 0
-                                : item.Member.Kind == SymbolKind.Field ? 1
-                                : 2;
+                            return CanBind(item.Member, obsolete, insideHolder: false);
                         })
                     )
                     {
-                        AppendDirectEntry(entries, holder, member, watch);
+                        AppendEntries(entries, holder, members);
+                        entryCount += members.Count;
+                        continue;
+                    }
+
+                    if (TryAppendCompanion(companions, holder, members, obsolete))
+                    {
+                        string holderName = holder.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                        entries.Append("            ").Append(holderName).Append('.').Append(Companion).AppendLine(".Collect(entries, ref index);");
+                        entryCount += members.Count;
+                        continue;
                     }
                 }
-                else
-                {
-                    entries.Append("                new global::").Append(CatalogEntry).Append('(').Append(Literal(ReflectionName(holder))).AppendLine("),");
-                }
+
+                entries.Append("            entries[index++] = new global::").Append(CatalogEntry).Append('(').Append(Literal(ReflectionName(holder))).AppendLine(");");
+                ++entryCount;
             }
 
-            if (entries.Length == 0)
+            if (entryCount == 0)
             {
                 return;
             }
@@ -132,10 +134,76 @@
                 source.Append("        ").AppendLine(Preserve);
             }
 
-            source.Append("        public static global::").Append(CatalogEntry).AppendLine("[] Collect()");
-            source.AppendLine("        {").Append("            return new global::").Append(CatalogEntry).AppendLine("[]");
-            source.AppendLine("            {").Append(entries).AppendLine("            };").AppendLine("        }").AppendLine("    }").AppendLine("}");
+            source.Append("        public static ").Append(EntryArray).AppendLine(" Collect()").AppendLine("        {");
+            source.Append("            ").Append(EntryArray).Append(" entries = new global::").Append(CatalogEntry).Append('[');
+            source.Append(entryCount.ToString(CultureInfo.InvariantCulture)).AppendLine("];").AppendLine("            int index = 0;");
+            source.Append(entries).AppendLine("            return entries;").AppendLine("        }").AppendLine("    }").AppendLine("}");
+            source.Append(companions);
             context.AddSource("DxCommandTerminalWatchCatalog.g.cs", source.ToString());
+        }
+
+        private static bool TryAppendCompanion(StringBuilder output, INamedTypeSymbol holder, List<(ISymbol Member, AttributeData Watch)> members, INamedTypeSymbol obsolete)
+        {
+            for (INamedTypeSymbol type = holder; type != null; type = type.BaseType)
+            {
+                if (type.GetMembers(Companion).Length != 0)
+                {
+                    return false;
+                }
+            }
+
+            if (
+                !CommandModelBuilder.TryBuildPartialCompanion(holder, out PartialChainLevel[] chain, out string scope)
+                || !members.All(item =>
+                {
+                    return CanBind(item.Member, obsolete, insideHolder: true);
+                })
+            )
+            {
+                return false;
+            }
+
+            if (scope != null)
+            {
+                output.Append("namespace ").AppendLine(scope).AppendLine("{");
+            }
+
+            foreach (PartialChainLevel level in chain)
+            {
+                output.Append("partial ").Append(level.Keyword).Append(' ').AppendLine(level.Name).AppendLine("{");
+            }
+
+            output.Append("    internal static class ").AppendLine(Companion).AppendLine("    {");
+            output.Append("        internal static void Collect(").Append(EntryArray).AppendLine(" entries, ref int index)").AppendLine("        {");
+            AppendEntries(output, holder, members);
+            output.AppendLine("        }").AppendLine("    }");
+            foreach (PartialChainLevel level in chain)
+            {
+                output.AppendLine("}");
+            }
+
+            if (scope != null)
+            {
+                output.AppendLine("}");
+            }
+
+            return true;
+        }
+
+        private static void AppendEntries(StringBuilder entries, INamedTypeSymbol holder, List<(ISymbol Member, AttributeData Watch)> members)
+        {
+            foreach (
+                (ISymbol member, AttributeData watch) in members.OrderBy(item =>
+                {
+                    // Match the registry's precedence for duplicate names within a type.
+                    return item.Member.Kind == SymbolKind.Property ? 0
+                        : item.Member.Kind == SymbolKind.Field ? 1
+                        : 2;
+                })
+            )
+            {
+                AppendDirectEntry(entries, holder, member, watch);
+            }
         }
 
         private static void CollectWatches(INamedTypeSymbol holder, INamedTypeSymbol watchAttribute, List<(ISymbol Member, AttributeData Watch)> members)
@@ -197,13 +265,13 @@
             return true;
         }
 
-        private static bool CanBind(ISymbol member, INamedTypeSymbol obsolete)
+        private static bool CanBind(ISymbol member, INamedTypeSymbol obsolete, bool insideHolder)
         {
             if (
                 !member.CanBeReferencedByName
                 || member.IsAbstract
                 || member.IsVirtual
-                || !CommandModelBuilder.IsAccessibleDeclaration(member.DeclaredAccessibility)
+                || (!insideHolder && !CommandModelBuilder.IsAccessibleDeclaration(member.DeclaredAccessibility))
                 || HasAttribute(member, obsolete)
             )
             {
@@ -217,7 +285,7 @@
                     valueType = field.Type;
                     break;
                 case IPropertySymbol property
-                    when CommandModelBuilder.IsAccessibleDeclaration(property.GetMethod.DeclaredAccessibility) && !HasAttribute(property.GetMethod, obsolete):
+                    when (insideHolder || CommandModelBuilder.IsAccessibleDeclaration(property.GetMethod.DeclaredAccessibility)) && !HasAttribute(property.GetMethod, obsolete):
                     valueType = property.Type;
                     break;
                 case IMethodSymbol method when method.MethodKind == MethodKind.Ordinary && !method.IsGenericMethod:
@@ -266,16 +334,16 @@
                 }
             }
 
-            entries.Append("                new global::").Append(CatalogEntry).Append("(typeof(").Append(holderName).Append("), ");
+            entries.Append("            entries[index++] = new global::").Append(CatalogEntry).Append("(typeof(").Append(holderName).Append("), ");
             entries.Append(Literal(member.Name)).Append(", ").Append(Literal(name)).Append(", ").Append(Literal(format)).Append(", (global::");
             entries.Append(Tier).Append(')').Append(tier.ToString(CultureInfo.InvariantCulture)).AppendLine(", () =>");
-            entries.AppendLine("                {").Append("                    return (object)").Append(holderName).Append(".@").Append(member.Name);
+            entries.AppendLine("            {").Append("                return (object)").Append(holderName).Append(".@").Append(member.Name);
             if (member is IMethodSymbol)
             {
                 entries.Append("()");
             }
 
-            entries.AppendLine(";").AppendLine("                }),");
+            entries.AppendLine(";").AppendLine("            });");
         }
 
         private static string Literal(string value)
