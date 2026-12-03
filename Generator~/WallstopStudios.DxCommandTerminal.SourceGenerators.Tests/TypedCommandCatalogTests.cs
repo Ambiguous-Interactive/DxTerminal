@@ -87,7 +87,10 @@ namespace Fixtures
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);
 
-            object entry = catalog.Entries.Single(candidate => catalog.NameOf(candidate) == "typedheal");
+            object entry = catalog.Entries.Single(candidate =>
+            {
+                return catalog.NameOf(candidate) == "typedheal";
+            });
             Assert.True(
                 catalog.HasValidSignature(entry),
                 "A typed [RegisterCommand] method must emit a valid builder-backed catalog entry; " + "the generator emitted it as a rejected invalid-signature command instead"
@@ -191,7 +194,10 @@ namespace Fixtures
             (_, CSharpCompilation output) = TestCompilationFactory.RunGenerator(TestCompilationFactory.CreateCompilation("ScopedChoicesFrom", fixture));
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);
-            object entry = catalog.Entries.Single(candidate => catalog.NameOf(candidate) == "Scoped");
+            object entry = catalog.Entries.Single(candidate =>
+            {
+                return catalog.NameOf(candidate) == "Scoped";
+            });
             Assert.True(catalog.HasValidSignature(entry), "Sanity: the typed command emits a factory");
             string source = TestCompilationFactory.GeneratedSource(output);
             int catalogIndex = source.IndexOf("internal static class CommandCatalog", StringComparison.Ordinal);
@@ -223,7 +229,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("Counted", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1001");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1001";
+            });
         }
 
         [Theory]
@@ -253,7 +262,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("MisusedSignature", fixture));
-            Diagnostic diagnostic = Assert.Single(diagnostics, candidate => candidate.Id == "DxCmd1002");
+            Diagnostic diagnostic = Assert.Single(diagnostics, candidate =>
+            {
+                return candidate.Id == "DxCmd1002";
+            });
             Assert.Contains(expectedFragment, diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         }
 
@@ -274,7 +286,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("MissingChoicesFrom", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1004");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1004";
+            });
         }
 
         [Theory]
@@ -298,7 +313,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("MisplacedContext", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1005");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1005";
+            });
         }
 
         [Fact]
@@ -318,7 +336,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("RequiredContext", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1005");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1005";
+            });
         }
 
         [Fact]
@@ -338,7 +359,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("PartialRange", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1003";
+            });
         }
 
         [Fact]
@@ -358,7 +382,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("ArrayBound", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1003";
+            });
         }
 
         [Fact]
@@ -379,7 +406,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("StringBound", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1003";
+            });
         }
 
         [Fact]
@@ -402,7 +432,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("GenericChoicesFrom", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1004");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1004";
+            });
         }
 
         [Fact]
@@ -422,7 +455,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("WrongBound", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1003");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1003";
+            });
         }
 
         [Fact]
@@ -442,7 +478,10 @@ namespace Fixtures
     }
 }";
             ImmutableArray<Diagnostic> diagnostics = TestCompilationFactory.RunGeneratorWithDiagnostics(TestCompilationFactory.CreateCompilation("HiddenTyped", fixture));
-            Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "DxCmd1006");
+            Assert.Contains(diagnostics, diagnostic =>
+            {
+                return diagnostic.Id == "DxCmd1006";
+            });
         }
 
         [Fact]
