@@ -32,6 +32,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     {
         private const int InitialValueCapacity = 32;
         private const float MinimumDeltaTimeSeconds = 1e-5f;
+        private const string CatalogTypeName = "WallstopStudios.DxCommandTerminal.Generated.WatchCatalog";
+        private const BindingFlags WatchMemberFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         private const string BuiltInWatchSource = "DxTerminal built-in";
 
         /// <summary>
@@ -114,6 +116,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         private static List<DiscoveredWatch> ScanDiscoveredWatches()
         {
             List<DiscoveredWatch> discovered = new();
+            HashSet<(Type, string)> boundWatches = new();
+            HashSet<Type> reflectedTypes = new();
             Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
             int assemblyCount = loadedAssemblies.Length;
             for (int index = 0; index < assemblyCount; ++index)
@@ -123,6 +127,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 {
                     continue;
                 }
+
+                boundWatches.Clear();
+                reflectedTypes.Clear();
+                CollectCatalogWatches(assembly, discovered, boundWatches, reflectedTypes);
 
                 Type[] types;
                 try
@@ -138,43 +146,87 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
-                CollectDiscoveredFromTypes(types, discovered);
+                // Other source generators can add watches after this assembly's catalog is generated.
+                foreach (Type type in types)
+                {
+                    if (!reflectedTypes.Contains(type))
+                    {
+                        TryCollectDiscoveredFromType(type, discovered, boundWatches);
+                    }
+                }
             }
 
             return discovered;
         }
 
-        private static void CollectDiscoveredFromTypes(Type[] types, List<DiscoveredWatch> discovered)
+        private static void CollectCatalogWatches(Assembly assembly, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches, HashSet<Type> reflectedTypes)
         {
-            const BindingFlags MemberFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-            int typeCount = types.Length;
-            for (int index = 0; index < typeCount; ++index)
+            WatchCatalogEntry[] entries;
+            try
             {
-                Type type = types[index];
-                if (type == null)
+                Type catalog = assembly.GetType(CatalogTypeName, false);
+                MethodInfo collect = catalog?.GetMethod("Collect", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+                entries = collect?.ReturnType == typeof(WatchCatalogEntry[]) ? (WatchCatalogEntry[])collect.Invoke(null, null) : null;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return;
+            }
+
+            if (entries == null)
+            {
+                return;
+            }
+
+            foreach (WatchCatalogEntry entry in entries)
+            {
+                if (entry.ReflectionTypeName != null)
                 {
+                    try
+                    {
+                        Type reflectedType = assembly.GetType(entry.ReflectionTypeName, false);
+                        if (reflectedType != null && reflectedTypes.Add(reflectedType))
+                        {
+                            TryCollectDiscoveredFromType(reflectedType, discovered, boundWatches);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogException(e);
+                    }
+
                     continue;
                 }
 
-                /*
-                    One try per type: a type whose members cannot reflect
-                    (linked-away metadata) must not lose the remaining
-                    types' watches.
-                 */
-                try
-                {
-                    CollectDiscoveredFromType(type, MemberFlags, discovered);
-                }
-                catch (Exception)
-                {
-                    continue;
-                }
+                boundWatches.Add((entry.DeclaringType, entry.MemberName));
+                WatchAttribute attribute = new(entry.Name) { Format = entry.Format, Tier = entry.Tier };
+                attribute.ApplyDefaultName(entry.MemberName);
+                AddDiscovered(discovered, attribute, entry.DeclaringType, entry.MemberName, entry.Getter);
             }
         }
 
-        private static void CollectDiscoveredFromType(Type type, BindingFlags memberFlags, List<DiscoveredWatch> discovered)
+        private static void TryCollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches)
         {
-            PropertyInfo[] properties = type.GetProperties(memberFlags);
+            if (type == null)
+            {
+                return;
+            }
+
+            // Missing metadata for one partially loaded type must leave adjacent watches discoverable.
+            try
+            {
+                CollectDiscoveredFromType(type, discovered, boundWatches);
+            }
+            catch (Exception)
+            {
+                return;
+            }
+        }
+
+        private static void CollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches)
+        {
+            PropertyInfo[] properties = type.GetProperties(WatchMemberFlags);
             int propertyCount = properties.Length;
             for (int index = 0; index < propertyCount; ++index)
             {
@@ -186,7 +238,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     through it, and a write-only property has neither.
                  */
                 MethodInfo getter = property.GetGetMethod(true);
-                if (attribute == null || getter == null || getter.GetParameters().Length != 0)
+                if (attribute == null || getter == null || getter.GetParameters().Length != 0 || boundWatches.Contains((type, property.Name)))
                 {
                     continue;
                 }
@@ -198,13 +250,13 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 });
             }
 
-            FieldInfo[] fields = type.GetFields(memberFlags);
+            FieldInfo[] fields = type.GetFields(WatchMemberFlags);
             int fieldCount = fields.Length;
             for (int index = 0; index < fieldCount; ++index)
             {
                 FieldInfo field = fields[index];
                 WatchAttribute attribute = field.GetCustomAttribute<WatchAttribute>(false);
-                if (attribute == null)
+                if (attribute == null || boundWatches.Contains((type, field.Name)))
                 {
                     continue;
                 }
@@ -216,13 +268,18 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 });
             }
 
-            MethodInfo[] methods = type.GetMethods(memberFlags);
+            MethodInfo[] methods = type.GetMethods(WatchMemberFlags);
             int methodCount = methods.Length;
             for (int index = 0; index < methodCount; ++index)
             {
                 MethodInfo method = methods[index];
                 WatchAttribute attribute = method.GetCustomAttribute<WatchAttribute>(false);
-                if (attribute == null || method.GetParameters().Length != 0 || method.ReturnType == typeof(void))
+                if (
+                    attribute == null
+                    || method.GetParameters().Length != 0
+                    || method.ReturnType == typeof(void)
+                    || (!method.IsGenericMethod && boundWatches.Contains((type, method.Name)))
+                )
                 {
                     continue;
                 }

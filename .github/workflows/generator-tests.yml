@@ -11,8 +11,11 @@ on:
       - "Generator~/**"
       - "Runtime/Analyzers/**"
       - "Runtime/Attributes/RegisterCommandAttribute.cs"
+      - "Runtime/Attributes/WatchAttribute.cs"
+      - "Runtime/Attributes/PreserveAttribute.cs"
       - "Runtime/CommandTerminal/Backend/CommandArg.cs"
       - "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs"
+      - "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs"
       - "Runtime/CommandTerminal/Backend/CommandTier.cs"
       - "tooling~/scripts/verify_analyzer_payload.py"
       - "tooling~/scripts/tests/test_verify_analyzer_payload.py"
@@ -38,8 +41,11 @@ jobs:
         Generator~/**
         Runtime/Analyzers/**
         Runtime/Attributes/RegisterCommandAttribute.cs
+        Runtime/Attributes/WatchAttribute.cs
+        Runtime/Attributes/PreserveAttribute.cs
         Runtime/CommandTerminal/Backend/CommandArg.cs
         Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs
+        Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs
         Runtime/CommandTerminal/Backend/CommandTier.cs
         tooling~/scripts/verify_analyzer_payload.py
         tooling~/scripts/tests/test_verify_analyzer_payload.py

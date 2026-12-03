@@ -11,7 +11,7 @@ namespace DxCommandTerminal.T13.PlayerSmoke
     using System.Runtime.InteropServices;
 #endif
 
-    public static class PlayerProbe
+    public static partial class PlayerProbe
     {
         private static int generatedCalls;
         private static int privateCalls;
@@ -167,6 +167,29 @@ namespace DxCommandTerminal.T13.PlayerSmoke
                 {
                     throw new InvalidOperationException("Private reflected command dispatch failed");
                 }
+                CommandWatchRegistry watches = new CommandWatchRegistry();
+                watches.Sample(CommandTier.Developer);
+                if (
+                    !watches.TryGetEntry("t13-generated-watch", out CommandWatchRegistry.WatchEntry watch)
+                    || !string.Equals(watch.ValueText, "12.50", StringComparison.Ordinal)
+                )
+                {
+                    throw new InvalidOperationException("Generated watch sampling failed");
+                }
+                if (
+                    !watches.TryGetEntry("t13-private-watch", out CommandWatchRegistry.WatchEntry privateWatch)
+                    || !string.Equals(privateWatch.ValueText, "ready", StringComparison.Ordinal)
+                )
+                {
+                    throw new InvalidOperationException("Private watch sampling failed");
+                }
+                if (
+                    !watches.TryGetEntry("t13-partial-watch", out CommandWatchRegistry.WatchEntry partialWatch)
+                    || !string.Equals(partialWatch.ValueText, "partial", StringComparison.Ordinal)
+                )
+                {
+                    throw new InvalidOperationException("Partial watch sampling failed");
+                }
                 int manualCalls = 0;
                 if (
                     !shell.AddCommand(
@@ -217,6 +240,33 @@ namespace DxCommandTerminal.T13.PlayerSmoke
         }
 
         [Serializable]
+        internal static class WatchFixture
+        {
+            [Watch("t13-generated-watch", Format = "F2")]
+            internal static double Read()
+            {
+                return 12.5;
+            }
+        }
+
+        internal static partial class PartialWatchFixture
+        {
+            [Watch("t13-partial-watch")]
+            private static string Read()
+            {
+                return "partial";
+            }
+        }
+
+        private static class PrivateWatchFixture
+        {
+            [Watch("t13-private-watch")]
+            private static string Read()
+            {
+                return "ready";
+            }
+        }
+
         private sealed class Report
         {
             public bool passed;
@@ -236,5 +286,6 @@ namespace DxCommandTerminal.T13.PlayerSmoke
             public int manualCalls;
             public string[] logs;
         }
+
     }
 }

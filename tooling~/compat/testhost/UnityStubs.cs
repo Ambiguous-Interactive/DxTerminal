@@ -1870,6 +1870,15 @@ namespace UnityEngine
     }
 }
 
+namespace UnityEngine.Scripting
+{
+    [System.AttributeUsage(System.AttributeTargets.All, Inherited = false)]
+    public class PreserveAttribute : System.Attribute { }
+
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public sealed class RequireAttributeUsagesAttribute : System.Attribute { }
+}
+
 namespace UnityEngine.UIElements
 {
     using System;

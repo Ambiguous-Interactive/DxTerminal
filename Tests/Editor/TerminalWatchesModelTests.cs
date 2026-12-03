@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
     using System;
     using System.Collections.Generic;
+    using System.Reflection;
     using Attributes;
     using Backend;
     using NUnit.Framework;
@@ -483,6 +484,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void RegistrySamplesGeneratedWatchAlongsideReflectedWatches()
+        {
+            Assert.That(_registry.TryGetEntry("GeneratedWatch", out WatchEntry generated), Is.True);
+            Assert.That(_registry.TryGetEntry("discovered.method", out WatchEntry reflected), Is.True);
+            Type catalog = typeof(GeneratedWatches).Assembly.GetType("WallstopStudios.DxCommandTerminal.Generated.WatchCatalog");
+            Assert.That(catalog, Is.Not.Null);
+            WatchCatalogEntry[] entries = (WatchCatalogEntry[])catalog.GetMethod("Collect").Invoke(null, null);
+            WatchCatalogEntry binding = Array.Find(entries, entry =>
+            {
+                return entry.DeclaringType == typeof(GeneratedWatches);
+            });
+            Assert.That(binding.Getter, Is.Not.Null);
+            MethodInfo emittedGetter = binding.Getter.Method;
+            Assert.That(generated.Getter.Method, Is.EqualTo(emittedGetter));
+            _registry.Sample(CommandTier.Tester);
+            Assert.That(generated.ValueText, Is.EqualTo("3.50"));
+            Assert.That(reflected.HasValue, Is.False);
+            _registry.Sample(CommandTier.Developer);
+            Assert.That(reflected.ValueText, Is.EqualTo("2.5"));
+        }
+
+        [Test]
         public void DiscoveryFindsStaticWatchMembersOncePerRegistry()
         {
             Assert.That(_registry.TryGetEntry("discovered.property", out WatchEntry property), Is.True);
@@ -617,6 +640,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(TerminalWatchesModel.ValueClassName(WatchValueRole.Choice), Is.EqualTo("choice"));
             Assert.That(TerminalWatchesModel.ValueClassName(WatchValueRole.Body), Is.EqualTo("body"));
             Assert.That(TerminalWatchesModel.ValueClassName((WatchValueRole)99), Is.EqualTo("body"), "An unknown role falls back to body");
+        }
+
+        internal static class GeneratedWatches
+        {
+            [Watch(Format = "F2", Tier = CommandTier.Tester)]
+            internal static double GeneratedWatch()
+            {
+                return 3.5;
+            }
         }
 
         private sealed class HostileText

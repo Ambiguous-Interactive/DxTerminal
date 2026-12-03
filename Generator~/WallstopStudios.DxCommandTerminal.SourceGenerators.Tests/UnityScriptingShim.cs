@@ -244,6 +244,12 @@ namespace UnityEngine
 
 namespace UnityEngine.Scripting
 {
-    [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = false, Inherited = true)]
+    [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = false, Inherited = false)]
     public sealed class PreserveAttribute : System.Attribute { }
+
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public sealed class RequireAttributeUsagesAttribute : System.Attribute { }
+
+    [System.AttributeUsage(System.AttributeTargets.Assembly)]
+    public sealed class AlwaysLinkAssemblyAttribute : System.Attribute { }
 }

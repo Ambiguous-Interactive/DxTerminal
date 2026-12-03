@@ -23,6 +23,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         internal const int DefaultCommandTier = 3;
 
+        internal const string PreserveAttributeMetadataName = "UnityEngine.Scripting.PreserveAttribute";
+
         private const string AttributeMetadataName = "WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute";
 
         private const string EntryMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandCatalogEntry";
@@ -41,8 +43,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         private const string ContextsMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandExecutionContexts";
 
         private const string TierMetadataName = "WallstopStudios.DxCommandTerminal.Backend.CommandTier";
-
-        private const string PreserveAttributeMetadataName = "UnityEngine.Scripting.PreserveAttribute";
 
         private const string GeneratedHintName = "DxCommandTerminalCommandCatalog.g.cs";
 
@@ -187,6 +187,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return;
             }
 
+            WatchCatalogEmitter.Emit(context, receiver.WatchCandidates);
             Compilation compilation = context.Compilation;
 
             /*
@@ -623,6 +624,33 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return name.Trim();
         }
 
+        internal static bool TryBuildPartialCompanion(INamedTypeSymbol holder, out PartialChainLevel[] chain, out string scope)
+        {
+            if (!TryBuildPartialChain(holder.DeclaringSyntaxReferences[0].GetSyntax(), out PartialChainLevel[] levels))
+            {
+                chain = null;
+                scope = null;
+                return false;
+            }
+
+            chain = levels;
+            scope = BuildPartialNamespace(holder);
+            return true;
+        }
+
+        internal static bool IsAccessibleDeclaration(Accessibility accessibility)
+        {
+            switch (accessibility)
+            {
+                case Accessibility.Public:
+                case Accessibility.Internal:
+                case Accessibility.ProtectedOrInternal:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /*
             True when any declaration in the containing chain is file-local.
             Only attributed methods reach this walk, so the chain depth is
@@ -665,7 +693,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return false;
             }
 
-            if (!TryBuildPartialChain(methodDeclaration, out PartialChainLevel[] chain))
+            if (!TryBuildPartialChain(methodDeclaration.Parent, out PartialChainLevel[] chain))
             {
                 return false;
             }
@@ -675,10 +703,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return true;
         }
 
-        private static bool TryBuildPartialChain(MethodDeclarationSyntax methodDeclaration, out PartialChainLevel[] chain)
+        private static bool TryBuildPartialChain(SyntaxNode declaration, out PartialChainLevel[] chain)
         {
             List<PartialChainLevel> levels = null;
-            for (SyntaxNode current = methodDeclaration.Parent; current is TypeDeclarationSyntax typeDeclaration; current = current.Parent)
+            for (SyntaxNode current = declaration; current is TypeDeclarationSyntax typeDeclaration; current = current.Parent)
             {
                 if (typeDeclaration is not (ClassDeclarationSyntax or StructDeclarationSyntax))
                 {
@@ -919,19 +947,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return true;
         }
 
-        private static bool IsAccessibleDeclaration(Accessibility accessibility)
-        {
-            switch (accessibility)
-            {
-                case Accessibility.Public:
-                case Accessibility.Internal:
-                case Accessibility.ProtectedOrInternal:
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
         private static string InferCommandName(string methodName)
         {
             const string commandId = "COMMAND";
@@ -1096,8 +1111,24 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
     {
         public readonly List<MethodDeclarationSyntax> Candidates = new List<MethodDeclarationSyntax>();
 
+        public readonly List<AttributeSyntax> WatchCandidates = new List<AttributeSyntax>();
+
         public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
         {
+            if (
+                syntaxNode is AttributeSyntax attribute
+                && attribute.Parent?.Parent
+                    is BaseFieldDeclarationSyntax
+                        or PropertyDeclarationSyntax
+                        or MethodDeclarationSyntax
+                        or EnumMemberDeclarationSyntax
+                        or AccessorDeclarationSyntax
+                        or LocalFunctionStatementSyntax
+            )
+            {
+                WatchCandidates.Add(attribute);
+            }
+
             if (syntaxNode is not MethodDeclarationSyntax method)
             {
                 return;
