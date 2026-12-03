@@ -81,7 +81,10 @@ namespace UnityEngine
 
     public class Component : Object
     {
-        public GameObject gameObject => new GameObject();
+        public GameObject gameObject
+        {
+            get { return new GameObject(); }
+        }
     }
 
     public struct Vector3
@@ -93,9 +96,15 @@ namespace UnityEngine
 
     public class Transform : Component, System.Collections.IEnumerable
     {
-        public Vector3 localPosition => default;
+        public Vector3 localPosition
+        {
+            get { return default; }
+        }
 
-        public int childCount => 0;
+        public int childCount
+        {
+            get { return 0; }
+        }
 
         public System.Collections.IEnumerator GetEnumerator()
         {
@@ -105,19 +114,40 @@ namespace UnityEngine
 
     public class GameObject : Object
     {
-        public string name => string.Empty;
+        public string name
+        {
+            get { return string.Empty; }
+        }
 
-        public bool activeSelf => true;
+        public bool activeSelf
+        {
+            get { return true; }
+        }
 
-        public bool activeInHierarchy => true;
+        public bool activeInHierarchy
+        {
+            get { return true; }
+        }
 
-        public string tag => string.Empty;
+        public string tag
+        {
+            get { return string.Empty; }
+        }
 
-        public int layer => 0;
+        public int layer
+        {
+            get { return 0; }
+        }
 
-        public Transform transform => new Transform();
+        public Transform transform
+        {
+            get { return new Transform(); }
+        }
 
-        public T[] GetComponents<T>() => Array.Empty<T>();
+        public T[] GetComponents<T>()
+        {
+            return Array.Empty<T>();
+        }
     }
 
     /// <summary>
@@ -130,7 +160,10 @@ namespace UnityEngine
     /// </summary>
     public struct LayerMask
     {
-        public static string LayerToName(int layer) => string.Empty;
+        public static string LayerToName(int layer)
+        {
+            return string.Empty;
+        }
     }
 
     public static class ScreenCapture
@@ -147,7 +180,10 @@ namespace UnityEngine
         /// real API only reads. The seam is on TestProject, so nothing here is
         /// writable that is not writable in the editor.
         /// </summary>
-        public static string dataPath => TestProject.DataPath;
+        public static string dataPath
+        {
+            get { return TestProject.DataPath; }
+        }
 
         /// <summary>
         /// The editor version and product name are editor-read properties; a
@@ -155,9 +191,15 @@ namespace UnityEngine
         /// capture only writes them into artifacts, and the node side pins the
         /// fields it consumes.
         /// </summary>
-        public static string unityVersion => string.Empty;
+        public static string unityVersion
+        {
+            get { return string.Empty; }
+        }
 
-        public static string productName => string.Empty;
+        public static string productName
+        {
+            get { return string.Empty; }
+        }
 
         /// <summary>
         /// A stand-in has no editor to raise this, and the capture only ever
@@ -186,26 +228,53 @@ namespace UnityEngine.SceneManagement
 {
     public struct Scene
     {
-        public string path => string.Empty;
+        public string path
+        {
+            get { return string.Empty; }
+        }
 
-        public string name => string.Empty;
+        public string name
+        {
+            get { return string.Empty; }
+        }
 
-        public bool isLoaded => true;
+        public bool isLoaded
+        {
+            get { return true; }
+        }
 
-        public bool isDirty => false;
+        public bool isDirty
+        {
+            get { return false; }
+        }
 
-        public int buildIndex => 0;
+        public int buildIndex
+        {
+            get { return 0; }
+        }
 
-        public GameObject[] GetRootGameObjects() => System.Array.Empty<GameObject>();
+        public GameObject[] GetRootGameObjects()
+        {
+            return System.Array.Empty<GameObject>();
+        }
     }
 
     public static class SceneManager
     {
-        public static int sceneCount => 0;
+        public static int sceneCount
+        {
+            get { return 0; }
+        }
 
-        public static Scene GetActiveScene() => default;
+        public static Scene GetActiveScene()
+        {
+            return default;
+        }
 
-        public static Scene GetSceneAt(int index) => default;
+        public static Scene GetSceneAt(int index)
+        {
+            return default;
+        }
     }
 }
 
@@ -240,15 +309,30 @@ namespace UnityEditor
         public static event CallbackFunction update;
 #pragma warning restore CS0067
 
-        public static double timeSinceStartup => 0d;
+        public static double timeSinceStartup
+        {
+            get { return 0d; }
+        }
 
-        public static bool isCompiling => false;
+        public static bool isCompiling
+        {
+            get { return false; }
+        }
 
-        public static bool isUpdating => false;
+        public static bool isUpdating
+        {
+            get { return false; }
+        }
 
-        public static bool isPlaying => false;
+        public static bool isPlaying
+        {
+            get { return false; }
+        }
 
-        public static bool isPaused => false;
+        public static bool isPaused
+        {
+            get { return false; }
+        }
     }
 
     public static class EditorUtility
