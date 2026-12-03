@@ -2,7 +2,10 @@
 {
     using System;
     using System.Globalization;
+    using System.Net;
+    using System.Numerics;
     using System.Reflection;
+    using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
     using Xunit;
 
@@ -111,6 +114,63 @@
             string fallbackType = Assert.IsType<string>(Read(entries.GetValue(1), "ReflectionTypeName"));
             Assert.Equal("class.Stats", fallbackType);
             Assert.NotNull(assembly.GetType(fallbackType));
+        }
+
+        [Fact]
+        public void FileLocalWatchKeepsTheCatalogAndResolvesTheReflectedType()
+        {
+            const string fixture = """
+                using WallstopStudios.DxCommandTerminal.Attributes;
+
+                file static class Hidden
+                {
+                    [Watch] private static int Read() { return 8; }
+                }
+
+                internal static class Visible
+                {
+                    [Watch] internal static int Read() { return 9; }
+                }
+                """;
+            CSharpCompilation input = TestCompilationFactory.CreateCompilation("FileLocalWatch", fixture, includeWatchContract: true);
+            (_, CSharpCompilation output) = TestCompilationFactory.RunGenerator(input);
+            Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
+            Type catalog = assembly.GetType("WallstopStudios.DxCommandTerminal.Generated.WatchCatalog");
+            Assert.NotNull(catalog);
+            Array entries = Assert.IsAssignableFrom<Array>(catalog.GetMethod("Collect").Invoke(null, null));
+            Assert.Equal(2, entries.Length);
+            string typeName = Assert.IsType<string>(Read(entries.GetValue(0), "ReflectionTypeName"));
+            Assert.NotNull(assembly.GetType(typeName));
+            AssertGetter(entries.GetValue(1), null, "Read", 9, null, 3);
+        }
+
+        [Fact]
+        public void StaticInterfaceWatchUsesReflection()
+        {
+            const string fixture = """
+                using WallstopStudios.DxCommandTerminal.Attributes;
+
+                public interface IStats
+                {
+                    [Watch] static virtual int Count { get { return 1; } }
+
+                    [Watch] static abstract int Read();
+                }
+                """;
+            CSharpCompilation input = TestCompilationFactory
+                .CreateCompilation("StaticInterfaceWatch", fixture, includeWatchContract: true)
+                .WithReferences(
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(BigInteger).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(IPAddress).Assembly.Location),
+                    MetadataReference.CreateFromFile(Assembly.Load("System.Runtime").Location)
+                );
+            (_, CSharpCompilation output) = TestCompilationFactory.RunGenerator(input);
+            Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
+            Type catalog = assembly.GetType("WallstopStudios.DxCommandTerminal.Generated.WatchCatalog");
+            Assert.NotNull(catalog);
+            Array entries = Assert.IsAssignableFrom<Array>(catalog.GetMethod("Collect").Invoke(null, null));
+            Assert.Equal("IStats", Read(Assert.Single(entries), "ReflectionTypeName"));
         }
     }
 }

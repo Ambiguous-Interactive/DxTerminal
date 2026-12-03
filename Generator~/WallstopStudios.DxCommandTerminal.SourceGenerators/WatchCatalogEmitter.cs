@@ -78,15 +78,10 @@
                     continue;
                 }
 
-                // Older Roslyn APIs cannot reliably obtain the emitted name of a file-local type.
-                if (HasFileLocalHolder(holder))
-                {
-                    return;
-                }
-
                 if (
                     !requiresReflection
                     && CanBindHolder(holder, obsolete)
+                    && !HasFileLocalHolder(holder)
                     && members.All(item =>
                     {
                         return CanBind(item.Member, obsolete);
@@ -204,7 +199,13 @@
 
         private static bool CanBind(ISymbol member, INamedTypeSymbol obsolete)
         {
-            if (!member.CanBeReferencedByName || !CommandModelBuilder.IsAccessibleDeclaration(member.DeclaredAccessibility) || HasAttribute(member, obsolete))
+            if (
+                !member.CanBeReferencedByName
+                || member.IsAbstract
+                || member.IsVirtual
+                || !CommandModelBuilder.IsAccessibleDeclaration(member.DeclaredAccessibility)
+                || HasAttribute(member, obsolete)
+            )
             {
                 return false;
             }
