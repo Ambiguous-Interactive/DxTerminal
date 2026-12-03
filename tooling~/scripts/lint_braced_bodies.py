@@ -70,9 +70,12 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Tests/Runtime",
     "Tests/Editor",
     "Generator~",
+    "tooling~/compat/fixtures",
     "tooling~/compat/player-smoke",
+    "tooling~/compat/tests",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt",
+    "tooling~/scripts/mcp/grammar",
 )
 
 _CS_FILE_SUFFIXES = (".cs", ".cs.txt")

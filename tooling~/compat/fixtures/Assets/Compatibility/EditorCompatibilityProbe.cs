@@ -12,7 +12,10 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
 
     public sealed class EditorCompatibilityProbe
     {
-        private static bool DomainReloadEnabled => !string.Equals(Environment.GetEnvironmentVariable("DX_T13_DOMAIN_RELOAD_ENABLED"), "0", StringComparison.Ordinal);
+        private static bool DomainReloadEnabled
+        {
+            get { return !string.Equals(Environment.GetEnvironmentVariable("DX_T13_DOMAIN_RELOAD_ENABLED"), "0", StringComparison.Ordinal); }
+        }
 
         [UnityTest]
         public IEnumerator StoredPrefabPlayModeLifecycle()

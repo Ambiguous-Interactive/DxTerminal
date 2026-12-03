@@ -631,9 +631,15 @@ namespace DxTerminalDevTools
          */
         private sealed class FakeTest : ITestResultAdaptor, ITestAdaptor
         {
-            public string Id => FullName ?? string.Empty;
+            public string Id
+            {
+                get { return FullName ?? string.Empty; }
+            }
 
-            public string Name => FullName ?? string.Empty;
+            public string Name
+            {
+                get { return FullName ?? string.Empty; }
+            }
 
             public string FullName { get; }
 
@@ -641,13 +647,19 @@ namespace DxTerminalDevTools
 
             public TestMode TestMode { get; }
 
-            public ITestAdaptor Test => _hasTest ? this : null;
+            public ITestAdaptor Test
+            {
+                get { return _hasTest ? this : null; }
+            }
 
             public TestStatus TestStatus { get; }
 
             public string Message { get; }
 
-            public double Duration => ResultDuration;
+            public double Duration
+            {
+                get { return ResultDuration; }
+            }
 
             public int PassCount { get; }
 
@@ -657,15 +669,24 @@ namespace DxTerminalDevTools
 
             public int InconclusiveCount { get; }
 
-            public bool HasChildren => _throwsOnChildren || 0 < _children.Count;
+            public bool HasChildren
+            {
+                get { return _throwsOnChildren || 0 < _children.Count; }
+            }
 
             /*
                 Explicit, because the two interfaces declare Children with
                 different element types and the fake is both.
              */
-            IEnumerable<ITestResultAdaptor> ITestResultAdaptor.Children => Children<ITestResultAdaptor>();
+            IEnumerable<ITestResultAdaptor> ITestResultAdaptor.Children
+            {
+                get { return Children<ITestResultAdaptor>(); }
+            }
 
-            IEnumerable<ITestAdaptor> ITestAdaptor.Children => Children<ITestAdaptor>();
+            IEnumerable<ITestAdaptor> ITestAdaptor.Children
+            {
+                get { return Children<ITestAdaptor>(); }
+            }
 
             private readonly List<FakeTest> _children;
             private readonly bool _hasTest;
