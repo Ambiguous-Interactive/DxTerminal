@@ -100,6 +100,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix Watches column alignment and show the sampling rate ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 - Fix squished Collapse chip text, overlapping Log tab count, and cramped header wrapping in the terminal toolbar
   ([#384](https://github.com/Ambiguous-Interactive/DxTerminal/issues/384)).
 - Fix One Dark Pro and Dracula sharing a single theme choice ([#331](https://github.com/Ambiguous-Interactive/DxTerminal/issues/331)).

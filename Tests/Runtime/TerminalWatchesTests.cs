@@ -248,6 +248,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(root.Q<Button>("TerminalWatchesTab").ClassListContains("terminal-header-tab--active"), "The Watches tab is the pressed tab");
             Assert.That(root.Q("TerminalWatchesView") != null, "The Watches view exists under the terminal container");
 
+            Label samplingRate = root.Q<Label>("TerminalWatchesSamplingRate");
+            Assert.That(samplingRate != null, "The header shows the effective sampling rate");
+            Assert.That(samplingRate.text, Is.EqualTo("Sampling 4 Hz"));
+            Assert.That(samplingRate.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q("LogSearch").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+
             List<Label> names = root.Query<Label>("TerminalWatchesName").ToList();
             Assert.That(
                 names,
