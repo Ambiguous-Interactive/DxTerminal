@@ -13,11 +13,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
      */
     public sealed class CommandBuilderRemainingTests
     {
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private Func<CommandExecutionContext> _previousAmbientProvider;
 
-        private static CommandHistory History() => new(16);
+        private static CommandHistory History()
+        {
+            return new(16);
+        }
 
         private static string ConsumeError(CommandShell shell)
         {
@@ -44,7 +50,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<string[]> observed = new();
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("say").Remaining<string>("message").Handler((context, arguments) => observed.Add(arguments.Get<string[]>("message"))),
+                    CommandBuilder
+                        .Create("say")
+                        .Remaining<string>("message")
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<string[]>("message"));
+                            }
+                        ),
                     out _
                 ),
                 "The builder should register cleanly"
@@ -71,8 +85,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("say")
-                        .Remaining<string>("message", spec => spec.Required())
-                        .Handler((context, arguments) => observed.Add(arguments.Get<string[]>("message"))),
+                        .Remaining<string>("message", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<string[]>("message"));
+                            }
+                        ),
                     out _
                 )
             );
@@ -100,8 +122,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("heal")
-                        .Arg<int>("amount", spec => spec.Required().Range(1, 100))
-                        .Arg<string>("target", spec => spec.Default("self"))
+                        .Arg<int>("amount", spec =>
+                        {
+                            return spec.Required().Range(1, 100);
+                        })
+                        .Arg<string>("target", spec =>
+                        {
+                            return spec.Default("self");
+                        })
                         .Remaining<string>("tags")
                         .Handler(
                             (context, arguments) =>
@@ -134,7 +162,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             int invocations = 0;
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("add").Remaining<int>("values").Handler((context, arguments) => ++invocations), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("add")
+                        .Remaining<int>("values")
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                ++invocations;
+                            }
+                        ),
+                    out _
+                )
+            );
 
             Assert.IsTrue(shell.RunCommand($"add {input}"));
             string error = ConsumeError(shell);
@@ -150,7 +191,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<int[]> observed = new();
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("buff").Remaining<int>("levels", spec => spec.Range(1, 10)).Handler((context, arguments) => observed.Add(arguments.Get<int[]>("levels"))),
+                    CommandBuilder
+                        .Create("buff")
+                        .Remaining<int>("levels", spec =>
+                        {
+                            return spec.Range(1, 10);
+                        })
+                        .Handler(
+                            (context, arguments) =>
+                            {
+                                observed.Add(arguments.Get<int[]>("levels"));
+                            }
+                        ),
                     out _
                 )
             );
@@ -211,7 +263,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(History());
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("say").Remaining<string>("message", spec => requiredSuffix.Length == 0 ? spec : spec.Required()).Handler((context, arguments) => { }),
+                    CommandBuilder
+                        .Create("say")
+                        .Remaining<string>("message", spec =>
+                        {
+                            return requiredSuffix.Length == 0 ? spec : spec.Required();
+                        })
+                        .Handler((context, arguments) => { }),
                     out _
                 )
             );
@@ -224,8 +282,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("mixed").Remaining<string>("rest").Arg<int>("count").Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(CommandBuilder.Create("mixed").Remaining<string>("rest").Arg<int>("count").Handler((context, arguments) => { }), out _);
+            });
             Assert.That(exception.Message, Does.Contain("count"));
         }
 
@@ -234,8 +293,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("double").Remaining<string>("first").Remaining<string>("second").Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(CommandBuilder.Create("double").Remaining<string>("first").Remaining<string>("second").Handler((context, arguments) => { }), out _);
+            });
             Assert.That(exception.Message, Does.Contain("remaining"));
         }
 
@@ -244,8 +304,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
-                shell.AddCommand(CommandBuilder.Create("say").Remaining<string>("message", spec => spec.Default("none")).Handler((context, arguments) => { }), out _)
-            );
+            {
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("say")
+                        .Remaining<string>("message", spec =>
+                        {
+                            return spec.Default("none");
+                        })
+                        .Handler((context, arguments) => { }),
+                    out _
+                );
+            });
             Assert.That(exception.Message, Does.Contain("default"));
         }
 
@@ -254,15 +324,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(History());
             CommandConfigurationException exception = Assert.Throws<CommandConfigurationException>(() =>
+            {
                 shell.AddCommand(
                     CommandBuilder
                         .Create("say")
-                        .Arg<string>("target", spec => spec.Default("all"))
-                        .Remaining<string>("message", spec => spec.Required())
+                        .Arg<string>("target", spec =>
+                        {
+                            return spec.Default("all");
+                        })
+                        .Remaining<string>("message", spec =>
+                        {
+                            return spec.Required();
+                        })
                         .Handler((context, arguments) => { }),
                     out _
-                )
-            );
+                );
+            });
             Assert.That(exception.Message, Does.Contain("before every optional argument"), "A required remaining argument after an optional one is ambiguous with the optional");
         }
 
@@ -276,11 +353,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inventory")
                         .Subcommand("add", add =>
-                            add.Arg<string>("item", spec => spec.Required())
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
                                 .Remaining<string>("extras")
-                                .Handler((context, arguments) => dropped = arguments.Get<string[]>("extras"))
-                        )
-                        .Subcommand("count", count => count.Arg<string>("item", spec => spec.Required()).Handler((context, arguments) => { }))
+                                .Handler(
+                                    (context, arguments) =>
+                                    {
+                                        dropped = arguments.Get<string[]>("extras");
+                                    }
+                                );
+                        })
+                        .Subcommand("count", count =>
+                        {
+                            count
+                                .Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler((context, arguments) => { });
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -306,8 +400,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("summon")
-                        .Arg<string>("mode", spec => spec.Required().Choices("dog", "cat"))
-                        .Remaining<string>("tags", spec => spec.Choices("red", "blue"))
+                        .Arg<string>("mode", spec =>
+                        {
+                            return spec.Required().Choices("dog", "cat");
+                        })
+                        .Remaining<string>("tags", spec =>
+                        {
+                            return spec.Choices("red", "blue");
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -316,22 +416,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<CommandCompletion> results = new();
             CommandExecutionContext context = CommandExecutionContext.Current;
             Assert.IsTrue(shell.TryComplete(context, "summon ", 7, results, out _));
-            CollectionAssert.AreEqual(new[] { "dog", "cat" }, results.ConvertAll(completion => completion.InsertionText), "Stage 0 completes the fixed argument");
+            CollectionAssert.AreEqual(
+                new[] { "dog", "cat" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Stage 0 completes the fixed argument"
+            );
 
             Assert.IsTrue(shell.TryComplete(context, "summon dog ", 11, results, out _));
-            CollectionAssert.AreEqual(new[] { "red", "blue" }, results.ConvertAll(completion => completion.InsertionText), "Stage 1 completes the remaining argument");
+            CollectionAssert.AreEqual(
+                new[] { "red", "blue" },
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
+                "Stage 1 completes the remaining argument"
+            );
 
             Assert.IsTrue(shell.TryComplete(context, "summon dog red ", 15, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "red", "blue" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "A trailing stage past the fixed arguments completes the remaining choices"
             );
 
             Assert.IsTrue(shell.TryComplete(context, "summon dog red b", 16, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "blue" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "Every trailing stage filters the remaining choices by the active token"
             );
         }
@@ -345,10 +465,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inventory")
                         .Subcommand("add", add =>
-                            add.Arg<string>("item", spec => spec.Required().Choices("pickaxe"))
-                                .Remaining<string>("tags", spec => spec.Choices("red", "blue"))
-                                .Handler((context, arguments) => { })
-                        )
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required().Choices("pickaxe");
+                                })
+                                .Remaining<string>("tags", spec =>
+                                {
+                                    return spec.Choices("red", "blue");
+                                })
+                                .Handler((context, arguments) => { });
+                        })
                         .Handler((context, arguments) => { }),
                     out _
                 )
@@ -359,14 +486,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(shell.TryComplete(context, "inventory add pickaxe ", 23, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "red", "blue" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "The routed subcommand completes its remaining argument"
             );
 
             Assert.IsTrue(shell.TryComplete(context, "inventory add pickaxe red b", 27, results, out _));
             CollectionAssert.AreEqual(
                 new[] { "blue" },
-                results.ConvertAll(completion => completion.InsertionText),
+                results.ConvertAll(completion =>
+                {
+                    return completion.InsertionText;
+                }),
                 "Every trailing stage filters the remaining choices by the active token"
             );
         }
