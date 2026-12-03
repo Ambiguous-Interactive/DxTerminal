@@ -40,6 +40,14 @@ def green() -> list[dict[str, Any]]:
 
 
 class WorkflowVerdictTests(unittest.TestCase):
+    def test_gate_uses_workflow_run_and_manual_dispatch(self) -> None:
+        gate = (WORKFLOWS / "ci-merge-gate.yml").read_text(encoding="utf-8")
+        triggers = gate.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertCountEqual(
+            re.findall(r"(?m)^  ([a-z_]+):", triggers),
+            ["workflow_run", "workflow_dispatch"],
+        )
+
     def test_every_pull_request_workflow_registers_and_triggers_reevaluation(self) -> None:
         registered: dict[str, str] = {}
         for path in WORKFLOWS.glob("*.yml"):
