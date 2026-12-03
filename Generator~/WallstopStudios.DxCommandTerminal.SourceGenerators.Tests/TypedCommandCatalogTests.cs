@@ -116,17 +116,17 @@ namespace Fixtures
                 exactly what the equal builder command would write, so usage
                 text, errors, and completions match by construction.
             */
-            Assert.Contains(".Arg<int>(\"amount\", static spec => spec.Required().Range(1, 100))", source, StringComparison.Ordinal);
-            Assert.Contains(".Arg<string>(\"target\", static spec => spec.Default(\"self\").Choices(\"self\", \"ally\"))", source, StringComparison.Ordinal);
-            Assert.Contains(".Arg<int>(\"slot\", static spec => spec.Default(1).Choices(", source, StringComparison.Ordinal);
+            Assert.Contains(".Arg<int>(\"amount\", static spec => { return spec.Required().Range(1, 100); })", source, StringComparison.Ordinal);
+            Assert.Contains(".Arg<string>(\"target\", static spec => { return spec.Default(\"self\").Choices(\"self\", \"ally\"); })", source, StringComparison.Ordinal);
+            Assert.Contains(".Arg<int>(\"slot\", static spec => { return spec.Default(1).Choices(", source, StringComparison.Ordinal);
             Assert.Contains("ParseChoice<int>(\"1\", \"slot\")", source, StringComparison.Ordinal);
             Assert.Contains(
-                ".Arg<string>(\"quest\", static spec => spec.Default(default(string)).Choices(static _ => global::Fixtures.MatrixCommands.QuestNames))",
+                ".Arg<string>(\"quest\", static spec => { return spec.Default(default(string)).Choices(static _ => { return global::Fixtures.MatrixCommands.QuestNames; }); })",
                 source,
                 StringComparison.Ordinal
             );
             Assert.Contains(
-                ".Arg<int>(\"itemId\", static spec => spec.Default(0).Choices(static _ => global::Fixtures.MatrixCommands.ItemIds()))",
+                ".Arg<int>(\"itemId\", static spec => { return spec.Default(0).Choices(static _ => { return global::Fixtures.MatrixCommands.ItemIds(); }); })",
                 source,
                 StringComparison.Ordinal
             );
@@ -135,13 +135,13 @@ namespace Fixtures
                 0 <= weightIndex,
                 "weight emission missing. Window:\n" + (weightIndex == -1 ? "" : source[Math.Max(0, weightIndex - 300)..Math.Min(source.Length, weightIndex + 200)])
             );
-            Assert.Contains(".Arg<bool>(\"flag\", static spec => spec.Default(true).BoolChoices().Describe(\"the flag\"))", source, StringComparison.Ordinal);
+            Assert.Contains(".Arg<bool>(\"flag\", static spec => { return spec.Default(true).BoolChoices().Describe(\"the flag\"); })", source, StringComparison.Ordinal);
             Assert.Contains(
-                ".Arg<global::Fixtures.MatrixCommands.Mode>(\"mode\", static spec => spec.Default((global::Fixtures.MatrixCommands.Mode)(1)).EnumChoices())",
+                ".Arg<global::Fixtures.MatrixCommands.Mode>(\"mode\", static spec => { return spec.Default((global::Fixtures.MatrixCommands.Mode)(1)).EnumChoices(); })",
                 source,
                 StringComparison.Ordinal
             );
-            Assert.Contains(".Remaining<int>(\"tags\", static spec => spec)", source, StringComparison.Ordinal);
+            Assert.Contains(".Remaining<int>(\"tags\", static spec => { return spec; })", source, StringComparison.Ordinal);
             Assert.Contains(".Group(\"Cheats\")", source, StringComparison.Ordinal);
             int factoryIndex = source.IndexOf(".Group(\"Cheats\")", StringComparison.Ordinal);
             Assert.True(
@@ -154,14 +154,14 @@ namespace Fixtures
             Assert.Contains(".AddToHistory(false)", source, StringComparison.Ordinal);
             Assert.Contains(".Hint(\"custom hint\")", source, StringComparison.Ordinal);
             Assert.Contains(
-                ".Handler(static (context, arguments) => global::Fixtures.MatrixCommands.Matrix(arguments.Get<int>(\"amount\"), arguments.Get<string>(\"target\"), arguments.Get<int>(\"slot\"), arguments.Get<string>(\"quest\"), arguments.Get<int>(\"itemId\"), arguments.Get<ulong>(\"weight\"), arguments.Get<bool>(\"flag\"), arguments.Get<global::Fixtures.MatrixCommands.Mode>(\"mode\"), arguments.Get<int[]>(\"tags\")))",
+                ".Handler(static (context, arguments) => { global::Fixtures.MatrixCommands.Matrix(arguments.Get<int>(\"amount\"), arguments.Get<string>(\"target\"), arguments.Get<int>(\"slot\"), arguments.Get<string>(\"quest\"), arguments.Get<int>(\"itemId\"), arguments.Get<ulong>(\"weight\"), arguments.Get<bool>(\"flag\"), arguments.Get<global::Fixtures.MatrixCommands.Mode>(\"mode\"), arguments.Get<int[]>(\"tags\")); })",
                 source,
                 StringComparison.Ordinal
             );
 
-            Assert.Contains(".Arg<int>(\"hp\", static spec => spec.Default(10).Range(0, 9))", source, StringComparison.Ordinal);
+            Assert.Contains(".Arg<int>(\"hp\", static spec => { return spec.Default(10).Range(0, 9); })", source, StringComparison.Ordinal);
             Assert.Contains(
-                ".Handler(static (context, arguments) => global::Fixtures.MatrixCommands.Contextual(context, arguments.Get<int>(\"hp\")))",
+                ".Handler(static (context, arguments) => { global::Fixtures.MatrixCommands.Contextual(context, arguments.Get<int>(\"hp\")); })",
                 source,
                 StringComparison.Ordinal
             );
@@ -202,7 +202,7 @@ namespace Fixtures
             string source = TestCompilationFactory.GeneratedSource(output);
             int catalogIndex = source.IndexOf("internal static class CommandCatalog", StringComparison.Ordinal);
             int companionIndex = source.IndexOf("DxCommandTerminalBinder", StringComparison.Ordinal);
-            int modesIndex = source.IndexOf(".Choices(static _ => global::Fixtures.ScopedCommands.Modes)", StringComparison.Ordinal);
+            int modesIndex = source.IndexOf(".Choices(static _ => { return global::Fixtures.ScopedCommands.Modes; })", StringComparison.Ordinal);
             Assert.True(0 <= modesIndex, "The dynamic choices reference the member by name");
             Assert.True(0 <= companionIndex, "A partial companion is emitted");
             Assert.True(catalogIndex < modesIndex && companionIndex < modesIndex, "The private member access must live in the holder's companion, not the catalog");

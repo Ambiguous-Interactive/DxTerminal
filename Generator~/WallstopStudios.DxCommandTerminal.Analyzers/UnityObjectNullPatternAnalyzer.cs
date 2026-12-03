@@ -88,8 +88,10 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             isEnabledByDefault: true
         );
 
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(ConditionalAccessDescriptor, CoalesceDescriptor, TruthinessDescriptor, NullPatternDescriptor, ReferenceEqualsDescriptor);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
+        {
+            get { return ImmutableArray.Create(ConditionalAccessDescriptor, CoalesceDescriptor, TruthinessDescriptor, NullPatternDescriptor, ReferenceEqualsDescriptor); }
+        }
 
         private static void AnalyzeConditionalAccess(SyntaxNodeAnalysisContext context)
         {

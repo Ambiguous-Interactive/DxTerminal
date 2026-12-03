@@ -69,7 +69,7 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Editor",
     "Tests/Runtime",
     "Tests/Editor",
-    "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests",
+    "Generator~",
 )
 
 # Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,
