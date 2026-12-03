@@ -13,7 +13,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
      */
     public sealed class CommandBuilderSubcommandTests
     {
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private Func<CommandExecutionContext> _previousAmbientProvider;
 
@@ -71,17 +74,37 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inventory", "Manage the inventory")
                         .Subcommand("add", add =>
-                            add.Arg<string>("item", spec => spec.Required())
-                                .Arg<int>("count", spec => spec.Default(1).Range(1, 99))
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Arg<int>("count", spec =>
+                                {
+                                    return spec.Default(1).Range(1, 99);
+                                })
                                 .Handler(
                                     (_, arguments) =>
                                     {
                                         addedItem = arguments.Get<string>(0);
                                         addedCount = arguments.Get<int>(1);
                                     }
-                                )
-                        )
-                        .Subcommand("remove", remove => remove.Arg<string>("item", spec => spec.Required()).Handler((_, arguments) => removedItem = arguments.Get<string>(0))),
+                                );
+                        })
+                        .Subcommand("remove", remove =>
+                        {
+                            remove
+                                .Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler(
+                                    (_, arguments) =>
+                                    {
+                                        removedItem = arguments.Get<string>(0);
+                                    }
+                                );
+                        }),
                     out _
                 ),
                 "The router should register cleanly"
@@ -104,7 +127,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(new CommandHistory(16));
             int invocations = 0;
 
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("inventory").Subcommand("add", add => add.Handler((_, _) => ++invocations)), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler(
+                                (_, _) =>
+                                {
+                                    ++invocations;
+                                }
+                            );
+                        }),
+                    out _
+                )
+            );
 
             Assert.IsTrue(shell.RunCommand("inventory ADD"));
             Assert.AreEqual(1, invocations, "Routing matches command-name case rules");
@@ -125,8 +163,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("inventory")
-                        .Subcommand("add", add => add.Arg<string>("item", spec => spec.Required()).Handler((_, _) => ++invocations))
-                        .Subcommand("list", list => list.Handler((_, _) => ++invocations)),
+                        .Subcommand("add", add =>
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler(
+                                    (_, _) =>
+                                    {
+                                        ++invocations;
+                                    }
+                                );
+                        })
+                        .Subcommand("list", list =>
+                        {
+                            list.Handler(
+                                (_, _) =>
+                                {
+                                    ++invocations;
+                                }
+                            );
+                        }),
                     out _
                 )
             );
@@ -146,7 +204,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(new CommandHistory(16));
             int invocations = 0;
 
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("inventory").Subcommand("add", add => add.Handler((_, _) => ++invocations)), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler(
+                                (_, _) =>
+                                {
+                                    ++invocations;
+                                }
+                            );
+                        }),
+                    out _
+                )
+            );
 
             Assert.IsTrue(shell.RunCommand("inventory"));
             string error = ConsumeError(shell);
@@ -174,7 +247,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                                 rawCount = arguments.Count;
                             }
                         )
-                        .Subcommand("add", add => add.Handler((_, _) => { })),
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -193,7 +269,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("inventory").Subcommand("add", add => add.Arg<string>("item", spec => spec.Required()).Handler((_, _) => ++invocations)),
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler(
+                                    (_, _) =>
+                                    {
+                                        ++invocations;
+                                    }
+                                );
+                        }),
                     out _
                 )
             );
@@ -216,14 +306,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("inventory")
-                        .Subcommand("add", add => add.Arg<string>("item", spec => spec.Required()).Handler((_, _) => ++invocations))
+                        .Subcommand("add", add =>
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler(
+                                    (_, _) =>
+                                    {
+                                        ++invocations;
+                                    }
+                                );
+                        })
                         .Subcommand("stash", stash =>
+                        {
                             stash
-                                .Arg<string>("a", spec => spec.Required())
-                                .Arg<string>("b", spec => spec.Required())
-                                .Arg<string>("c", spec => spec.Required())
-                                .Handler((_, _) => { })
-                        ),
+                                .Arg<string>("a", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Arg<string>("b", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Arg<string>("c", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -254,7 +366,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("inventory").Subcommand("add", add => add.Arg<int>("count", spec => spec.Required().Range(1, 9)).Handler((_, _) => ++invocations)),
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Arg<int>("count", spec =>
+                                {
+                                    return spec.Required().Range(1, 9);
+                                })
+                                .Handler(
+                                    (_, _) =>
+                                    {
+                                        ++invocations;
+                                    }
+                                );
+                        }),
                     out _
                 )
             );
@@ -284,10 +410,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inv")
                         .Subcommand("group", group =>
+                        {
                             group
-                                .Handler((_, _) => ++groupFallbackRuns)
-                                .Subcommand("add", add => add.Arg<string>("item", spec => spec.Required()).Handler((_, arguments) => deepItem = arguments.Get<string>(0)))
-                        ),
+                                .Handler(
+                                    (_, _) =>
+                                    {
+                                        ++groupFallbackRuns;
+                                    }
+                                )
+                                .Subcommand("add", add =>
+                                {
+                                    add.Arg<string>("item", spec =>
+                                        {
+                                            return spec.Required();
+                                        })
+                                        .Handler(
+                                            (_, arguments) =>
+                                            {
+                                                deepItem = arguments.Get<string>(0);
+                                            }
+                                        );
+                                });
+                        }),
                     out _
                 )
             );
@@ -306,7 +450,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(new CommandHistory(16));
 
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("inv").Subcommand("group", group => group.Subcommand("add", add => add.Handler((_, _) => { }))), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inv")
+                        .Subcommand("group", group =>
+                        {
+                            group.Subcommand("add", add =>
+                            {
+                                add.Handler((_, _) => { });
+                            });
+                        }),
+                    out _
+                )
+            );
 
             Assert.IsTrue(shell.RunCommand("inv group forge"));
             string error = ConsumeError(shell);
@@ -333,8 +490,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inventory")
                         .Subcommand("add", add =>
-                            add.Arg<string>("item", spec => spec.Required())
-                                .Arg<string>("extra", spec => spec.Default("none"))
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Arg<string>("extra", spec =>
+                                {
+                                    return spec.Default("none");
+                                })
                                 .Handler(
                                     (_, arguments) =>
                                     {
@@ -342,8 +506,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                                         rawCount = arguments.Raw.Count;
                                         rawFirst = arguments.Raw[0].contents;
                                     }
-                                )
-                        ),
+                                );
+                        }),
                     out _
                 )
             );
@@ -363,8 +527,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("inventory", "Manage the inventory")
-                        .Subcommand("add", add => add.Help("Add an item").Arg<string>("item", spec => spec.Required()).Handler((_, _) => { }))
-                        .Subcommand("remove", remove => remove.Arg<string>("item", spec => spec.Required()).Handler((_, _) => { })),
+                        .Subcommand("add", add =>
+                        {
+                            add.Help("Add an item")
+                                .Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler((_, _) => { });
+                        })
+                        .Subcommand("remove", remove =>
+                        {
+                            remove
+                                .Arg<string>("item", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -391,8 +571,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("inventory")
-                        .Subcommand("give", give => give.Arg<string>("item", spec => spec.Required().Choices("pickaxe", "sword")).Handler((_, _) => { }))
-                        .Subcommand("drop", drop => drop.Arg<int>("slot", spec => spec.Required().Range(0, 3)).Handler((_, _) => { })),
+                        .Subcommand("give", give =>
+                        {
+                            give.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required().Choices("pickaxe", "sword");
+                                })
+                                .Handler((_, _) => { });
+                        })
+                        .Subcommand("drop", drop =>
+                        {
+                            drop.Arg<int>("slot", spec =>
+                                {
+                                    return spec.Required().Range(0, 3);
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -416,8 +610,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("inv")
                         .Subcommand("group", group =>
-                            group.Subcommand("set", set => set.Arg<string>("mode", spec => spec.Required().Choices("easy", "hard")).Handler((_, _) => { }))
-                        ),
+                        {
+                            group.Subcommand("set", set =>
+                            {
+                                set.Arg<string>("mode", spec =>
+                                    {
+                                        return spec.Required().Choices("easy", "hard");
+                                    })
+                                    .Handler((_, _) => { });
+                            });
+                        }),
                     out _
                 )
             );
@@ -439,18 +641,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CommandBuilder
                         .Create("summon")
                         .Subcommand("pair", pair =>
-                            pair.Arg<string>("creature", spec => spec.Required().Choices("wolf", "dragon"))
+                        {
+                            pair.Arg<string>("creature", spec =>
+                                {
+                                    return spec.Required().Choices("wolf", "dragon");
+                                })
                                 .Arg<string>("title", spec =>
-                                    spec.Required()
+                                {
+                                    return spec.Required()
                                         .Choices(context =>
                                         {
                                             observedStage = context.ActiveArgumentIndex;
                                             observedFirst = context.PrecedingArguments.IsEmpty ? null : context.PrecedingArguments[0].contents;
                                             return new[] { $"{observedFirst}-lord" };
-                                        })
-                                )
-                                .Handler((_, _) => { })
-                        ),
+                                        });
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -469,7 +676,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.IsTrue(
                 shell.AddCommand(
-                    CommandBuilder.Create("inventory").Subcommand("add", add => add.Arg<string>("item", spec => spec.Required().Choices("pickaxe")).Handler((_, _) => { })),
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Arg<string>("item", spec =>
+                                {
+                                    return spec.Required().Choices("pickaxe");
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -490,43 +706,74 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void DefinitionTimeValidation()
         {
             CommandConfigurationException duplicate = Assert.Throws<CommandConfigurationException>(() =>
-                CommandBuilder.Create("inventory").Subcommand("add", _ => { }).Subcommand("ADD", _ => { })
-            );
+            {
+                CommandBuilder.Create("inventory").Subcommand("add", _ => { }).Subcommand("ADD", _ => { });
+            });
             Assert.That(duplicate.Message, Does.Contain("duplicate subcommand name 'ADD'"), "Duplicate detection follows command-name case rules");
 
             CommandConfigurationException parentArguments = Assert.Throws<CommandConfigurationException>(() =>
+            {
                 new CommandShell(new CommandHistory(16)).AddCommand(
-                    CommandBuilder.Create("inventory").Arg<int>("mode", spec => spec.Required()).Subcommand("add", add => add.Handler((_, _) => { })),
+                    CommandBuilder
+                        .Create("inventory")
+                        .Arg<int>("mode", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler((_, _) => { });
+                        }),
                     out _
-                )
-            );
+                );
+            });
             Assert.That(parentArguments.Message, Does.Contain("cannot declare its own arguments"), "Router commands route; they take no own arguments");
 
             CommandConfigurationException childContexts = Assert.Throws<CommandConfigurationException>(() =>
-                CommandBuilder.Create("inventory").Subcommand("add", add => add.Contexts(CommandExecutionContexts.EditorEditMode).Handler((_, _) => { }))
-            );
+            {
+                CommandBuilder
+                    .Create("inventory")
+                    .Subcommand("add", add =>
+                    {
+                        add.Contexts(CommandExecutionContexts.EditorEditMode).Handler((_, _) => { });
+                    });
+            });
             Assert.That(childContexts.Message, Does.Contain("do not set Contexts on a subcommand"), "The parent's contexts govern every subcommand");
 
             CommandConfigurationException childHistory = Assert.Throws<CommandConfigurationException>(() =>
-                CommandBuilder.Create("inventory").Subcommand("add", add => add.AddToHistory(false).Handler((_, _) => { }))
-            );
+            {
+                CommandBuilder
+                    .Create("inventory")
+                    .Subcommand("add", add =>
+                    {
+                        add.AddToHistory(false).Handler((_, _) => { });
+                    });
+            });
             Assert.That(childHistory.Message, Does.Contain("do not set AddToHistory on a subcommand"));
 
             CommandConfigurationException missingHandler = Assert.Throws<CommandConfigurationException>(() =>
-                new CommandShell(new CommandHistory(16)).AddCommand(CommandBuilder.Create("inventory").Subcommand("add", _ => { }), out _)
-            );
+            {
+                new CommandShell(new CommandHistory(16)).AddCommand(CommandBuilder.Create("inventory").Subcommand("add", _ => { }), out _);
+            });
             Assert.That(missingHandler.Message, Does.Contain("Command 'inventory add':"), "The diagnostic names the composed path");
             Assert.That(missingHandler.Message, Does.Contain("set a handler"));
 
             CommandConfigurationException colliding = Assert.Throws<CommandConfigurationException>(() =>
-                CommandBuilder.Create("inventory").Subcommand("ad d", _ => { }).Subcommand("ADD", _ => { })
-            );
+            {
+                CommandBuilder.Create("inventory").Subcommand("ad d", _ => { }).Subcommand("ADD", _ => { });
+            });
             Assert.That(colliding.Message, Does.Contain("duplicate subcommand name 'ADD'"), "Normalization happens before duplicate detection");
 
-            CommandConfigurationException emptyName = Assert.Throws<CommandConfigurationException>(() => CommandBuilder.Create("inventory").Subcommand("   ", _ => { }));
+            CommandConfigurationException emptyName = Assert.Throws<CommandConfigurationException>(() =>
+            {
+                CommandBuilder.Create("inventory").Subcommand("   ", _ => { });
+            });
             Assert.That(emptyName.Message, Does.Contain("subcommand names must not be empty"), "Names that normalize to nothing are rejected");
 
-            CommandConfigurationException nullName = Assert.Throws<CommandConfigurationException>(() => CommandBuilder.Create("inventory").Subcommand(null, _ => { }));
+            CommandConfigurationException nullName = Assert.Throws<CommandConfigurationException>(() =>
+            {
+                CommandBuilder.Create("inventory").Subcommand(null, _ => { });
+            });
             Assert.That(nullName.Message, Does.Contain("subcommand names must not be empty"), "A null subcommand name is a definition error, not a crash");
         }
 
@@ -539,8 +786,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 shell.AddCommand(
                     CommandBuilder
                         .Create("inventory")
-                        .Subcommand("add", add => add.Handler((_, _) => { }))
-                        .Subcommand("stash", stash => stash.Arg<string>("a", spec => spec.Required()).Arg<string>("b", spec => spec.Required()).Handler((_, _) => { })),
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler((_, _) => { });
+                        })
+                        .Subcommand("stash", stash =>
+                        {
+                            stash
+                                .Arg<string>("a", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Arg<string>("b", spec =>
+                                {
+                                    return spec.Required();
+                                })
+                                .Handler((_, _) => { });
+                        }),
                     out _
                 )
             );
@@ -556,13 +818,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandShell shell = new(new CommandHistory(16));
 
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("inventory").Subcommand("add", add => add.Handler((_, _) => { })), out CommandRegistrationHandle handle));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("add", add =>
+                        {
+                            add.Handler((_, _) => { });
+                        }),
+                    out CommandRegistrationHandle handle
+                )
+            );
 
             handle.Dispose();
 
             Assert.IsFalse(shell.Commands.ContainsKey("inventory"), "Disposing the handle removes the routed command");
             Assert.IsTrue(
-                shell.AddCommand(CommandBuilder.Create("inventory").Subcommand("remove", remove => remove.Handler((_, _) => { })), out _),
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("remove", remove =>
+                        {
+                            remove.Handler((_, _) => { });
+                        }),
+                    out _
+                ),
                 "A replacement router registers under the same name"
             );
         }
@@ -573,7 +853,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new(new CommandHistory(16));
             int invocations = 0;
 
-            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("inventory").Subcommand("ad d", add => add.Handler((_, _) => ++invocations)), out _));
+            Assert.IsTrue(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("inventory")
+                        .Subcommand("ad d", add =>
+                        {
+                            add.Handler(
+                                (_, _) =>
+                                {
+                                    ++invocations;
+                                }
+                            );
+                        }),
+                    out _
+                )
+            );
 
             Assert.IsTrue(shell.RunCommand("inventory add"));
             Assert.AreEqual(1, invocations, "Subcommand names strip spaces like command names");

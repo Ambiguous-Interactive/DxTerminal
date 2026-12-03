@@ -56,7 +56,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string TypedAllMatchPrefix = "bench";
         private const string TypedSelectivePrefix = "bench-cmd-00";
 
-        private static readonly Func<CommandExecutionContext> GameplayContext = () => new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        private static readonly Func<CommandExecutionContext> GameplayContext = () =>
+        {
+            return new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode);
+        };
 
         private readonly List<string> _completionBuffer = new(ProviderCandidateCount);
         private readonly List<CommandCompletion> _providerResults = new(ProviderCandidateCount);
@@ -192,10 +195,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             TerminalSession.Config config = new(LogCapacity, HistoryCapacity, null, null, ignoreDefaultCommands: false);
 
-            OperationReport create = Measure(() => new TerminalSession().Apply(config, force: false), DefaultSampleCount);
+            OperationReport create = Measure(
+                () =>
+                {
+                    new TerminalSession().Apply(config, force: false);
+                },
+                DefaultSampleCount
+            );
             TerminalSession reused = new();
             reused.Apply(config, force: false);
-            OperationReport reuse = Measure(() => reused.Apply(config, force: false), DefaultSampleCount);
+            OperationReport reuse = Measure(
+                () =>
+                {
+                    reused.Apply(config, force: false);
+                },
+                DefaultSampleCount
+            );
 
             Assert.That(reused.Shell != null, "Sanity: reuse must keep the backend alive");
             Assert.That(reused.AutoComplete != null, "Sanity: reuse must keep autocomplete");
@@ -207,8 +222,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void MeasuresLogHandling()
         {
             FillLogToCapacity();
-            OperationReport withStack = Measure(() => _log.HandleLog("bench message", TerminalLogType.ShellMessage), DefaultSampleCount);
-            OperationReport withoutStack = Measure(() => _log.HandleLog("bench message", string.Empty, TerminalLogType.ShellMessage), DefaultSampleCount);
+            OperationReport withStack = Measure(
+                () =>
+                {
+                    _log.HandleLog("bench message", TerminalLogType.ShellMessage);
+                },
+                DefaultSampleCount
+            );
+            OperationReport withoutStack = Measure(
+                () =>
+                {
+                    _log.HandleLog("bench message", string.Empty, TerminalLogType.ShellMessage);
+                },
+                DefaultSampleCount
+            );
 
             Assert.AreEqual(LogCapacity, _log.Count, "Sanity: every measured write must land in the wrapped buffer");
             LogScale("log-write", "stackTrace=true", withStack);
@@ -247,7 +274,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             LogItem[] window = new LogItem[LogCapacity];
             Assert.AreEqual(LogCapacity, _log.CopyTo(window), "Sanity: the read must copy the full wrapped window");
 
-            OperationReport uncontendedRead = Measure(() => _log.CopyTo(window), DefaultSampleCount);
+            OperationReport uncontendedRead = Measure(
+                () =>
+                {
+                    _log.CopyTo(window);
+                },
+                DefaultSampleCount
+            );
             LogScale("log-read", $"window={LogCapacity} writer=none", uncontendedRead);
 
             const int batch = 2_000;
@@ -305,7 +338,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 Assert.IsTrue(floodStartedInTime, "Sanity: the flood must start before the contended read is " + $"sampled (flood failure: {writerFailure})");
-                contendedRead = Measure(() => _log.CopyTo(window), DefaultSampleCount);
+                contendedRead = Measure(
+                    () =>
+                    {
+                        _log.CopyTo(window);
+                    },
+                    DefaultSampleCount
+                );
             }
             finally
             {
@@ -334,7 +373,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.IsTrue(completed, "Sanity: the provider command must answer completion");
             Assert.AreEqual(SelectiveMatchCount, _providerResults.Count, "Sanity: the selective prefix must match its tier candidates");
 
-            OperationReport report = Measure(() => _shell.TryComplete(CommandExecutionContext.Current, input, input.Length, _providerResults, out _), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _shell.TryComplete(CommandExecutionContext.Current, input, input.Length, _providerResults, out _);
+                },
+                DefaultSampleCount
+            );
             LogScale("provider-completion", $"candidates={ProviderCandidateCount} matches={_providerResults.Count}", report);
         }
 
@@ -342,7 +387,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void TypingCompletionStaysUnderTripwire()
         {
             CreateBackends(1000);
-            OperationReport report = Measure(() => _autoComplete.Complete(TypedSelectivePrefix, _completionBuffer), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _autoComplete.Complete(TypedSelectivePrefix, _completionBuffer);
+                },
+                DefaultSampleCount
+            );
 
             Assert.AreEqual(SelectiveMatchCount, _completionBuffer.Count, "Every selective-tier command should complete");
             AssertP95UnderTripwire(report, TypingTripwireMilliseconds, "Typing completion");
@@ -352,7 +403,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void TextCommandExecutionStaysUnderTripwire()
         {
             CreateBackends(10);
-            OperationReport report = Measure(() => _shell.RunCommand("bench-cmd-0007 5"), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _shell.RunCommand("bench-cmd-0007 5");
+                },
+                DefaultSampleCount
+            );
 
             Assert.Less(0, _history.Count, "Sanity: the executed command must push history");
             AssertP95UnderTripwire(report, ExecutionTripwireMilliseconds, "Text execution");
@@ -365,7 +422,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             RegisterProviderCommand();
 
             string input = $"{ProviderCommandName} candidate-00";
-            OperationReport report = Measure(() => _shell.TryComplete(CommandExecutionContext.Current, input, input.Length, _providerResults, out _), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _shell.TryComplete(CommandExecutionContext.Current, input, input.Length, _providerResults, out _);
+                },
+                DefaultSampleCount
+            );
 
             Assert.AreEqual(SelectiveMatchCount, _providerResults.Count, "Every selective-tier candidate should complete");
             AssertP95UnderTripwire(report, ProviderCompletionTripwireMilliseconds, "Provider completion");
@@ -378,7 +441,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             TerminalSession reused = new();
             reused.Apply(config, force: false);
 
-            OperationReport report = Measure(() => reused.Apply(config, force: false), DefaultSampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    reused.Apply(config, force: false);
+                },
+                DefaultSampleCount
+            );
 
             AssertP95UnderTripwire(report, StartupReuseTripwireMilliseconds, "Backend reuse");
         }
@@ -390,7 +459,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             string line = addToHistory ? "bench-cmd-0007 5" : $"{NoHistoryCommandName} 5";
             int historyBaseline = _history.Count;
 
-            OperationReport report = Measure(() => _shell.RunCommand(line), sampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _shell.RunCommand(line);
+                },
+                sampleCount
+            );
 
             Assert.IsTrue(_shell.Commands.ContainsKey("bench-cmd-0007"), "Sanity: the executed command must be registered");
             if (addToHistory)
@@ -443,7 +518,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CreateBackends(commandCount);
 
-            OperationReport report = Measure(() => _autoComplete.Complete(token, _completionBuffer), sampleCount);
+            OperationReport report = Measure(
+                () =>
+                {
+                    _autoComplete.Complete(token, _completionBuffer);
+                },
+                sampleCount
+            );
 
             int minimumMatches = Math.Min(commandCount, SelectiveMatchCount);
             Assert.LessOrEqual(minimumMatches, _completionBuffer.Count, $"Sanity: typed prefix '{token}' should match its tier commands");
@@ -456,7 +537,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 FillLogToCapacity();
-                return Measure(() => _log.HandleLog("bench message", TerminalLogType.ShellMessage), DefaultSampleCount);
+                return Measure(
+                    () =>
+                    {
+                        _log.HandleLog("bench message", TerminalLogType.ShellMessage);
+                    },
+                    DefaultSampleCount
+                );
             }
             finally
             {
@@ -496,7 +583,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             CommandBuilder builder = CommandBuilder
                 .Create(ProviderCommandName)
-                .Arg<string>("candidate", spec => spec.Required().Choices(context => _providerCandidates, value => value))
+                .Arg<string>("candidate", spec =>
+                {
+                    return spec.Required()
+                        .Choices(
+                            context =>
+                            {
+                                return _providerCandidates;
+                            },
+                            value =>
+                            {
+                                return value;
+                            }
+                        );
+                })
                 .Handler((context, arguments) => { });
             Assert.IsTrue(_shell.AddCommand(builder, out _), "The provider command should register");
         }
