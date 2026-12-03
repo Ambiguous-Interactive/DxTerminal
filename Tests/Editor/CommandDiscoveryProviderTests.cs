@@ -20,10 +20,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     public sealed class CommandDiscoveryProviderTests
     {
         private static readonly string[] KnownDefaultCommandNames = CommandShell
-            .RegisteredCommands.Value.Where(tuple => tuple.attribute.Default)
-            .Select(tuple => tuple.attribute.Name)
+            .RegisteredCommands.Value.Where(tuple =>
+            {
+                return tuple.attribute.Default;
+            })
+            .Select(tuple =>
+            {
+                return tuple.attribute.Name;
+            })
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(
+                name =>
+                {
+                    return name;
+                },
+                StringComparer.OrdinalIgnoreCase
+            )
             .ToArray();
 
 #if UNITY_EDITOR
@@ -63,7 +75,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void ProviderCommandsRegisterThroughSharedPipeline()
         {
             bool invoked = false;
-            StubProvider provider = new StubProvider { Producer = _ => new List<CommandShell.AutoCommand> { CreateInvokableCommand("provider-command", () => invoked = true) } };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return new List<CommandShell.AutoCommand> { CreateInvokableCommand("provider-command", () =>
+                        {
+                            invoked = true;
+                        }) };
+                },
+            };
             Register(provider);
 
             CommandShell shell = CreateShell();
@@ -97,8 +118,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void FirstRegisteredProviderWins()
         {
-            StubProvider first = new StubProvider { Producer = _ => CreateNamed("provider-first") };
-            StubProvider second = new StubProvider { Producer = _ => CreateNamed("provider-second") };
+            StubProvider first = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-first");
+                },
+            };
+            StubProvider second = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-second");
+                },
+            };
             Register(first);
             Register(second);
 
@@ -113,8 +146,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void UnclaimedAssembliesFallThroughToLaterProviders()
         {
-            StubProvider passing = new StubProvider { ClaimFilter = _ => false };
-            StubProvider claiming = new StubProvider { Producer = _ => CreateNamed("provider-second") };
+            StubProvider passing = new StubProvider
+            {
+                ClaimFilter = _ =>
+                {
+                    return false;
+                },
+            };
+            StubProvider claiming = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-second");
+                },
+            };
             Register(passing);
             Register(claiming);
 
@@ -129,11 +174,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void DisposedProviderStopsContributing()
         {
-            StubProvider first = new StubProvider { Producer = _ => CreateNamed("provider-first") };
+            StubProvider first = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-first");
+                },
+            };
             IDisposable handle = Register(first);
             handle.Dispose();
 
-            StubProvider second = new StubProvider { Producer = _ => CreateNamed("provider-second") };
+            StubProvider second = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-second");
+                },
+            };
             Register(second);
 
             CommandShell shell = CreateShell();
@@ -160,7 +217,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void ProviderExceptionsAreContained()
         {
-            StubProvider throwing = new StubProvider { Producer = _ => throw new InvalidOperationException("Provider failure") };
+            StubProvider throwing = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    throw new InvalidOperationException("Provider failure");
+                },
+            };
             Register(throwing);
 
             CommandShell shell = CreateShell();
@@ -168,7 +231,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.IsTrue(shell.AutoCommandsRegistered, "A throwing provider must not abort auto registration");
             Assert.IsTrue(
-                KnownDefaultCommandNames.All(name => shell.AutoRegisteredCommands.Contains(name)),
+                KnownDefaultCommandNames.All(name =>
+                {
+                    return shell.AutoRegisteredCommands.Contains(name);
+                }),
                 "Discovery should complete through the remaining stages when a provider throws"
             );
         }
@@ -181,7 +247,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             RegisterCommandAttribute attribute = new RegisterCommandAttribute();
             attribute.NormalizeName(invalidMethod);
 
-            StubProvider provider = new StubProvider { Producer = _ => new List<CommandShell.AutoCommand> { CommandShell.AutoCommand.FromReflected(invalidMethod, attribute) } };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return new List<CommandShell.AutoCommand> { CommandShell.AutoCommand.FromReflected(invalidMethod, attribute) };
+                },
+            };
             Register(provider);
 
             CommandShell shell = CreateShell();
@@ -209,7 +281,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             attribute.Tier = CommandTier.Player;
 #pragma warning restore 618
 
-            StubProvider provider = new StubProvider { Producer = _ => new List<CommandShell.AutoCommand> { CommandShell.AutoCommand.FromReflected(method, attribute) } };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return new List<CommandShell.AutoCommand> { CommandShell.AutoCommand.FromReflected(method, attribute) };
+                },
+            };
             Register(provider);
 
             CommandShell shell = CreateShell();
@@ -225,7 +303,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CommandShell shell = new CommandShell(new CommandHistory(16));
             shell.InitializeAutoRegisteredCommands(deferRegistration: true);
 
-            StubProvider provider = new StubProvider { Producer = _ => CreateNamed("provider-late") };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-late");
+                },
+            };
             Register(provider);
 
             Assert.IsEmpty(provider.Consulted, "Deferred initialization must not consult providers synchronously");
@@ -240,7 +324,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void ProviderClaimReplacesReflectionCollection()
         {
             Assembly coreAssembly = typeof(int).Assembly;
-            StubProvider provider = new StubProvider { Producer = _ => CreateNamed("provider-core") };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-core");
+                },
+            };
             IDisposable handle = Register(provider);
 
             List<CommandShell.AutoCommand> collected = new();
@@ -259,7 +349,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void ClearThenReinitializeReconsultsProviders()
         {
-            StubProvider provider = new StubProvider { Producer = _ => CreateNamed("provider-cycle") };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return CreateNamed("provider-cycle");
+                },
+            };
             Register(provider);
 
             CommandShell shell = CreateShell();
@@ -277,7 +373,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void ProviderCommandCollidingWithBuiltInWins()
         {
             bool invoked = false;
-            StubProvider provider = new StubProvider { Producer = _ => new List<CommandShell.AutoCommand> { CreateInvokableCommand("list-themes", () => invoked = true) } };
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return new List<CommandShell.AutoCommand> { CreateInvokableCommand("list-themes", () =>
+                        {
+                            invoked = true;
+                        }) };
+                },
+            };
             Register(provider);
 
             CommandShell shell = CreateShell();
@@ -300,11 +405,35 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 bool claimed = TypeCacheCommandDiscovery.Instance.TryCollect(assembly, collected);
                 Assert.IsTrue(claimed, $"TypeCache should claim the compiled assembly '{assembly.GetName().Name}'");
 
-                string[] providerNames = collected.Select(command => command.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+                string[] providerNames = collected
+                    .Select(command =>
+                    {
+                        return command.Name;
+                    })
+                    .OrderBy(
+                        name =>
+                        {
+                            return name;
+                        },
+                        StringComparer.Ordinal
+                    )
+                    .ToArray();
                 string[] oracleNames = CommandShell
-                    .RegisteredCommands.Value.Where(tuple => ReferenceEquals(tuple.method.DeclaringType.Assembly, assembly))
-                    .Select(tuple => tuple.attribute.Name)
-                    .OrderBy(name => name, StringComparer.Ordinal)
+                    .RegisteredCommands.Value.Where(tuple =>
+                    {
+                        return ReferenceEquals(tuple.method.DeclaringType.Assembly, assembly);
+                    })
+                    .Select(tuple =>
+                    {
+                        return tuple.attribute.Name;
+                    })
+                    .OrderBy(
+                        name =>
+                        {
+                            return name;
+                        },
+                        StringComparer.Ordinal
+                    )
                     .ToArray();
 
                 Assert.IsNotEmpty(oracleNames, $"Sanity: expected attributed commands in '{assembly.GetName().Name}'");
@@ -363,7 +492,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                ambient environment, and catalog entries now default to
                gameplay, which Edit Mode is not part of (#237 E3b2).
              */
-            Action<CommandArg[]> handler = _ => invoked();
+            Action<CommandArg[]> handler = _ =>
+            {
+                invoked();
+            };
             return CommandShell.AutoCommand.FromCatalog(
                 new CommandCatalogEntry(
                     name,
@@ -376,7 +508,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     false,
                     false,
                     false,
-                    () => handler,
+                    () =>
+                    {
+                        return handler;
+                    },
                     null,
                     CommandExecutionContextSets.All
                 )
@@ -397,7 +532,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private sealed class StubProvider : ICommandDiscoveryProvider
         {
-            internal Func<Assembly, bool> ClaimFilter = _ => true;
+            internal Func<Assembly, bool> ClaimFilter = _ =>
+            {
+                return true;
+            };
 
             internal Func<Assembly, List<CommandShell.AutoCommand>> Producer;
 

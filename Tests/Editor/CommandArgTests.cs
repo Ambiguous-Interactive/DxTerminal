@@ -912,7 +912,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 int x = _random.Next(short.MinValue, short.MaxValue);
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -932,7 +935,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value));
                 Assert.AreEqual(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -951,7 +957,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value));
                 Assert.AreEqual(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{z}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1010,7 +1019,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 int x = _random.Next(short.MinValue, short.MaxValue);
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1030,7 +1042,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value));
                 Assert.AreEqual(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1052,7 +1067,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value));
                 Assert.AreEqual(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{expected.z}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1129,7 +1147,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 int x = _random.Next(short.MinValue, short.MaxValue);
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1163,7 +1184,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         && Approximately(expected.height, value.height, rectTolerance)
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{expected.width},{expected.height}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1209,7 +1233,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 int x = _random.Next(short.MinValue, short.MaxValue);
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1231,7 +1258,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value));
                 Assert.AreEqual(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{expected.width},{expected.height}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1263,7 +1293,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 float x = (float)(_random.NextDouble() * _random.Next(short.MinValue, short.MaxValue));
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1291,7 +1324,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y}). Expected: ({x},{y})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1323,7 +1359,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y}). Expected: ({x},{y})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{z}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1375,7 +1414,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 float x = (float)(_random.NextDouble() * _random.Next(short.MinValue, short.MaxValue));
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1407,7 +1449,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y},{value.z}). Expected: ({x},{y},{z})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1443,7 +1488,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y},{value.z}). Expected: ({x},{y},{z})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{z}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1528,7 +1576,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 float x = (float)(_random.NextDouble() * _random.Next(short.MinValue, short.MaxValue));
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1562,7 +1613,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y},{value.z},{value.w}). Expected: ({x},{y},{z},{w})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1600,7 +1654,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y},{value.z},{value.w}). Expected: ({x},{y},{z},{w})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{z}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1638,7 +1695,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({value.x},{value.y},{value.z},{value.w}). Expected: ({x},{y},{z},{w})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{expected.x},{expected.y},{expected.z},{expected.w}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -1881,7 +1941,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 float x = (float)(_random.NextDouble() * _random.Next(short.MinValue, short.MaxValue));
                 arg = new CommandArg(x.ToString(CultureInfo.InvariantCulture));
                 Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x}{post}");
                     Assert.IsFalse(arg.TryGet(out value), $"Unexpectedly parsed {value}");
@@ -1919,7 +1982,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         + $"Expected: ({expected.x},{expected.y},{expected.z},{expected.w})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{x},{y},{z},{w}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -2015,7 +2081,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         + $"Expected: ({expected.r},{expected.g},{expected.b},{expected.a})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{r},{g},{b}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -2060,7 +2129,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}. " + $"Value: ({r},{g},{b},{a}). " + $"Expected: ({expected.r},{expected.g},{expected.b},{expected.a})."
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{r},{g},{b},{a}{post}");
                     Assert.IsTrue(arg.TryGet(out value));
@@ -2104,7 +2176,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.IsTrue(arg.TryGet(out value), $"Failed to parse {arg.contents} as Complex");
                 AssertComplexRoundTrips(expected, value);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{real.ToString("R", CultureInfo.InvariantCulture)}" + $",{imaginary.ToString("R", CultureInfo.InvariantCulture)}{post}");
                     Assert.IsTrue(arg.TryGet(out value), $"Failed to parse {arg.contents} as Complex");
@@ -2174,7 +2249,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}"
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg(
                         $"{pre}{centerX.ToString(CultureInfo.InvariantCulture)}"
@@ -2277,7 +2355,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.AreEqual(expected.position, value.position);
                 Assert.AreEqual(expected.size, value.size);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{positionX},{positionY},{positionZ},{sizeX},{sizeY},{sizeZ}{post}");
                     Assert.IsTrue(arg.TryGet(out value), $"Failed to parse {arg.contents} as BoundsInt");
@@ -2344,7 +2425,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.AreEqual(expected.top, value.top);
                 Assert.AreEqual(expected.bottom, value.bottom);
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg($"{pre}{left},{right},{top},{bottom}{post}");
                     Assert.IsTrue(arg.TryGet(out value), $"Failed to parse {arg.contents} as RectOffset");
@@ -2421,7 +2505,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}"
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg(
                         $"{pre}{normal.x.ToString(CultureInfo.InvariantCulture)}"
@@ -2524,7 +2611,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     $"Expected {value} to be approximately {expected}"
                 );
 
-                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) => (preValue, postValue)))
+                foreach ((string pre, string post) in _prepend.Zip(_append, (preValue, postValue) =>
+                    {
+                        return (preValue, postValue);
+                    }))
                 {
                     arg = new CommandArg(
                         $"{pre}{originX.ToString(CultureInfo.InvariantCulture)}"
@@ -2606,153 +2696,150 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void BuiltInParserTableCoversEveryBuiltInType()
         {
-            (Type type, string input, Func<object, bool> matches)[] rows =
-            {
-                (typeof(bool), "true", parsed => Equals(parsed, true)),
-                (typeof(float), "1.5", parsed => Approximately(1.5f, (float)parsed)),
-                (typeof(int), "7", parsed => Equals(parsed, 7)),
-                (typeof(uint), "9", parsed => Equals(parsed, 9u)),
-                (typeof(long), "11", parsed => Equals(parsed, 11L)),
-                (typeof(ulong), "13", parsed => Equals(parsed, 13ul)),
-                (typeof(double), "2.5", parsed => Approximately(2.5d, (double)parsed)),
-                (typeof(short), "3", parsed => Equals(parsed, (short)3)),
-                (typeof(ushort), "5", parsed => Equals(parsed, (ushort)5)),
-                (typeof(byte), "2", parsed => Equals(parsed, (byte)2)),
-                (typeof(sbyte), "-2", parsed => Equals(parsed, (sbyte)-2)),
-                (typeof(Guid), "6f9619ff-8b86-d011-b42d-00c04fc964ff", parsed => Equals(parsed, new Guid("6f9619ff-8b86-d011-b42d-00c04fc964ff"))),
-                (
-                    typeof(DateTime),
-                    "2026-01-02T03:04:05.0000000Z",
-                    parsed =>
-                        Equals(parsed, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc).ToLocalTime()) || Equals(parsed, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc))
-                ),
-                (typeof(DateTimeOffset), "2026-01-02T03:04:05+00:00", parsed => Equals(parsed, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero))),
-                (typeof(char), "x", parsed => Equals(parsed, 'x')),
-                (typeof(decimal), "1.5", parsed => Equals(parsed, 1.5m)),
-                (typeof(System.Numerics.BigInteger), "42", parsed => Equals(parsed, new System.Numerics.BigInteger(42))),
-                (typeof(TimeSpan), "00:00:03", parsed => Equals(parsed, TimeSpan.FromSeconds(3))),
-                (typeof(Version), "1.2", parsed => Equals(parsed, new Version(1, 2))),
-                (typeof(System.Net.IPAddress), "127.0.0.1", parsed => Equals(parsed, System.Net.IPAddress.Loopback)),
-                (
-                    typeof(Vector2),
-                    "1.5, 2.5",
-                    parsed =>
-                    {
-                        Vector2 vector = (Vector2)parsed;
-                        return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y);
-                    }
-                ),
-                (
-                    typeof(Vector3),
-                    "1.5, 2.5, 3.5",
-                    parsed =>
-                    {
-                        Vector3 vector = (Vector3)parsed;
-                        return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y) && Approximately(3.5f, vector.z);
-                    }
-                ),
-                (
-                    typeof(Vector4),
-                    "1.5, 2.5, 3.5, 4.5",
-                    parsed =>
-                    {
-                        Vector4 vector = (Vector4)parsed;
-                        return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y) && Approximately(3.5f, vector.z) && Approximately(4.5f, vector.w);
-                    }
-                ),
-                (typeof(Vector2Int), "1, 2", parsed => Equals(parsed, new Vector2Int(1, 2))),
-                (typeof(Vector3Int), "1, 2, 3", parsed => Equals(parsed, new Vector3Int(1, 2, 3))),
-                (
-                    typeof(Color),
-                    "1, 0, 0, 1",
-                    parsed =>
-                    {
-                        Color color = (Color)parsed;
-                        return Approximately(1f, color.r) && Approximately(0f, color.g) && Approximately(0f, color.b) && Approximately(1f, color.a);
-                    }
-                ),
-                (
-                    typeof(Quaternion),
-                    "0, 0, 0, 1",
-                    parsed =>
-                    {
-                        Quaternion quaternion = (Quaternion)parsed;
-                        return Approximately(0f, quaternion.x) && Approximately(0f, quaternion.y) && Approximately(0f, quaternion.z) && Approximately(1f, quaternion.w);
-                    }
-                ),
-                (typeof(Rect), "1, 2, 3, 4", parsed => Equals(parsed, new Rect(1f, 2f, 3f, 4f))),
-                (typeof(RectInt), "1, 2, 3, 4", parsed => Equals(parsed, new RectInt(1, 2, 3, 4))),
-                (
-                    typeof(Bounds),
-                    "1, 2, 3, 4, 5, 6",
-                    parsed =>
-                    {
-                        Bounds bounds = (Bounds)parsed;
-                        return Approximately(1f, bounds.center.x)
-                            && Approximately(2f, bounds.center.y)
-                            && Approximately(3f, bounds.center.z)
-                            && Approximately(4f, bounds.size.x)
-                            && Approximately(5f, bounds.size.y)
-                            && Approximately(6f, bounds.size.z);
-                    }
-                ),
-                (
-                    typeof(BoundsInt),
-                    "1, 2, 3, 4, 5, 6",
-                    parsed =>
-                    {
-                        BoundsInt bounds = (BoundsInt)parsed;
-                        return bounds.position.x == 1 && bounds.position.y == 2 && bounds.position.z == 3 && bounds.size.x == 4 && bounds.size.y == 5 && bounds.size.z == 6;
-                    }
-                ),
-                (
-                    typeof(RectOffset),
-                    "4, 8, 2, 6",
-                    parsed =>
-                    {
-                        RectOffset offset = (RectOffset)parsed;
-                        return offset.left == 4 && offset.right == 8 && offset.top == 2 && offset.bottom == 6;
-                    }
-                ),
-                (
-                    typeof(Plane),
-                    "0, 1, 0, 5",
-                    parsed =>
-                    {
-                        Plane plane = (Plane)parsed;
-                        return Approximately(0f, plane.normal.x) && Approximately(1f, plane.normal.y) && Approximately(0f, plane.normal.z) && Approximately(5f, plane.distance);
-                    }
-                ),
-                (
-                    typeof(Ray),
-                    "1, 2, 3, 0, 0, -1",
-                    parsed =>
-                    {
-                        Ray ray = (Ray)parsed;
-                        return Approximately(1f, ray.origin.x)
-                            && Approximately(2f, ray.origin.y)
-                            && Approximately(3f, ray.origin.z)
-                            && Approximately(0f, ray.direction.x)
-                            && Approximately(0f, ray.direction.y)
-                            && Approximately(-1f, ray.direction.z);
-                    }
-                ),
-                (typeof(System.Numerics.Complex), "1.5, -2.5", parsed => Equals(parsed, new System.Numerics.Complex(1.5, -2.5))),
-            };
+            (Type type, string input, Func<object, bool> matches)[] rows = { (typeof(bool), "true", parsed =>
+                {
+                    return Equals(parsed, true);
+                }), (typeof(float), "1.5", parsed =>
+                {
+                    return Approximately(1.5f, (float)parsed);
+                }), (typeof(int), "7", parsed =>
+                {
+                    return Equals(parsed, 7);
+                }), (typeof(uint), "9", parsed =>
+                {
+                    return Equals(parsed, 9u);
+                }), (typeof(long), "11", parsed =>
+                {
+                    return Equals(parsed, 11L);
+                }), (typeof(ulong), "13", parsed =>
+                {
+                    return Equals(parsed, 13ul);
+                }), (typeof(double), "2.5", parsed =>
+                {
+                    return Approximately(2.5d, (double)parsed);
+                }), (typeof(short), "3", parsed =>
+                {
+                    return Equals(parsed, (short)3);
+                }), (typeof(ushort), "5", parsed =>
+                {
+                    return Equals(parsed, (ushort)5);
+                }), (typeof(byte), "2", parsed =>
+                {
+                    return Equals(parsed, (byte)2);
+                }), (typeof(sbyte), "-2", parsed =>
+                {
+                    return Equals(parsed, (sbyte)-2);
+                }), (typeof(Guid), "6f9619ff-8b86-d011-b42d-00c04fc964ff", parsed =>
+                {
+                    return Equals(parsed, new Guid("6f9619ff-8b86-d011-b42d-00c04fc964ff"));
+                }), (typeof(DateTime), "2026-01-02T03:04:05.0000000Z", parsed =>
+                {
+                    return Equals(parsed, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc).ToLocalTime()) || Equals(parsed, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc));
+                }), (typeof(DateTimeOffset), "2026-01-02T03:04:05+00:00", parsed =>
+                {
+                    return Equals(parsed, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+                }), (typeof(char), "x", parsed =>
+                {
+                    return Equals(parsed, 'x');
+                }), (typeof(decimal), "1.5", parsed =>
+                {
+                    return Equals(parsed, 1.5m);
+                }), (typeof(System.Numerics.BigInteger), "42", parsed =>
+                {
+                    return Equals(parsed, new System.Numerics.BigInteger(42));
+                }), (typeof(TimeSpan), "00:00:03", parsed =>
+                {
+                    return Equals(parsed, TimeSpan.FromSeconds(3));
+                }), (typeof(Version), "1.2", parsed =>
+                {
+                    return Equals(parsed, new Version(1, 2));
+                }), (typeof(System.Net.IPAddress), "127.0.0.1", parsed =>
+                {
+                    return Equals(parsed, System.Net.IPAddress.Loopback);
+                }), (typeof(Vector2), "1.5, 2.5", parsed =>
+                {
+                    Vector2 vector = (Vector2)parsed;
+                    return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y);
+                }), (typeof(Vector3), "1.5, 2.5, 3.5", parsed =>
+                {
+                    Vector3 vector = (Vector3)parsed;
+                    return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y) && Approximately(3.5f, vector.z);
+                }), (typeof(Vector4), "1.5, 2.5, 3.5, 4.5", parsed =>
+                {
+                    Vector4 vector = (Vector4)parsed;
+                    return Approximately(1.5f, vector.x) && Approximately(2.5f, vector.y) && Approximately(3.5f, vector.z) && Approximately(4.5f, vector.w);
+                }), (typeof(Vector2Int), "1, 2", parsed =>
+                {
+                    return Equals(parsed, new Vector2Int(1, 2));
+                }), (typeof(Vector3Int), "1, 2, 3", parsed =>
+                {
+                    return Equals(parsed, new Vector3Int(1, 2, 3));
+                }), (typeof(Color), "1, 0, 0, 1", parsed =>
+                {
+                    Color color = (Color)parsed;
+                    return Approximately(1f, color.r) && Approximately(0f, color.g) && Approximately(0f, color.b) && Approximately(1f, color.a);
+                }), (typeof(Quaternion), "0, 0, 0, 1", parsed =>
+                {
+                    Quaternion quaternion = (Quaternion)parsed;
+                    return Approximately(0f, quaternion.x) && Approximately(0f, quaternion.y) && Approximately(0f, quaternion.z) && Approximately(1f, quaternion.w);
+                }), (typeof(Rect), "1, 2, 3, 4", parsed =>
+                {
+                    return Equals(parsed, new Rect(1f, 2f, 3f, 4f));
+                }), (typeof(RectInt), "1, 2, 3, 4", parsed =>
+                {
+                    return Equals(parsed, new RectInt(1, 2, 3, 4));
+                }), (typeof(Bounds), "1, 2, 3, 4, 5, 6", parsed =>
+                {
+                    Bounds bounds = (Bounds)parsed;
+                    return Approximately(1f, bounds.center.x)
+                        && Approximately(2f, bounds.center.y)
+                        && Approximately(3f, bounds.center.z)
+                        && Approximately(4f, bounds.size.x)
+                        && Approximately(5f, bounds.size.y)
+                        && Approximately(6f, bounds.size.z);
+                }), (typeof(BoundsInt), "1, 2, 3, 4, 5, 6", parsed =>
+                {
+                    BoundsInt bounds = (BoundsInt)parsed;
+                    return bounds.position.x == 1 && bounds.position.y == 2 && bounds.position.z == 3 && bounds.size.x == 4 && bounds.size.y == 5 && bounds.size.z == 6;
+                }), (typeof(RectOffset), "4, 8, 2, 6", parsed =>
+                {
+                    RectOffset offset = (RectOffset)parsed;
+                    return offset.left == 4 && offset.right == 8 && offset.top == 2 && offset.bottom == 6;
+                }), (typeof(Plane), "0, 1, 0, 5", parsed =>
+                {
+                    Plane plane = (Plane)parsed;
+                    return Approximately(0f, plane.normal.x) && Approximately(1f, plane.normal.y) && Approximately(0f, plane.normal.z) && Approximately(5f, plane.distance);
+                }), (typeof(Ray), "1, 2, 3, 0, 0, -1", parsed =>
+                {
+                    Ray ray = (Ray)parsed;
+                    return Approximately(1f, ray.origin.x)
+                        && Approximately(2f, ray.origin.y)
+                        && Approximately(3f, ray.origin.z)
+                        && Approximately(0f, ray.direction.x)
+                        && Approximately(0f, ray.direction.y)
+                        && Approximately(-1f, ray.direction.z);
+                }), (typeof(System.Numerics.Complex), "1.5, -2.5", parsed =>
+                {
+                    return Equals(parsed, new System.Numerics.Complex(1.5, -2.5));
+                }) };
 
             /*
                 Table membership first: the expected type list must match the
                 table exactly, so a removed entry or an unregistered new
                 built-in fails here before any parse runs.
              */
-            Type[] expectedTypes = rows.Select(row => row.type).ToArray();
+            Type[] expectedTypes = rows.Select(row =>
+                {
+                    return row.type;
+                })
+                .ToArray();
             Type[] registeredTypes = CommandArg.BuiltInParserTypes.ToArray();
             Assert.AreEqual(
                 expectedTypes.Length,
                 registeredTypes.Length,
                 "Built-in parser table size drifted; expected: ["
-                    + $"{string.Join(", ", expectedTypes.Select(type => type.Name))}], "
-                    + $"registered: [{string.Join(", ", registeredTypes.Select(type => type.Name))}]"
+                    + $"{string.Join(", ", expectedTypes.Select(type => { return type.Name; }))}], "
+                    + $"registered: [{string.Join(", ", registeredTypes.Select(type => { return type.Name; }))}]"
             );
             foreach (Type expectedType in expectedTypes)
             {
@@ -2828,16 +2915,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void RawParserNormalizesDefaultArgumentToEmpty()
         {
             CommandArg argument = default;
-            Assert.IsTrue(
-                argument.TryGetRaw(
-                    out string parsed,
-                    (string input, out string value) =>
-                    {
-                        value = input;
-                        return true;
-                    }
-                )
-            );
+            Assert.IsTrue(argument.TryGetRaw(out string parsed, (string input, out string value) =>
+                {
+                    value = input;
+                    return true;
+                }));
             Assert.AreEqual(string.Empty, parsed);
         }
 
@@ -2859,19 +2941,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 )
             );
             int calls = 0;
-            Assert.AreEqual(
-                succeeds,
-                argument.TryGetRaw(
-                    out int value,
-                    (string input, out int parsed) =>
-                    {
-                        ++calls;
-                        Assert.AreEqual("12\r\n3", input);
-                        parsed = 42;
-                        return succeeds;
-                    }
-                )
-            );
+            Assert.AreEqual(succeeds, argument.TryGetRaw(out int value, (string input, out int parsed) =>
+                {
+                    ++calls;
+                    Assert.AreEqual("12\r\n3", input);
+                    parsed = 42;
+                    return succeeds;
+                }));
             Assert.AreEqual(42, value);
             Assert.AreEqual(1, calls);
             Assert.AreEqual(0, registeredCalls);
@@ -3264,11 +3340,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.AreEqual(expected, thrown.ParamName, "A null setter array must name the public parameter the caller passed");
             }
 
-            AssertNamesThePublicParameter(() => CommandArg.SetDelimiters(null), "delimiters");
-            AssertNamesThePublicParameter(() => CommandArg.SetQuotes(null), "quotes");
-            AssertNamesThePublicParameter(() => CommandArg.SetIgnoredValuesForCleanedTypes(null), "values");
-            AssertNamesThePublicParameter(() => CommandArg.SetDoNotCleanTypes(null), "types");
-            AssertNamesThePublicParameter(() => CommandArg.SetIgnoredValuesForComplexTypes(null), "values");
+            AssertNamesThePublicParameter(
+                () =>
+                {
+                    CommandArg.SetDelimiters(null);
+                },
+                "delimiters"
+            );
+            AssertNamesThePublicParameter(
+                () =>
+                {
+                    CommandArg.SetQuotes(null);
+                },
+                "quotes"
+            );
+            AssertNamesThePublicParameter(
+                () =>
+                {
+                    CommandArg.SetIgnoredValuesForCleanedTypes(null);
+                },
+                "values"
+            );
+            AssertNamesThePublicParameter(
+                () =>
+                {
+                    CommandArg.SetDoNotCleanTypes(null);
+                },
+                "types"
+            );
+            AssertNamesThePublicParameter(
+                () =>
+                {
+                    CommandArg.SetIgnoredValuesForComplexTypes(null);
+                },
+                "values"
+            );
         }
 
         [Test]
