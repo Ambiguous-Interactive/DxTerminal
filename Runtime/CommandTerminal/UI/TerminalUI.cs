@@ -3696,6 +3696,7 @@
             _lastTabCount = null;
             _logToolbar = new VisualElement { name = "LogToolbar" };
             _logToolbar.AddToClassList("terminal-toolbar");
+            _logToolbar.EnableInClassList("terminal-toolbar--watches", _activeTab == TerminalTab.Watches);
             _terminalContainer.Add(_logToolbar);
             VisualElement header = new() { name = "TerminalHeader" };
             header.AddToClassList("terminal-header");
@@ -3715,6 +3716,13 @@
             VisualElement spacer = new() { name = "TerminalHeaderSpacer" };
             spacer.AddToClassList("terminal-header-spacer");
             header.Add(spacer);
+            Label samplingRate = new(FormattableString.Invariant($"Sampling {1f / _watchesSampleInterval:0.###} Hz"))
+            {
+                name = "TerminalWatchesSamplingRate",
+                pickingMode = PickingMode.Ignore,
+            };
+            samplingRate.AddToClassList("terminal-watches-sampling-rate");
+            header.Add(samplingRate);
             SetupLogSearch(header);
             VisualElement types = new() { name = "LogSeverities" };
             types.AddToClassList("terminal-severities");
@@ -3815,6 +3823,7 @@
             _logTabButton?.EnableInClassList("terminal-header-tab--active", !actionsActive && !watchesActive);
             _actionsTabButton?.EnableInClassList("terminal-header-tab--active", actionsActive);
             _watchesTabButton?.EnableInClassList("terminal-header-tab--active", watchesActive);
+            _logToolbar?.EnableInClassList("terminal-toolbar--watches", watchesActive);
 
             if (_logScrollView != null)
             {
@@ -4250,7 +4259,7 @@
          */
         private bool TryFocusLogSearch(KeyDownEvent evt)
         {
-            if (!IsOpenState(_state) || _logSearchInput == null || !ConsoleKeyBindings.Matches(evt, KeyBindings.focusSearch))
+            if (!IsOpenState(_state) || _activeTab == TerminalTab.Watches || _logSearchInput == null || !ConsoleKeyBindings.Matches(evt, KeyBindings.focusSearch))
             {
                 return false;
             }

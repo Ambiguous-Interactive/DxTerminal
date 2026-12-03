@@ -1640,6 +1640,20 @@
 
 /* -- Watches (#244, board S3) -- */
 
+.terminal-watches-sampling-rate,
+.terminal-toolbar--watches .terminal-search,
+.terminal-toolbar--watches .terminal-severities {
+    display: none;
+}
+
+.terminal-toolbar--watches .terminal-watches-sampling-rate {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0 6px;
+    font-size: 11px;
+    color: var(--dxt-ink-muted);
+}
+
 .terminal-watches {
     flex-grow: 1;
     min-height: 0;
@@ -1650,6 +1664,7 @@
     flex-direction: row;
     align-items: center;
     height: 26px;
+    flex-shrink: 0;
     border-bottom-width: 1px;
     border-bottom-color: var(--dxt-line);
 }
@@ -1657,7 +1672,6 @@
 .terminal-watches-header-label {
     font-size: 11px;
     color: var(--dxt-ink-muted);
-    -unity-text-align: middle-left;
 }
 
 .terminal-watches-scroll {
@@ -1667,27 +1681,57 @@
 .terminal-watches-row {
     flex-direction: row;
     align-items: center;
-    height: 30px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.terminal-watches-column--name,
+.terminal-watches-column--value,
+.terminal-watches-column--source,
+.terminal-watches-column--hud {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.terminal-watches-column--name,
+.terminal-watches-column--value,
+.terminal-watches-column--source {
+    padding: 0 8px 0 0;
+    flex-shrink: 1;
+    -unity-text-align: middle-left;
+}
+
+.terminal-watches-column--name {
+    width: 200px;
+}
+
+.terminal-watches-column--value {
+    width: 160px;
+}
+
+.terminal-watches-column--source {
+    flex-basis: 160px;
+    flex-grow: 1;
+}
+
+.terminal-watches-column--hud {
+    width: 90px;
+    padding: 0;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
 }
 
 .terminal-watches-name {
-    width: 200px;
-    margin-right: 8px;
     font-size: 13px;
     color: var(--dxt-ink-body);
-    -unity-text-align: middle-left;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .terminal-watches-value {
-    width: 160px;
-    margin-right: 8px;
     font-size: 13px;
     color: var(--dxt-ink);
-    -unity-text-align: middle-left;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .terminal-watches-value--number {
@@ -1707,19 +1751,14 @@
 }
 
 .terminal-watches-source {
-    flex-grow: 1;
-    flex-shrink: 1;
-    margin-right: 8px;
     font-size: 12px;
     color: var(--dxt-ink-muted);
-    -unity-text-align: middle-left;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .terminal-watches-pin {
-    width: 80px;
     height: 22px;
+    background-color: var(--dxt-surface-raised);
+    border-color: var(--dxt-line);
     border-radius: 6px;
     font-size: 12px;
     color: var(--dxt-ink-muted);

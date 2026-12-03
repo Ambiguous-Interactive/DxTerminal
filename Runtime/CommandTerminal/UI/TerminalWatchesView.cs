@@ -32,7 +32,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private VisualElement _tabParent;
         private readonly VisualElement _hudRoot;
         private readonly VisualElement _hudRows;
-        private readonly ScrollView _rowsScroll;
+        private readonly VisualElement _rows;
         private readonly Label _emptyLabel;
         private readonly Action<string, bool> _onPinToggled;
         private readonly List<WatchEntry> _entries = new();
@@ -60,16 +60,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             VisualElement header = new() { name = "TerminalWatchesGridHeader" };
             header.AddToClassList("terminal-watches-header");
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD"));
-            _root.Add(header);
-
-            _rowsScroll = new ScrollView { name = "TerminalWatchesScroll" };
-            _rowsScroll.AddToClassList("terminal-watches-scroll");
-            _rowsScroll.focusable = false;
-            _root.Add(_rowsScroll);
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name", "terminal-watches-column--name"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
+            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
+            scroll.AddToClassList("terminal-watches-scroll");
+            scroll.Add(header);
+            _rows = new VisualElement { name = "TerminalWatchesRows" };
+            scroll.Add(_rows);
+            _root.Add(scroll);
 
             _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
             _emptyLabel.AddToClassList("terminal-watches-empty");
@@ -108,10 +108,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
-        private static Label CreateHeaderLabel(string elementName, string text)
+        private static Label CreateHeaderLabel(string elementName, string text, string columnClass)
         {
             Label label = new(text) { name = elementName, pickingMode = PickingMode.Ignore };
             label.AddToClassList("terminal-watches-header-label");
+            label.AddToClassList(columnClass);
             return label;
         }
 
@@ -213,7 +214,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return;
             }
 
-            _rowsScroll.Clear();
+            _rows.Clear();
             _rowBindings.Clear();
 
             int entryCount = _entries.Count;
@@ -225,14 +226,17 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
                 Label name = new(entry.Name) { name = "TerminalWatchesName", pickingMode = PickingMode.Ignore };
                 name.AddToClassList("terminal-watches-name");
+                name.AddToClassList("terminal-watches-column--name");
                 row.Add(name);
 
                 Label value = new() { name = "TerminalWatchesValue", pickingMode = PickingMode.Ignore };
                 value.AddToClassList("terminal-watches-value");
+                value.AddToClassList("terminal-watches-column--value");
                 row.Add(value);
 
                 Label source = new(entry.Source) { name = "TerminalWatchesSource", pickingMode = PickingMode.Ignore };
                 source.AddToClassList("terminal-watches-source");
+                source.AddToClassList("terminal-watches-column--source");
                 row.Add(source);
 
                 Button pin = new(() =>
@@ -244,10 +248,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     text = entry.Pinned ? TerminalWatchesModel.PinnedLabel : TerminalWatchesModel.PinLabel,
                 };
                 pin.AddToClassList("terminal-watches-pin");
+                pin.AddToClassList("terminal-watches-column--hud");
                 pin.EnableInClassList("terminal-watches-pin--pinned", entry.Pinned);
                 row.Add(pin);
 
-                _rowsScroll.Add(row);
+                _rows.Add(row);
                 _rowBindings.Add(new WatchRowBinding(entry, value));
             }
 
