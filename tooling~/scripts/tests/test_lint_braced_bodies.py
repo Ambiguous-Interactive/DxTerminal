@@ -279,6 +279,20 @@ class CommandLine(unittest.TestCase):
         result = run_scanner(["pkg"], {"pkg/Clean.cs": "public int X { get { return 1; } }\n"})
         self.assertEqual(result.returncode, 0)
 
+    def test_csharp_templates_are_scanned_as_files_and_in_directories(self) -> None:
+        for root in ("pkg", "pkg/Probe.cs.txt"):
+            with self.subTest(root=root):
+                result = run_scanner(
+                    [root],
+                    {
+                        "pkg/Probe.cs.txt": "public int X => 1;\n",
+                        "pkg/Notes.txt": "public int X => 2;\n",
+                    },
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("pkg/Probe.cs.txt:1:", result.stderr)
+                self.assertNotIn("Notes.txt", result.stderr)
+
     def test_a_walk_that_matches_nothing_fails_loudly(self) -> None:
         result = run_scanner(["pkg"], {"pkg/Readme.md": "# nothing\n"})
         self.assertEqual(result.returncode, 1)
@@ -327,7 +341,7 @@ class CommandLine(unittest.TestCase):
             {"pkg/Clean.cs": "public int X { get { return 1; } }\n", "Notes.md": "# notes\n"},
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("file scan root(s) must end in .cs", result.stderr)
+        self.assertIn("file scan root(s) must end in .cs or .cs.txt", result.stderr)
 
     def test_a_unicode_identifier_advances_instead_of_stalling(self) -> None:
         # `é` is a letter to isalpha() but not to the ASCII identifier table; the

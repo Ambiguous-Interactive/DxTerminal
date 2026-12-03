@@ -29,7 +29,7 @@ repos:
         name: Lint braced C# bodies (no expression-bodied members or lambdas; rule 3, issue #325)
         entry: uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
         language: system
-        files: \.cs$
+        files: \.cs(\.txt)?$
         pass_filenames: false
         stages:
           - pre-commit

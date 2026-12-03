@@ -1,6 +1,6 @@
 r"""C# braced-body linter (context.md rule 3, issue #325, #220 typed python).
 
-Enforces one rule over the C# files under the scan roots:
+Enforces one rule over C# sources and .cs.txt templates under the scan roots:
 
 1. No expression-bodied members and no expression lambdas. Every method,
    property, accessor, constructor, operator, local function, and lambda is
@@ -70,7 +70,12 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
     "Tests/Runtime",
     "Tests/Editor",
     "Generator~",
+    "tooling~/compat/player-smoke",
+    "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
+    "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt",
 )
+
+_CS_FILE_SUFFIXES = (".cs", ".cs.txt")
 
 # Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,
 # and `>>=` must never lex as one token that hides an arrow.
@@ -632,7 +637,7 @@ def collect_cs_files(root: Path) -> list[Path]:
             name for name in subdirectories if name not in ("obj", "bin", "node_modules")
         )
         for name in sorted(files):
-            if name.endswith(".cs"):
+            if name.endswith(_CS_FILE_SUFFIXES):
                 out.append(Path(directory) / name)
     return out
 
@@ -662,10 +667,12 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    non_csharp = [root for root in roots if root.is_file() and root.suffix != ".cs"]
+    non_csharp = [
+        root for root in roots if root.is_file() and not root.name.endswith(_CS_FILE_SUFFIXES)
+    ]
     if non_csharp:
         print(
-            "[braced-bodies] file scan root(s) must end in .cs: "
+            "[braced-bodies] file scan root(s) must end in .cs or .cs.txt: "
             + ", ".join(str(root) for root in non_csharp),
             file=sys.stderr,
         )

@@ -79,7 +79,10 @@ namespace DxCommandTerminal.T13.PlayerSmoke
             report.legacyInput = true;
 #endif
             List<string> logs = new List<string>();
-            Application.LogCallback capture = (message, stack, type) => logs.Add($"[{type}] {message}\n{stack}");
+            Application.LogCallback capture = (message, stack, type) =>
+            {
+                logs.Add($"[{type}] {message}\n{stack}");
+            };
             Application.logMessageReceived += capture;
             try
             {
@@ -165,7 +168,17 @@ namespace DxCommandTerminal.T13.PlayerSmoke
                     throw new InvalidOperationException("Private reflected command dispatch failed");
                 }
                 int manualCalls = 0;
-                if (!shell.AddCommand("t13-manual", arguments => manualCalls++, 0, 0))
+                if (
+                    !shell.AddCommand(
+                        "t13-manual",
+                        arguments =>
+                        {
+                            manualCalls++;
+                        },
+                        0,
+                        0
+                    )
+                )
                 {
                     throw new InvalidOperationException("Manual registration failed");
                 }
