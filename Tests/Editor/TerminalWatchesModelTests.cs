@@ -91,7 +91,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void WatchSamplesTypedGetterIntoNumberRole()
         {
-            WatchHandle handle = _registry.Watch("lives", () => 42);
+            WatchHandle handle = _registry.Watch("lives", () =>
+            {
+                return 42;
+            });
 
             Assert.That(handle, Is.Not.Null);
             _registry.Sample(CommandTier.Developer);
@@ -105,7 +108,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void WatchSampleAppliesInvariantFormat()
         {
-            _registry.Watch("ratio", () => 1.26f, source: "Stats.Ratio", format: "F1");
+            _registry.Watch(
+                "ratio",
+                () =>
+                {
+                    return 1.26f;
+                },
+                source: "Stats.Ratio",
+                format: "F1"
+            );
             _registry.Sample(CommandTier.Developer);
 
             Assert.That(_registry.TryGetEntry("ratio", out WatchEntry entry), Is.True);
@@ -116,11 +127,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void WatchSampleClassifiesStringEnumBoolAndObjectRoles()
         {
-            _registry.Watch("text", () => "ready");
-            _registry.Watch("state", () => WaveState.Calm);
-            _registry.Watch("muted", () => true);
-            _registry.Watch("player", () => new object());
-            _registry.Watch("nothing", () => (object)null);
+            _registry.Watch("text", () =>
+            {
+                return "ready";
+            });
+            _registry.Watch("state", () =>
+            {
+                return WaveState.Calm;
+            });
+            _registry.Watch("muted", () =>
+            {
+                return true;
+            });
+            _registry.Watch("player", () =>
+            {
+                return new object();
+            });
+            _registry.Watch("nothing", () =>
+            {
+                return (object)null;
+            });
             _registry.Sample(CommandTier.Developer);
 
             Assert.That(_registry.TryGetEntry("text", out WatchEntry text), Is.True);
@@ -140,7 +166,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void WatchSampleKeepsTextWhenTheValueIsUnchanged()
         {
             string shared = "steady";
-            _registry.Watch("label", () => shared);
+            _registry.Watch("label", () =>
+            {
+                return shared;
+            });
             _registry.Sample(CommandTier.Developer);
             Assert.That(_registry.TryGetEntry("label", out WatchEntry entry), Is.True);
             string first = entry.ValueText;
@@ -202,7 +231,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void WatchSampleSurvivesAThrowingToString()
         {
-            _registry.Watch("hostile", () => new HostileText());
+            _registry.Watch("hostile", () =>
+            {
+                return new HostileText();
+            });
 #if UNITY_EDITOR
             LogAssert.Expect(LogType.Exception, "InvalidOperationException: no text for you");
 #endif
@@ -242,27 +274,99 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void WatchHandleDisposeRemovesExactlyItsRegistration()
         {
-            WatchHandle handle = _registry.Watch("temp", () => 1);
+            WatchHandle handle = _registry.Watch("temp", () =>
+            {
+                return 1;
+            });
             Assert.That(_registry.TryGetEntry("temp", out _), Is.True);
 
             handle.Dispose();
             Assert.That(_registry.TryGetEntry("temp", out _), Is.False, "Dispose removes the watch");
-            Assert.DoesNotThrow(() => handle.Dispose(), "Disposing twice is safe");
+            Assert.DoesNotThrow(
+                () =>
+                {
+                    handle.Dispose();
+                },
+                "Disposing twice is safe"
+            );
 
-            Assert.That(_registry.Watch("temp", () => 2), Is.Not.Null, "The freed name registers again");
+            Assert.That(_registry.Watch("temp", () =>
+                {
+                    return 2;
+                }), Is.Not.Null, "The freed name registers again");
         }
 
         [Test]
         public void WatchRejectsDuplicatesAndInvalidNames()
         {
-            _registry.Watch("taken", () => 1);
-            Assert.Throws<ArgumentException>(() => _registry.Watch("taken", () => 2), "A taken name throws");
-            Assert.Throws<ArgumentException>(() => _registry.Watch("has space", () => 3), "A spaced name throws");
-            Assert.Throws<ArgumentException>(() => _registry.Watch("semi;colon", () => 4), "A semicolon name throws; pin persistence stores names ';'-separated");
-            Assert.Throws<ArgumentException>(() => _registry.Watch("  ", () => 4), "A blank name throws");
-            Assert.Throws<ArgumentException>(() => _registry.Watch(null, () => 5), "A null name throws");
-            Assert.Throws<ArgumentNullException>(() => _registry.Watch<int>("valid", null), "A null getter throws");
-            Assert.Throws<ArgumentNullException>(() => _registry.Watch("valid", (Func<object>)null), "A null untyped getter throws");
+            _registry.Watch("taken", () =>
+            {
+                return 1;
+            });
+            Assert.Throws<ArgumentException>(
+                () =>
+                {
+                    _registry.Watch("taken", () =>
+                    {
+                        return 2;
+                    });
+                },
+                "A taken name throws"
+            );
+            Assert.Throws<ArgumentException>(
+                () =>
+                {
+                    _registry.Watch("has space", () =>
+                    {
+                        return 3;
+                    });
+                },
+                "A spaced name throws"
+            );
+            Assert.Throws<ArgumentException>(
+                () =>
+                {
+                    _registry.Watch("semi;colon", () =>
+                    {
+                        return 4;
+                    });
+                },
+                "A semicolon name throws; pin persistence stores names ';'-separated"
+            );
+            Assert.Throws<ArgumentException>(
+                () =>
+                {
+                    _registry.Watch("  ", () =>
+                    {
+                        return 4;
+                    });
+                },
+                "A blank name throws"
+            );
+            Assert.Throws<ArgumentException>(
+                () =>
+                {
+                    _registry.Watch(null, () =>
+                    {
+                        return 5;
+                    });
+                },
+                "A null name throws"
+            );
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    _registry.Watch<int>("valid", null);
+                },
+                "A null getter throws"
+            );
+            Assert.Throws<ArgumentNullException>(
+                () =>
+                {
+                    _registry.Watch("valid", (Func<object>)null);
+                },
+                "A null untyped getter throws"
+            );
             Assert.That(_registry.TryGetEntry("valid", out _), Is.False, "A rejected registration registers nothing");
         }
 
@@ -272,7 +376,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(_registry.SetPinned("missing", true), Is.False, "An unknown watch cannot pin");
 
             long versionBefore = _registry.Version;
-            _registry.Watch("player.hp", () => 10);
+            _registry.Watch("player.hp", () =>
+            {
+                return 10;
+            });
             Assert.That(_registry.SetPinned("player.hp", true), Is.True);
             Assert.That(_registry.IsPinned("player.hp"), Is.True);
             Assert.That(_registry.Version, Is.GreaterThan(versionBefore), "A pin bumps the version");
@@ -293,8 +400,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void LoadPinsReplacesTheSetAndAppliesToPendingNames()
         {
-            _registry.Watch("kept", () => 1);
-            _registry.Watch("dropped", () => 2);
+            _registry.Watch("kept", () =>
+            {
+                return 1;
+            });
+            _registry.Watch("dropped", () =>
+            {
+                return 2;
+            });
             _registry.SetPinned("kept", true);
             _registry.SetPinned("dropped", true);
 
@@ -304,20 +417,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(_registry.TryGetEntry("kept", out WatchEntry kept), Is.True);
             Assert.That(kept.Pinned, Is.True, "The live entry carries the restored pin");
 
-            _registry.Watch("later.thing", () => 3);
+            _registry.Watch("later.thing", () =>
+            {
+                return 3;
+            });
             Assert.That(_registry.IsPinned("later.thing"), Is.True, "A pending pin applies when the watch registers");
         }
 
         [Test]
         public void WatchRemovalKeepsPinIntentForReRegistration()
         {
-            WatchHandle handle = _registry.Watch("wave", () => 3);
+            WatchHandle handle = _registry.Watch("wave", () =>
+            {
+                return 3;
+            });
             _registry.SetPinned("wave", true);
 
             handle.Dispose();
             Assert.That(_registry.IsPinned("wave"), Is.True, "The pin set is keyed by name, not by the live entry");
 
-            _registry.Watch("wave", () => 4);
+            _registry.Watch("wave", () =>
+            {
+                return 4;
+            });
             Assert.That(_registry.TryGetEntry("wave", out WatchEntry entry), Is.True);
             Assert.That(entry.Pinned, Is.True, "A re-registration comes back pinned");
         }
@@ -325,8 +447,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void SampleAndCollectHideEntriesAboveTheActiveTier()
         {
-            _registry.Watch("open", () => 1, tier: CommandTier.Player);
-            _registry.Watch("tester-only", () => 2, tier: CommandTier.Tester);
+            _registry.Watch(
+                "open",
+                () =>
+                {
+                    return 1;
+                },
+                tier: CommandTier.Player
+            );
+            _registry.Watch(
+                "tester-only",
+                () =>
+                {
+                    return 2;
+                },
+                tier: CommandTier.Tester
+            );
 
             _registry.Sample(CommandTier.Player);
             Assert.That(_registry.TryGetEntry("open", out WatchEntry open), Is.True);
@@ -392,8 +528,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void FormatListLineRendersNameValueSourceAndPinState()
         {
-            _registry.Watch("pinned", () => 5, source: "Stats.Pinned");
-            _registry.Watch("fresh", () => "raw");
+            _registry.Watch(
+                "pinned",
+                () =>
+                {
+                    return 5;
+                },
+                source: "Stats.Pinned"
+            );
+            _registry.Watch("fresh", () =>
+            {
+                return "raw";
+            });
             _registry.SetPinned("pinned", true);
             _registry.Sample(CommandTier.Developer);
             Assert.That(_registry.TryGetEntry("pinned", out WatchEntry pinned), Is.True);
@@ -403,7 +549,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(TerminalWatchesModel.FormatListLine(fresh), Is.EqualTo("fresh = raw · Script · Pin"));
             Assert.That(TerminalWatchesModel.FormatListLine(null), Is.EqualTo(string.Empty), "A missing entry renders an empty line instead of throwing");
 
-            _registry.Watch("unsampled", () => 1);
+            _registry.Watch("unsampled", () =>
+            {
+                return 1;
+            });
             Assert.That(_registry.TryGetEntry("unsampled", out WatchEntry unsampled), Is.True);
             Assert.That(
                 TerminalWatchesModel.FormatListLine(unsampled),
@@ -420,10 +569,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(_registry.TryGetEntry("frame", out WatchEntry frame), Is.True);
             entries.Add(fps);
             entries.Add(frame);
-            _registry.Watch("unpinned", () => 1);
-            _registry.Watch("hud-one", () => 2);
-            _registry.Watch("hud-two", () => 3);
-            _registry.Watch("hud-three", () => 4);
+            _registry.Watch("unpinned", () =>
+            {
+                return 1;
+            });
+            _registry.Watch("hud-one", () =>
+            {
+                return 2;
+            });
+            _registry.Watch("hud-two", () =>
+            {
+                return 3;
+            });
+            _registry.Watch("hud-three", () =>
+            {
+                return 4;
+            });
             _registry.SetPinned("hud-one", true);
             _registry.SetPinned("hud-two", true);
             _registry.SetPinned("hud-three", true);
