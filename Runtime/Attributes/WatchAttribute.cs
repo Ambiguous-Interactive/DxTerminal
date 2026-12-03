@@ -42,10 +42,13 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
                 throw new ArgumentNullException(nameof(member));
             }
 
-            NormalizeName(member.Name);
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                Name = member.Name;
+            }
         }
 
-        internal void NormalizeName(string memberName)
+        internal void ApplyDefaultName(string memberName)
         {
             if (string.IsNullOrWhiteSpace(Name))
             {

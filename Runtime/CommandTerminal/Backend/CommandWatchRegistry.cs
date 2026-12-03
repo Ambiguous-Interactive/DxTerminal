@@ -116,6 +116,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         private static List<DiscoveredWatch> ScanDiscoveredWatches()
         {
             List<DiscoveredWatch> discovered = new();
+            HashSet<(Type, string)> boundWatches = new();
+            HashSet<Type> reflectedTypes = new();
             Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
             int assemblyCount = loadedAssemblies.Length;
             for (int index = 0; index < assemblyCount; ++index)
@@ -126,10 +128,9 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
-                if (TryCollectCatalog(assembly, discovered))
-                {
-                    continue;
-                }
+                boundWatches.Clear();
+                reflectedTypes.Clear();
+                CollectCatalogWatches(assembly, discovered, boundWatches, reflectedTypes);
 
                 Type[] types;
                 try
@@ -145,22 +146,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
-                CollectDiscoveredFromTypes(types, discovered);
+                // Other source generators can add watches after this assembly's catalog is generated.
+                foreach (Type type in types)
+                {
+                    if (!reflectedTypes.Contains(type))
+                    {
+                        TryCollectDiscoveredFromType(type, discovered, boundWatches);
+                    }
+                }
             }
 
             return discovered;
         }
 
-        private static void CollectDiscoveredFromTypes(Type[] types, List<DiscoveredWatch> discovered)
-        {
-            int typeCount = types.Length;
-            for (int index = 0; index < typeCount; ++index)
-            {
-                TryCollectDiscoveredFromType(types[index], discovered);
-            }
-        }
-
-        private static bool TryCollectCatalog(Assembly assembly, List<DiscoveredWatch> discovered)
+        private static void CollectCatalogWatches(Assembly assembly, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches, HashSet<Type> reflectedTypes)
         {
             WatchCatalogEntry[] entries;
             try
@@ -172,12 +171,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             catch (Exception e)
             {
                 Debug.LogException(e);
-                return false;
+                return;
             }
 
             if (entries == null)
             {
-                return false;
+                return;
             }
 
             foreach (WatchCatalogEntry entry in entries)
@@ -186,7 +185,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 {
                     try
                     {
-                        TryCollectDiscoveredFromType(assembly.GetType(entry.ReflectionTypeName, false), discovered);
+                        Type reflectedType = assembly.GetType(entry.ReflectionTypeName, false);
+                        if (reflectedType != null && reflectedTypes.Add(reflectedType))
+                        {
+                            TryCollectDiscoveredFromType(reflectedType, discovered, boundWatches);
+                        }
                     }
                     catch (Exception e)
                     {
@@ -196,15 +199,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     continue;
                 }
 
+                boundWatches.Add((entry.DeclaringType, entry.MemberName));
                 WatchAttribute attribute = new(entry.Name) { Format = entry.Format, Tier = entry.Tier };
-                attribute.NormalizeName(entry.MemberName);
+                attribute.ApplyDefaultName(entry.MemberName);
                 AddDiscovered(discovered, attribute, entry.DeclaringType, entry.MemberName, entry.Getter);
             }
-
-            return true;
         }
 
-        private static void TryCollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered)
+        private static void TryCollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches)
         {
             if (type == null)
             {
@@ -214,7 +216,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             // Missing metadata for one partially loaded type must leave adjacent watches discoverable.
             try
             {
-                CollectDiscoveredFromType(type, discovered);
+                CollectDiscoveredFromType(type, discovered, boundWatches);
             }
             catch (Exception)
             {
@@ -222,7 +224,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
-        private static void CollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered)
+        private static void CollectDiscoveredFromType(Type type, List<DiscoveredWatch> discovered, HashSet<(Type, string)> boundWatches)
         {
             PropertyInfo[] properties = type.GetProperties(WatchMemberFlags);
             int propertyCount = properties.Length;
@@ -236,7 +238,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     through it, and a write-only property has neither.
                  */
                 MethodInfo getter = property.GetGetMethod(true);
-                if (attribute == null || getter == null || getter.GetParameters().Length != 0)
+                if (attribute == null || getter == null || getter.GetParameters().Length != 0 || boundWatches.Contains((type, property.Name)))
                 {
                     continue;
                 }
@@ -254,7 +256,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             {
                 FieldInfo field = fields[index];
                 WatchAttribute attribute = field.GetCustomAttribute<WatchAttribute>(false);
-                if (attribute == null)
+                if (attribute == null || boundWatches.Contains((type, field.Name)))
                 {
                     continue;
                 }
@@ -272,7 +274,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             {
                 MethodInfo method = methods[index];
                 WatchAttribute attribute = method.GetCustomAttribute<WatchAttribute>(false);
-                if (attribute == null || method.GetParameters().Length != 0 || method.ReturnType == typeof(void))
+                if (
+                    attribute == null
+                    || method.GetParameters().Length != 0
+                    || method.ReturnType == typeof(void)
+                    || (!method.IsGenericMethod && boundWatches.Contains((type, method.Name)))
+                )
                 {
                     continue;
                 }
