@@ -499,7 +499,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 }
 
                 factoryNeedsHolderScope |= memberNeedsHolderScope;
-                chain.Append(".Choices(static _ => ").Append(providerExpression).Append(')');
+                chain.Append(".Choices(static _ => { return ").Append(providerExpression).Append("; })");
             }
             else if (elementType.SpecialType == SpecialType.System_Boolean)
             {
@@ -1040,8 +1040,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
     /// <summary>
     ///     One typed method parameter as the emitter needs it: the builder
-    ///     type and argument name, the configure chain (spec => expression
-    ///     body), and the bridged getter that reads the parsed value.
+    ///     type and argument name, the configure chain, and the getter that
+    ///     reads the parsed value.
     /// </summary>
     internal sealed class TypedParameterModel
     {

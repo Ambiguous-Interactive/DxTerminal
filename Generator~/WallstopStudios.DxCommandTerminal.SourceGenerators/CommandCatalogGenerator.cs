@@ -174,7 +174,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         public void Initialize(GeneratorInitializationContext context)
         {
-            context.RegisterForSyntaxNotifications(() => new CommandSyntaxReceiver());
+            context.RegisterForSyntaxNotifications(() =>
+            {
+                return new CommandSyntaxReceiver();
+            });
         }
 
         public void Execute(GeneratorExecutionContext context)

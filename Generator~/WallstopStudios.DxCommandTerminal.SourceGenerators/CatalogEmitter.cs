@@ -64,7 +64,10 @@
         private const int EntriesPerMethod = 64;
         private const int HandlersPerBinder = 64;
 
-        internal static SymbolDisplayFormat FullyQualified => SymbolDisplayFormat.FullyQualifiedFormat;
+        internal static SymbolDisplayFormat FullyQualified
+        {
+            get { return SymbolDisplayFormat.FullyQualifiedFormat; }
+        }
 
         /*
             One builder per thread, reused across compilations. Roslyn may run
@@ -661,16 +664,18 @@
                 .Append(' ')
                 .Append(BinderMethodPrefix)
                 .Append(index.ToString(CultureInfo.InvariantCulture))
-                .AppendLine("() =>");
+                .AppendLine("()");
+            builder.Append(Indent3).AppendLine("{");
             builder
                 .Append(Indent4)
-                .Append("new ")
+                .Append("return new ")
                 .Append(BinderType)
                 .Append('(')
                 .Append(command.ContainingTypeDisplay)
                 .Append('.')
                 .Append(command.MethodNameIdentifierDisplay)
                 .AppendLine(");");
+            builder.Append(Indent3).AppendLine("}");
         }
 
         /*
@@ -779,14 +784,14 @@
                     .Append(parameter.TypeDisplay)
                     .Append(">(")
                     .Append(SymbolDisplay.FormatLiteral(parameter.ArgumentName, quote: true))
-                    .Append(", static spec => ")
+                    .Append(", static spec => { return ")
                     .Append(parameter.ConfigureChain)
-                    .AppendLine(")");
+                    .AppendLine("; })");
             }
 
             builder
                 .Append(argIndent)
-                .Append(".Handler(static (context, arguments) => ")
+                .Append(".Handler(static (context, arguments) => { ")
                 .Append(command.ContainingTypeDisplay)
                 .Append('.')
                 .Append(command.MethodNameIdentifierDisplay)
@@ -803,7 +808,7 @@
                 first = false;
             }
 
-            builder.AppendLine("));");
+            builder.AppendLine("); });");
         }
 
         private static void EmitIndexedBinders(StringBuilder builder, List<CommandModel> commands, List<List<int>> chunks)
@@ -869,7 +874,7 @@
             builder.Append(Indent3).AppendLine("{");
             builder.Append(Indent4).AppendLine("private readonly int _slot;");
             builder.Append(Indent4).AppendLine("public IndexedBinder(int slot) { _slot = slot; }");
-            builder.Append(Indent4).Append("public ").Append(BinderType).AppendLine(" Bind() => BindIndexed(_slot);");
+            builder.Append(Indent4).Append("public ").Append(BinderType).AppendLine(" Bind() { return BindIndexed(_slot); }");
             builder.Append(Indent3).AppendLine("}");
         }
 

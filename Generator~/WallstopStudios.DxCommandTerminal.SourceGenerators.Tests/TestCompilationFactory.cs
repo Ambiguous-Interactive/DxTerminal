@@ -12,7 +12,9 @@
     using Basic.Reference.Assemblies;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
+    using Microsoft.CodeAnalysis.CSharp.Syntax;
     using Microsoft.CodeAnalysis.Emit;
+    using Xunit;
 
     internal static class TestCompilationFactory
     {
@@ -55,8 +57,8 @@
         public static (SyntaxTree generated, CSharpCompilation output) RunGenerator(CSharpCompilation compilation)
         {
             CommandCatalogGenerator generator = new CommandCatalogGenerator();
-            CSharpGeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
-            driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> generatorDiagnostics);
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+            driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> generatorDiagnostics);
 
             List<Diagnostic> errors = generatorDiagnostics
                 .Where(diagnostic =>
@@ -76,6 +78,14 @@
                             })
                         )
                 );
+            }
+
+            foreach (GeneratedSourceResult source in driver.GetRunResult().Results.Single().GeneratedSources)
+            {
+                Assert.DoesNotContain(source.SyntaxTree.GetRoot().DescendantNodes(), node =>
+                {
+                    return node is ArrowExpressionClauseSyntax or LambdaExpressionSyntax { Body: ExpressionSyntax };
+                });
             }
 
             CSharpCompilation output = (CSharpCompilation)outputCompilation;
