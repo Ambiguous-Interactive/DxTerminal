@@ -12,6 +12,7 @@ on:
       - "Runtime/Analyzers/**"
       - "Runtime/Attributes/RegisterCommandAttribute.cs"
       - "Runtime/Attributes/WatchAttribute.cs"
+      - "Runtime/Attributes/PreserveAttribute.cs"
       - "Runtime/CommandTerminal/Backend/CommandArg.cs"
       - "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs"
       - "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs"
@@ -41,6 +42,7 @@ jobs:
         Runtime/Analyzers/**
         Runtime/Attributes/RegisterCommandAttribute.cs
         Runtime/Attributes/WatchAttribute.cs
+        Runtime/Attributes/PreserveAttribute.cs
         Runtime/CommandTerminal/Backend/CommandArg.cs
         Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs
         Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs

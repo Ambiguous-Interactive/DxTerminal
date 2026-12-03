@@ -3,12 +3,11 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
     using System;
     using System.Reflection;
     using Backend;
-    using UnityEngine.Scripting;
 
     // Reflection-backed watches need both the member and its custom attribute record.
-    [RequireAttributeUsages]
+    [UnityEngine.Scripting.RequireAttributeUsages]
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-    public sealed class WatchAttribute : PreserveAttribute
+    public sealed class WatchAttribute : Linker.PreserveAttribute
     {
         public string Name { get; private set; }
 

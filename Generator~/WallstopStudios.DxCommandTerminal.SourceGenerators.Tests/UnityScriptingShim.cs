@@ -244,10 +244,8 @@ namespace UnityEngine
 
 namespace UnityEngine.Scripting
 {
-#pragma warning disable CA1813 // Unity's Preserve attribute permits derived attributes.
     [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = false, Inherited = false)]
-    public class PreserveAttribute : System.Attribute { }
-#pragma warning restore CA1813
+    public sealed class PreserveAttribute : System.Attribute { }
 
     [System.AttributeUsage(System.AttributeTargets.Class)]
     public sealed class RequireAttributeUsagesAttribute : System.Attribute { }

@@ -45,7 +45,7 @@
         );
 
         private static readonly List<SyntaxTree> WatchSources = LoadRuntimeSources(
-            new[] { "Runtime/Attributes/WatchAttribute.cs", "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs" }
+            new[] { "Runtime/Attributes/PreserveAttribute.cs", "Runtime/Attributes/WatchAttribute.cs", "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs" }
         );
 
         private static readonly List<SyntaxTree> ContractSources = LoadRuntimeSources(new[] { "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs" });
