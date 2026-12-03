@@ -23,9 +23,9 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                     )
                     .Subcommand("time", time =>
                     {
-                        return time.Subcommand("set", set =>
+                        time.Subcommand("set", set =>
                             {
-                                return set.Arg<int>("hour", spec =>
+                                set.Arg<int>("hour", spec =>
                                     {
                                         return spec.Required().Range(0, 23);
                                     })
@@ -38,7 +38,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                             })
                             .Subcommand("scale", scale =>
                             {
-                                return scale
+                                scale
                                     .Arg<float>("multiplier", spec =>
                                     {
                                         return spec.Required().Range(0f, 10f);
@@ -53,7 +53,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                     })
                     .Subcommand("pause", pause =>
                     {
-                        return pause
+                        pause
                             .Arg<bool>("on", spec =>
                             {
                                 return spec.BoolChoices();
