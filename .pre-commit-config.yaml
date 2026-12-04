@@ -169,18 +169,17 @@ repos:
           design; where the full exception reads well is a per-call decision.
       - id: theme-palette-tokens-lint
         name: Lint palette theme tokens (Themes/ coverage, .palette-* var() fallbacks)
-        entry: node tooling~/scripts/lint-theme-palette-tokens.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_theme_palette_tokens.py
         language: system
-        files: ^Styles/
+        files: ^(Styles/|tooling~/(scripts/lint_theme_palette_tokens\.py|pyproject\.toml)$)
         pass_filenames: false
         stages:
           - pre-commit
           - pre-push
         description: >
           The command palette styles only through theme custom properties: every theme
-          block in Styles/Themes/*.uss must define the full required-variable list, and
-          every var() inside a .palette-* rule in BaseStyles.uss must name a required
-          token and carry a fallback so an unthemed palette still renders.
+          block defines the required variables. BaseStyles uses bare semantic roles.
+          LegacyColors supplies the root defaults for its palette rules.
       - id: unity-null-patterns-lint
         name: Lint Unity-object null assertions (rule 25, issue #98/#100)
         entry: node tooling~/scripts/lint-unity-null-patterns.mjs
