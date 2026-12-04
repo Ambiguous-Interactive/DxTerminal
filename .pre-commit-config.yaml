@@ -196,7 +196,7 @@ repos:
           x != null). Use --fix for the mechanical conversion.
       - id: md-format-lint
         name: Lint markdown format (prettier at the 180-char measure, issue #215)
-        entry: node tooling~/scripts/lint-md-format.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
         language: system
         files: \.md$
         pass_filenames: false
