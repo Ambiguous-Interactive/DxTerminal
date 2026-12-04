@@ -27,7 +27,7 @@
     "lint:unity-null-patterns": "node scripts/lint-unity-null-patterns.mjs",
     "lint:unity-null-patterns:fix": "node scripts/lint-unity-null-patterns.mjs --fix",
     "lint:linq-production": "uv run python scripts/lint_linq_production.py",
-    "lint:blocking-waits": "node scripts/lint-blocking-waits.mjs",
+    "lint:blocking-waits": "uv run python scripts/lint_blocking_waits.py",
     "lint:string-equality": "node scripts/lint-string-equality.mjs",
     "lint:exception-tostring": "uv run python scripts/lint_exception_tostring.py",
     "lint:out-param-discipline": "node scripts/lint-out-param-discipline.mjs",
