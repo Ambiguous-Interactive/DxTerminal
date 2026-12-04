@@ -182,9 +182,9 @@ repos:
           LegacyColors supplies the root defaults for its palette rules.
       - id: unity-null-patterns-lint
         name: Lint Unity-object null assertions (rule 25, issue #98/#100)
-        entry: node tooling~/scripts/lint-unity-null-patterns.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_unity_null_patterns.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor|Tests|Generator~)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_braced_bodies|lint_unity_null_patterns)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit

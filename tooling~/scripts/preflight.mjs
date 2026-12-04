@@ -51,7 +51,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/import-drill.test.mjs",
     "tooling~/scripts/tests/lint-comparison-direction.test.mjs",
     "tooling~/scripts/tests/lint-out-param-discipline.test.mjs",
-    "tooling~/scripts/tests/lint-unity-null-patterns.test.mjs",
     "tooling~/scripts/tests/prepare-release.test.mjs",
     "tooling~/scripts/tests/publish-release.test.mjs",
     "tooling~/scripts/tests/python-entries.test.mjs",
@@ -232,10 +231,10 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/scripts/lint_unity_null_patterns.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -427,13 +426,12 @@ export function buildChecks() {
       ["Runtime", "Editor", "Tests", "Samples~", "Generator~"],
       ["OUT_PARAM_DISCIPLINE_ROOTS"]
     ),
-    csharpCheck(
-      "lint-unity-null-patterns",
-      "node tooling~/scripts/lint-unity-null-patterns.mjs",
-      "lint-unity-null-patterns.mjs",
-      ["Runtime", "Editor", "Tests", "Generator~"],
-      ["UNITY_NULL_ROOTS"]
-    ),
+    {
+      name: "lint-unity-null-patterns",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_unity_null_patterns.py",
+      // The scan includes ignored files and supports roots outside the repository.
+      cache: false
+    },
     {
       name: "lint-theme-palette-tokens",
       command: "uv run --project tooling~ python tooling~/scripts/lint_theme_palette_tokens.py",
