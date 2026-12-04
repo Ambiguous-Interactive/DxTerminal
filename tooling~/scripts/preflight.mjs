@@ -461,13 +461,15 @@ export function buildChecks() {
           .editorconfig) and the node_modules tree prettier runs from.
        */
       name: "lint-md-format",
-      command: "node tooling~/scripts/lint-md-format.mjs",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_md_format.py",
       cacheGit: true,
       cacheGitConfig: true,
+      cacheUv: true,
+      cachePython: true,
       cacheTrackedPaths: ["*.md", ":!.llm/skills/index.md", ".prettierrc.json", ".editorconfig"],
       cacheDependencies: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: ["tooling~/scripts/lint-md-format.mjs", ".prettierrc.json", ".editorconfig"]
+      cachePaths: ["tooling~/scripts/lint_md_format.py", "tooling~/pyproject.toml", ".prettierrc.json", ".editorconfig"]
     },
     {
       name: "lint-docs-catalog",

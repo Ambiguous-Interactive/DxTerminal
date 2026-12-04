@@ -23,9 +23,11 @@ on:
       - ".npmignore"
       - ".npmrc"
       - ".prettierrc.json"
+      - ".editorconfig"
       - "tooling~/.npmrc"
       - "tooling~/package.json"
-      - "tooling~/scripts/lint-md-format.mjs"
+      - "tooling~/pyproject.toml"
+      - "tooling~/scripts/lint_md_format.py"
       - ".github/workflows/content-gates.yml"
   pull_request:
 
@@ -50,9 +52,11 @@ jobs:
         .npmignore
         .npmrc
         .prettierrc.json
+        .editorconfig
         tooling~/.npmrc
         tooling~/package.json
-        tooling~/scripts/lint-md-format.mjs
+        tooling~/pyproject.toml
+        tooling~/scripts/lint_md_format.py
         .github/workflows/content-gates.yml
 
   content-gates:
@@ -68,6 +72,14 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Cache tooling node_modules
         id: tooling-modules
@@ -99,7 +111,7 @@ jobs:
 
       - name: Lint markdown format
         # Issue #215: prettier at the 180-character measure.
-        run: node tooling~/scripts/lint-md-format.mjs
+        run: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
 
       - name: Validate package contents
         run: node tooling~/scripts/release/validate-package-contents.mjs
