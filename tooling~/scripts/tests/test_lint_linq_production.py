@@ -44,6 +44,7 @@ class LinqProductionTests(unittest.TestCase):
             'string note = """Enumerable.Empty""";',
             'string note = $"{Format("Enumerable.Empty")}";',
             'string note = $"{count:Enumerable.Empty}";',
+            'string note = $"{count::Enumerable.Empty}";',
             'string note = $"{Format(/* Enumerable.Empty */ count)}";',
             "T value = @event;",
             'string never = "unterminated',
@@ -62,11 +63,21 @@ class LinqProductionTests(unittest.TestCase):
             "Enumerable .Empty<string>()",
             "using   System.Linq;",
             'string names = $"{System.Linq.Enumerable.Range(0, 9)} joined";',
+            'var text = $"{System.Tuple.Create<int, int>(0, System.Linq.Enumerable.Count(values))}";',
+            'var text = $$"""{{{System.Linq.Enumerable.Count(values),4:D}}}""";',
             'string names = $"{Format($"{Enumerable.Empty<int>()}")}";',
             'string names = $$"""{{Enumerable.Empty<int>()}}""";',
         ):
             with self.subTest(source=source):
                 self.assertEqual([line for line, _ in linq_violations(source)], [1])
+
+    def test_formatted_hole_closes_before_escaped_braces(self) -> None:
+        source = (
+            "class C\n{\n    string M(int[] values)\n    {\n"
+            '        return $"{{{System.Linq.Enumerable.Count(values):D}}}";\n'
+            "    }\n}\n"
+        )
+        self.assertEqual([line for line, _ in linq_violations(source)], [5])
 
     def test_one_report_per_violating_line(self) -> None:
         source = (
