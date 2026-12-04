@@ -1,7 +1,7 @@
 """The devcontainer post-create bootstrap, typed (issue #220).
 
 Owns the once-per-container order: repair the cache mounts, point the npm
-global prefix at ~/.local so installs never need sudo, hold the OpenCode v2
+global prefix at ~/.local so installs never need sudo, hold the OpenCode
 readiness gate, then bootstrap the workspace - .NET tools, npm dependencies,
 offline MCP configuration under the shared bounded lock, the agent launchers,
 the .env.local autoload block, git safe.directory, and pre-commit - and print
@@ -207,7 +207,7 @@ def configure_npm_prefix() -> bool:
 
 
 def install_agent_clis(devcontainer: Path) -> bool:
-    """Refresh the CLIs, then fail readiness unless a usable v2 remains."""
+    """Refresh the CLIs, then verify OpenCode readiness."""
     installer = devcontainer / "install-agent-clis.sh"
     verifier = devcontainer / "verify-opencode.sh"
     refresh_status = 0
@@ -217,9 +217,9 @@ def install_agent_clis(devcontainer: Path) -> bool:
         refresh_status = run_visible(["bash", str(installer)])
     if run_visible(["bash", str(verifier)]) == 0:
         if refresh_status != 0:
-            log_warning("Agent refresh failed; the baked OpenCode v2 command is usable")
+            log_warning("Agent refresh failed; the baked OpenCode command is usable")
         return True
-    log_error("No usable OpenCode v2 command is available")
+    log_error("No usable OpenCode command is available")
     return False
 
 
@@ -342,10 +342,10 @@ def main() -> int:
         log_error("npm prefix configuration failed")
         return 1
 
-    # Step 2: refresh the agent CLIs, but fail readiness if no usable v2 exists.
+    # Step 2: refresh the agent CLIs and verify OpenCode readiness.
     log_header("Refreshing Agent CLIs (claude, codex, opencode, nanocoder, agy)")
     if not install_agent_clis(devcontainer):
-        log_error("OpenCode v2 readiness check failed")
+        log_error("OpenCode readiness check failed")
         return 1
 
     # Step 3: workspace bootstrap. `containerWorkspaceFolder` is the mounted

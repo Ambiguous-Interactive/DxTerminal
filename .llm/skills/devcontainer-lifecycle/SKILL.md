@@ -49,8 +49,8 @@ Consequences that have each caused a real failure:
 
 ## Fail-closed readiness
 
-`verify-opencode.sh` requires OpenCode v2 and fails when absent. `post-start.sh` runs it before anything else and `post-create.sh` aborts when it fails. Both must stay fail-closed:
-a container that comes up with a v1 CLI is the failure this guards. The `opencode2` alias is verified only when present, because non-npm installs do not ship it.
+`verify-opencode.sh` requires OpenCode v2 or later. `post-start.sh` runs it before anything else and `post-create.sh` aborts when it fails. Both must stay fail-closed: a container
+that comes up with a v1 CLI is the failure this guards. The `opencode2` alias is verified only when present, because non-npm installs do not ship it.
 
 A background OpenCode service outlives the shell that started it, so `post-start` restarts it to hand over current credentials. Two rules govern that probe:
 

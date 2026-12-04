@@ -147,7 +147,7 @@ RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 
 # ------------------------------------------------------------------------------
 # Agent CLIs + MCP adapters baked into the image. The user-scoped lifecycle
-# refresh moves them to their configured npm lines; these copies keep offline
+# refresh pulls the latest npm releases; these copies keep offline
 # launches working.
 # ------------------------------------------------------------------------------
 COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh
@@ -157,7 +157,7 @@ RUN refresh_tmp="$(mktemp -d)" \
     && TMPDIR="${refresh_tmp}" NPM_CONFIG_PREFIX=/usr/local python3 /tmp/install_agent_clis.py --codex-only \
     && rm -rf "${refresh_tmp}" \
     && npm install --global --prefix /usr/local \
-        @opencode/cli@2 \
+        @opencode/cli@latest \
         @nanocollective/nanocoder@latest \
         @anthropic-ai/claude-code@latest \
         @z_ai/mcp-server@latest \

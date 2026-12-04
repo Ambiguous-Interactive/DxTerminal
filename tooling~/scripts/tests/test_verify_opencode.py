@@ -24,8 +24,8 @@ class OpenCodeReadinessTests(unittest.TestCase):
             result = verify.main()
         return result, stdout.getvalue(), stderr.getvalue()
 
-    def test_v2_accepts_bare_or_named_output_and_optional_alias(self) -> None:
-        for primary in ("2.0.16", "v2.0.16", "opencode v2.0.16", "opencode\t2.0.16"):
+    def test_accepts_bare_or_named_output_and_optional_alias(self) -> None:
+        for primary in ("2.0.16", "v2.0.16", "opencode v2.0.16", "opencode\t2.0.16", "12.0.0"):
             for secondary in (None, primary):
                 with self.subTest(primary=primary, secondary=secondary):
                     result, stdout, stderr = self.run_verifier(primary, secondary)
@@ -36,7 +36,7 @@ class OpenCodeReadinessTests(unittest.TestCase):
 
     def test_invalid_version_and_mismatched_alias_fail(self) -> None:
         for primary, secondary in (("opencode v1.0.0", None), ("", None), ("opencodev2.0.0", None),
-                                   ("12.0.0", None), ("opencode v2.0.16", "opencode v2.0.15")):
+                                   ("0.12.0", None), ("opencode v2.0.16", "opencode v2.0.15")):
             with self.subTest(primary=primary, secondary=secondary):
                 result, stdout, stderr = self.run_verifier(primary, secondary)
                 self.assertEqual(result, 1)

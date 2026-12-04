@@ -43,13 +43,13 @@ The old `sst-dev.opencode` extension is not installed: it launches the removed v
 
 ## What the image bakes in
 
-| Layer        | Contents                                                                                                                                                                                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base         | `mcr.microsoft.com/devcontainers/dotnet:3-11.0-resolute` + SDK from `global.json` + .NET 10 (C# Dev Kit)                                                                                                                                                                     |
-| Repo tooling | PowerShell (lint scripts), CSharpier, pre-commit, yamllint, git-lfs                                                                                                                                                                                                          |
-| Node LTS     | NodeSource LTS; user-global npm prefix is `~/.local` (no sudo, ever)                                                                                                                                                                                                         |
-| Agent CLIs   | `@anthropic-ai/claude-code`, `@openai/codex`, `@opencode/cli` v2, `@nanocollective/nanocoder` (configured npm lines; refreshed on every start), Antigravity CLI (`agy`, native binary from the vendor manifest with SHA-512 verification; self-updates through `agy update`) |
-| MCP servers  | `mcp-server-git`, `mcp-server-fetch` (uv), `@z_ai/mcp-server` (vision), `@upstash/context7-mcp` (docs), `mcp-remote` (Z.AI↔Codex adapter), baked MCP TypeScript SDK v2, `smol-toml`, and `jsonc-parser` under `/opt/dxt-mcp`                                                 |
+| Layer        | Contents                                                                                                                                                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base         | `mcr.microsoft.com/devcontainers/dotnet:3-11.0-resolute` + SDK from `global.json` + .NET 10 (C# Dev Kit)                                                                                                                                                          |
+| Repo tooling | PowerShell (lint scripts), CSharpier, pre-commit, yamllint, git-lfs                                                                                                                                                                                               |
+| Node LTS     | NodeSource LTS; user-global npm prefix is `~/.local` (no sudo, ever)                                                                                                                                                                                              |
+| Agent CLIs   | `@anthropic-ai/claude-code`, `@openai/codex`, `@opencode/cli`, `@nanocollective/nanocoder` (npm `latest`; refreshed on every start), Antigravity CLI (`agy`, native binary from the vendor manifest with SHA-512 verification; self-updates through `agy update`) |
+| MCP servers  | `mcp-server-git`, `mcp-server-fetch` (uv), `@z_ai/mcp-server` (vision), `@upstash/context7-mcp` (docs), `mcp-remote` (Z.AI↔Codex adapter), baked MCP TypeScript SDK v2, `smol-toml`, and `jsonc-parser` under `/opt/dxt-mcp`                                      |
 
 Offline launches keep working: configure uses the baked dependencies, and the image copies of the CLIs remain until a refresh succeeds.
 
@@ -60,7 +60,7 @@ is still being published.
 
 | Hook                   | Script                    | Work                                                                                                                                                                          |
 | ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `updateContentCommand` | `post-start.sh --prepare` | Repair caches, verify OpenCode v2, and configure MCP offline                                                                                                                  |
+| `updateContentCommand` | `post-start.sh --prepare` | Repair caches, verify OpenCode v2 or later, and configure MCP offline                                                                                                         |
 | `postCreateCommand`    | `post-create.sh`          | npm prefix, agent CLI refresh (npm plus native `agy update`), `dotnet tool restore`, `npm install`, MCP configure, launcher install, pre-commit, welcome panel; VS Code waits |
 | `postStartCommand`     | `post-start.sh`           | Ownership repair, offline MCP configure, OpenCode service credential refresh, and background CLI refresh (npm plus `agy update`)                                              |
 | `postAttachCommand`    | `post-start.sh --attach`  | Refresh credentials, MCP config, and an existing OpenCode service after reattach                                                                                              |
