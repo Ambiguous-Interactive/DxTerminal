@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from csharp_production_scan import mask_non_code, run_production_scan
 
 DEBUG_LOG_CALL = re.compile(r"\bDebug\.(?:Log|LogWarning|LogError)\s*\(", re.ASCII)
-MEMBER_MESSAGE = re.compile(r"(?<![\w.])\w+(?:\.\w+)*\.Message\b", re.ASCII)
+MEMBER_MESSAGE = re.compile(r"(?<![\w.])\w+(?:\??\.\w+)*\??\.Message\b", re.ASCII)
 PARENTHESES = re.compile(r"[()]")
 
 

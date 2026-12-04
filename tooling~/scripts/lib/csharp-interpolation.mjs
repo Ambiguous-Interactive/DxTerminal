@@ -1,6 +1,5 @@
 /*
-    A C# source scanner shared by the gates that read call shapes out of
-    shipped code (the display-text rule, the exception-logging lint).
+    The display-text gate uses this scanner to read C# call shapes.
 
     One left-to-right pass classifies the file into string literals and
     comments. Interpolated strings are scanned brace-depth aware: inside a

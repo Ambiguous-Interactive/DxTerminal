@@ -25,6 +25,7 @@ class ExceptionLoggingTests(unittest.TestCase):
             'Debug.LogError("Read ex.Message in your handler.");',
             'Debug.LogError(Sanitize($"why {e}" + " see ex.Message"));',
             'Debug.LogError($"key {config["ex.Message"]}");',
+            'Debug.LogError($"key {config["e?.Message"]}");',
             'Debug.LogError($"value {value:ex.Message}");',
             'Debug.LogError($"value {Format(/* ex.Message */ value)}");',
             'Debug.LogError($$"""literal {e.Message} and {{e}}""");',
@@ -45,6 +46,8 @@ class ExceptionLoggingTests(unittest.TestCase):
             ('Debug.Log($"values [{string.Join("); ", errors.Select(e => e.Message))}]");', 'e.Message'),
             ('Debug.LogError($"rethrow lost: {ex.InnerException.Message}");', 'ex.InnerException.Message'),
             ('Debug.Log($$"""failed {{e.Message}}""");', 'e.Message'),
+            ('Debug.Log($"""{e?.Message}""");', 'e?.Message'),
+            ('Debug.LogWarning(e?.InnerException?.Message);', 'e?.InnerException?.Message'),
             ('Debug.LogError($"data {Format($"failure {e.Message}")}");', 'e.Message'),
             ('Debug.Log($"failure {Format<int, int>(0, e.Message)}");', 'e.Message'),
         ):
