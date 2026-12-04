@@ -962,17 +962,22 @@ class LifecycleContract(unittest.TestCase):
 
     def test_failed_repair_stops_start_and_prepare_but_attach_skips_repair(self) -> None:
         write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT.replace("return True", "return False"))
+        write_script(self.bin / "node", STUB_NODE_CONFIGURE)
+        node_calls = self.root / "node-calls.txt"
         for args in ((), ("--prepare",)):
             with self.subTest(args=args):
                 result = self.run_lifecycle(*args)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertEqual(self.calls(), [])
-                self.assertFalse((self.root / "node-calls.txt").exists())
+                self.assertFalse(node_calls.exists())
         calls = self.root / "cache-calls.txt"
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), ["repair", "repair"])
         result = self.run_lifecycle("--attach")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), ["repair", "repair"])
+        self.assertEqual(node_calls.read_text(encoding="utf-8").splitlines(), [
+            str(self.root / "tooling~/scripts/mcp/unity-mcp.mjs") + " configure --offline",
+        ])
 
 
 @SKIP_ON_WINDOWS
