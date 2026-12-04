@@ -16,8 +16,12 @@ SKIP_DIRECTORIES = {"bin", "obj", "node_modules"}
 NON_NEWLINE = re.compile(r"[^\n]")
 
 
-def mask_non_code(text: str) -> str:
+def mask_non_code(text: str, *, line_comments: dict[int, str] | None = None) -> str:
     """Keep line breaks and recursively mask comments and literal text."""
+    return _mask_non_code(text, line_comments, 0)
+
+
+def _mask_non_code(text: str, line_comments: dict[int, str] | None, offset: int) -> str:
     chunks: list[str] = []
     cursor = 0
     index = 0
@@ -25,6 +29,8 @@ def mask_non_code(text: str) -> str:
         if text.startswith("//", index):
             newline = text.find("\n", index)
             end = len(text) if newline == -1 else newline
+            if line_comments is not None:
+                line_comments[offset + index] = text[index + 2:end]
             holes: tuple[tuple[int, int], ...] = ()
         elif text.startswith("/*", index):
             close = text.find("*/", index + 2)
@@ -42,7 +48,7 @@ def mask_non_code(text: str) -> str:
         cursor = index
         for start, stop in holes:
             chunks.append(NON_NEWLINE.sub(" ", text[cursor:start]))
-            chunks.append(mask_non_code(text[start:stop]))
+            chunks.append(_mask_non_code(text[start:stop], line_comments, offset + start))
             cursor = stop
         chunks.append(NON_NEWLINE.sub(" ", text[cursor:end]))
         cursor = index = end
