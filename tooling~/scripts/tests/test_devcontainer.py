@@ -21,7 +21,9 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import ModuleType
 from typing import Dict, Iterable, List, Tuple
+from unittest import mock
 
 REPO_ROOT = Path(__file__).parents[3]
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
@@ -32,6 +34,8 @@ POST_CREATE = REPO_ROOT / ".devcontainer" / "post-create.sh"
 POST_CREATE_PY = REPO_ROOT / ".devcontainer" / "post_create.py"
 POST_START = REPO_ROOT / ".devcontainer" / "post-start.sh"
 POST_START_PY = REPO_ROOT / ".devcontainer" / "post_start.py"
+DEVCONTAINER_SCRIPTS = DEVCONTAINER.parent
+CACHE_CONTRACT = DEVCONTAINER_SCRIPTS / "cache_contract.py"
 VERIFY_SCRIPT = REPO_ROOT / ".devcontainer" / "verify-opencode.sh"
 
 # The checkout's credentials and the loader's own control variables must not
@@ -107,12 +111,12 @@ fi
 exit 0
 """
 
-STUB_CACHE_CONTRACT = """#!/usr/bin/env bash
-cache_contract_repair_permissions() { return 0; }
-"""
+STUB_CACHE_CONTRACT = r"""from pathlib import Path
 
-STUB_CACHE_CONTRACT_FAIL = """#!/usr/bin/env bash
-cache_contract_repair_permissions() { return 1; }
+def repair_cache_permissions(checkout: Path) -> bool:
+    with (checkout / "cache-calls.txt").open("a", encoding="utf-8") as calls:
+        calls.write("repair\n")
+    return True
 """
 
 STUB_INSTALLER_OK = """#!/usr/bin/env bash
@@ -232,6 +236,15 @@ def line_count(text: str, needle: str) -> int:
     return sum(1 for line in text.splitlines() if needle in line)
 
 
+def import_devcontainer_script(path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.object(sys, "path", [str(DEVCONTAINER_SCRIPTS), *sys.path]):
+        spec.loader.exec_module(module)
+    return module
+
+
 @SKIP_ON_WINDOWS
 class OpenCodeVerifierContract(unittest.TestCase):
     """A v1-only or mismatched pair must never pass the verifier gate."""
@@ -311,6 +324,20 @@ class BakedConfigurationContract(unittest.TestCase):
         self.assertNotIn("source=${localWorkspaceFolder}/../..", text)
         self.assertNotIn('"BASH_ENV"', text, "devcontainer must not inject credentials into every Bash subprocess")
 
+    def test_image_precreates_all_cache_mounts(self) -> None:
+        devcontainer = DEVCONTAINER.read_text(encoding="utf-8")
+        workspace = re.search(r'"workspaceFolder": "([^"]+)"', devcontainer)
+        assert workspace is not None
+        targets = re.findall(r'"source=dxt-[^,]+,target=([^,]+),type=volume"', devcontainer)
+        self.assertTrue(targets)
+        paths = [Path(target.replace("${containerWorkspaceFolder}", workspace[1])) for target in targets]
+        contract = import_devcontainer_script(CACHE_CONTRACT)
+        self.assertCountEqual(contract.cache_mounts(Path(workspace[1])), paths)
+        image = DOCKERFILE.read_text(encoding="utf-8")
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIn(f"mkdir -p {path} \\", image)
+
     def test_post_start_delegates_to_the_typed_flow(self) -> None:
         shim = POST_START.read_text(encoding="utf-8")
         self.assertIn("exec python3", shim, "post-start.sh must stay a thin shim over the typed entry")
@@ -374,15 +401,75 @@ class BakedConfigurationContract(unittest.TestCase):
 
 
 @SKIP_ON_WINDOWS
+class CacheRepairContract(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory(prefix="dxt cache & ")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.cache = import_devcontainer_script(CACHE_CONTRACT)
+        cache_home = mock.patch.object(self.cache, "CACHE_HOME", self.home)
+        cache_home.start()
+        self.addCleanup(cache_home.stop)
+        environment = mock.patch.dict(os.environ, {"HOME": str(self.home), "WORKSPACE_FOLDER": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def run_sudo(self, args: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
+        self.assertEqual(check, args[2] != "chown")
+        if args[2] == "install":
+            Path(args[-1]).mkdir(parents=True)
+        return subprocess.CompletedProcess(args, 0)
+
+    def test_only_managed_directories_are_walked_and_probes_are_cleaned(self) -> None:
+        workspace = self.root / "workspace"
+        with mock.patch.object(subprocess, "run", side_effect=self.run_sudo) as sudo:
+            for override in ("", str(workspace)):
+                sudo.reset_mock()
+                os.environ["WORKSPACE_FOLDER"] = override
+                self.assertTrue(self.cache.repair_cache_permissions(self.root if override else workspace))
+                walked = [call.args[0] for call in sudo.call_args_list if call.args[0][2] == "find"]
+                targets = (*self.cache.cache_mounts(workspace), self.home / ".local")
+                uid, gid = os.getuid(), os.getgid()
+                self.assertEqual(walked, [
+                    ["sudo", "-n", "find", str(path), "-xdev", "!", "-uid", str(uid),
+                     "-exec", "chown", "-h", f"{uid}:{gid}", "{}", "+"]
+                    for path in targets
+                ])
+                self.assertEqual(list(self.root.rglob(".dxt-write-probe-*")), [])
+                installs = [call for call in sudo.call_args_list if call.args[0][2] == "install"]
+                self.assertEqual(len(installs), 0 if override else len(targets) - 1)
+
+    def test_command_failure_stops_before_later_paths(self) -> None:
+        failed = subprocess.CalledProcessError(1, ["sudo", "-n", "install"])
+        with mock.patch.object(subprocess, "run", side_effect=failed) as sudo:
+            with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                self.assertFalse(self.cache.repair_cache_permissions(self.root))
+        sudo.assert_called_once()
+        self.assertIn(str(self.home / ".nuget"), stderr.getvalue())
+
+    def test_existing_npm_file_must_be_writable_after_repair(self) -> None:
+        target = self.root / "package.json"
+        target.touch()
+        for repaired in (False, True):
+            with self.subTest(repaired=repaired):
+                with mock.patch.object(subprocess, "run", side_effect=self.run_sudo) as sudo:
+                    with mock.patch.object(os, "access", side_effect=[False, repaired]):
+                        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                            self.assertEqual(self.cache.repair_cache_permissions(self.root), repaired)
+                sudo.assert_called_with(["sudo", "-n", "chown", "-h", f"{os.getuid()}:{os.getgid()}", str(target)])
+                if not repaired:
+                    self.assertIn(str(target), stderr.getvalue())
+
+
+@SKIP_ON_WINDOWS
 class EnvExportParsingContract(unittest.TestCase):
     """The autoload parses `ai-backends.sh env` output as data, never sourced."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        spec = importlib.util.spec_from_file_location("dxt_post_start", POST_START_PY)
-        assert spec is not None and spec.loader is not None
-        cls.post_start = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.post_start)
+        cls.post_start = import_devcontainer_script(POST_START_PY)
 
     def parse(self, text: str) -> Dict[str, str]:
         environment: Dict[str, str] = {}
@@ -409,10 +496,7 @@ class RunOutputTimeoutContract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        spec = importlib.util.spec_from_file_location("dxt_post_start", POST_START_PY)
-        assert spec is not None and spec.loader is not None
-        cls.post_start = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.post_start)
+        cls.post_start = import_devcontainer_script(POST_START_PY)
 
     def write_stub(self, stdout_line: str, stderr_line: str) -> Path:
         stub = Path(tempfile.mkdtemp(prefix="dxt-run-output-")) / "stub.sh"
@@ -623,7 +707,7 @@ class LifecycleContract(unittest.TestCase):
             "ai-backends.sh",
         ):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
-        write_script(self.devcontainer / "cache-contract.sh", STUB_CACHE_CONTRACT)
+        write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)
         write_script(self.devcontainer / "install-agent-clis.sh", STUB_INSTALLER_OK)
         write_script(self.bin / "node", STUB_NODE)
         write_script(self.bin / "opencode", STUB_OPENCODE)
@@ -863,6 +947,7 @@ class LifecycleContract(unittest.TestCase):
         # touch the service, the rc files, or the background refresh.
         result = self.run_lifecycle("--prepare")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "cache-calls.txt").read_text(encoding="utf-8").splitlines(), ["repair"])
         self.assertNotIn("service restart", self.calls(), "--prepare restarted the OpenCode service")
         self.assertNotIn(
             "# >>> dxcommandterminal .env.local autoload >>>",
@@ -873,6 +958,21 @@ class LifecycleContract(unittest.TestCase):
     def test_an_unknown_mode_is_refused(self) -> None:
         result = self.run_lifecycle("--frobnicate")
         self.assertEqual(result.returncode, 2, "an unknown lifecycle mode was not refused")
+
+
+    def test_failed_repair_stops_start_and_prepare_but_attach_skips_repair(self) -> None:
+        write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT.replace("return True", "return False"))
+        for args in ((), ("--prepare",)):
+            with self.subTest(args=args):
+                result = self.run_lifecycle(*args)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(self.calls(), [])
+                self.assertFalse((self.root / "node-calls.txt").exists())
+        calls = self.root / "cache-calls.txt"
+        self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), ["repair", "repair"])
+        result = self.run_lifecycle("--attach")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), ["repair", "repair"])
 
 
 @SKIP_ON_WINDOWS
@@ -904,7 +1004,7 @@ class PostCreateContract(unittest.TestCase):
             "verify_opencode.py",
         ):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
-        write_script(self.devcontainer / "cache-contract.sh", STUB_CACHE_CONTRACT)
+        write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)
         write_script(self.devcontainer / "install-agent-clis.sh", STUB_INSTALLER)
         write_script(self.devcontainer / "ai-backends.sh", STUB_AI_BACKENDS)
         write_script(self.bin / "node", STUB_NODE_CONFIGURE)
@@ -952,6 +1052,7 @@ class PostCreateContract(unittest.TestCase):
         # The prefix is set and verified against the read-back.
         self.assertIn(f"config set prefix {self.home}/.local", self.calls("npm-calls.txt"))
         self.assertIn("Cache mounts are user-writable", result.stdout)
+        self.assertEqual(self.calls("cache-calls.txt"), ["repair"])
         self.assertIn(f"npm prefix configured: {self.home}/.local", result.stdout)
         # The rc files gain the user-global PATH line exactly once each.
         for rc in (".bashrc", ".profile"):
@@ -989,7 +1090,7 @@ class PostCreateContract(unittest.TestCase):
         self.assertEqual(self.calls("ai-backends-calls.txt"), ["install", "install"], "a rerun skipped a bootstrap step")
 
     def test_a_failed_cache_repair_stops_before_the_prefix(self) -> None:
-        write_script(self.devcontainer / "cache-contract.sh", STUB_CACHE_CONTRACT_FAIL)
+        write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT.replace("return True", "return False"))
         result = self.run_post_create()
         self.assertNotEqual(result.returncode, 0, "a failed cache repair did not stop post-create")
         self.assertIn("Volume permission repair failed", result.stderr)
@@ -1084,7 +1185,6 @@ class PostCreateContract(unittest.TestCase):
         text = POST_CREATE_PY.read_text(encoding="utf-8")
         for expected in (
             '"BASH_ENV"',
-            "cache_contract_repair_permissions",
             '"config", "set", "prefix"',
             '"configure", "--offline"',
             "dxt-mcp-configure.lock",

@@ -8,8 +8,7 @@ the .env.local autoload block, git safe.directory, and pre-commit - and print
 the welcome panel.
 
 The shared contracts stay in their single implementations and are invoked
-through their tracked entries: `cache-contract.sh` (the mount contract shared
-with post_start.py and the validate scripts), `install-agent-clis.sh`,
+through `cache_contract.py`, `install-agent-clis.sh`,
 `verify-opencode.sh`, `install-env-autoload.sh` (the shared, bounded autoload
 lock), and `ai-backends.sh install`.
 
@@ -27,6 +26,8 @@ import sys
 import time
 from pathlib import Path
 from typing import IO, Any, Callable, Optional
+
+from cache_contract import repair_cache_permissions
 
 try:
     import fcntl
@@ -144,16 +145,6 @@ def acquire_lock(path: Path, wait: float = MCP_LOCK_WAIT_SECONDS) -> Optional[IO
                 handle.close()
                 return None
             time.sleep(0.2)
-
-
-def repair_cache_permissions(devcontainer: Path, workspace: Path) -> bool:
-    """The sourced call was fatal under set -e; the caller stops on False."""
-    contract = devcontainer / "cache-contract.sh"
-    completed = subprocess.run(
-        ["bash", "-c", '. "$1"; cache_contract_repair_permissions', "_", str(contract)],
-        cwd=workspace,
-    )
-    return completed.returncode == 0
 
 
 def ensure_path_line(rc_file: Path) -> bool:
@@ -333,7 +324,7 @@ def main() -> int:
     # Step 1: fix volume permissions FIRST so later writes (npm, dotnet, pip)
     # land in a writable home directory.
     log_header("Repairing Cache Mount Permissions")
-    if not repair_cache_permissions(devcontainer, workspace):
+    if not repair_cache_permissions(workspace):
         log_error("Volume permission repair failed; cannot continue safely.")
         return 1
     log_success("Cache mounts are user-writable (no sudo needed anywhere)")

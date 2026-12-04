@@ -207,7 +207,7 @@ RUN UV_TOOL_DIR=/opt/dxt-mcp/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool ins
 # ------------------------------------------------------------------------------
 # Pre-create the volume mount targets with vscode ownership. Named volumes copy
 # permissions from the image only on first attach; rebuilds repair via the
-# lifecycle scripts. Targets MUST stay aligned with .devcontainer/cache-contract.sh.
+# lifecycle scripts. Targets must match .devcontainer/cache_contract.py.
 # ------------------------------------------------------------------------------
 RUN mkdir -p /home/vscode/.nuget \
     && mkdir -p /home/vscode/.dotnet/tools \
@@ -215,7 +215,7 @@ RUN mkdir -p /home/vscode/.nuget \
     && mkdir -p /home/vscode/.cache/pip \
     && mkdir -p /home/vscode/.npm \
     && mkdir -p /home/vscode/.local/bin \
-    && mkdir -p /workspaces/package/node_modules \
+    && mkdir -p /workspaces/package/tooling~/node_modules \
     && chown -R vscode:vscode /home/vscode/.nuget /home/vscode/.dotnet \
     && chown -R vscode:vscode /home/vscode/.local /home/vscode/.cache \
     && chown -R vscode:vscode /home/vscode/.npm /home/vscode/.config \
