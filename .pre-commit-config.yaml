@@ -98,7 +98,7 @@ repos:
         name: Lint LINQ ban in production code (Runtime/, Editor/; PR #60 review)
         entry: uv run --project tooling~ python tooling~/scripts/lint_linq_production.py
         language: system
-        files: ^((Runtime|Editor)/.*\.cs|tooling~/(scripts/lint_(linq_production|braced_bodies)\.py|pyproject\.toml))$
+        files: ^((Runtime|Editor)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_linq_production|lint_braced_bodies)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit
@@ -154,9 +154,9 @@ repos:
           --fix by design; restoring one-assignment-per-path is a code change.
       - id: exception-tostring-lint
         name: Lint exception logging (Debug.Log-family logs the exception, not .Message)
-        entry: node tooling~/scripts/lint-exception-tostring.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_exception_tostring.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_exception_tostring|lint_braced_bodies)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit

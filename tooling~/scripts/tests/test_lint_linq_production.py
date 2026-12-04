@@ -11,7 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lint_linq_production import REPO_ROOT, linq_violations
+from csharp_production_scan import REPO_ROOT
+from lint_linq_production import linq_violations
 
 
 def run_lint(roots: str) -> subprocess.CompletedProcess[str]:

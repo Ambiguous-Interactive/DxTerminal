@@ -191,7 +191,9 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
   assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
+  assert.match(pythonTests.command, /\btest_lint_exception_tostring\b/);
   assert.match(pythonTests.command, /\btest_lint_linq_production\b/);
+  assert.equal(checks.find((check) => check.name === "lint-exception-tostring").cache, false);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
@@ -201,8 +203,10 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
     "tooling~/scripts/ci_merge_gate.py",
+    "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_braced_bodies.py",
     "tooling~/scripts/lint_docs_catalog.py",
+    "tooling~/scripts/lint_exception_tostring.py",
     "tooling~/scripts/t11/scenario-catalog.json",
     "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/scripts/lint_linq_production.py",
@@ -253,7 +257,6 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/preflight.mjs",
     "tooling~/scripts/preflight-cache.mjs",
     "tooling~/scripts/lint-comparison-direction.mjs",
-    "tooling~/scripts/lint-exception-tostring.mjs",
     "tooling~/scripts/lint-member-ordering.mjs",
     "tooling~/scripts/lint-minimal-comments.mjs",
     "tooling~/scripts/lib",
