@@ -68,9 +68,9 @@ repos:
           Use `--fix` for a permutation-only reorder.
       - id: multiline-comments-lint
         name: Lint C# multi-line comments (block comments, not stacked '//'; PR #57 review)
-        entry: node tooling~/scripts/lint-multiline-comments.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_multiline_comments.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor|Tests|Generator~)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_braced_bodies|lint_multiline_comments)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit
