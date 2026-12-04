@@ -1202,9 +1202,12 @@ test("the markdown gate keys its own files, not the whole snapshot", async () =>
   );
   assert.deepEqual(
     mdCheck.cachePaths,
-    ["tooling~/scripts/lint-md-format.mjs", ".prettierrc.json", ".editorconfig"],
+    ["tooling~/scripts/lint_md_format.py", "tooling~/pyproject.toml", ".prettierrc.json", ".editorconfig"],
     "the configs key the gate directly, not only through the tracked listing"
   );
+  assert.equal(mdCheck.command, "uv run --project tooling~ python tooling~/scripts/lint_md_format.py");
+  assert.equal(mdCheck.cacheUv, true, "the gate runs through uv");
+  assert.equal(mdCheck.cachePython, true, "the gate uses the Python runtime");
   assert.equal(mdCheck.cacheTrackedFiles, undefined, "the whole-snapshot key would re-run the gate on any edit");
   assert.equal(mdCheck.cacheDependencies, true, "prettier runs from node_modules; its tree must key the gate");
   assert.equal(mdCheck.cacheGit, true, "the probes below key git only if the real gate does");
@@ -1224,7 +1227,7 @@ test("the markdown gate keys its own files, not the whole snapshot", async () =>
     (await repo.run(`
         const check = {
           name: "lint-md-format",
-          command: "node tooling~/scripts/lint-md-format.mjs",
+          command: ${JSON.stringify(mdCheck.command)},
           cacheTrackedPaths: ${JSON.stringify(mdCheck.cacheTrackedPaths)},
           cachePaths: ${JSON.stringify(mdCheck.cachePaths)},
           cacheDependencies: true,
