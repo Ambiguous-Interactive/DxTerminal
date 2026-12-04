@@ -81,9 +81,9 @@ repos:
           `--fix` to convert runs to block comments.
       - id: minimal-comments-lint
         name: Lint minimal comments (why, never what; issue #255)
-        entry: node tooling~/scripts/lint-minimal-comments.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_minimal_comments.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor|Tests|Generator~)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_braced_bodies|lint_minimal_comments)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit

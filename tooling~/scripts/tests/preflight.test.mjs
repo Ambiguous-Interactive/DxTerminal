@@ -194,8 +194,10 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
   assert.match(pythonTests.command, /\btest_lint_exception_tostring\b/);
   assert.match(pythonTests.command, /\btest_lint_linq_production\b/);
+  assert.match(pythonTests.command, /\btest_lint_minimal_comments\b/);
   assert.equal(checks.find((check) => check.name === "lint-exception-tostring").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-blocking-waits").cache, false);
+  assert.equal(checks.find((check) => check.name === "lint-minimal-comments").cache, false);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
@@ -213,6 +215,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/t11/scenario-catalog.json",
     "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/scripts/lint_linq_production.py",
+    "tooling~/scripts/lint_minimal_comments.py",
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
     "Styles",
@@ -261,7 +264,6 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/preflight-cache.mjs",
     "tooling~/scripts/lint-comparison-direction.mjs",
     "tooling~/scripts/lint-member-ordering.mjs",
-    "tooling~/scripts/lint-minimal-comments.mjs",
     "tooling~/scripts/lib",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
