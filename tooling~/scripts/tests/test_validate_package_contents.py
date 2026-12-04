@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "release" / "validate_package_contents.py"
+FONT_GUID = "0123456789abcdef0123456789abcdef"
+UNSHIPPED_GUID = "abcdef0123456789abcdef0123456789"
 
 
 class PackageValidationTests(unittest.TestCase):
@@ -27,15 +29,14 @@ class PackageValidationTests(unittest.TestCase):
         self.git("config", "core.quotePath", "true")
         self.git("config", "core.autocrlf", "false")
 
-        self.write("package.json", json.dumps({
-            "name": "dxt-package-validator-fixture",
-            "version": "1.0.0",
-            "files": [
-                "README.md", "README.md.meta", "LICENSE", "LICENSE.meta",
-                "CHANGELOG.md", "CHANGELOG.md.meta",
-                "package.json.meta", "Runtime", "Runtime.meta", "Editor", "Editor.meta",
-            ],
-        }))
+        self.files = [
+            "README.md", "README.md.meta", "LICENSE", "LICENSE.meta",
+            "CHANGELOG.md", "CHANGELOG.md.meta", "package.json.meta",
+            "Runtime", "Runtime.meta", "Editor", "Editor.meta",
+            "Fonts", "Fonts.meta", "Packs", "Packs.meta",
+            "!Runtime/Internal.dll", "!Runtime/Internal.dll.meta",
+        ]
+        self.write_manifest()
         for entry in ("README.md", "LICENSE", "CHANGELOG.md", "Runtime/café.txt"):
             self.write(entry, "fixture\n")
         for assembly in (
@@ -45,11 +46,23 @@ class PackageValidationTests(unittest.TestCase):
             self.write(assembly, json.dumps({"name": Path(assembly).stem}))
         for entry in (
             "README.md", "LICENSE", "CHANGELOG.md", "package.json", "Runtime", "Editor",
+            "Fonts", "Packs", "Runtime/Internal.dll", "Packs/FontPack.asset",
             "Runtime/café.txt", "Runtime/WallstopStudios.DxCommandTerminal.asmdef",
             "Editor/WallstopStudios.DxCommandTerminal.Editor.asmdef",
         ):
             self.write(f"{entry}.meta", "fileFormatVersion: 2\n")
+        self.write("Runtime/Internal.dll", "internal payload\n")
+        self.write("Fonts/Referenced.ttf", "font fixture\n")
+        self.write("Fonts/Referenced.ttf.meta", f"guid: {FONT_GUID}\n")
+        self.write("Packs/FontPack.asset", f"reference: {{guid: {FONT_GUID}}}\n")
         self.git("add", ".")
+
+    def write_manifest(self) -> None:
+        self.write("package.json", json.dumps({
+            "name": "dxt-package-validator-fixture",
+            "version": "1.0.0",
+            "files": self.files,
+        }))
 
     def git(self, *args: str) -> None:
         subprocess.run(["git", *args], cwd=self.root, capture_output=True, check=True)
@@ -78,7 +91,7 @@ class PackageValidationTests(unittest.TestCase):
     def test_accepts_tracked_unicode_paths_and_cleans_up_archive(self) -> None:
         result = self.validate()
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("16 entries checked; all content checks passed", result.stdout)
+        self.assertIn("22 entries checked; all content checks passed", result.stdout)
 
     def test_reports_distinct_tracking_and_metadata_failures(self) -> None:
         (self.root / "Runtime" / "café.txt.meta").unlink()
@@ -93,6 +106,27 @@ class PackageValidationTests(unittest.TestCase):
         ):
             with self.subTest(message=message):
                 self.assertIn(message, result.stderr)
+
+    def test_rejects_an_excluded_source_file(self) -> None:
+        source = "Runtime/Excluded.cs"
+        self.write(source, "internal class Excluded {}\n")
+        self.git("add", source)
+        self.files.append(f"!{source}")
+        self.write_manifest()
+
+        result = self.validate()
+        self.assertEqual(1, result.returncode, result.stdout)
+        self.assertIn(f"internal-only exclusion covers a non-payload file: {source}", result.stderr)
+        self.assertIn("1 problem(s) found", result.stdout)
+
+    def test_reports_an_unused_font_and_an_unresolved_pack_reference(self) -> None:
+        self.write("Packs/FontPack.asset", f"reference: {{guid: {UNSHIPPED_GUID}}}\n")
+
+        result = self.validate()
+        self.assertEqual(1, result.returncode, result.stdout)
+        self.assertIn("shipped font not referenced by any asset pack (payload bloat): Fonts/Referenced.ttf", result.stderr)
+        self.assertIn(f"asset pack references an asset missing from the tarball (guid {UNSHIPPED_GUID})", result.stderr)
+        self.assertIn("2 problem(s) found", result.stdout)
 
 
 if __name__ == "__main__":
