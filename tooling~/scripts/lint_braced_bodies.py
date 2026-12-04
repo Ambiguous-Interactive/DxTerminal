@@ -170,29 +170,23 @@ def _scan_hole(
     code, so the scanner skips line and block comments whole (a closing
     brace inside one is data, not a boundary) and consumes nested literals.
 
-    Past the expression, a hole carries format text: the first top-level `:`
-    that no pending ternary claims, or a top-level alignment comma, starts
-    it. Format text is data - `{value:=>}` holds no lambda - so from there
-    only a delimiter-sized closing brace run ends the hole. Ternary colons
-    claim their `?` first, and anything inside parentheses or brackets stays
-    expression, so named-argument and ternary colons never trigger the
-    format mode."""
+    The expression and optional alignment stay code until a top-level format
+    colon. Colons in ternaries and nested groups stay code.
+    The first full closing delimiter ends the format, even when literal
+    braces follow it."""
     depth = 1
     group = 0
     ternaries = 0
-    in_format = False
     format_start: int | None = None
     length = len(text)
     while index < length:
         character = text[index]
-        if in_format:
-            # Format text is literal except the closing delimiter; doubled or
-            # longer brace runs are escapes, not boundaries.
+        if format_start is not None:
             if character == "}":
                 run = index
                 while run < length and text[run] == "}":
                     run += 1
-                if run - index == delimiter and depth == 1:
+                if run - index >= delimiter:
                     return index, format_start
                 index = run
                 continue
@@ -235,14 +229,7 @@ def _scan_hole(
                 if ternaries > 0:
                     ternaries -= 1
                 else:
-                    in_format = True
                     format_start = index
-            continue
-        if character == ",":
-            index += 1
-            if group == 0 and depth == 1:
-                in_format = True
-                format_start = index
             continue
         if character == "{":
             run = index

@@ -26,7 +26,7 @@
     "lint:multiline-comments:fix": "node scripts/lint-multiline-comments.mjs --fix",
     "lint:unity-null-patterns": "node scripts/lint-unity-null-patterns.mjs",
     "lint:unity-null-patterns:fix": "node scripts/lint-unity-null-patterns.mjs --fix",
-    "lint:linq-production": "node scripts/lint-linq-production.mjs",
+    "lint:linq-production": "uv run python scripts/lint_linq_production.py",
     "lint:blocking-waits": "node scripts/lint-blocking-waits.mjs",
     "lint:string-equality": "node scripts/lint-string-equality.mjs",
     "lint:exception-tostring": "node scripts/lint-exception-tostring.mjs",

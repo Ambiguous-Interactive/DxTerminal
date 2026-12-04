@@ -96,9 +96,9 @@ repos:
           '// minimal-comments:allow: <reason>' marker is the one exemption.
       - id: linq-production-lint
         name: Lint LINQ ban in production code (Runtime/, Editor/; PR #60 review)
-        entry: node tooling~/scripts/lint-linq-production.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_linq_production.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor)/.*\.cs|tooling~/(scripts/lint_(linq_production|braced_bodies)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit

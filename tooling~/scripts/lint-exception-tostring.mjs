@@ -31,7 +31,7 @@
 
     Exit codes: 0 = clean, 1 = at least one violation (or nothing was scanned).
 
-    Structure follows the repository's lint-linq-production.mjs conventions.
+    Structure follows the original production LINQ linter's conventions.
 */
 import fs from "node:fs";
 import path from "node:path";

@@ -79,8 +79,8 @@ EXEMPT: list[tuple[str, str]] = [
         "var text = $\"{{x}}\";",
     ),
     (
-        "format text after the alignment comma is not code",
-        "var t = $\"{v,10}\";",
+        "format text after the alignment expression is not code",
+        "var t = $\"{v,10:=>}\";",
     ),
     (
         "a format specifier holding an arrow is not a lambda",
@@ -155,6 +155,11 @@ CAUGHT: list[tuple[str, str, int]] = [
     (
         "an expression lambda inside an interpolated hole",
         "var text = $\"{list.Count(x => x.Live)}\";",
+        1,
+    ),
+    (
+        "generic commas and escaped braces keep the formatted hole visible",
+        'var text = $"{{{System.Array.ConvertAll<int, int>(values, x => x).Length:D}}}";\n',
         1,
     ),
     (

@@ -75,12 +75,12 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
     - `minimal-comments` (comments state why, never what - a comment whose every content word appears in the line it annotates, or one with no content at all, fails; no `:fix`;
       issue #255)
     - `unity-null-patterns` (bans `Assert.IsNull`/`Assert.IsNotNull`; `:fix` converts to `Assert.That(x == null / x != null)`; issue #100)
-    - `linq-production` (no LINQ in `Runtime/`, `Editor/`; no `:fix`)
     - `string-equality` (no `==`/`!=` on string literals or `string.Empty` in shipped code; use `string.Equals` with an explicit `StringComparison`; no `:fix`)
     - `out-param-discipline` (assign each `out` value on every return path; no `:fix`)
     - `exception-tostring` (a Debug.Log-family call logs the exception itself, never `.Message`; no `:fix`)
     - `theme-palette-tokens` (USS theme tokens + palette fallbacks)
-4. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
+4. Production LINQ ban (typed Python under uv; scans `Runtime/` and `Editor/`; no fixer). Run `npm --prefix tooling~ run lint:linq-production`.
+5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter
 unconditionally as the backstop. Do not add `always_run` back to a scoped hook - the whole-repo scan on every commit was ~25 s of commit tax, paid again at pre-push (PR #216).
