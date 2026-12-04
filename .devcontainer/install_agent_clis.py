@@ -17,8 +17,9 @@ import subprocess
 import sys
 import time
 
+CODEX_VERSION = Path(__file__).with_name("codex-version.txt").read_text(encoding="utf-8").strip()
 PACKAGES = (
-    "@openai/codex@latest",
+    f"@openai/codex@{CODEX_VERSION}",
     "@opencode/cli@2",
     "@nanocollective/nanocoder@latest",
     "@anthropic-ai/claude-code@latest",

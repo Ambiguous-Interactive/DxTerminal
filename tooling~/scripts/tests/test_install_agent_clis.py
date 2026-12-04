@@ -202,6 +202,17 @@ class RefreshFlowTests(unittest.TestCase):
             self.assertIn("@openai/codex@2.2.0 is ready.", out)
             self.assertEqual(self.calls(), ["install"])
 
+    def test_codex_refresh_installs_the_pinned_release(self) -> None:
+        package = installer.PACKAGES[installer.COMMANDS.index("codex")]
+        self.assertRegex(package, r"\A@openai/codex@[0-9]+\.[0-9]+\.[0-9]+\Z")
+        version = package.rsplit("@", 1)[1]
+        with mock.patch.object(installer, "command_version", side_effect=["", version]), \
+                mock.patch.object(installer, "resolve_latest_version", return_value=version) as view, \
+                mock.patch.object(installer, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(installer.refresh_package(package, "codex"), 0)
+        view.assert_called_once_with(package)
+        self.assertEqual(run.call_args.args[0][:4], ["npm", "install", "-g", package])
+
     def test_failed_install_retries_three_times(self) -> None:
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_STATUS": "1"}) as (
                 status, out, err, sleep):

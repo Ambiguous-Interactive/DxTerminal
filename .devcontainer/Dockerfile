@@ -152,8 +152,10 @@ RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 # ------------------------------------------------------------------------------
 COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh
 COPY .devcontainer/verify_opencode.py /tmp/verify_opencode.py
-RUN npm install --global --prefix /usr/local \
-        @openai/codex@latest \
+COPY .devcontainer/codex-version.txt /tmp/codex-version.txt
+RUN codex_version="$(cat /tmp/codex-version.txt)" \
+    && npm install --global --prefix /usr/local \
+        "@openai/codex@${codex_version}" \
         @opencode/cli@2 \
         @nanocollective/nanocoder@latest \
         @anthropic-ai/claude-code@latest \
@@ -164,7 +166,9 @@ RUN npm install --global --prefix /usr/local \
         --no-fund \
         --no-audit \
     && claude --version \
-    && codex --version \
+    && installed_codex="$(codex --version)" \
+    && printf '%s\n' "${installed_codex}" \
+    && test "${installed_codex}" = "codex-cli ${codex_version}" \
     && bash /tmp/verify-opencode.sh \
     && nanocoder --version
 
