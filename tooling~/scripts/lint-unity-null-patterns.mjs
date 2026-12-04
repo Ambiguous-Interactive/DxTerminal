@@ -19,7 +19,7 @@
     Exit codes: 0 = clean (or every fixable violation fixed), 1 = at least one violation
     remains.
 
-    Adapted from the repository's lint-multiline-comments.mjs structure (issue #57) and
+    Adapted from the repository's original multiline-comments linter (issue #57) and
     unity-helpers' linter conventions (MIT, Ambiguous-Interactive).
 */
 import fs from "node:fs";

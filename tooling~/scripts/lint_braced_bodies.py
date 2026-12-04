@@ -255,7 +255,7 @@ def _scan_hole(
                     chunk += delimiter
             index = run
             continue
-        if character in ('"', "'"):
+        if character in ('"', "'", "@", "$"):
             nested = consume_literal(text, index)
             if nested is not None:
                 index = nested.end
