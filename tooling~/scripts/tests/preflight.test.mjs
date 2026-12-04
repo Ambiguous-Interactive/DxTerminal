@@ -201,6 +201,8 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(checks.find((check) => check.name === "lint-minimal-comments").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-multiline-comments").cache, false);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
+  assert.match(pythonTests.command, /\btest_lint_string_equality\b/);
+  assert.equal(checks.find((check) => check.name === "lint-string-equality").cache, false);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
@@ -220,6 +222,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_minimal_comments.py",
     "tooling~/scripts/lint_multiline_comments.py",
     "tooling~/scripts/lint_pr_copy.py",
+    "tooling~/scripts/lint_string_equality.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
     "Styles",
     "Editor/Helper/TerminalThemeStyleSheetHelper.cs",
