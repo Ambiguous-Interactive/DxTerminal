@@ -321,6 +321,7 @@ jobs:
             tooling~/scripts/mcp/unity-mcp.mjs \
             tooling~/scripts/t11/comparator.mjs \
             tooling~/scripts/t11/scenarios.mjs \
+            tooling~/scripts/t11/scenario-registry.json \
             tooling~/package.json \
             tooling~/.npmrc \
             .github/workflows/tooling-tests.yml | grep -q .; then
