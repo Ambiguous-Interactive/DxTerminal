@@ -189,7 +189,7 @@ Install the SDK selected by root `global.json` before running .NET tooling. CI a
 All text a human reads (PR titles, PR descriptions, commit messages, review comments, code comments, issues) uses Simplified Technical English: extremely short, simple, direct. A
 few sentences is the ceiling, not the target - cut before adding. PRs cover how (plus why/what): `Why` 1-2 sentences, `What` 3-6 one-line bullets, optional 1-3 evidence lines, ~12
 lines total. Commit bodies ~8 lines. No per-file tours, no process narration, no restated context. Code comments state only what the code cannot say, and a revised comment is
-edited in place - never stacked beside the stale one (rule 21). Enforced by `npm --prefix tooling~ run lint:pr-copy` and the pr-copy CI job (`tooling~/scripts/lint-pr-copy.mjs`:
+edited in place - never stacked beside the stale one (rule 21). Enforced by `npm --prefix tooling~ run lint:pr-copy` and the pr-copy CI job (`tooling~/scripts/lint_pr_copy.py`:
 disclosure first line, section structure, line and bullet budgets; the Cursor Bugbot summary block is stripped before checking). Details:
 [simple-writing](./skills/simple-writing/SKILL.md). Use [plan hygiene](./skills/plan-hygiene/SKILL.md#merge-during-a-coderabbit-cooldown) to ship a verified PR during a CodeRabbit
 cooldown.

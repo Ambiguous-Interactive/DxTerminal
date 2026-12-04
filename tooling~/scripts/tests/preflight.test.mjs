@@ -190,6 +190,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.cache, undefined, "python-tests keys its suite and module bytes");
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
+  assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
     ".github/workflows",
@@ -198,6 +199,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/tests",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/lint_braced_bodies.py",
+    "tooling~/scripts/lint_pr_copy.py",
     "tooling~/compat/player-smoke",
     "tooling~/compat/fixture-packages.json"
   ]);
