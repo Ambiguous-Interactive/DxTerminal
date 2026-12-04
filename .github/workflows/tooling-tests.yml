@@ -138,7 +138,7 @@ jobs:
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_lint_pr_copy test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_lint_docs_catalog test_lint_pr_copy test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.
@@ -159,10 +159,12 @@ jobs:
         # directly: the npm wrapper only adds a startup per step here.
         run: node tooling~/scripts/t11/check.mjs
 
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Lint docs catalog and guide links
-        # Issue #137: catalog drift/staleness + guide links (xrefs need the
-        # docfx API model, generated in the docs-build workflow instead).
-        run: node tooling~/scripts/lint-docs-catalog.mjs
+        # The licensed 2021.3 lane also checks xrefs against the generated API model.
+        run: uv run --project tooling~ python tooling~/scripts/lint_docs_catalog.py
 
       - name: Validate package contents
         if: matrix.os == 'ubuntu-latest'
