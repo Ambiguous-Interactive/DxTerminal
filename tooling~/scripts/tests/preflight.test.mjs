@@ -152,7 +152,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
       `${check.name} must run its script directly; the npm wrapper only adds a startup per check`
     );
   }
-  const linterCheck = checks.find((check) => check.name === "lint-linq-production");
+  const linterCheck = checks.find((check) => check.name === "lint-comparison-direction");
   assert.ok(
     linterCheck.cacheExcludes.includes("Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/obj"),
     "the C# linters must not key generator build outputs"
@@ -191,6 +191,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
   assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
+  assert.match(pythonTests.command, /\btest_lint_linq_production\b/);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
@@ -204,6 +205,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_docs_catalog.py",
     "tooling~/scripts/t11/scenario-catalog.json",
     "tooling~/scripts/t11/scenario-registry.json",
+    "tooling~/scripts/lint_linq_production.py",
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
     "Styles",
@@ -270,6 +272,12 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.ok(catalogCheck.cachePaths.includes("tooling~/scripts/t11"));
   assert.ok(catalogCheck.cachePaths.includes("tooling~/scripts/lint_docs_catalog.py"));
   assert.ok(catalogCheck.cachePaths.includes("tooling~/pyproject.toml"));
+});
+
+test("production LINQ lint runs even when preflight has cached results", () => {
+  const check = buildChecks().find(({ name }) => name === "lint-linq-production");
+  assert.ok(check);
+  assert.equal(isCacheableCheck(check), false);
 });
 
 test("theme palette lint keys the shipped styles and its Python entry point", () => {

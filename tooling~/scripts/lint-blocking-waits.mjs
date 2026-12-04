@@ -26,9 +26,8 @@
 
     Exit codes: 0 = clean, 1 = at least one violation (or nothing was scanned).
 
-    Adapted from the repository's lint-linq-production.mjs structure (PR #60
-    lineage) and unity-helpers' linter conventions (MIT,
-    Ambiguous-Interactive).
+    Adapted from the original production LINQ linter (PR #60) and
+    unity-helpers' linter conventions (MIT, Ambiguous-Interactive).
 */
 import fs from "node:fs";
 import path from "node:path";
