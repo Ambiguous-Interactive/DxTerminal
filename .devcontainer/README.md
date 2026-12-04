@@ -53,6 +53,9 @@ The old `sst-dev.opencode` extension is not installed: it launches the removed v
 
 Offline launches keep working: configure uses the baked dependencies, and the image copies of the CLIs remain until a refresh succeeds.
 
+The image and lifecycle track the latest Codex release. Each checks it in a temporary npm prefix before installing it, because npm can install the wrapper while the native package
+is still being published.
+
 ## Lifecycle
 
 | Hook                   | Script                    | Work                                                                                                                                                                          |

@@ -152,8 +152,11 @@ RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 # ------------------------------------------------------------------------------
 COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh
 COPY .devcontainer/verify_opencode.py /tmp/verify_opencode.py
-RUN npm install --global --prefix /usr/local \
-        @openai/codex@latest \
+COPY .devcontainer/install_agent_clis.py /tmp/install_agent_clis.py
+RUN refresh_tmp="$(mktemp -d)" \
+    && TMPDIR="${refresh_tmp}" NPM_CONFIG_PREFIX=/usr/local python3 /tmp/install_agent_clis.py --codex-only \
+    && rm -rf "${refresh_tmp}" \
+    && npm install --global --prefix /usr/local \
         @opencode/cli@2 \
         @nanocollective/nanocoder@latest \
         @anthropic-ai/claude-code@latest \

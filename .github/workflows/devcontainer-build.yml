@@ -98,4 +98,7 @@ jobs:
             --workdir /workspaces/package \
             --volume "$PWD:/workspaces/package" \
             dxt-devcontainer:ci \
-            bash .devcontainer/post-create.sh
+            bash -euo pipefail -c '
+              bash .devcontainer/post-create.sh
+              codex --version
+            '
