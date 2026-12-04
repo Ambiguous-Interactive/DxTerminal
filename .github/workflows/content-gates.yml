@@ -28,6 +28,7 @@ on:
       - "tooling~/package.json"
       - "tooling~/pyproject.toml"
       - "tooling~/scripts/lint_md_format.py"
+      - "tooling~/scripts/release/validate_package_contents.py"
       - ".github/workflows/content-gates.yml"
   pull_request:
 
@@ -57,6 +58,7 @@ jobs:
         tooling~/package.json
         tooling~/pyproject.toml
         tooling~/scripts/lint_md_format.py
+        tooling~/scripts/release/validate_package_contents.py
         .github/workflows/content-gates.yml
 
   content-gates:
@@ -114,4 +116,4 @@ jobs:
         run: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
 
       - name: Validate package contents
-        run: node tooling~/scripts/release/validate-package-contents.mjs
+        run: uv run --project tooling~ python tooling~/scripts/release/validate_package_contents.py
