@@ -126,9 +126,9 @@ repos:
           design; replacing a wait is a per-site design decision.
       - id: string-equality-lint
         name: Lint explicit string comparisons (Runtime/, Editor/; PR #73 review)
-        entry: node tooling~/scripts/lint-string-equality.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_string_equality.py
         language: system
-        files: \.cs$
+        files: ^((Runtime|Editor)/.*\.cs|tooling~/(scripts/(csharp_production_scan|lint_braced_bodies|lint_string_equality)\.py|pyproject\.toml))$
         pass_filenames: false
         stages:
           - pre-commit

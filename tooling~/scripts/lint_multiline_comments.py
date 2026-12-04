@@ -14,13 +14,12 @@ from codecs import BOM_UTF8
 from dataclasses import dataclass
 from itertools import pairwise
 
-from csharp_production_scan import collect_cs_files, display_path
+from csharp_production_scan import CSHARP_NEWLINE, collect_cs_files, display_path
 from lint_braced_bodies import consume_literal
 
 NAME = "multiline-comments"
 ROOTS_VARIABLE = "MULTILINE_COMMENT_ROOTS"
 DEFAULT_ROOTS = ("Runtime", "Editor", "Tests", "Generator~")
-NEWLINE = re.compile(r"\r\n|[\r\n\u0085\u2028\u2029]")
 TOKEN_START = re.compile(r"""//|/\*|["'@$#]""")
 SIGNIFICANT_WORD = re.compile(r"[a-z]{4,}")
 INDENT = re.compile(r"[ \t]*")
@@ -43,10 +42,10 @@ class BlockComment:
 
 
 def scan(source: str) -> tuple[list[list[LineComment]], list[BlockComment]]:
-    breaks = list(NEWLINE.finditer(source))
+    breaks = list(CSHARP_NEWLINE.finditer(source))
     line_starts = [0, *(match.end() for match in breaks)]
     # The shared literal scanner recognizes LF. Preserve offsets for the fixer.
-    lexical_source = NEWLINE.sub(lambda match: " " * (len(match[0]) - 1) + "\n", source)
+    lexical_source = CSHARP_NEWLINE.sub(lambda match: " " * (len(match[0]) - 1) + "\n", source)
     runs: list[list[LineComment]] = []
     blocks: list[BlockComment] = []
     index = 0

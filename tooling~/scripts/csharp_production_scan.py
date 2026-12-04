@@ -13,6 +13,7 @@ from lint_braced_bodies import consume_literal
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOTS = ("Runtime", "Editor")
 SKIP_DIRECTORIES = {"bin", "obj", "node_modules"}
+CSHARP_NEWLINE = re.compile(r"\r\n|[\r\n\u0085\u2028\u2029]")
 NON_NEWLINE = re.compile(r"[^\n]")
 
 

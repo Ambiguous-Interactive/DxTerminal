@@ -52,6 +52,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -387,17 +388,21 @@ def _consume_preprocessor(text: str, index: int) -> int | None:
     return len(text) if end < 0 else end
 
 
-def tokenize(text: str, offset: int = 0) -> list[Token]:
-    """One left-to-right pass. Literals and comments become `other` spans;
-    interpolated holes are tokenized in place before their literal, with
-    their tokens' `start` moved by `offset` so violation positions read
-    against the whole file, not the hole substring."""
+def tokenize(
+    text: str, offset: int = 0, *, on_hole: Callable[[list[Token]], None] | None = None,
+) -> list[Token]:
+    """Skip comments and retain literals as tokens.
+
+    By default, emit interpolation tokens before their literal. With
+    `on_hole`, pass each hole's tokens separately so operand scans stay
+    within the expression. Positions are relative to the whole source.
+    """
     tokens: list[Token] = []
     index = 0
     length = len(text)
     while index < length:
         character = text[index]
-        if character in (" ", "\t", "\n", "\r", "\f", "\v"):
+        if character.isspace():
             index += 1
             continue
 
@@ -421,7 +426,13 @@ def tokenize(text: str, offset: int = 0) -> list[Token]:
             literal = consume_literal(text, index)
             if literal is not None:
                 for hole_start, hole_end in literal.holes:
-                    tokens.extend(tokenize(text[hole_start:hole_end], offset=offset + hole_start))
+                    hole_tokens = tokenize(
+                        text[hole_start:hole_end], offset=offset + hole_start, on_hole=on_hole,
+                    )
+                    if on_hole is None:
+                        tokens.extend(hole_tokens)
+                    else:
+                        on_hole(hole_tokens)
                 tokens.append(Token(kind="other", text=text[index:literal.end], start=index + offset))
                 index = literal.end
                 continue

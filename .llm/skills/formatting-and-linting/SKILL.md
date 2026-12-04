@@ -72,12 +72,11 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
     - `comparison-direction` (only `<`, `<=`, `==`; `:fix` swaps operands)
     - `member-ordering` (member order, nested types last, explicit enum values and obsolete zero sentinels; `:fix` only reorders members, never renumbers enums)
     - `unity-null-patterns` (bans `Assert.IsNull`/`Assert.IsNotNull`; `:fix` converts to `Assert.That(x == null / x != null)`; issue #100)
-    - `string-equality` (no `==`/`!=` on string literals or `string.Empty` in shipped code; use `string.Equals` with an explicit `StringComparison`; no `:fix`)
     - `out-param-discipline` (assign each `out` value on every return path; no `:fix`)
     - `theme-palette-tokens` (USS theme tokens + palette fallbacks)
 4. Typed Python linters under uv. Use npm entries `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. Use `lint:minimal-comments` for
    comments in `Runtime/`, `Editor/`, `Tests/`, and `Generator~/`. Use `lint:multiline-comments` for stacked or repeated comments. Use `lint:multiline-comments:fix` to convert safe
-   runs.
+   runs. Use `lint:string-equality` for implicit equality with string literals or `string.Empty` in production C#.
 5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter
