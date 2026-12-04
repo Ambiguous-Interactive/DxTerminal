@@ -37,8 +37,6 @@ def main(args: list[str]) -> int:
             cwd=REPO_ROOT,
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            encoding="utf-8",
-            errors="replace",
             check=False,
         )
     except OSError as error:
@@ -46,9 +44,10 @@ def main(args: list[str]) -> int:
         return 1
 
     if result.returncode != 0:
-        output = "\n".join(part for part in (result.stdout, result.stderr) if part)
+        output = b"\n".join(part for part in (result.stdout, result.stderr) if part)
         if output:
-            print(output.rstrip())
+            # Preserve Unicode paths when the parent console uses a legacy code page.
+            sys.stdout.buffer.write(output.rstrip() + b"\n")
         if not fix:
             print(
                 "\n[lint-md-format] markdown is not prettier-formatted; run: npm --prefix tooling~ run lint:md:fix",
