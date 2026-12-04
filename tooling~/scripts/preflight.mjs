@@ -84,7 +84,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/display-text.test.mjs",
     "tooling~/scripts/tests/export-unitypackage-real.test.mjs",
     "tooling~/scripts/tests/lint-member-ordering.test.mjs",
-    "tooling~/scripts/tests/lint-minimal-comments.test.mjs",
     "tooling~/scripts/tests/preflight.test.mjs",
     "tooling~/scripts/tests/t13-compatibility-fixtures.test.mjs"
   ]
@@ -193,7 +192,6 @@ export function buildChecks() {
         "tooling~/scripts/preflight-cache.mjs",
         "tooling~/scripts/lint-comparison-direction.mjs",
         "tooling~/scripts/lint-member-ordering.mjs",
-        "tooling~/scripts/lint-minimal-comments.mjs",
         "tooling~/scripts/lib",
         "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
         "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
@@ -236,10 +234,10 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_pr_copy test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_pr_copy test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_theme_palette_tokens.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_theme_palette_tokens.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -395,13 +393,12 @@ export function buildChecks() {
       ["Runtime", "Editor", "Tests", "Generator~"],
       ["MULTILINE_COMMENT_ROOTS"]
     ),
-    csharpCheck(
-      "lint-minimal-comments",
-      "node tooling~/scripts/lint-minimal-comments.mjs",
-      "lint-minimal-comments.mjs",
-      ["Runtime", "Editor", "Tests", "Generator~"],
-      ["MINIMAL_COMMENT_ROOTS"]
-    ),
+    {
+      name: "lint-minimal-comments",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_minimal_comments.py",
+      // The scan includes ignored files and supports roots outside the repository.
+      cache: false
+    },
     {
       name: "lint-linq-production",
       command: "uv run --project tooling~ python tooling~/scripts/lint_linq_production.py",

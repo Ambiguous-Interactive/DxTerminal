@@ -33,7 +33,7 @@
     "lint:out-param-discipline": "node scripts/lint-out-param-discipline.mjs",
     "lint:md": "uv run python scripts/lint_md_format.py",
     "lint:md:fix": "uv run python scripts/lint_md_format.py --fix",
-    "lint:minimal-comments": "node scripts/lint-minimal-comments.mjs",
+    "lint:minimal-comments": "uv run python scripts/lint_minimal_comments.py",
     "lint:theme-palette-tokens": "uv run python scripts/lint_theme_palette_tokens.py",
     "lint:docs-catalog": "uv run --project . python scripts/lint_docs_catalog.py",
     "docs:guides": "node docs/build.mjs --guides-only",

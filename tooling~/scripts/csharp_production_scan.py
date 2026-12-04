@@ -71,8 +71,21 @@ def scan_cs_files(root: Path) -> Iterator[Path]:
 def run_production_scan(
     name: str, roots_variable: str, diagnostic: str, violations: Callable[[str], Iterator[tuple[int, str]]]
 ) -> int:
+    def diagnostics(source: str) -> Iterator[tuple[int, str]]:
+        for line, detail in violations(source):
+            yield line, f"{diagnostic}: {detail}"
+
+    return run_cs_scan(name, roots_variable, DEFAULT_ROOTS, diagnostics)
+
+
+def run_cs_scan(
+    name: str,
+    roots_variable: str,
+    default_roots: tuple[str, ...],
+    diagnostics: Callable[[str], Iterator[tuple[int, str]]],
+) -> int:
     configured = os.environ.get(roots_variable)
-    roots = [part for part in configured.split(os.pathsep) if part] if configured else DEFAULT_ROOTS
+    roots = [part for part in configured.split(os.pathsep) if part] if configured else default_roots
     files: list[Path] = []
     for path in roots:
         root = Path(os.path.abspath(REPO_ROOT / path))
@@ -91,12 +104,12 @@ def run_production_scan(
     failed = False
     for file in files:
         source = file.read_bytes().decode("utf-8-sig", errors="replace")
-        for number, line in violations(source):
+        for number, message in diagnostics(source):
             try:
                 display_path = os.path.relpath(file, REPO_ROOT)
             except ValueError:  # Windows paths on different drives have no relative form.
                 display_path = str(file)
-            print(f"{display_path}:{number}: {diagnostic}: {line}", file=sys.stderr)
+            print(f"{display_path}:{number}: {message}", file=sys.stderr)
             failed = True
 
     print(f"[{name}] {len(files)} file(s) scanned")
