@@ -37,7 +37,7 @@
     "lint:theme-palette-tokens": "node scripts/lint-theme-palette-tokens.mjs",
     "lint:docs-catalog": "node scripts/lint-docs-catalog.mjs",
     "docs:guides": "node docs/build.mjs --guides-only",
-    "lint:pr-copy": "node scripts/lint-pr-copy.mjs",
+    "lint:pr-copy": "uv run python scripts/lint_pr_copy.py",
     "unity:mcp:probe": "node scripts/mcp/unity-mcp.mjs probe",
     "unity:mcp:configure": "node scripts/mcp/unity-mcp.mjs configure",
     "unity:mcp:bridge": "node scripts/mcp/unity-mcp.mjs bridge",

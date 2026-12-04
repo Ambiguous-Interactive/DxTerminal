@@ -55,7 +55,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/lint-linq-production.test.mjs",
     "tooling~/scripts/tests/lint-multiline-comments.test.mjs",
     "tooling~/scripts/tests/lint-out-param-discipline.test.mjs",
-    "tooling~/scripts/tests/lint-pr-copy.test.mjs",
     "tooling~/scripts/tests/lint-string-equality.test.mjs",
     "tooling~/scripts/tests/lint-unity-null-patterns.test.mjs",
     "tooling~/scripts/tests/prepare-release.test.mjs",
@@ -244,10 +243,10 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_braced_bodies test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_braced_bodies test_lint_pr_copy test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*

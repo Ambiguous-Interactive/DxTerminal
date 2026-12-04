@@ -67,7 +67,7 @@ higher for motion, hosted on an orphan `evidence/...` branch and validated with 
 PR copy is mechanically enforced, not just documented:
 
 ```sh
-node tooling~/scripts/lint-pr-copy.mjs --title "Add X" --body-file body.md
+uv run --project tooling~ python tooling~/scripts/lint_pr_copy.py --title "Add X" --body-file body.md
 ```
 
 Checks: disclosure first line, `**Why:**` 1-2 lines, `**What:**` 3-6 one-line bullets, optional `**How we know:**` 1-3 lines, no other sections or preamble, title <= 72 chars, body

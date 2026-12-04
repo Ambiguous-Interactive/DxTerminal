@@ -132,13 +132,13 @@ jobs:
       - name: Test tooling
         run: npm --prefix tooling~ test
 
-      - name: Test Unity runner and player evidence
+      - name: Test Python tooling and player evidence
         # One interpreter for the suites (same modules and order as the
         # preflight python-tests gate): unittest aggregates the module list,
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_lint_pr_copy test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.
