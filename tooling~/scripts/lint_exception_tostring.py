@@ -8,7 +8,12 @@ from collections.abc import Iterator
 from csharp_production_scan import mask_non_code, run_production_scan
 
 DEBUG_LOG_CALL = re.compile(r"\bDebug\.(?:Log|LogWarning|LogError)\s*\(", re.ASCII)
-MEMBER_MESSAGE = re.compile(r"(?<![\w.])\w+(?:\??\.\w+)*\??\.Message\b", re.ASCII)
+# Keep simple receivers in reports. The second dot of a range is not member access.
+MEMBER_MESSAGE = re.compile(
+    r"(?:(?<![\w.])\w+(?:!*\??\.\w+)*!*\??)?"
+    r"(?<!\.)\.\s*(?P<member>@?Message)\b",
+    re.ASCII,
+)
 PARENTHESES = re.compile(r"[()]")
 
 
@@ -23,7 +28,8 @@ def exception_message_violations(source: str) -> Iterator[tuple[int, str]]:
             depth -= 1
             if depth == 0:
                 for member in MEMBER_MESSAGE.finditer(code, call.end(), paren.start()):
-                    yield code.count("\n", 0, member.start()) + 1, member[0]
+                    line = code.count("\n", 0, member.start("member")) + 1
+                    yield line, "".join(member[0].split())
                 break
 
 

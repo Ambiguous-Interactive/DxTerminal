@@ -26,6 +26,7 @@ class ExceptionLoggingTests(unittest.TestCase):
             'Debug.LogError(Sanitize($"why {e}" + " see ex.Message"));',
             'Debug.LogError($"key {config["ex.Message"]}");',
             'Debug.LogError($"key {config["e?.Message"]}");',
+            'Debug.LogError($"key {config["e!.Message"]}");',
             'Debug.LogError($"value {value:ex.Message}");',
             'Debug.LogError($"value {Format(/* ex.Message */ value)}");',
             'Debug.LogError($$"""literal {e.Message} and {{e}}""");',
@@ -33,6 +34,7 @@ class ExceptionLoggingTests(unittest.TestCase):
             'IssueErrorMessage(e.Message); Debug.LogException(e);',
             'var copy = new CommandConfigurationException(e.Failure, e.Message);',
             'Debug.Log("look here"); var message = e.Message;',
+            'Debug.Log(values[..Message]);',
             'Debug.Log(e.Message',
         ):
             with self.subTest(source=source):
@@ -48,6 +50,12 @@ class ExceptionLoggingTests(unittest.TestCase):
             ('Debug.Log($$"""failed {{e.Message}}""");', 'e.Message'),
             ('Debug.Log($"""{e?.Message}""");', 'e?.Message'),
             ('Debug.LogWarning(e?.InnerException?.Message);', 'e?.InnerException?.Message'),
+            ('Debug.Log(e!.Message);', 'e!.Message'),
+            ('Debug.Log(e!.InnerException!.Message);', 'e!.InnerException!.Message'),
+            ('Debug.Log(GetException().Message);', '.Message'),
+            ('Debug.Log(errors[0]?.Message);', '.Message'),
+            ('Debug.Log(e . Message);', '.Message'),
+            ('Debug.Log(e.@Message);', 'e.@Message'),
             ('Debug.LogError($"data {Format($"failure {e.Message}")}");', 'e.Message'),
             ('Debug.Log($"failure {Format<int, int>(0, e.Message)}");', 'e.Message'),
         ):
@@ -64,6 +72,7 @@ class ExceptionLoggingTests(unittest.TestCase):
         self.assertEqual(
             list(exception_message_violations(source)), [(2, 'first.Message'), (3, 'second.Message')]
         )
+        self.assertEqual(list(exception_message_violations("Debug.Log(e.\nMessage);")), [(2, "e.Message")])
 
     def test_cli_reports_the_scan_and_fails_on_a_violation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
