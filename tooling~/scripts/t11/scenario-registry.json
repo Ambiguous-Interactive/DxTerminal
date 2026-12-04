@@ -1,0 +1,37 @@
+{
+  "canon": [
+    "CapturesTerminalSmallSurface",
+    "CapturesTerminalFullSurfaceWithErrors",
+    "CapturesCompletionHintsSurface",
+    "CapturesScrollingLogSurface",
+    "CapturesLongNameCompletionSurface",
+    "CapturesCommandPaletteSurface",
+    "CapturesPaletteEmptyResultsSurface",
+    "CapturesPaletteLongDescriptionSurface",
+    "CapturesLightThemeSurface",
+    "CapturesDarkThemeSurface",
+    "CapturesTerminalUIInspectorSurface",
+    "CapturesThemePackInspectorSurface",
+    "CapturesFontPackInspectorSurface"
+  ],
+  "variant": [
+    "CapturesNarrowScreenTerminalSmall",
+    "CapturesWideScreenPaletteLongHelp",
+    "CapturesScaleTwoTerminalSmall",
+    "CapturesAlternateFontTerminalSmall",
+    "CapturesTallScreenTerminalFull",
+    "CapturesResizedViewportTerminalSmall"
+  ],
+  "incomplete": [
+    "BlankRenderFailsBounds",
+    "CapturesClosedTerminalRendersNothing"
+  ],
+  "groups": [
+    "terminal",
+    "palette",
+    "theme",
+    "inspector",
+    "environment-variant",
+    "negative"
+  ]
+}

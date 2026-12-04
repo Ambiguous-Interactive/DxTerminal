@@ -232,7 +232,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run docs:build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm --prefix tooling~ run lint:docs-catalog
+          python tooling~/scripts/lint_docs_catalog.py
           exit $LASTEXITCODE
 
       - name: Upload the rendered API documentation

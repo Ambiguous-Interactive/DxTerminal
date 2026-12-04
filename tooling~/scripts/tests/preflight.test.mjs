@@ -190,6 +190,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.cache, undefined, "python-tests keys its suite and module bytes");
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
+  assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
@@ -200,6 +201,9 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/tests",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/lint_braced_bodies.py",
+    "tooling~/scripts/lint_docs_catalog.py",
+    "tooling~/scripts/t11/scenario-catalog.json",
+    "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
     "Styles",
@@ -259,6 +263,13 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(docsCheck.cacheDocsApi, true);
   assert.ok(docsCheck.cachePaths.includes("tooling~/docs/toc.yml"));
   assert.equal(docsCheck.cacheEnvironment, undefined);
+  const catalogCheck = checks.find((check) => check.name === "lint-docs-catalog");
+  assert.equal(catalogCheck.cacheUv, true);
+  assert.equal(catalogCheck.cachePython, true);
+  assert.equal(catalogCheck.cacheDocsApi, true);
+  assert.ok(catalogCheck.cachePaths.includes("tooling~/scripts/t11"));
+  assert.ok(catalogCheck.cachePaths.includes("tooling~/scripts/lint_docs_catalog.py"));
+  assert.ok(catalogCheck.cachePaths.includes("tooling~/pyproject.toml"));
 });
 
 test("theme palette lint keys the shipped styles and its Python entry point", () => {

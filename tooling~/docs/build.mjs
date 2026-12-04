@@ -220,7 +220,7 @@ function generateScreenshotsPage() {
   if (leftoverGroups.length > 0) {
     throw new Error(
       `catalog groups not rendered on the screenshots page: ${leftoverGroups.join(", ")}` +
-        ` (add them to SCREENSHOT_GROUPS in tooling~/scripts/t11/scenarios.mjs)`
+        ` (add them to groups in tooling~/scripts/t11/scenario-registry.json)`
     );
   }
   if (negatives.length > 0) {
