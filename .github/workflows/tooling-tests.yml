@@ -138,7 +138,7 @@ jobs:
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.
@@ -259,7 +259,7 @@ jobs:
         run: node tooling~/scripts/lint-out-param-discipline.mjs
 
       - name: Lint Unity-object null assertions
-        run: node tooling~/scripts/lint-unity-null-patterns.mjs
+        run: uv run --project tooling~ python tooling~/scripts/lint_unity_null_patterns.py
 
   devtool-grammar:
     needs: scope

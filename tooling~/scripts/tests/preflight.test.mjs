@@ -202,7 +202,9 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(checks.find((check) => check.name === "lint-multiline-comments").cache, false);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_string_equality\b/);
+  assert.match(pythonTests.command, /\btest_lint_unity_null_patterns\b/);
   assert.equal(checks.find((check) => check.name === "lint-string-equality").cache, false);
+  assert.equal(checks.find((check) => check.name === "lint-unity-null-patterns").cache, false);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
@@ -224,6 +226,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_string_equality.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
+    "tooling~/scripts/lint_unity_null_patterns.py",
     "Styles",
     "Editor/Helper/TerminalThemeStyleSheetHelper.cs",
     "tooling~/compat/player-smoke",

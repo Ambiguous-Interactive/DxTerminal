@@ -71,12 +71,12 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 3. C# style linters (Node, whole-tree scans; each has a contract-test suite under `tooling~/scripts/tests/` and a CI step; invoke with `node tooling~/scripts/lint-<name>.mjs`):
     - `comparison-direction` (only `<`, `<=`, `==`; `:fix` swaps operands)
     - `member-ordering` (member order, nested types last, explicit enum values and obsolete zero sentinels; `:fix` only reorders members, never renumbers enums)
-    - `unity-null-patterns` (bans `Assert.IsNull`/`Assert.IsNotNull`; `:fix` converts to `Assert.That(x == null / x != null)`; issue #100)
     - `out-param-discipline` (assign each `out` value on every return path; no `:fix`)
     - `theme-palette-tokens` (USS theme tokens + palette fallbacks)
 4. Typed Python linters under uv. Use npm entries `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. Use `lint:minimal-comments` for
    comments in `Runtime/`, `Editor/`, `Tests/`, and `Generator~/`. Use `lint:multiline-comments` for stacked or repeated comments. Use `lint:multiline-comments:fix` to convert safe
-   runs. Use `lint:string-equality` for implicit equality with string literals or `string.Empty` in production C#.
+   runs. Use `lint:string-equality` for implicit equality with string literals or `string.Empty` in production C#. Use `lint:unity-null-patterns` to check Unity null assertions.
+   Use `lint:unity-null-patterns:fix` to convert safe calls.
 5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter
@@ -85,7 +85,7 @@ unconditionally as the backstop. Do not add `always_run` back to a scoped hook -
 
 Fixer rule: every `:fix` rewriter splices at offsets its own scan recorded (token `.start`/`.end`, scan-walk indices), never at offsets recomputed from token text widths. Trivia
 between tokens (spaces, comments, line breaks) is legal C# the tokenizer skips silently, so a width-derived cut lands inside a token and the rewrite emits invalid C# (Bugbot on PR
-#102; pinned by the trivia-splice contract test in `lint-unity-null-patterns.test.mjs`). When adding a fixer, contract-test at least one shape with trivia between every token the
+#102; pinned by the trivia-splice contract test in `test_lint_unity_null_patterns.py`). When adding a fixer, contract-test at least one shape with trivia between every token the
 fixer consumes.
 
 Run everything manually with `pre-commit run --all-files`. If a hook rewrites files, re-stage and retry the commit.
