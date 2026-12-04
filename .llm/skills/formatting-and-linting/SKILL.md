@@ -77,9 +77,9 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
     - `unity-null-patterns` (bans `Assert.IsNull`/`Assert.IsNotNull`; `:fix` converts to `Assert.That(x == null / x != null)`; issue #100)
     - `string-equality` (no `==`/`!=` on string literals or `string.Empty` in shipped code; use `string.Equals` with an explicit `StringComparison`; no `:fix`)
     - `out-param-discipline` (assign each `out` value on every return path; no `:fix`)
-    - `exception-tostring` (a Debug.Log-family call logs the exception itself, never `.Message`; no `:fix`)
     - `theme-palette-tokens` (USS theme tokens + palette fallbacks)
-4. Production LINQ ban (typed Python under uv; scans `Runtime/` and `Editor/`; no fixer). Run `npm --prefix tooling~ run lint:linq-production`.
+4. Production LINQ and exception logging (typed Python under uv). Both scan `Runtime/` and `Editor/` and have no fixer. Use the npm entries `lint:linq-production` and
+   `lint:exception-tostring`.
 5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter
