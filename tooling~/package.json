@@ -34,7 +34,7 @@
     "lint:md": "uv run python scripts/lint_md_format.py",
     "lint:md:fix": "uv run python scripts/lint_md_format.py --fix",
     "lint:minimal-comments": "node scripts/lint-minimal-comments.mjs",
-    "lint:theme-palette-tokens": "node scripts/lint-theme-palette-tokens.mjs",
+    "lint:theme-palette-tokens": "uv run python scripts/lint_theme_palette_tokens.py",
     "lint:docs-catalog": "node scripts/lint-docs-catalog.mjs",
     "docs:guides": "node docs/build.mjs --guides-only",
     "lint:pr-copy": "uv run python scripts/lint_pr_copy.py",

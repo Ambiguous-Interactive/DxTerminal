@@ -1,0 +1,207 @@
+"""Check shipped theme variables and palette var() references without Unity."""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ROOTS = ("Styles/Themes", "Styles/BaseStyles.uss", "Styles/LegacyColors.uss")
+SKIPPED_DIRECTORIES = {"bin", "obj", "node_modules"}
+
+REQUIRED_TOKENS = (
+    "--terminal-bg", "--button-bg", "--input-field-bg", "--button-selected-bg",
+    "--button-hover-bg", "--scroll-bg", "--scroll-inverse-bg", "--scroll-active-bg",
+    "--button-text", "--button-selected-text", "--button-hover-text", "--input-text-color",
+    "--text-message", "--text-warning", "--text-input-echo", "--text-shell", "--text-error",
+    "--scroll-color", "--caret-color",
+)
+SEMANTIC_TOKENS = frozenset(
+    f"--dxt-{role}" for role in (
+        "surface", "surface-raised", "hover", "input", "line", "ink", "ink-body",
+        "ink-muted", "accent", "accent-soft", "on-accent", "selection", "selection-line",
+        "warning", "error", "error-text", "error-line", "syn-number", "syn-string", "syn-choice",
+    )
+)
+
+# Match the USS whitespace accepted by the previous gate, including a BOM.
+WHITESPACE = r"[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+LEADING_SPACE = re.compile(rf"{WHITESPACE}*")
+EDGE_SPACE = re.compile(rf"^{WHITESPACE}+|{WHITESPACE}+\Z")
+COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+VAR = re.compile(rf"var\({WHITESPACE}*(--[a-zA-Z0-9_-]+){WHITESPACE}*(?:(,)|(?=\)))")
+DEFINITION = re.compile(rf"(--[a-z-]+){WHITESPACE}*:")
+REQUIRED_DEFINITIONS = {
+    token: re.compile(rf"{token}{WHITESPACE}*:", re.IGNORECASE | re.ASCII)
+    for token in REQUIRED_TOKENS
+}
+THEME_SELECTOR = re.compile(r"theme-|-theme", re.IGNORECASE | re.ASCII)
+PALETTE_SELECTOR = re.compile(r"^(?:\.dxt-legacy )?\.palette-")
+PARENTHESIS = re.compile(r"[()]")
+
+
+@dataclass(frozen=True)
+class Block:
+    selector: str
+    contents: str
+    start: int
+
+
+@dataclass(frozen=True)
+class Violation:
+    line: int
+    token: str
+    reason: str
+
+
+def strip_comments(text: str) -> str:
+    return COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text)
+
+
+def extract_blocks(text: str) -> Iterator[Block]:
+    # Match the flat selector and brace scan used by the Editor helper.
+    offset = 0
+    while (opening := text.find("{", offset)) != -1:
+        previous = text.rfind("}", offset, opening)
+        whitespace = LEADING_SPACE.match(text, max(offset, previous + 1))
+        assert whitespace is not None
+        start = whitespace.end()
+        end = text.find("}", opening + 1)
+        if end == -1:
+            end = len(text)
+        yield Block(EDGE_SPACE.sub("", text[start:opening]), text[start:end], start)
+        offset = end + 1
+
+
+def fallback_end(source: str, start: int) -> int | None:
+    depth = 1
+    for match in PARENTHESIS.finditer(source, start):
+        depth += 1 if match[0] == "(" else -1
+        if depth == 0:
+            return match.start()
+    return None
+
+
+def palette_problems(source: str) -> Iterator[tuple[str, str]]:
+    offset = 0
+    while (match := VAR.search(source, offset)) is not None:
+        token, comma = match.groups()
+        offset = match.end()
+        if not comma:
+            yield token, "missing var() fallback"
+            continue
+
+        end = fallback_end(source, offset)
+        if end is None:
+            break
+        fallback = source[offset:end]
+        offset = end + 1
+        if not EDGE_SPACE.sub("", fallback):
+            yield token, "missing var() fallback"
+            continue
+        if token not in REQUIRED_DEFINITIONS:
+            yield token, "token is not guaranteed in every shipped theme"
+        yield from palette_problems(fallback)
+
+
+def uss_violations(raw_text: str, file_name: str = "") -> list[Violation]:
+    text = strip_comments(raw_text)
+    blocks = list(extract_blocks(text))
+    semantic_base = file_name == "BaseStyles.uss"
+    legacy_colors = file_name == "LegacyColors.uss"
+    known = SEMANTIC_TOKENS if semantic_base else REQUIRED_DEFINITIONS.keys()
+    defaults = {
+        match[1]
+        for block in blocks
+        if legacy_colors and block.selector == ":root"
+        for match in DEFINITION.finditer(block.contents)
+    }
+    violations: list[Violation] = []
+    for block in blocks:
+        parts = [EDGE_SPACE.sub("", part) for part in block.selector.split(",")]
+        line = text.count("\n", 0, block.start) + 1
+        if any(part.startswith(".") and THEME_SELECTOR.search(part) for part in parts):
+            for token, pattern in REQUIRED_DEFINITIONS.items():
+                if not pattern.search(block.contents):
+                    violations.append(Violation(line, token, "theme block does not define"))
+
+        palette = any(PALETTE_SELECTOR.match(part) for part in parts)
+        if semantic_base or legacy_colors:
+            for match in VAR.finditer(block.contents):
+                token, comma = match.groups()
+                if token not in known:
+                    reason = "unknown style token"
+                elif comma:
+                    reason = "var() fallback breaks defined colors on older Unity"
+                elif legacy_colors and palette and token not in defaults:
+                    reason = "legacy palette token needs a root default"
+                else:
+                    continue
+                violations.append(Violation(line, token, reason))
+        elif palette:
+            violations.extend(
+                Violation(line, token, reason)
+                for token, reason in palette_problems(block.contents)
+            )
+
+    return violations
+
+
+def iter_stylesheets(root: Path) -> Iterator[Path]:
+    if root.is_file():
+        if root.name.endswith(".uss"):
+            yield root
+        return
+    if not root.exists():
+        return
+
+    with os.scandir(root) as entries:
+        for entry in sorted(entries, key=lambda item: item.name):
+            if entry.is_dir(follow_symlinks=False):
+                if entry.name not in SKIPPED_DIRECTORIES:
+                    yield from iter_stylesheets(Path(entry.path))
+            elif entry.name.endswith(".uss"):
+                yield Path(entry.path)
+
+
+def main() -> int:
+    override = os.environ.get("THEME_TOKEN_ROOTS")
+    roots = [root for root in override.split(os.pathsep) if root] if override else DEFAULT_ROOTS
+    files = [
+        file for root in roots
+        for file in iter_stylesheets(Path(os.path.abspath(REPO_ROOT / root)))
+    ]
+    if not files:
+        message = (
+            f"[theme-palette-tokens] ERROR: no .uss files were found under {', '.join(roots)}, "
+            "so this run checked nothing. A scan that matched nothing is the absence of a "
+            "measurement, not a pass.\n"
+        )
+        sys.stderr.buffer.write(message.encode("utf-8"))
+        return 1
+
+    failed = False
+    for path in files:
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        violations = uss_violations(text, path.name)
+        if not violations:
+            continue
+        try:
+            relative = os.path.relpath(path, REPO_ROOT)
+        except ValueError:  # Windows paths can be on different drives.
+            relative = str(path)
+        for violation in violations:
+            message = f"{relative}:{violation.line}: {violation.reason} '{violation.token}'\n"
+            sys.stderr.buffer.write(message.encode("utf-8"))
+        failed = True
+
+    sys.stdout.buffer.write(f"[theme-palette-tokens] {len(files)} file(s) scanned\n".encode("utf-8"))
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

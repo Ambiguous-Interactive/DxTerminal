@@ -191,6 +191,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
+  assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
     ".github/workflows",
@@ -200,6 +201,9 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/lint_braced_bodies.py",
     "tooling~/scripts/lint_pr_copy.py",
+    "tooling~/scripts/lint_theme_palette_tokens.py",
+    "Styles",
+    "Editor/Helper/TerminalThemeStyleSheetHelper.cs",
     "tooling~/compat/player-smoke",
     "tooling~/compat/fixture-packages.json"
   ]);
@@ -246,7 +250,6 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint-exception-tostring.mjs",
     "tooling~/scripts/lint-member-ordering.mjs",
     "tooling~/scripts/lint-minimal-comments.mjs",
-    "tooling~/scripts/lint-theme-palette-tokens.mjs",
     "tooling~/scripts/lib",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
@@ -256,6 +259,19 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(docsCheck.cacheDocsApi, true);
   assert.ok(docsCheck.cachePaths.includes("tooling~/docs/toc.yml"));
   assert.equal(docsCheck.cacheEnvironment, undefined);
+});
+
+test("theme palette lint keys the shipped styles and its Python entry point", () => {
+  const check = buildChecks().find(({ name }) => name === "lint-theme-palette-tokens");
+  assert.equal(check.cacheUv, true);
+  assert.equal(check.cachePython, true);
+  assert.deepEqual(check.cachePaths, [
+    "Styles/Themes",
+    "Styles/BaseStyles.uss",
+    "Styles/LegacyColors.uss",
+    "tooling~/scripts/lint_theme_palette_tokens.py",
+    "tooling~/pyproject.toml"
+  ]);
 });
 
 test("braced-body lint runs even when preflight has cached results", () => {

@@ -89,7 +89,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/lint-exception-tostring.test.mjs",
     "tooling~/scripts/tests/lint-member-ordering.test.mjs",
     "tooling~/scripts/tests/lint-minimal-comments.test.mjs",
-    "tooling~/scripts/tests/lint-theme-palette-tokens.test.mjs",
     "tooling~/scripts/tests/preflight.test.mjs",
     "tooling~/scripts/tests/t13-compatibility-fixtures.test.mjs"
   ]
@@ -200,7 +199,6 @@ export function buildChecks() {
         "tooling~/scripts/lint-exception-tostring.mjs",
         "tooling~/scripts/lint-member-ordering.mjs",
         "tooling~/scripts/lint-minimal-comments.mjs",
-        "tooling~/scripts/lint-theme-palette-tokens.mjs",
         "tooling~/scripts/lib",
         "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
         "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
@@ -230,8 +228,8 @@ export function buildChecks() {
           verifier, tooling~/scripts/t13 for the player tooling, the
           tooling~/compat/player-smoke fixture sources the player suites
           install through install_fixtures), and the python runtime join the
-          key. Everything else the suites touch is a temp fixture they build
-          themselves, and the ambient PATH folds in through the runtime
+          key. The theme suite also reads shipped USS and the Editor token list.
+          The ambient PATH folds in through the runtime
           environment the way it does for every cached gate (the
           delegator-style resolutions happen inside the suite). Stated
           limits: only the player fixtures and fixture package pins are keyed, not all of
@@ -243,10 +241,10 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_braced_bodies test_lint_pr_copy test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
+      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_braced_bodies test_lint_pr_copy test_lint_theme_palette_tokens test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity`,
       cachePython: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_theme_palette_tokens.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -446,10 +444,13 @@ export function buildChecks() {
     ),
     {
       name: "lint-theme-palette-tokens",
-      command: "node tooling~/scripts/lint-theme-palette-tokens.mjs",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_theme_palette_tokens.py",
+      // Overrides can name files outside the declared cache inputs.
+      cache: !process.env.THEME_TOKEN_ROOTS,
       cacheRuntimeEnvironment: true,
-      cacheEnvironment: ["THEME_TOKEN_ROOTS"],
-      cachePaths: ["Styles/Themes", "Styles/BaseStyles.uss", "tooling~/scripts/lint-theme-palette-tokens.mjs"]
+      cachePython: true,
+      cacheUv: true,
+      cachePaths: ["Styles/Themes", "Styles/BaseStyles.uss", "Styles/LegacyColors.uss", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/pyproject.toml"]
     },
     {
       /*
