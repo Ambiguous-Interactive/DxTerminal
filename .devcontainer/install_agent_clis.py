@@ -6,7 +6,7 @@ instead; a missing copy is an old image's warning, never a failure.
 """
 from __future__ import annotations
 
-from typing import BinaryIO
+import argparse
 import fcntl
 import json
 import os
@@ -15,11 +15,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from typing import BinaryIO
 
-CODEX_VERSION = Path(__file__).with_name("codex-version.txt").read_text(encoding="utf-8").strip()
+CODEX_PACKAGE = "@openai/codex@latest"
 PACKAGES = (
-    f"@openai/codex@{CODEX_VERSION}",
+    CODEX_PACKAGE,
     "@opencode/cli@2",
     "@nanocollective/nanocoder@latest",
     "@anthropic-ai/claude-code@latest",
@@ -52,10 +54,14 @@ def run(command: list[str], timeout: float | None = None) -> subprocess.Complete
         return subprocess.CompletedProcess(command, 1, stdout="", stderr="")
 
 
-def command_version(command_name: str) -> str:
+def command_version(command_name: str, prefix: Path | None = None) -> str:
     if command_name not in KNOWN_VERSION_COMMANDS:
         return ""
-    match = VERSION_PATTERN.search(run([command_name, "--version"], timeout=10).stdout)
+    executable = command_name if prefix is None else str(prefix / "bin" / command_name)
+    result = run([executable, "--version"], timeout=10)
+    if result.returncode != 0:
+        return ""
+    match = VERSION_PATTERN.search(result.stdout)
     return match.group(0) if match else ""
 
 
@@ -124,15 +130,37 @@ def remove_legacy_package() -> None:
         warn("failed to remove the legacy opencode-ai package.")
 
 
+def install_package(package_spec: str, options: list[str]) -> bool:
+    return run(
+        ["npm", "install", "-g", package_spec, *options,
+         f"--allow-scripts={INSTALL_ALLOW_SCRIPTS}", "--silent", "--no-fund", "--no-audit"],
+        timeout=300,
+    ).returncode == 0
+
+
+def install_codex(version: str) -> bool:
+    package = f"@openai/codex@{version}"
+    with tempfile.TemporaryDirectory(prefix="dxt-codex-") as directory:
+        stage = Path(directory)
+        if not install_package(package, ["--prefix", directory, "--prefer-online"]):
+            warn(f"{package} could not install in the staging prefix.")
+            return False
+        if command_version("codex", stage) != version:
+            warn(f"{package} could not run in the staging prefix.")
+            return False
+        # Reuse the verified version and its native package from the npm cache.
+        return install_package(package, ["--offline"])
+
+
 def refresh_package(package_spec: str, command_name: str) -> int:
     package_name = package_spec.rsplit("@", 1)[0]
     installed = command_version(command_name)
     latest = resolve_latest_version(package_spec)
     if not latest:
-        if shutil.which(command_name):
-            log(f"registry unavailable; keeping {package_name}@{installed or 'unknown'}.")
+        if installed:
+            log(f"registry unavailable; keeping {package_name}@{installed}.")
         else:
-            warn(f"registry unavailable and {package_name} is not installed.")
+            warn(f"registry unavailable and {package_name} is not runnable.")
             return 1
         return 0
     if installed == latest:
@@ -143,12 +171,8 @@ def refresh_package(package_spec: str, command_name: str) -> int:
         return 1
     log(f"installing {package_spec} (current: {installed or 'missing'})...")
     for attempt in (1, 2, 3):
-        installed_ok = run(
-            ["npm", "install", "-g", package_spec,
-             f"--allow-scripts={INSTALL_ALLOW_SCRIPTS}", "--silent", "--no-fund", "--no-audit"],
-            timeout=300,
-        ).returncode == 0 and command_version(command_name) == latest
-        if installed_ok:
+        installed_ok = install_codex(latest) if command_name == "codex" else install_package(package_spec, [])
+        if installed_ok and command_version(command_name) == latest:
             log(f"{package_name}@{latest} is ready.")
             return 0
         warn(f"{package_name} install attempt {attempt}/3 failed.")
@@ -202,10 +226,10 @@ def refresh_all() -> int:
     return 0
 
 
-def main() -> int:
+def main(codex_only: bool = False) -> int:
     if shutil.which("npm") is None:
         warn("npm is unavailable; keeping the image-provided agent CLIs.")
-        return 0
+        return int(codex_only)
     prefix = npm_prefix()
     prefix.joinpath("bin").mkdir(parents=True, exist_ok=True)
     prefix.joinpath("lib").mkdir(parents=True, exist_ok=True)
@@ -215,14 +239,18 @@ def main() -> int:
         log("another agent CLI refresh is already running.")
         return 0
     try:
+        if codex_only:
+            return refresh_package(CODEX_PACKAGE, "codex")
         return refresh_all()
     finally:
         lock.close()
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--codex-only", action="store_true", help="Install or refresh only Codex.")
     try:
-        sys.exit(main())
+        sys.exit(main(codex_only=parser.parse_args().codex_only))
     except KeyboardInterrupt:
         raise SystemExit(130)
     except OSError as error:

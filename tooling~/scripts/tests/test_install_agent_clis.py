@@ -23,8 +23,8 @@ SPEC.loader.exec_module(installer)
 DEFAULT_VERSION = "2.1.0"
 # Drives one package per run so install paths stay isolated from the OpenCode
 # alias checks, which get their own cases.
-FOCUSED_PACKAGE = ("@openai/codex@latest",)
-FOCUSED_COMMAND = ("codex",)
+FOCUSED_PACKAGE = ("@nanocollective/nanocoder@latest",)
+FOCUSED_COMMAND = ("nanocoder",)
 
 NPM_STUB = """#!/usr/bin/env bash
 case "${1:-}" in
@@ -36,7 +36,19 @@ case "${1:-}" in
         printf 'uninstall\\n' >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
         exit 0 ;;
     install)
-        printf 'install\\n' >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
+        if [ "${4:-}" = --prefix ]; then
+            printf 'stage %s\\n' "$3" >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
+            mkdir -p "$5/bin"
+            printf '%s\\n' '#!/bin/bash' "echo ${DXT_FAKE_NPM_INSTALL_VERSION:-2.2.0}" \\
+                "exit ${DXT_FAKE_NPM_STAGE_STATUS:-0}" > "$5/bin/codex"
+            chmod +x "$5/bin/codex"
+            exit 0
+        fi
+        if [ "${4:-}" = --offline ]; then
+            printf 'offline %s\\n' "$3" >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
+        else
+            printf 'install\\n' >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
+        fi
         if [ -n "${DXT_FAKE_NPM_INSTALL_VERSION:-}" ]; then
             printf '%s\\n' "${DXT_FAKE_NPM_INSTALL_VERSION}" > "${DXT_FAKE_BIN_DIR}/version-${DXT_FAKE_NPM_INSTALL_CMD}.txt"
         fi
@@ -145,7 +157,8 @@ class RefreshFlowTests(unittest.TestCase):
 
     @contextlib.contextmanager
     def refresh(self, env: dict[str, str], packages: tuple[str, ...] = FOCUSED_PACKAGE,
-                commands: tuple[str, ...] = FOCUSED_COMMAND) -> Iterator[tuple[int, str, str, mock.Mock]]:
+                commands: tuple[str, ...] = FOCUSED_COMMAND, *,
+                codex_only: bool = False) -> Iterator[tuple[int, str, str, mock.Mock]]:
         stdout, stderr = io.StringIO(), io.StringIO()
         # /usr/bin:/bin keeps the stub shebangs working; neither directory
         # ships the real CLIs, so a deleted stub stays deleted.
@@ -153,6 +166,7 @@ class RefreshFlowTests(unittest.TestCase):
             "HOME": self.work.name,
             "TMPDIR": self.work.name,
             "DXT_FAKE_BIN_DIR": str(self.bin_dir),
+            "DXT_FAKE_NPM_STAGE_STATUS": "",
             "NPM_CONFIG_PREFIX": "",
             "PATH": f"{self.bin_dir}:/usr/bin:/bin",
             **env,
@@ -162,7 +176,7 @@ class RefreshFlowTests(unittest.TestCase):
                 mock.patch.object(installer, "COMMANDS", commands), \
                 mock.patch.object(installer, "time") as clock, \
                 redirect_stdout(stdout), redirect_stderr(stderr):
-            status = installer.main()
+            status = installer.main(codex_only=codex_only)
         yield status, stdout.getvalue(), stderr.getvalue(), clock.sleep
 
     def calls(self) -> list[str]:
@@ -178,40 +192,47 @@ class RefreshFlowTests(unittest.TestCase):
     def test_registry_unavailable_keeps_an_installed_cli(self) -> None:
         with self.refresh({}) as (status, out, err, _):
             self.assertEqual(status, 0)
-            self.assertIn("registry unavailable; keeping @openai/codex@2.1.0.", out)
+            self.assertIn("registry unavailable; keeping @nanocollective/nanocoder@2.1.0.", out)
             self.assertEqual(err, "")
 
     def test_registry_unavailable_without_an_install_fails(self) -> None:
-        (self.bin_dir / "codex").unlink()
+        (self.bin_dir / "nanocoder").unlink()
         with self.refresh({}) as (status, out, err, _):
             self.assertEqual(status, 1)
-            self.assertIn("registry unavailable and @openai/codex is not installed.", err)
+            self.assertIn("registry unavailable and @nanocollective/nanocoder is not runnable.", err)
 
     def test_current_version_skips_the_install(self) -> None:
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):
             self.assertEqual(status, 0)
-            self.assertIn("@openai/codex@2.1.0 is current.", out)
+            self.assertIn("@nanocollective/nanocoder@2.1.0 is current.", out)
             self.assertEqual(self.calls(), [])
 
     def test_newer_registry_version_installs_and_verifies(self) -> None:
-        env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "codex",
+        env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "nanocoder",
                "DXT_FAKE_NPM_INSTALL_VERSION": "2.2.0"}
         with self.refresh(env) as (status, out, err, _):
             self.assertEqual(status, 0)
-            self.assertIn("installing @openai/codex@latest (current: 2.1.0)...", out)
-            self.assertIn("@openai/codex@2.2.0 is ready.", out)
+            self.assertIn("installing @nanocollective/nanocoder@latest (current: 2.1.0)...", out)
+            self.assertIn("@nanocollective/nanocoder@2.2.0 is ready.", out)
             self.assertEqual(self.calls(), ["install"])
 
-    def test_codex_refresh_installs_the_pinned_release(self) -> None:
-        package = installer.PACKAGES[installer.COMMANDS.index("codex")]
-        self.assertRegex(package, r"\A@openai/codex@[0-9]+\.[0-9]+\.[0-9]+\Z")
-        version = package.rsplit("@", 1)[1]
-        with mock.patch.object(installer, "command_version", side_effect=["", version]), \
-                mock.patch.object(installer, "resolve_latest_version", return_value=version) as view, \
-                mock.patch.object(installer, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
-            self.assertEqual(installer.refresh_package(package, "codex"), 0)
-        view.assert_called_once_with(package)
-        self.assertEqual(run.call_args.args[0][:4], ["npm", "install", "-g", package])
+    def test_codex_with_missing_native_package_leaves_the_active_version(self) -> None:
+        env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "codex",
+               "DXT_FAKE_NPM_INSTALL_VERSION": "2.2.0", "DXT_FAKE_NPM_STAGE_STATUS": "1"}
+        with self.refresh(env, codex_only=True) as (status, _, err, _):
+            self.assertEqual(status, 1)
+            self.assertEqual(err.count("could not run in the staging prefix"), 3)
+        self.assertEqual(self.calls(), ["stage @openai/codex@2.2.0"] * 3)
+        self.assertFalse((self.bin_dir / "version-codex.txt").exists())
+
+    def test_codex_installs_the_verified_latest_package_from_cache(self) -> None:
+        env = {"DXT_FAKE_NPM_VIEW": '"2.3.0"', "DXT_FAKE_NPM_INSTALL_CMD": "codex",
+               "DXT_FAKE_NPM_INSTALL_VERSION": "2.3.0"}
+        with self.refresh(env, codex_only=True) as (status, out, err, _):
+            self.assertEqual(status, 0)
+            self.assertIn("@openai/codex@2.3.0 is ready.", out)
+            self.assertEqual(err, "")
+        self.assertEqual(self.calls(), ["stage @openai/codex@2.3.0", "offline @openai/codex@2.3.0"])
 
     def test_failed_install_retries_three_times(self) -> None:
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_STATUS": "1"}) as (
@@ -238,7 +259,7 @@ class RefreshFlowTests(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4, 6])
 
     def test_install_that_reports_the_wrong_version_fails(self) -> None:
-        env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "codex",
+        env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "nanocoder",
                "DXT_FAKE_NPM_INSTALL_VERSION": "2.0.9"}
         with self.refresh(env) as (status, out, err, _):
             self.assertEqual(status, 1)
@@ -248,7 +269,7 @@ class RefreshFlowTests(unittest.TestCase):
     def test_invalid_registry_version_fails_without_installing(self) -> None:
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"two.point.zero"'}) as (status, out, err, _):
             self.assertEqual(status, 1)
-            self.assertIn("Registry returned an invalid version for @openai/codex.", err)
+            self.assertIn("Registry returned an invalid version for @nanocollective/nanocoder.", err)
             self.assertEqual(self.calls(), [])
 
     def test_legacy_package_removal_tracks_the_listing_answer(self) -> None:

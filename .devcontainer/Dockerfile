@@ -152,10 +152,11 @@ RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 # ------------------------------------------------------------------------------
 COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh
 COPY .devcontainer/verify_opencode.py /tmp/verify_opencode.py
-COPY .devcontainer/codex-version.txt /tmp/codex-version.txt
-RUN codex_version="$(cat /tmp/codex-version.txt)" \
+COPY .devcontainer/install_agent_clis.py /tmp/install_agent_clis.py
+RUN refresh_tmp="$(mktemp -d)" \
+    && TMPDIR="${refresh_tmp}" NPM_CONFIG_PREFIX=/usr/local python3 /tmp/install_agent_clis.py --codex-only \
+    && rm -rf "${refresh_tmp}" \
     && npm install --global --prefix /usr/local \
-        "@openai/codex@${codex_version}" \
         @opencode/cli@2 \
         @nanocollective/nanocoder@latest \
         @anthropic-ai/claude-code@latest \
@@ -166,9 +167,7 @@ RUN codex_version="$(cat /tmp/codex-version.txt)" \
         --no-fund \
         --no-audit \
     && claude --version \
-    && installed_codex="$(codex --version)" \
-    && printf '%s\n' "${installed_codex}" \
-    && test "${installed_codex}" = "codex-cli ${codex_version}" \
+    && codex --version \
     && bash /tmp/verify-opencode.sh \
     && nanocoder --version
 
