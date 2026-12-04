@@ -160,7 +160,12 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   const packageCheck = checks.find((check) => check.name === "package-validate");
   assert.equal(packageCheck.cacheGitTracked, true);
   assert.equal(packageCheck.cacheNpm, true);
-  assert.equal(packageCheck.cacheGzip, true);
+  assert.equal(packageCheck.cachePython, true);
+  assert.equal(packageCheck.cacheUv, true);
+  assert.equal(packageCheck.cacheTar, undefined);
+  assert.equal(packageCheck.cacheGzip, undefined);
+  assert.ok(packageCheck.cachePaths.includes("tooling~/scripts/release/validate_package_contents.py"));
+  assert.ok(packageCheck.cachePaths.includes("tooling~/pyproject.toml"));
   assert.equal(packageCheck.cacheNpmConfig, true);
   assert.equal(packageCheck.cacheGitConfig, true);
   assert.equal(packageCheck.cacheRuntimeEnvironment, true);
@@ -206,12 +211,16 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(checks.find((check) => check.name === "lint-string-equality").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-unity-null-patterns").cache, false);
   assert.match(pythonTests.command, /\btest_lint_theme_palette_tokens\b/);
+  assert.match(pythonTests.command, /\btest_validate_package_contents\b/);
+  assert.equal(pythonTests.cacheNpm, true);
+  assert.equal(pythonTests.cacheGit, true);
   assert.deepEqual(pythonTests.cachePaths, [
     ".devcontainer",
     ".github/workflows",
     "tooling~/scripts/t13",
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
+    "tooling~/scripts/release/validate_package_contents.py",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_blocking_waits.py",

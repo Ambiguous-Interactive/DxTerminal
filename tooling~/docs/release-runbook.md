@@ -73,6 +73,8 @@ Rehearsals build and upload both artifacts. They skip npm publishing, attestatio
 
 ## Local checks
 
+Install uv to run the local package validator.
+
 ```sh
 npm run release:prepare -- --bump patch --dry-run
 npm run package:validate

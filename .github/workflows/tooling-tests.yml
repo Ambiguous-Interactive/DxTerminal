@@ -166,9 +166,12 @@ jobs:
         # The licensed 2021.3 lane also checks xrefs against the generated API model.
         run: uv run --project tooling~ python tooling~/scripts/lint_docs_catalog.py
 
+      - name: Test package validation
+        run: uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_validate_package_contents.py"
+
       - name: Validate package contents
         if: matrix.os == 'ubuntu-latest'
-        run: node tooling~/scripts/release/validate-package-contents.mjs
+        run: uv run --project tooling~ python tooling~/scripts/release/validate_package_contents.py
 
   csharp-lints:
     needs: scope
