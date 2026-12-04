@@ -2,7 +2,7 @@
 
 Owns the order and the boundaries of the post-start flow: load the checkout's
 managed credentials, repair the cache mounts, configure MCP clients offline
-under a bounded lock, hold the OpenCode v2 readiness gate, refresh an existing
+under a bounded lock, hold the OpenCode readiness gate, refresh an existing
 OpenCode service from the credential-bearing environment, and hand the agent
 CLI refresh to a detached background job.
 
@@ -211,12 +211,12 @@ def configure_mcp(devcontainer: Path) -> None:
         sys.exit(code)
 
 
-def ensure_opencode_v2(devcontainer: Path) -> None:
+def ensure_opencode_ready(devcontainer: Path) -> None:
     """A pre-v2 image must not reach the attach point; one bounded repair."""
     verifier = devcontainer / "verify-opencode.sh"
     if run_visible(["bash", str(verifier)]) == 0:
         return
-    print(f"{PREFIX} No usable OpenCode v2; attempting the user-scoped repair.", file=sys.stderr)
+    print(f"{PREFIX} No usable OpenCode command. Attempting the user-scoped repair.", file=sys.stderr)
     run_visible(["bash", str(devcontainer / "install-agent-clis.sh")])
     code = run_visible(["bash", str(verifier)])
     if code != 0:
@@ -316,7 +316,7 @@ def main(argv: list[str]) -> int:
     os.environ["PATH"] = f"{home}/.local/bin:{os.environ.get('PATH', '')}"
     os.environ["NPM_CONFIG_PREFIX"] = f"{home}/.local"
     configure_mcp(devcontainer)
-    ensure_opencode_v2(devcontainer)
+    ensure_opencode_ready(devcontainer)
     if mode == "--prepare":
         return 0
     install_autoload_block(devcontainer, workspace)

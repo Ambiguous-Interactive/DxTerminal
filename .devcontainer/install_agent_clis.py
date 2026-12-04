@@ -22,7 +22,7 @@ from typing import BinaryIO
 CODEX_PACKAGE = "@openai/codex@latest"
 PACKAGES = (
     CODEX_PACKAGE,
-    "@opencode/cli@2",
+    "@opencode/cli@latest",
     "@nanocollective/nanocoder@latest",
     "@anthropic-ai/claude-code@latest",
 )
@@ -205,8 +205,8 @@ def refresh_antigravity() -> int:
 
 def verify_opencode() -> int:
     opencode_version = command_version("opencode")
-    if not opencode_version.startswith("2."):
-        warn(f"OpenCode v2 is required; found {opencode_version or 'missing'}.")
+    if not opencode_version or int(opencode_version.split(".", 1)[0]) < 2:
+        warn(f"OpenCode v2 or later is required; found {opencode_version or 'missing'}.")
         return 1
     if shutil.which("opencode2") and command_version("opencode2") != opencode_version:
         warn(f"opencode2 does not match opencode {opencode_version}.")

@@ -1,4 +1,4 @@
-"""Require OpenCode v2 and matching optional aliases before container readiness."""
+"""Require OpenCode v2 or later and matching optional aliases."""
 from __future__ import annotations
 
 import re
@@ -23,8 +23,8 @@ def main() -> int:
         if shutil.which("opencode") is None:
             raise ValueError("opencode is not installed")
         primary = version("opencode")
-        if re.search(r"(^|[ \t\r\n\v\f])v?2\.", primary, flags=re.ASCII) is None:
-            raise ValueError(f"OpenCode v2 is required; found {primary or 'empty output'}")
+        if re.search(r"(^|\s)v?(?:[2-9]|[1-9][0-9]+)\.", primary, flags=re.ASCII) is None:
+            raise ValueError(f"OpenCode v2 or later is required; found {primary or 'empty output'}")
         alias = shutil.which("opencode2")
         if alias is not None:
             secondary = version("opencode2")

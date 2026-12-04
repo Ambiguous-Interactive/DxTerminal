@@ -30,6 +30,9 @@ NPM_STUB = """#!/usr/bin/env bash
 case "${1:-}" in
     list) exit "${DXT_FAKE_NPM_LIST_STATUS:-1}" ;;
     view)
+        if [ "${DXT_FAKE_NPM_RECORD_VIEWS:-}" = 1 ]; then
+            printf 'view %s\n' "$2" >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
+        fi
         printf '%s' "${DXT_FAKE_NPM_VIEW:-null}"
         exit 0 ;;
     uninstall)
@@ -287,7 +290,7 @@ class RefreshFlowTests(unittest.TestCase):
         (self.bin_dir / "version-opencode.txt").write_text("opencode v1.18.32\n")
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):
             self.assertEqual(status, 1)
-            self.assertIn("OpenCode v2 is required; found 1.18.32.", err)
+            self.assertIn("OpenCode v2 or later is required; found 1.18.32.", err)
 
     def test_opencode_alias_must_match(self) -> None:
         (self.bin_dir / "version-opencode2.txt").write_text("opencode v2.0.15\n")
@@ -315,8 +318,9 @@ class RefreshFlowTests(unittest.TestCase):
                 self.assertEqual(self.calls(), [])
             fcntl.flock(held.fileno(), fcntl.LOCK_UN)
 
-    def test_full_refresh_reports_every_current_cli(self) -> None:
-        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}, packages=installer.PACKAGES,
+    def test_full_refresh_checks_latest_for_every_npm_cli(self) -> None:
+        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"', "DXT_FAKE_NPM_RECORD_VIEWS": "1"},
+                          packages=installer.PACKAGES,
                           commands=installer.COMMANDS) as (status, out, err, _):
             self.assertEqual(status, 0)
             for package in ("@openai/codex", "@opencode/cli", "@nanocollective/nanocoder",
@@ -324,6 +328,18 @@ class RefreshFlowTests(unittest.TestCase):
                 self.assertIn(f"{package}@2.1.0 is current.", out)
             self.assertIn("antigravity CLI 2.1.0 is current.", out)
             self.assertEqual(err, "")
+        self.assertCountEqual(self.calls(), [
+            "view @openai/codex@latest",
+            "view @opencode/cli@latest",
+            "view @nanocollective/nanocoder@latest",
+            "view @anthropic-ai/claude-code@latest",
+        ])
+
+    def test_refresh_accepts_a_later_opencode_major(self) -> None:
+        for command in ("opencode", "opencode2"):
+            (self.bin_dir / f"version-{command}.txt").write_text("opencode v10.0.0\n")
+        with self.refresh({}) as (status, _, err, _):
+            self.assertEqual(status, 0, err)
 
     def test_local_antigravity_refreshes_through_its_own_updater(self) -> None:
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):

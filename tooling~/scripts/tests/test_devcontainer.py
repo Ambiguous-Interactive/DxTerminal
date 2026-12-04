@@ -276,6 +276,13 @@ class OpenCodeVerifierContract(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
 
+    def test_later_major_passes_with_matching_alias(self) -> None:
+        result = self.run_verifier(
+            DXT_FAKE_OPENCODE_VERSION="opencode v10.0.0",
+            DXT_FAKE_OPENCODE2_VERSION="opencode v10.0.0",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_mismatched_aliases_are_rejected(self) -> None:
         result = self.run_verifier(
             DXT_FAKE_OPENCODE_VERSION="opencode v2.0.16",
@@ -325,21 +332,25 @@ class BakedConfigurationContract(unittest.TestCase):
         self.assertIn('"version", "--json"', text)
         self.assertNotIn("sort -V", text, "the npm range parser still sorts package-name-prefixed output")
 
-    def test_dockerfile_verifies_opencode_twice_without_the_prefix_expression(self) -> None:
+    def test_dockerfile_installs_latest_clis_and_checks_opencode_twice(self) -> None:
         text = DOCKERFILE.read_text(encoding="utf-8")
         self.assertIn("WORKDIR /workspaces/package", text)
         self.assertIn("COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh", text)
         self.assertEqual(
             line_count(text, "bash /tmp/verify-opencode.sh"),
             2,
-            "the verifier must run at create and at attach",
+            "the verifier must run in the install and verification layers",
         )
-        self.assertIsNone(
-            re.search(r"(?:^|\s)2\.", text, re.MULTILINE),
-            "the pre-fix OpenCode version expression remains",
+        specs = re.findall(
+            r"^\s+(@(?:opencode/cli|nanocollective/nanocoder|anthropic-ai/claude-code)@\S+)\s+\\$",
+            text,
+            re.MULTILINE,
         )
-        # The live regex is the guard the retired fixed-string grep never
-        # was: any "2." version pin in the Dockerfile fails this suite.
+        self.assertCountEqual(specs, [
+            "@opencode/cli@latest",
+            "@nanocollective/nanocoder@latest",
+            "@anthropic-ai/claude-code@latest",
+        ])
 
     def test_dockerfile_bakes_the_antigravity_cli_for_the_target_arch(self) -> None:
         text = DOCKERFILE.read_text(encoding="utf-8")
@@ -582,7 +593,7 @@ class InstallerDelegatorContract(unittest.TestCase):
         )
         combined = result.stdout + result.stderr
         # An empty registry with no installed CLIs fails closed with every
-        # refresh counted (four packages plus the OpenCode v2 gate).
+        # refresh counted (four packages plus the OpenCode readiness gate).
         self.assertIn("5 agent CLI refresh(es) failed", combined)
 
 
@@ -807,7 +818,7 @@ class LifecycleContract(unittest.TestCase):
         write_script(self.bin / "opencode", STUB_OPENCODE_V1)
         result = self.run_lifecycle("--attach")
         self.assertNotEqual(result.returncode, 0, "post-start attached with a v1-only OpenCode")
-        self.assertIn("OpenCode v2 is required", result.stderr)
+        self.assertIn("OpenCode v2 or later is required", result.stderr)
 
     def test_a_legacy_bash_env_loader_never_reaches_the_service(self) -> None:
         # post-start strips BASH_ENV before any child runs: a global loader
@@ -996,8 +1007,8 @@ class PostCreateContract(unittest.TestCase):
         write_script(self.bin / "opencode", STUB_OPENCODE_V1)
         result = self.run_post_create()
         self.assertNotEqual(result.returncode, 0, "post-create passed readiness with a v1-only OpenCode")
-        self.assertIn("No usable OpenCode v2 command is available", result.stderr)
-        self.assertIn("OpenCode v2 readiness check failed", result.stderr)
+        self.assertIn("No usable OpenCode command is available", result.stderr)
+        self.assertIn("OpenCode readiness check failed", result.stderr)
         self.assertNotIn("Bootstrapping Workspace", result.stdout, "the bootstrap ran after a failed gate")
         self.assertEqual(self.calls("node-calls.txt"), [])
         # The prefix step precedes the gate and still ran.
@@ -1006,7 +1017,7 @@ class PostCreateContract(unittest.TestCase):
     def test_a_failed_installer_with_a_usable_cli_still_succeeds(self) -> None:
         result = self.run_post_create(DXT_FAKE_INSTALLER_RESULT="1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Agent refresh failed; the baked OpenCode v2 command is usable", result.stdout)
+        self.assertIn("Agent refresh failed; the baked OpenCode command is usable", result.stdout)
 
     def test_a_failing_optional_step_continues_to_the_next(self) -> None:
         result = self.run_post_create(DXT_FAKE_NODE_CONFIGURE="1")
