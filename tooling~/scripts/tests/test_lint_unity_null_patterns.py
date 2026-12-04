@@ -23,7 +23,6 @@ class UnityNullPatternTests(unittest.TestCase):
             'var hint = "call Assert.IsNull(x) first";',
             'var source = @"\n    Assert.IsNull(fixture);\n";',
             'var text = $"see Assert.IsNotNull(x)";',
-            'var text = $$"""{{Render(() => { Assert.IsNull(x); })}}""";',
             "char c = '(';",
             "// Assert.IsNull(x);",
             "/*\nAssert.IsNull(x);\n*/",
@@ -32,6 +31,24 @@ class UnityNullPatternTests(unittest.TestCase):
         ):
             with self.subTest(source=source):
                 self.assertEqual(list(violations(source)), [])
+
+    def test_executable_interpolation_holes(self) -> None:
+        for source in (
+            'var text = $"{Render(() => { Assert.IsNull(x); })}";',
+            'var text = $$"""{{Render(() => { Assert.IsNull(x); })}}""";',
+            'var text = $"{Render($"{Render(() => { Assert.IsNull(x); })}")}";',
+        ):
+            with self.subTest(source=source):
+                found = list(violations(source))
+                self.assertEqual([(hit.line, hit.column) for hit in found], [(1, source.index("Assert") + 1)])
+                self.assertEqual(
+                    apply_fixes(source, found), (source.replace("Assert.IsNull(x)", "Assert.That(x == null)"), 1),
+                )
+
+    def test_fixes_assertions_in_outer_calls_and_their_interpolated_messages(self) -> None:
+        source = 'Assert.IsNull(x, $"{Render(() => { Assert.IsNotNull(y); })}");'
+        expected = 'Assert.That(x == null, $"{Render(() => { Assert.That(y != null); })}");'
+        self.assertEqual(apply_fixes(source, list(violations(source))), (expected, 2))
 
     def test_report_kind_and_utf16_position(self) -> None:
         for newline in ("\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029"):
@@ -58,6 +75,8 @@ class UnityNullPatternTests(unittest.TestCase):
             ("Assert.IsNull(grid[a, b]);", "Assert.That(grid[a, b] == null);"),
             ("Assert.IsNull(grid?[a, b]);", "Assert.That(grid?[a, b] == null);"),
             ("Assert.IsNull(@class);", "Assert.That(@class == null);"),
+            ("Assert.IsNotNull((from item in items select item));",
+             "Assert.That((from item in items select item) != null);"),
             ('Assert.IsNotNull(new object[] { first, second }, "message");',
              'Assert.That(new object[] { first, second } != null, "message");'),
             ("Assert.IsNull(subject // retain comment\n);",
@@ -78,6 +97,7 @@ class UnityNullPatternTests(unittest.TestCase):
             "Assert.IsNull((default));",
             "Assert.IsNull((new()));",
             "Assert.IsNull(a is not null);",
+            "Assert.IsNull(from item in items select item);",
             "Assert.IsNull([a, b]);",
             "Assert.IsNull(x;",
             "Assert.IsNull();",

@@ -70,10 +70,7 @@ def subject_boundary(tokens: list[Token], start: int) -> tuple[int, int] | None:
     return None
 
 
-def violations(source: str) -> Iterator[Violation]:
-    line_starts = [0, *(match.end() for match in CSHARP_NEWLINE.finditer(source))]
-    lexical = CSHARP_NEWLINE.sub(lambda match: " " * (len(match[0]) - 1) + "\n", source)
-    tokens = tokenize(lexical, on_hole=lambda _: None)
+def assertion_offsets(source: str, lexical: str, tokens: list[Token]) -> Iterator[tuple[int, Token, int | None]]:
     for index in range(len(tokens) - 3):
         assertion, dot, method, opening = tokens[index:index + 4]
         if (
@@ -96,7 +93,8 @@ def violations(source: str) -> Iterator[Violation]:
             head = tokens[first]
             last_token = tokens[last]
             if (
-                head.text != "["
+                (first != index + 4 or head.text != "from")
+                and head.text != "["
                 and (head.text != "default" or tokens[first + 1].text == "(")
                 and not (head.text == "new" and tokens[first + 1].text == "(")
                 and not DIRECTIVE.search(lexical, assertion.start, tokens[close].start)
@@ -105,8 +103,22 @@ def violations(source: str) -> Iterator[Violation]:
                 if last_token.kind == "ident" and source[last_token.start] == "@":
                     subject_end += 1
 
-        line = bisect_right(line_starts, assertion.start)
-        prefix = source[line_starts[line - 1]:assertion.start]
+        yield assertion.start, method, subject_end
+
+
+def violations(source: str) -> Iterator[Violation]:
+    line_starts = [0, *(match.end() for match in CSHARP_NEWLINE.finditer(source))]
+    lexical = CSHARP_NEWLINE.sub(lambda match: " " * (len(match[0]) - 1) + "\n", source)
+    # Scan each expression on its own so calls cannot cross literal boundaries.
+    token_groups: list[list[Token]] = []
+    token_groups.append(tokenize(lexical, on_hole=token_groups.append))
+    found = sorted(
+        (assertion for tokens in token_groups for assertion in assertion_offsets(source, lexical, tokens)),
+        key=lambda assertion: assertion[0],
+    )
+    for offset, method, subject_end in found:
+        line = bisect_right(line_starts, offset)
+        prefix = source[line_starts[line - 1]:offset]
         column = len(prefix.encode("utf-16-le", errors="surrogatepass")) // 2 + 1
         yield Violation(line, column, method, subject_end)
 
