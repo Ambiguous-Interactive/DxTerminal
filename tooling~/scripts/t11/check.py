@@ -32,6 +32,7 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
     channels = 0
     compressed: list[bytes] = []
     previous_kind = b""
+    seen_palette = False
     while offset + 8 <= len(data):
         length, kind = struct.unpack_from(">I4s", data, offset)
         end = offset + 8 + length
@@ -63,6 +64,12 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
                 raise ValueError(f"unsupported color type {color_type}")
             dimensions = width, height
             channels = PNG_CHANNELS[color_type]
+        elif kind == b"PLTE":
+            if dimensions is None or compressed or seen_palette:
+                raise ValueError("PLTE may appear once between IHDR and IDAT")
+            if channels < 3 or not 3 <= length <= 256 * 3 or length % 3:
+                raise ValueError("invalid PLTE for the PNG color type or payload length")
+            seen_palette = True
         elif kind == b"IDAT":
             if compressed and previous_kind != b"IDAT":
                 raise ValueError("IDAT chunks must be consecutive")
@@ -71,7 +78,7 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
             if payload or end + 4 != len(data):
                 raise ValueError("IEND must be empty and last")
             break
-        elif kind != b"PLTE" and kind[:1].isupper():
+        elif kind[:1].isupper():
             raise ValueError(f"unsupported critical chunk {label}")
         previous_kind = kind
         offset = end + 4

@@ -41,6 +41,7 @@ def png_chunk(kind: bytes, payload: bytes) -> bytes:
 def png_bytes(
     *, row_filter: int = 0, width: int = WIDTH, compressed: bytes | None = None,
     compression_method: int = 0, filter_method: int = 0, header_suffix: bytes = b"",
+    before_idat: bytes = b"", after_idat: bytes = b"",
 ) -> bytes:
     header = struct.pack(">IIBBBBB", width, HEIGHT, 8, COLOR_TYPE, compression_method, filter_method, 0)
     if compressed is None:
@@ -49,7 +50,9 @@ def png_bytes(
     return (
         b"\x89PNG\r\n\x1a\n"
         + png_chunk(b"IHDR", header + header_suffix)
+        + before_idat
         + png_chunk(b"IDAT", compressed)
+        + after_idat
         + png_chunk(b"IEND", b"")
     )
 
@@ -207,6 +210,19 @@ class BaselineStoreTests(unittest.TestCase):
                 entries["SurfaceB"]["metrics"]["pngBytes"] = len(data)
                 self.write_index(directory, entries)
                 self.assertTrue(any(diagnostic in problem for problem in self.check_environment(directory)), diagnostic)
+
+    def test_checks_optional_palette(self) -> None:
+        palette = png_chunk(b"PLTE", b"\x12\x34\x56")
+        self.assertEqual(check.png_dimensions(png_bytes(before_idat=palette)), (WIDTH, HEIGHT))
+        invalid = (
+            png_bytes(before_idat=png_chunk(b"PLTE", b"\x12")),
+            png_bytes(before_idat=palette + palette),
+            png_bytes(after_idat=palette),
+        )
+        for data in invalid:
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ValueError, "PLTE"):
+                    check.png_dimensions(data)
 
     def test_inflates_in_bounded_blocks_and_checks_filters_across_blocks(self) -> None:
         inflater = zlib.decompressobj()
