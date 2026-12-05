@@ -5,10 +5,8 @@
 set -euo pipefail
 
 readonly PROFILE_NAME="devcontainer-zai"
-readonly ZAI_RESPONSES_URL="https://api.z.ai/api/v1"
 readonly ZAI_ANTHROPIC_URL="https://api.z.ai/api/anthropic"
 readonly OPENROUTER_PROFILE_NAME="devcontainer-openrouter"
-readonly OPENROUTER_CHAT_URL="https://openrouter.ai/api/v1"
 readonly OPENROUTER_ANTHROPIC_URL="https://openrouter.ai/api"
 # Current OpenRouter catalog defaults (verified against /api/v1/models); every
 # slot is overridable through environment variables. See print_help.
@@ -57,93 +55,10 @@ resolve_zai_key() {
     die "Set ZAI_API_KEY (or Z_AI_API_KEY) in the environment or the checkout's .env.local before launching a Z.ai backend."
 }
 
-install_codex_profile() {
-    local codex_home catalog_file catalog_path_toml catalog_tmp profile_file profile_tmp
-    codex_home="${CODEX_HOME:-${HOME}/.codex}"
-    catalog_file="${codex_home}/${PROFILE_NAME}-models.json"
-    profile_file="${codex_home}/${PROFILE_NAME}.config.toml"
-    catalog_path_toml="${catalog_file//\\/\\\\}"
-    catalog_path_toml="${catalog_path_toml//\"/\\\"}"
-
-    mkdir -p "${codex_home}"
-    chmod 700 "${codex_home}"
-
-    catalog_tmp="$(mktemp "${codex_home}/.${PROFILE_NAME}-models.XXXXXX")"
-    profile_tmp="$(mktemp "${codex_home}/.${PROFILE_NAME}-profile.XXXXXX")"
-    trap 'rm -f "${catalog_tmp:-}" "${profile_tmp:-}"' RETURN
-
-    # Model metadata follows Z.ai's current Codex Responses integration contract.
-    cat >"${catalog_tmp}" <<'JSON'
-{
-  "models": [
-    {
-      "slug": "glm-5.3",
-      "display_name": "glm-5.3",
-      "description": "Z.ai flagship coding model",
-      "default_reasoning_level": "max",
-      "supported_reasoning_levels": [
-        {
-          "effort": "low",
-          "description": "Light reasoning"
-        },
-        {
-          "effort": "high",
-          "description": "Enhanced reasoning"
-        },
-        {
-          "effort": "max",
-          "description": "Deep reasoning"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": true,
-      "priority": 0,
-      "base_instructions": "",
-      "supports_reasoning_summaries": true,
-      "default_reasoning_summary": "none",
-      "support_verbosity": false,
-      "apply_patch_tool_type": "freeform",
-      "truncation_policy": {
-        "mode": "bytes",
-        "limit": 10000
-      },
-      "context_window": 1048576,
-      "max_context_window": 1048576,
-      "effective_context_window_percent": 95,
-      "supports_parallel_tool_calls": true,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ]
-    }
-  ]
-}
-JSON
-
-    cat >"${profile_tmp}" <<TOML
-model_provider = "ZAI"
-model = "glm-5.3"
-model_reasoning_effort = "max"
-model_catalog_json = "${catalog_path_toml}"
-
-[model_providers.ZAI]
-name = "ZAI"
-base_url = "${ZAI_RESPONSES_URL}"
-env_key = "ZAI_API_KEY"
-wire_api = "responses"
-request_max_retries = 4
-stream_max_retries = 5
-stream_idle_timeout_ms = 300000
-
-[shell_environment_policy]
-filters = { ZAI_API_KEY = "exclude", Z_AI_API_KEY = "exclude" }
-TOML
-
-    chmod 600 "${catalog_tmp}" "${profile_tmp}"
-    mv "${catalog_tmp}" "${catalog_file}"
-    mv "${profile_tmp}" "${profile_file}"
-    trap - RETURN
+backend_profiles() {
+    local script_path
+    script_path="$(realpath -- "${BASH_SOURCE[0]}")" || return
+    python3 -I "${script_path%/*}/backend_profiles.py" --home="${CODEX_HOME:-${HOME}/.codex}" "$@"
 }
 
 install_launchers() {
@@ -173,8 +88,8 @@ install_launchers() {
 }
 
 install_backend_support() {
-    install_codex_profile
-    install_openrouter_codex_profile
+    backend_profiles zai
+    backend_profiles openrouter --model="${OPENROUTER_DEFAULT_MODEL}"
     install_launchers
     printf '[ai-backends] Installed codex-zai, claude-zai, codex-openrouter, claude-openrouter, and agy-gemini launchers.\n'
 }
@@ -249,62 +164,14 @@ claude_sandbox_prepare() {
     fi
 }
 
-install_openrouter_codex_profile() {
-    local codex_home profile_file profile_tmp
-    codex_home="${CODEX_HOME:-${HOME}/.codex}"
-    profile_file="${codex_home}/${OPENROUTER_PROFILE_NAME}.config.toml"
-
-    mkdir -p "${codex_home}"
-    chmod 700 "${codex_home}"
-
-    profile_tmp="$(mktemp "${codex_home}/.${OPENROUTER_PROFILE_NAME}-profile.XXXXXX")"
-    trap 'rm -f "${profile_tmp:-}"' RETURN
-
-    # OpenRouter exposes an OpenAI-compatible Responses API; modern Codex only
-    # speaks Responses (wire_api = "chat" was removed in codex 0.15x). Command-
-    # backed auth (not env_key) makes Codex fetch OpenRouter's live model
-    # catalog, so non-OpenAI models get real context-window and reasoning
-    # metadata instead of "Unknown model" fallbacks. The auth command inherits
-    # the Codex process environment (shell_environment_policy does not apply to
-    # it), so the launcher's export reaches it, while the filter below still
-    # keeps the key away from agent-spawned subprocesses and stdio MCP servers.
-    cat >"${profile_tmp}" <<TOML
-model_provider = "OPENROUTER"
-model = "${OPENROUTER_DEFAULT_MODEL}"
-
-[model_providers.OPENROUTER]
-name = "OPENROUTER"
-base_url = "${OPENROUTER_CHAT_URL}"
-wire_api = "responses"
-request_max_retries = 4
-stream_max_retries = 5
-stream_idle_timeout_ms = 300000
-
-[model_providers.OPENROUTER.auth]
-command = "sh"
-args = ["-c", "printf '%s' \"\${OPENROUTER_API_KEY}\""]
-
-[shell_environment_policy]
-filters = { OPENROUTER_API_KEY = "exclude" }
-TOML
-
-    chmod 600 "${profile_tmp}"
-    mv "${profile_tmp}" "${profile_file}"
-    trap - RETURN
-}
-
 launch_codex_zai() {
-    local catalog_file codex_home model reasoning_effort zai_key
+    local catalog_override model reasoning_effort zai_key
     command -v codex >/dev/null 2>&1 || die "codex is not installed."
     zai_key="$(resolve_zai_key)"
     export ZAI_API_KEY="${zai_key}"
     unset Z_AI_API_KEY ZHIPU_API_KEY
 
-    codex_home="${CODEX_HOME:-${HOME}/.codex}"
-    catalog_file="${codex_home}/${PROFILE_NAME}-models.json"
-    if [ ! -f "${codex_home}/${PROFILE_NAME}.config.toml" ] || [ ! -f "${catalog_file}" ]; then
-        install_codex_profile
-    fi
+    catalog_override="$(backend_profiles zai --launch)"
 
     model="${CODEX_ZAI_MODEL:-glm-5.3}"
     reasoning_effort="${CODEX_ZAI_REASONING_EFFORT:-max}"
@@ -318,7 +185,7 @@ launch_codex_zai() {
         --model "${model}" \
         --config 'model_provider="ZAI"' \
         --config "model_reasoning_effort=\"${reasoning_effort}\"" \
-        --config "model_catalog_json=\"${catalog_file}\"" \
+        --config "${catalog_override}" \
         "$@"
 }
 
@@ -384,7 +251,7 @@ launch_codex_openrouter() {
     codex_home="${CODEX_HOME:-${HOME}/.codex}"
     profile_file="${codex_home}/${OPENROUTER_PROFILE_NAME}.config.toml"
     if [ ! -f "${profile_file}" ]; then
-        install_openrouter_codex_profile
+        backend_profiles openrouter --model="${OPENROUTER_DEFAULT_MODEL}"
     fi
 
     model="${CODEX_OPENROUTER_MODEL:-${OPENROUTER_DEFAULT_MODEL}}"

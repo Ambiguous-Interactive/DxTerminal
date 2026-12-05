@@ -1,5 +1,5 @@
 {
-  "include": ["scripts", "docs/build.py", "../.devcontainer/verify_opencode.py", "../.devcontainer/install_env_autoload.py", "../.devcontainer/install_agent_clis.py", "../.devcontainer/post_start.py", "../.devcontainer/post_create.py", "../.devcontainer/cache_contract.py", "../.devcontainer/lifecycle_lock.py", "../.devcontainer/backend_credentials.py"],
+  "include": ["scripts", "docs/build.py", "../.devcontainer/verify_opencode.py", "../.devcontainer/install_env_autoload.py", "../.devcontainer/install_agent_clis.py", "../.devcontainer/post_start.py", "../.devcontainer/post_create.py", "../.devcontainer/cache_contract.py", "../.devcontainer/lifecycle_lock.py", "../.devcontainer/backend_credentials.py", "../.devcontainer/backend_profiles.py"],
   "extraPaths": ["scripts", "scripts/t13", "../.devcontainer"],
   "pythonVersion": "3.11",
   "pythonPlatform": "All",
