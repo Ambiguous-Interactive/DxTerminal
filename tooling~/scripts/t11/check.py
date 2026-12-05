@@ -20,6 +20,7 @@ REGISTRY = Path(__file__).with_name("scenario-registry.json")
 BASELINE_STORE_VERSION = 1
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
+INFLATE_BLOCK_BYTES = 64 * 1024
 
 
 def png_dimensions(data: bytes) -> tuple[int, int]:
@@ -30,6 +31,7 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
     dimensions: tuple[int, int] | None = None
     channels = 0
     compressed: list[bytes] = []
+    previous_kind = b""
     while offset + 8 <= len(data):
         length, kind = struct.unpack_from(">I4s", data, offset)
         end = offset + 8 + length
@@ -40,10 +42,10 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
             raise ValueError(f"CRC mismatch in {label} chunk")
         payload = data[offset + 8 : end]
         if kind == b"IHDR":
-            if dimensions is not None or compressed:
-                raise ValueError("IHDR must appear exactly once, before IDAT")
-            if len(payload) < 13:
-                raise ValueError("IHDR chunk is too short")
+            if offset != len(PNG_SIGNATURE):
+                raise ValueError("IHDR must appear exactly once, first")
+            if len(payload) != 13:
+                raise ValueError("IHDR payload must be 13 bytes")
             width, height, depth, color_type, compression, filter_method, interlace = struct.unpack_from(
                 ">IIBBBBB", payload
             )
@@ -62,9 +64,16 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
             dimensions = width, height
             channels = PNG_CHANNELS[color_type]
         elif kind == b"IDAT":
+            if compressed and previous_kind != b"IDAT":
+                raise ValueError("IDAT chunks must be consecutive")
             compressed.append(payload)
         elif kind == b"IEND":
+            if payload or end + 4 != len(data):
+                raise ValueError("IEND must be empty and last")
             break
+        elif kind != b"PLTE" and kind[:1].isupper():
+            raise ValueError(f"unsupported critical chunk {label}")
+        previous_kind = kind
         offset = end + 4
     else:
         raise ValueError("missing IEND")
@@ -76,16 +85,27 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
 
     width, height = dimensions
     stride = width * channels + 1
-    # Filter bytes determine decodability. Reconstructing pixels is only needed for comparison.
-    raw_length = stride * height
-    inflater = zlib.decompressobj()
-    raw = inflater.decompress(b"".join(compressed), raw_length + 1)
-    if not inflater.eof or len(raw) != raw_length:
-        raise ValueError("decompressed pixel data does not match the image dimensions")
-    for row_filter in raw[::stride]:
-        if row_filter > 4:
-            raise ValueError(f"unknown row filter {row_filter}")
+    check_png_rows(b"".join(compressed), stride, height)
     return dimensions
+
+
+def check_png_rows(compressed: bytes, stride: int, height: int) -> None:
+    expected = stride * height
+    decoded = 0
+    inflater = zlib.decompressobj()
+    while not inflater.eof:
+        block = inflater.decompress(compressed, min(INFLATE_BLOCK_BYTES, expected - decoded + 1))
+        first_filter = (-decoded) % stride
+        decoded += len(block)
+        if expected < decoded or (not block and not inflater.eof):
+            break
+        # The next filter byte can fall anywhere inside an inflation block.
+        for row_filter in block[first_filter::stride]:
+            if row_filter > 4:
+                raise ValueError(f"unknown row filter {row_filter}")
+        compressed = inflater.unconsumed_tail
+    if not inflater.eof or decoded != expected:
+        raise ValueError("decompressed pixel data does not match the image dimensions")
 
 
 @dataclass
