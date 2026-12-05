@@ -266,9 +266,12 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_theme_palette_tokens.py",
     "tooling~/scripts/lint_unity_null_patterns.py",
     "Styles",
-    "Editor/Helper/TerminalThemeStyleSheetHelper.cs",
     "tooling~/compat/player-smoke",
-    "tooling~/compat/fixture-packages.json"
+    "tooling~/compat/fixture-packages.json",
+    "Runtime",
+    "Editor",
+    "Packs",
+    "Samples~"
   ]);
   const devcontainerContract = checks.find((check) => check.name === "devcontainer-contract");
   assert.equal(devcontainerContract.cache, undefined, "devcontainer-contract keys its suite bytes");

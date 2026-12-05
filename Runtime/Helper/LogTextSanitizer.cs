@@ -23,7 +23,7 @@ namespace WallstopStudios.DxCommandTerminal.Helper
         wraps the whole message: the package's own Debug.Log calls, whose
         sink is Unity's Console window and the player log, which show the
         message the package handed them before this funnel ever runs. The
-        gate in tooling~/scripts/tests/display-text.test.mjs holds all of
+        gate in tooling~/scripts/tests/test_display_text.py holds all of
         these open.
 
         The rule those four share: a name printed for a reader is escaped and

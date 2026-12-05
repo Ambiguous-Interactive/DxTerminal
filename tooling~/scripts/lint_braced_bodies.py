@@ -478,6 +478,7 @@ def tokenize(
 
 def mark_generics(
     tokens: list[Token], *, is_type_word: Callable[[Token], bool] | None = None,
+    accepts_span: Callable[[int, int], bool] | None = None,
 ) -> set[int]:
     """Indexes of the angle tokens that open or close type-argument lists,
     ported from the comparison-direction linter's markGenerics: a `<` after an
@@ -525,7 +526,7 @@ def mark_generics(
                     break
             elif not accepts_type_word(inner):
                 break
-        if matched < 0:
+        if matched < 0 or (accepts_span is not None and not accepts_span(index, matched)):
             continue
         for close in range(index, matched + 1):
             if tokens[close].kind == "punct" and tokens[close].text in ("<", ">"):
