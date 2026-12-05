@@ -16,7 +16,7 @@
     "package:validate": "uv run --project . python scripts/release/validate_package_contents.py",
     "package:export": "uv run --project . python scripts/release/export_unitypackage.py",
     "package:import-drill": "uv run python scripts/release/import_drill.py",
-    "t13:compat": "node scripts/t13/compatibility-fixtures.mjs",
+    "t13:compat": "uv run python scripts/t13/compatibility_fixtures.py",
     "release:prepare": "uv run --project . python scripts/release/release.py prepare",
     "release:gate": "uv run --project . python scripts/release/release.py tag-gate",
     "lint:comparison-direction": "uv run --project . python scripts/lint_comparison_direction.py",
