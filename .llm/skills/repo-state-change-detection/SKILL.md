@@ -1,6 +1,6 @@
 ---
 name: repo-state-change-detection
-description: Key preflight cache checks and CI skip-gates on content and whole change ranges, not on change-state - git status names only uncommitted edits (a committed edit stays invisible, so a status-based snapshot ages cached passes; the index blob listing closes it), a status line can stay byte-identical across two rewrites (fold flagged files' bytes), a workflow self-gate must diff the event's whole range (push before-SHA fetched on demand, PR base SHA with the merge-ref parent as fallback), and a workflow paths: filter must cover every file the suite reads. Use when touching preflight-cache.mjs, cacheTrackedFiles, repositorySnapshot, cachePaths, workflow paths filters, or a conditional job's diff gate.
+description: Key preflight cache checks and CI skip-gates on content and whole change ranges, not on change-state - git status names only uncommitted edits (a committed edit stays invisible, so a status-based snapshot ages cached passes; the index blob listing closes it), a status line can stay byte-identical across two rewrites (fold flagged files' bytes), a workflow self-gate must diff the event's whole range (push before-SHA fetched on demand, PR base SHA with the merge-ref parent as fallback), and a workflow paths: filter must cover every file the suite reads. Use when touching preflight_cache.py, repository input, repository_snapshot, declared paths, workflow paths filters, or a conditional job's diff gate.
 metadata:
   category: Core
 ---
@@ -14,10 +14,9 @@ lines, `HEAD~1`, curated path lists - each miss a whole class of real changes. H
 
 ## Three surfaces, one class
 
-### The repo snapshot (`repositorySnapshot`, tooling~/scripts/preflight-cache.mjs)
+### The repo snapshot (`repository_snapshot`, tooling~/scripts/preflight_cache.py)
 
-Available through `cacheTrackedFiles: true` for checks that read files outside their declared roots. Contract tests retain this snapshot behavior. The default Node suite always
-runs because external PowerShell/Python inputs are opaque. The snapshot folds, in order:
+Set `Check.inputs` to include `repository` for a check that reads files outside its declared roots. The snapshot folds, in order:
 
 1. The status output (`status --porcelain=v1 -z --untracked-files=all`).
 2. The tracked index listing: `path\0blob\0eol\0` per file, from the same memoized `ls-files -s` the path identity uses.
@@ -58,10 +57,8 @@ enforces one, join that class to the filter in the same change - `publish-releas
 
 ## Tests that drive repo git state
 
-Drive a SCRATCH repository, never the real checkout. The preflight-cache module derives REPO_ROOT from its own location, so a test copies `preflight-cache.mjs` into a three-file
-repo under `os.tmpdir()` and runs every key observation in a child that imports the copy - the scratch tree becomes the keyed repository, git spawns cost milliseconds on the local
-scratch filesystem instead of seconds on the 9p mount, and a probe can never touch real tracked state. The scratch Git wrapper passes command-local identity and signing settings
-with `-c`; it never changes global config.
+Create a scratch Git repository and pass its path to `CacheContext`. Use a new context after each edit to observe a new run. Configure Git identity and signing in that repository
+only.
 
 The real-branch era is the cautionary record: the committed-probe test once committed on the real branch and `reset --hard` in `finally`, so it had to refuse dirty trees (computed
 from `git status --porcelain --untracked-files=no` at registration) because the reset destroys uncommitted work - and it ate its own fix once in its birth session. If a future test

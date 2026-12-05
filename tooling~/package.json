@@ -10,7 +10,7 @@
     "test": "node --test \"scripts/mcp/__tests__/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
     "test:logic": "dotnet run --project compat/testhost -c Release -- --noresult",
     "test:editor": "dotnet build compat/tests/tests-2021.3.csproj -c Release --nologo && dotnet build compat/testhost/testhost.csproj -c Release --nologo && dotnet run --project compat/testhost -c Release --no-build --",
-    "preflight": "node scripts/preflight.mjs",
+    "preflight": "uv run --project . python scripts/preflight.py",
     "docs:build": "uv run --project . python docs/build.py",
     "compat:check": "dotnet build compat/runtime-2021.3.csproj -c Release --nologo",
     "package:validate": "uv run --project . python scripts/release/validate_package_contents.py",
