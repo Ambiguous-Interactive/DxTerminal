@@ -105,13 +105,13 @@ jobs:
 
       - name: Cache tooling node_modules
         id: tooling-modules
-        # Pure-JS devDependencies pinned to exact versions and no lockfile, so
-        # a tree restored from package.json's hash is the tree npm install
-        # builds; the install below only runs on a miss (a manifest change).
+        # Key the installed tree on npm's dependency and configuration inputs.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tooling~/node_modules
-          key: ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json') }}
+          key: >-
+            ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json', 'tooling~/package-lock.json',
+            'tooling~/npm-shrinkwrap.json', 'tooling~/yarn.lock', 'tooling~/.npmrc', '.npmrc') }}
 
       - name: Resolve npm cache directory
         if: steps.tooling-modules.outputs.cache-hit != 'true'
@@ -337,7 +337,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tooling~/node_modules
-          key: ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json') }}
+          key: >-
+            ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json', 'tooling~/package-lock.json',
+            'tooling~/npm-shrinkwrap.json', 'tooling~/yarn.lock', 'tooling~/.npmrc', '.npmrc') }}
 
       - name: Resolve npm cache directory
         if: steps.grammar-inputs.outputs.changed == 'true' && steps.tooling-modules.outputs.cache-hit != 'true'

@@ -13,6 +13,8 @@ GRAMMAR_INPUTS = (
     ".npmrc",
     "global.json",
     "tooling~/.npmrc",
+    "tooling~/npm-shrinkwrap.json",
+    "tooling~/package-lock.json",
     "tooling~/package.json",
     "tooling~/pyproject.toml",
     "tooling~/scripts/grammar_inputs.py",
@@ -23,6 +25,7 @@ GRAMMAR_INPUTS = (
     "tooling~/scripts/t11/comparator.mjs",
     "tooling~/scripts/t11/scenarios.mjs",
     "tooling~/scripts/t11/scenario-registry.json",
+    "tooling~/yarn.lock",
 )
 
 

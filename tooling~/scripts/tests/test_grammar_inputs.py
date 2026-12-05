@@ -138,6 +138,13 @@ class GrammarInputsTests(unittest.TestCase):
         self.commit("Change npm config", ".npmrc")
         self.assertTrue(self.gate(before=self.before))
 
+    def test_push_checks_npm_lockfile_changes(self) -> None:
+        for file in ("npm-shrinkwrap.json", "package-lock.json", "yarn.lock"):
+            with self.subTest(file=file):
+                before = self.git("rev-parse", "HEAD").stdout.strip()
+                self.commit("Change locked dependency", f"tooling~/{file}")
+                self.assertTrue(self.gate(before=before))
+
 
 if __name__ == "__main__":
     unittest.main()
