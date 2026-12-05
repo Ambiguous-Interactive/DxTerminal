@@ -31,7 +31,7 @@
     "lint:blocking-waits": "uv run python scripts/lint_blocking_waits.py",
     "lint:string-equality": "uv run python scripts/lint_string_equality.py",
     "lint:exception-tostring": "uv run python scripts/lint_exception_tostring.py",
-    "lint:out-param-discipline": "node scripts/lint-out-param-discipline.mjs",
+    "lint:out-param-discipline": "uv run --project . python scripts/lint_out_param_discipline.py",
     "lint:md": "uv run python scripts/lint_md_format.py",
     "lint:md:fix": "uv run python scripts/lint_md_format.py --fix",
     "lint:minimal-comments": "uv run python scripts/lint_minimal_comments.py",
