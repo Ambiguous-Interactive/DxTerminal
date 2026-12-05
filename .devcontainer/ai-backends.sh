@@ -61,39 +61,6 @@ backend_profiles() {
     python3 -I "${script_path%/*}/backend_profiles.py" --home="${CODEX_HOME:-${HOME}/.codex}" "$@"
 }
 
-install_launchers() {
-    local bin_dir codex_command launcher script_path target
-    if [ -n "${AI_BACKENDS_BIN_DIR:-}" ]; then
-        bin_dir="${AI_BACKENDS_BIN_DIR}"
-    elif case ":${PATH}:" in *":${HOME}/.local/bin:"*) true ;; *) false ;; esac; then
-        bin_dir="${HOME}/.local/bin"
-    else
-        codex_command="$(command -v codex || true)"
-        if [ -n "${codex_command}" ] && [ -w "$(dirname "${codex_command}")" ]; then
-            bin_dir="$(dirname "${codex_command}")"
-        else
-            bin_dir="${HOME}/.local/bin"
-        fi
-    fi
-    script_path="$(realpath "${BASH_SOURCE[0]}")"
-    mkdir -p "${bin_dir}"
-
-    for launcher in codex-zai claude-zai codex-openrouter claude-openrouter agy-gemini; do
-        target="${bin_dir}/${launcher}"
-        if [ -e "${target}" ] && [ ! -L "${target}" ]; then
-            die "Refusing to replace non-symlink launcher: ${target}"
-        fi
-        ln -sfn "${script_path}" "${target}"
-    done
-}
-
-install_backend_support() {
-    backend_profiles zai
-    backend_profiles openrouter --model="${OPENROUTER_DEFAULT_MODEL}"
-    install_launchers
-    printf '[ai-backends] Installed codex-zai, claude-zai, codex-openrouter, claude-openrouter, and agy-gemini launchers.\n'
-}
-
 # OpenRouter resolves the key from the environment first, then from the checkout's
 # .env.local (parsed as data, never sourced) via find_credential.
 resolve_openrouter_key() {
@@ -401,7 +368,7 @@ if [ "$(basename "$0")" != "codex-zai" ] \
 fi
 
 case "${action}" in
-    install) install_backend_support ;;
+    install) backend_profiles install --model="${OPENROUTER_DEFAULT_MODEL}" ;;
     env) backend_credentials env ;;
     codex-zai) launch_codex_zai "$@" ;;
     claude-zai) launch_claude_zai "$@" ;;
