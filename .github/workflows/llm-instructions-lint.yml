@@ -99,20 +99,17 @@ jobs:
         if: runner.os == 'Linux'
         run: uv run --project tooling~ --group typing pyright --project tooling~
 
-      # Direct typed-python entries (issue #220): the linters run under the
-      # pinned uv interpreter with no pwsh layer. One bash process per phase;
-      # the default `-e` stops on the first non-zero exit. Same scripts,
-      # flags, and order as the ps1 phases they replace. The meta lint keeps
-      # its own workflow; only its typed-python test suite runs here.
-      - name: Lint LLM instructions (contract + sizes)
-        shell: bash
-        run: |
-          uv run --project tooling~ python tooling~/scripts/lint_llm_instructions.py --verbose-output
-          uv run --project tooling~ python tooling~/scripts/lint_skill_sizes.py --verbose-output
+      - name: Lint LLM instructions
+        run: uv run --project tooling~ python tooling~/scripts/lint_llm_instructions.py --verbose-output
+
+      - name: Lint skill sizes
+        run: uv run --project tooling~ python tooling~/scripts/lint_skill_sizes.py --verbose-output
 
       - name: Test LLM lint, sizes, meta linter, and index generator
-        shell: bash
-        run: |
-          for suite in test_lint_llm_instructions.py test_lint_skill_sizes.py test_lint_unity_meta.py test_generate_skills_index.py; do
-            uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "$suite" -v
-          done
+        working-directory: tooling~/scripts/tests
+        run: >-
+          uv run --project ../.. python -m unittest -v
+          test_lint_llm_instructions
+          test_lint_skill_sizes
+          test_lint_unity_meta
+          test_generate_skills_index

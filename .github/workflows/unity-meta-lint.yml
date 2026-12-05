@@ -48,5 +48,4 @@ jobs:
         run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Lint Unity meta hygiene
-        shell: bash
         run: uv run --project tooling~ python tooling~/scripts/lint_unity_meta.py

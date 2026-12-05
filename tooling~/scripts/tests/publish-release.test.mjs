@@ -206,12 +206,16 @@ test("workflow path filters include repository execution inputs", () => {
       "tooling~/scripts/tests/fixtures/valid-skill.md"
     ], `${event} must include the fixture without triggering on unrelated Node tests`);
   }
-  const loop = 'unittest discover -s tooling~/scripts/tests -p "$suite" -v';
-  assert.strictEqual(llm.split(loop).length - 1, 1, "the suites run through one loop");
-  for (const suite of ["test_lint_llm_instructions", "test_lint_skill_sizes", "test_lint_unity_meta", "test_generate_skills_index"]) {
-    assert.strictEqual(llm.split(` ${suite}.py`).length - 1, 1, `${suite} must be listed once`);
+  const suites = llm.match(/^        working-directory: tooling~\/scripts\/tests\n        run: >-\n          uv run --project \.\.\/\.\. python -m unittest -v\n((?:          test_\w+\n)+)/m);
+  assert.ok(suites, "run unittest directly from the directory containing the test modules");
+  assert.deepStrictEqual(suites[1].trim().split(/\s+/), [
+    "test_lint_llm_instructions", "test_lint_skill_sizes", "test_lint_unity_meta", "test_generate_skills_index"
+  ]);
+  for (const linter of ["lint_llm_instructions", "lint_skill_sizes"]) {
+    assert.ok(llm.includes(`run: uv run --project tooling~ python tooling~/scripts/${linter}.py --verbose-output`));
   }
-  assert.doesNotMatch(llm, /test-llm-instructions-lint\.ps1/, "the typed-python suites run directly");
+  assert.ok(meta.includes("run: uv run --project tooling~ python tooling~/scripts/lint_unity_meta.py"));
+  assert.doesNotMatch(llm + meta, /^\s+shell:/m, "use the runner's default shell for direct Python commands");
 });
 
 test("workflow structure: an existing Release is reused on re-run, never re-created", () => {
