@@ -36,10 +36,9 @@ module removed.
 
 The base must span the event's WHOLE change range:
 
-- PR: `github.event.pull_request.base.sha`; when it is absent from the shallow clone, the merge ref's first parent (`HEAD~1` at depth 2) is the base tip, so the two-dot diff still
-  covers every PR commit.
+- PR: `github.event.pull_request.base.sha`. If it is absent, use the merge ref's first parent (`HEAD^1` at depth 2) to cover every PR commit.
 - Push: `github.event.before` (the pushed-over tip), fetched on demand - `HEAD~1` alone skips a gate when an EARLIER commit of a multi-commit push touched the inputs.
-- Last resort stays `HEAD~1`: over-triggering wastes a runner minute, under-triggering skips a gate.
+- Run the grammar suite when the event base is unavailable or Git cannot compare the range.
 
 The gate's pathspec must equal the job's transitive read closure - for the grammar job that is the grammar project, the reporter `cs.txt` it compiles, `unity-mcp.mjs`, its
 module-scope `t11` imports, the manifest, and the workflow file itself. Derive the closure by reading imports, not by naming what you remember.
