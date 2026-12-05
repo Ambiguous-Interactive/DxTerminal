@@ -197,7 +197,7 @@ class BackendsTestCase(unittest.TestCase):
 
 
 def copy_backends(checkout: Path) -> None:
-    for name in ("ai-backends.sh", "backend_credentials.py"):
+    for name in ("ai-backends.sh", "backend_credentials.py", "backend_profiles.py"):
         shutil.copy2(DEVCONTAINER / name, checkout / ".devcontainer" / name)
 
 
@@ -213,6 +213,16 @@ class ScrubListParity(BackendsTestCase):
 @SKIP_ON_WINDOWS
 class CodexZaiContract(BackendsTestCase):
     """codex-zai: profile, model, key forwarding, and .env.local resolution."""
+
+    def test_catalog_path_round_trips_through_profile_and_override(self) -> None:
+        home = self.scratch('codex "home" \\ \n\x7f\U0001f600')
+        recorded = self.record("codex-zai", codex_home=home, ZAI_API_KEY="probe-key")
+        profile = home / "devcontainer-zai.config.toml"
+        expected = str(home / "devcontainer-zai-models.json")
+        self.assertEqual(tomllib.loads(profile.read_text(encoding="utf-8"))["model_catalog_json"], expected)
+        args = recorded.split("--- env ---", 1)[0].splitlines()
+        override = next(arg for arg in args if arg.startswith("model_catalog_json="))
+        self.assertEqual(tomllib.loads(override)["model_catalog_json"], expected)
 
     def test_profile_model_and_key_forwarding(self) -> None:
         recorded = self.record("codex-zai", "--model", "glm-5.3", ZAI_API_KEY="test-key-codex")
@@ -424,7 +434,22 @@ class InstallContract(BackendsTestCase):
         self.assertIn("https://api.z.ai/api/v1", profile_text, "profile uses responses endpoint")
         self.assertNotIn("API_KEY=", profile_text, "profile keeps the key out of the toml")
         self.assertEqual(codex_home.stat().st_mode & 0o777, 0o700, "codex home is 0700")
-        self.assertEqual(profile.stat().st_mode & 0o777, 0o600, "profile toml is 0600")
+        openrouter = codex_home / "devcontainer-openrouter.config.toml"
+        for path in (profile, catalog, openrouter):
+            with self.subTest(path=path.name):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_install_fails_when_a_zai_output_path_is_a_directory(self) -> None:
+        for name in ("devcontainer-zai-models.json", "devcontainer-zai.config.toml"):
+            with self.subTest(path=name):
+                home = self.scratch("blocked-codex-home")
+                blocked = home / name
+                blocked.mkdir(parents=True)
+                result, _ = self.run_launcher("install", CODEX_HOME=str(home), AI_BACKENDS_BIN_DIR=str(self.fake_bin))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Cannot write Codex profile", result.stderr)
+                self.assertEqual(list(blocked.iterdir()), [])
+                self.assertEqual(list(home.iterdir()), [blocked])
 
     def test_install_refuses_to_replace_non_symlink_launchers(self) -> None:
         bin_dir = self.scratch("launchers2")
