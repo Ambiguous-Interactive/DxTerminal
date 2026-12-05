@@ -247,6 +247,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/ci_pr_scope.py",
     "tooling~/scripts/grammar_inputs.py",
+    "tooling~/scripts/npm_cache_directory.py",
     "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_blocking_waits.py",
     "tooling~/scripts/lint_braced_bodies.py",

@@ -28,6 +28,7 @@ on:
       - "tooling~/package.json"
       - "tooling~/pyproject.toml"
       - "tooling~/scripts/lint_md_format.py"
+      - "tooling~/scripts/npm_cache_directory.py"
       - "tooling~/scripts/release/validate_package_contents.py"
       - ".github/workflows/content-gates.yml"
   pull_request:
@@ -58,6 +59,7 @@ jobs:
         tooling~/package.json
         tooling~/pyproject.toml
         tooling~/scripts/lint_md_format.py
+        tooling~/scripts/npm_cache_directory.py
         tooling~/scripts/release/validate_package_contents.py
         .github/workflows/content-gates.yml
 
@@ -96,8 +98,7 @@ jobs:
       - name: Resolve npm cache directory
         if: steps.tooling-modules.outputs.cache-hit != 'true'
         id: npm-cache
-        shell: bash
-        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+        run: uv run --project tooling~ python tooling~/scripts/npm_cache_directory.py
 
       - name: Cache npm packages
         if: steps.tooling-modules.outputs.cache-hit != 'true'
