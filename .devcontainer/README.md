@@ -67,7 +67,7 @@ is still being published.
 
 `post-start.sh` and `post-create.sh` are shims over the typed flows in `post_start.py` and `post_create.py` (stdlib only, covered by the pinned pyright gate). The shared contracts
 stay in their single implementations and are invoked through their tracked entries: `ai-backends.sh env` and `ai-backends.sh install`, `cache_contract.py`,
-`install-env-autoload.sh`, `verify-opencode.sh`, and `install-agent-clis.sh`.
+`install_env_autoload.py`, `verify-opencode.sh`, and `install-agent-clis.sh`.
 
 Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
 

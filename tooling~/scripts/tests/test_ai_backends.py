@@ -801,20 +801,15 @@ class PostCreateAutoloadContract(BackendsTestCase):
                 "# <<< dxcommandterminal .env.local autoload <<<\n",
                 encoding="utf-8",
             )
-        # install-env-autoload.sh is the single implementation every lifecycle
-        # (bash and typed) invokes for this work; drive it directly.
-        result = subprocess.run(
-            [
-                "/bin/bash", "-c",
-                '. "$1"; install_env_local_autoload "$2"; install_env_local_autoload "$2"',
-                "_", str(DEVCONTAINER / "install-env-autoload.sh"), str(autoload_root),
-            ],
-            capture_output=True,
-            text=True,
-            env=self.env(HOME=str(home)),
-            timeout=120,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for _ in range(2):
+            result = subprocess.run(
+                [sys.executable, str(DEVCONTAINER / "install_env_autoload.py"), str(autoload_root)],
+                capture_output=True,
+                text=True,
+                env=self.env(HOME=str(home), TMPDIR=str(self.work)),
+                timeout=120,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
         for rc_name in (".bashrc", ".profile"):
             rc_path = home / rc_name
             self.assertTrue(rc_path.is_file(), f"{rc_name} exists")

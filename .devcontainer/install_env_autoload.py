@@ -8,8 +8,11 @@ import stat
 import sys
 import tempfile
 
+from lifecycle_lock import acquire_lock, tmp_dir
+
 START = b"# >>> dxcommandterminal .env.local autoload >>>"
 END = b"# <<< dxcommandterminal .env.local autoload <<<"
+LOCK_WAIT_SECONDS = 30.0
 
 
 def replacement(source: bytes, workspace: str, rc: Path) -> bytes:
@@ -62,6 +65,14 @@ def write_rc(rc: Path, contents: bytes) -> None:
 def install(workspace: str, home: Path) -> None:
     if "\n" in workspace or "\r" in workspace:
         raise ValueError("Workspace path must not contain line breaks.")
+    lock = acquire_lock(tmp_dir() / "dxt-env-autoload.lock", LOCK_WAIT_SECONDS)
+    if lock is None:
+        raise OSError("Could not acquire the environment autoload lock.")
+    with lock:
+        update_rc_files(workspace, home)
+
+
+def update_rc_files(workspace: str, home: Path) -> None:
     changes: list[tuple[Path, bytes]] = []
     for rc in (home / ".bashrc", home / ".profile"):
         if not rc.is_file():
