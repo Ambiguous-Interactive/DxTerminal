@@ -32,7 +32,7 @@
   // ---------------------------------------------------------------------------
   // Volume names are deterministic (no ${devcontainerId}) so they survive
   // rebuilds and are shared across dev container instances of this project.
-  // Keep these aligned with .devcontainer/cache-contract.sh.
+  // Keep these aligned with .devcontainer/cache_contract.py.
   "mounts": [
     "source=dxt-nuget-cache,target=/home/vscode/.nuget,type=volume",
     "source=dxt-dotnet-tools,target=/home/vscode/.dotnet/tools,type=volume",

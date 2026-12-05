@@ -66,7 +66,7 @@ is still being published.
 | `postAttachCommand`    | `post-start.sh --attach`  | Refresh credentials, MCP config, and an existing OpenCode service after reattach                                                                                              |
 
 `post-start.sh` and `post-create.sh` are shims over the typed flows in `post_start.py` and `post_create.py` (stdlib only, covered by the pinned pyright gate). The shared contracts
-stay in their single implementations and are invoked through their tracked entries: `ai-backends.sh env` and `ai-backends.sh install`, `cache-contract.sh`,
+stay in their single implementations and are invoked through their tracked entries: `ai-backends.sh env` and `ai-backends.sh install`, `cache_contract.py`,
 `install-env-autoload.sh`, `verify-opencode.sh`, and `install-agent-clis.sh`.
 
 Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
@@ -74,9 +74,8 @@ Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
 ## No sudo, by construction
 
 - npm global prefix is `/home/vscode/.local`, first on `PATH`.
-- `cache-contract.sh` repairs volume ownership before anything runs, so `npm install` (workspace **and** `-g`) always works as `vscode`. If a file is still unwritable, the scripts
-  fail loudly with its path instead of suggesting sudo.
-- The one permitted `sudo -n` use is `chown` of files that earlier `sudo npm` runs broke; it is non-interactive and cannot be prompted.
+- `cache_contract.py` repairs the cache mounts and npm paths before setup. It reports the path if a write still fails.
+- Cache repair uses `sudo -n` to create missing directories and repair ownership. npm runs as `vscode`.
 
 ## Credentials
 

@@ -1,6 +1,6 @@
 {
-  "include": ["scripts", "../.devcontainer/verify_opencode.py", "../.devcontainer/install_env_autoload.py", "../.devcontainer/install_agent_clis.py", "../.devcontainer/post_start.py", "../.devcontainer/post_create.py"],
-  "extraPaths": ["scripts", "scripts/t13"],
+  "include": ["scripts", "../.devcontainer/verify_opencode.py", "../.devcontainer/install_env_autoload.py", "../.devcontainer/install_agent_clis.py", "../.devcontainer/post_start.py", "../.devcontainer/post_create.py", "../.devcontainer/cache_contract.py"],
+  "extraPaths": ["scripts", "scripts/t13", "../.devcontainer"],
   "pythonVersion": "3.11",
   "pythonPlatform": "All",
   "typeCheckingMode": "basic",

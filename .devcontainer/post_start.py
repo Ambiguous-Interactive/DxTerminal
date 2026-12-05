@@ -8,8 +8,7 @@ CLI refresh to a detached background job.
 
 The shared contracts stay in their single implementations and are invoked
 through their tracked entries: `ai-backends.sh env` (the one producer of the
-credential environment), `cache-contract.sh` (the mount contract shared with
-post-create.sh and the validate scripts), `install-env-autoload.sh` (the
+credential environment), `cache_contract.py`, `install-env-autoload.sh` (the
 shared, bounded autoload lock), `verify-opencode.sh`, and
 `install-agent-clis.sh`.
 
@@ -29,6 +28,8 @@ import sys
 import time
 from pathlib import Path
 from typing import IO, Any, MutableMapping, Optional
+
+from cache_contract import repair_cache_permissions
 
 try:
     import fcntl
@@ -184,17 +185,6 @@ def run_visible(command: list[str], timeout: Optional[float] = None) -> int:
         return 127
 
 
-def repair_cache_permissions(devcontainer: Path, workspace: Path) -> None:
-    """Fatal on failure, as the sourced call was under set -e."""
-    contract = devcontainer / "cache-contract.sh"
-    completed = subprocess.run(
-        ["bash", "-c", '. "$1"; cache_contract_repair_permissions', "_", str(contract)],
-        cwd=workspace,
-    )
-    if completed.returncode != 0:
-        sys.exit(completed.returncode)
-
-
 def configure_mcp(devcontainer: Path) -> None:
     """Configuration must finish before clients start; failure stops the flow."""
     mcp_script = devcontainer.parent / "tooling~" / "scripts" / "mcp" / "unity-mcp.mjs"
@@ -310,8 +300,8 @@ def main(argv: list[str]) -> int:
         background_refresh(devcontainer, workspace)
         return 0
     autoload(workspace)
-    if mode != "--attach":
-        repair_cache_permissions(devcontainer, workspace)
+    if mode != "--attach" and not repair_cache_permissions(workspace):
+        return 1
     home = os.environ.get("HOME", "")
     os.environ["PATH"] = f"{home}/.local/bin:{os.environ.get('PATH', '')}"
     os.environ["NPM_CONFIG_PREFIX"] = f"{home}/.local"
