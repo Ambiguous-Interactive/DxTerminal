@@ -39,8 +39,9 @@ def png_chunk(kind: bytes, payload: bytes) -> bytes:
 
 def png_bytes(
     *, row_filter: int = 0, width: int = WIDTH, compressed: bytes | None = None,
+    compression_method: int = 0, filter_method: int = 0,
 ) -> bytes:
-    header = struct.pack(">IIBBBBB", width, HEIGHT, 8, COLOR_TYPE, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, HEIGHT, 8, COLOR_TYPE, compression_method, filter_method, 0)
     if compressed is None:
         row = bytes([row_filter]) + bytes(width * RGBA_CHANNELS)
         compressed = zlib.compress(row * HEIGHT)
@@ -188,13 +189,15 @@ class BaselineStoreTests(unittest.TestCase):
             (png_bytes(compressed=b"not deflate"), "undecodable PNG"),
             (png_bytes(compressed=zlib.compress(b"\x00")), "pixel data does not match"),
             (png_bytes(row_filter=5), "unknown row filter 5"),
+            (png_bytes(compression_method=1), "unsupported compression method 1"),
+            (png_bytes(filter_method=1), "unsupported filter method 1"),
         )
         for data, diagnostic in cases:
             with self.subTest(diagnostic=diagnostic):
                 (directory / "SurfaceB.png").write_bytes(data)
                 entries["SurfaceB"]["metrics"]["pngBytes"] = len(data)
                 self.write_index(directory, entries)
-                self.assertIn(diagnostic, self.check_environment(directory)[0])
+                self.assertTrue(any(diagnostic in problem for problem in self.check_environment(directory)), diagnostic)
 
     def test_main_uses_registry_and_reports_failure(self) -> None:
         registry: dict[str, list[str]] = json.loads(check.REGISTRY.read_text(encoding="utf-8"))

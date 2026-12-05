@@ -44,11 +44,17 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
                 raise ValueError("IHDR must appear exactly once, before IDAT")
             if len(payload) < 13:
                 raise ValueError("IHDR chunk is too short")
-            width, height, depth, color_type, _, _, interlace = struct.unpack_from(">IIBBBBB", payload)
+            width, height, depth, color_type, compression, filter_method, interlace = struct.unpack_from(
+                ">IIBBBBB", payload
+            )
             if width == 0 or height == 0:
                 raise ValueError("empty image")
             if depth != 8:
                 raise ValueError(f"unsupported bit depth {depth}")
+            if compression != 0:
+                raise ValueError(f"unsupported compression method {compression}")
+            if filter_method != 0:
+                raise ValueError(f"unsupported filter method {filter_method}")
             if interlace != 0:
                 raise ValueError("interlaced images are unsupported")
             if color_type not in PNG_CHANNELS:
