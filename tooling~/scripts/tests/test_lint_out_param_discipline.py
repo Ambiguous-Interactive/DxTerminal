@@ -306,6 +306,20 @@ bool TryChain(out int v)
                 source = f"bool T(out int v) {{\n    v = 0;\n    {keyword} {{ v = 1; }}\n    return true;\n}}"
                 self.assertEqual([item.line for item in analyze_source(source)], [2])
 
+    def test_switch_break_reaches_assignment_after_switch(self) -> None:
+        source = """\
+bool T(out int v) {
+    switch (input) {
+        case 0: v = 0; break;
+        case 1: v = 1; if (ready) break; return true;
+        default: v = 2; return true;
+    }
+    v = 3;
+    return true;
+}
+"""
+        self.assertEqual([item.line for item in analyze_source(source)], [3, 4])
+
     def test_diagnostics_report_malformed_and_excessively_nested_input(self) -> None:
         cases = (
             ("bool T(out ) { v = 0; v = 1; return true; }", "could not be parsed"),

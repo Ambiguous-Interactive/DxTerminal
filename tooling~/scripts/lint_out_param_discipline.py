@@ -218,19 +218,22 @@ class Parser:
         return None
 
     def overwritten(
-        self, statements: list[Statement], params: set[str], following: set[str], in_loop: bool = False,
+        self, statements: list[Statement], params: set[str], following: set[str],
+        break_target: set[str], in_loop: bool = False,
     ) -> tuple[set[str], list[tuple[int, str]]]:
         # Track assignments reachable from this statement to the next exit.
         visible = following
         violations: list[tuple[int, str]] = []
         for statement in reversed(statements):
             if statement.kind == "terminal":
-                visible = set()
+                visible = break_target if self.word(statement.start) == "break" else set()
             elif statement.kind == "control":
-                in_arm_loop = in_loop or self.word(statement.start) in LOOP
+                control = self.word(statement.start)
+                in_arm_loop = in_loop or control in LOOP
+                arm_break = visible if control == "switch" or control in LOOP else break_target
                 branches: set[str] = set()
                 for arm in statement.arms:
-                    reachable, nested = self.overwritten(arm, params, visible, in_arm_loop)
+                    reachable, nested = self.overwritten(arm, params, visible, arm_break, in_arm_loop)
                     branches.update(reachable)
                     violations.extend(nested)
                 visible = visible | branches
@@ -272,7 +275,7 @@ class Parser:
                 continue
             try:
                 statements = self.statements(body + 1, self.close(body, end))
-                _, overwritten = self.overwritten(statements, params, set())
+                _, overwritten = self.overwritten(statements, params, set(), set())
             except ParseError:
                 yield self.report(file, body, f"the body of '{name}' could not be parsed into statements; fix or extend the linter rather than letting this file pass on a silent skip")
                 continue
