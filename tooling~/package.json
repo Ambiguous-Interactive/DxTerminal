@@ -46,7 +46,7 @@
     "unity:tests": "node scripts/mcp/unity-mcp.mjs tests",
     "mcp:grammar": "node --test scripts/mcp/grammar/grammar.test.mjs",
     "t4:capture": "node scripts/mcp/unity-mcp.mjs t4-capture",
-    "t11:check": "node scripts/t11/check.mjs",
+    "t11:check": "uv run --project . python scripts/t11/check.py",
     "t11:update": "node scripts/t11/update.mjs",
     "ai:backends": "bash ../.devcontainer/ai-backends.sh"
   },
