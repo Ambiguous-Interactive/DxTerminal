@@ -211,16 +211,7 @@ jobs:
         shell: pwsh
         env:
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-        run: |
-          $env:UNITY_EDITOR_MANAGED = Join-Path (Split-Path $env:UNITY_EDITOR_PATH) 'Data/Managed/UnityEngine'
-          npm run compat:check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build 'tooling~/compat/tests/tests-2021.3.csproj' -c Release --nologo
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tooling~/docs/build.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tooling~/scripts/lint_docs_catalog.py
-          exit $LASTEXITCODE
+        run: python tooling~/scripts/unity/compatibility_docs.py
 
       - name: Upload the rendered API documentation
         if: ${{ matrix.unity-version == '2021.3.45f1' }}

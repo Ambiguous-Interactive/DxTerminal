@@ -12,13 +12,42 @@ import unittest
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from unity import activate_seat, package_tests as runner, runner_workspace
+from unity import activate_seat, compatibility_docs, package_tests as runner, runner_workspace
 
 
 def windows_error(code: int) -> OSError:
     error = PermissionError("Simulated Windows file error")
     setattr(error, "winerror", code)
     return error
+
+
+class CompatibilityDocsTests(unittest.TestCase):
+    def test_commands_share_editor_assemblies_and_stop_on_first_failure(self) -> None:
+        editor = compatibility_docs.ROOT / "Unity 2021.3 & tools" / "Unity.exe"
+        npm = str(editor.parent / ("npm.cmd" if os.name == "nt" else "npm"))
+        expected = [
+            [npm, "run", "compat:check"],
+            ["dotnet", "build", "tooling~/compat/tests/tests-2021.3.csproj", "-c", "Release", "--nologo"],
+            [sys.executable, "tooling~/docs/build.py"],
+            [sys.executable, "tooling~/scripts/lint_docs_catalog.py"],
+        ]
+        for failure in (None, 0, 1, 2, 3):
+            with self.subTest(failure=failure), patch.dict(os.environ, {
+                "UNITY_EDITOR_PATH": str(editor), "UNITY_EDITOR_MANAGED": "stale",
+            }), patch.object(compatibility_docs.shutil, "which", return_value=npm) as which, patch.object(
+                compatibility_docs.subprocess, "run",
+                side_effect=[subprocess.CompletedProcess(command, 17 if index == failure else 0)
+                             for index, command in enumerate(expected)],
+            ) as run:
+                self.assertEqual(compatibility_docs.main(), 0 if failure is None else 17)
+                which.assert_called_once_with("npm.cmd" if os.name == "nt" else "npm")
+                self.assertEqual([call.args[0] for call in run.call_args_list],
+                                 expected if failure is None else expected[:failure + 1])
+                for call in run.call_args_list:
+                    self.assertEqual(call.kwargs["cwd"], compatibility_docs.ROOT)
+                    self.assertEqual(Path(call.kwargs["env"]["UNITY_EDITOR_MANAGED"]),
+                                     editor.parent / "Data/Managed/UnityEngine")
+                self.assertEqual(os.environ["UNITY_EDITOR_MANAGED"], "stale")
 
 
 class PackageTests(unittest.TestCase):
