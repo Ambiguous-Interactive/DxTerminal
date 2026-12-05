@@ -17,7 +17,7 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     outputs:
-      matches: ${{ github.event_name != 'pull_request' && 'true' || steps.paths.outputs.matches }}
+      matches: ${{ steps.paths.outputs.matches || 'true' }}
     steps:
       # The first page covers changed files across all commits.
       - name: Fetch the pull request comparison
@@ -30,26 +30,28 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: timeout 30s gh api "repos/$GITHUB_REPOSITORY/compare/$PR_BASE...$PR_HEAD?per_page=1" > "$RUNNER_TEMP/ci-scope.json"
 
-      - name: Checkout scope script
+      - name: Checkout scope script from the PR base
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           sparse-checkout: tooling~/scripts/ci_pr_scope.py
           sparse-checkout-cone-mode: false
 
+      # An older base without the script runs every workflow.
       - name: Setup Python
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && hashFiles('tooling~/scripts/ci_pr_scope.py') != ''
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
       - name: Install uv
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && hashFiles('tooling~/scripts/ci_pr_scope.py') != ''
         run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Evaluate the whole pull request diff
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && hashFiles('tooling~/scripts/ci_pr_scope.py') != ''
         id: paths
         env:
           COMPARE_FILE: ${{ steps.compare.outcome == 'success' && format('{0}/ci-scope.json', runner.temp) || '' }}

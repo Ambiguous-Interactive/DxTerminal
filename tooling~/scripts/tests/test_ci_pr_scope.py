@@ -90,3 +90,6 @@ class ScopeTests(unittest.TestCase):
         self.assertNotIn("GH_TOKEN:", evaluate)
         self.assertIn("steps.compare.outcome == 'success'", evaluate)
         self.assertIn("persist-credentials: false", evaluate)
+        self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", evaluate)
+        self.assertIn("hashFiles('tooling~/scripts/ci_pr_scope.py') != ''", evaluate)
+        self.assertIn("steps.paths.outputs.matches || 'true'", fetch)
