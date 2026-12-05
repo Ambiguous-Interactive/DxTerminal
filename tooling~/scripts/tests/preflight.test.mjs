@@ -114,6 +114,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   const expected = [
     "node-tests-tooling",
     "node-tests-csharp",
+    "analyzer-placement",
     "t11-check",
     "package-validate",
     "docs-guides",
@@ -201,10 +202,17 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     assert.equal(gate.cacheNpmConfig, true, `${gate.name} spawns npm pack`);
   }
   assert.equal(csharpCheck.cacheUv, undefined, "no tree-keyed member spawns uv");
+  const placement = checks.find((check) => check.name === "analyzer-placement");
+  assert.equal(placement?.cache, false, "placement scans new and untracked paths");
+  assert.equal(
+    placement.command,
+    "uv run --project tooling~ python tooling~/scripts/check_analyzer_placement.py"
+  );
   const pythonTests = checks.find((check) => check.name === "python-tests");
   assert.equal(pythonTests.cache, undefined, "python-tests keys its suite and module bytes");
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
+  assert.match(pythonTests.command, /\btest_analyzer_placement\b/);
   assert.match(pythonTests.command, /\btest_t11_check\b/);
   assert.match(pythonTests.command, /\btest_lint_blocking_waits\b/);
   assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
@@ -233,6 +241,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/tests",
     "tooling~/docs/build.py",
     "tooling~/scripts/release/validate_package_contents.py",
+    "tooling~/scripts/check_analyzer_placement.py",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_blocking_waits.py",

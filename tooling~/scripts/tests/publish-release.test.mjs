@@ -188,7 +188,9 @@ test("workflow path filters include repository execution inputs", () => {
     assertWorkflowScopeIncludes(workflow, ".npmrc");
     assertWorkflowScopeIncludes(workflow, "tooling~/.npmrc");
   }
-  assertWorkflowScopeIncludes(readWorkflow("tooling-tests.yml"), ".npmignore");
+  const tooling = readWorkflow("tooling-tests.yml");
+  assertWorkflowScopeIncludes(tooling, ".npmignore");
+  assertWorkflowScopeIncludes(tooling, "**/*.dll");
   const llm = readWorkflow("llm-instructions-lint.yml");
   const meta = readWorkflow("unity-meta-lint.yml");
   for (const event of ["push", "pull_request"]) {

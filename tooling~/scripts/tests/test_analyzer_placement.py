@@ -1,0 +1,100 @@
+"""Exercise analyzer placement checks against isolated package trees."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check_analyzer_placement.py"
+GENERATOR = "WallstopStudios.DxCommandTerminal.SourceGenerators.dll"
+INTERNAL = "WallstopStudios.DxCommandTerminal.Analyzers.dll"
+META = "guid: 0123456789abcdef0123456789abcdef\nlabels:\n- RoslynAnalyzer\nPluginImporter:\n"
+
+
+class AnalyzerPlacementTests(unittest.TestCase):
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.analyzers = self.root / "Runtime" / "Analyzers"
+        self.analyzers.mkdir(parents=True)
+        self.asmdef = self.analyzers.parent / "WallstopStudios.DxCommandTerminal.asmdef"
+        self.asmdef.write_text("{}", encoding="utf-8")
+        self.write_manifest([f"!Runtime/Analyzers/{INTERNAL}", f"!Runtime/Analyzers/{INTERNAL}.meta"])
+        for name in (GENERATOR, INTERNAL):
+            (self.analyzers / name).write_bytes(b"test payload")
+            (self.analyzers / (name + ".meta")).write_text(META, encoding="utf-8")
+
+    def write_manifest(self, files: list[str]) -> None:
+        (self.root / "package.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+
+    def check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo-root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+
+    def assert_rejects(self, *messages: str) -> None:
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        for message in messages:
+            self.assertIn(message, result.stderr)
+
+    def test_correct_payloads_and_ignored_copies_pass(self) -> None:
+        for directory in (".scratch", "Build~", "node_modules", "Library", "Temp", "obj", "bin"):
+            folder = self.root / "NewRoot" / directory
+            folder.mkdir(parents=True)
+            (folder / INTERNAL).touch()
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_root_and_new_directory_copies_fail(self) -> None:
+        (self.root / INTERNAL).touch()
+        directory = self.root / "NewRoot" / "Nested"
+        directory.mkdir(parents=True)
+        (directory / GENERATOR).touch()
+        self.assert_rejects(f"{INTERNAL}: stray analyzer copy", f"NewRoot/Nested/{GENERATOR}: stray analyzer copy")
+
+    def test_copy_below_analyzer_directory_fails(self) -> None:
+        folder = self.analyzers / "Duplicate"
+        folder.mkdir()
+        (folder / GENERATOR).touch()
+        self.assert_rejects(f"Runtime/Analyzers/Duplicate/{GENERATOR}: stray analyzer copy")
+
+    def test_missing_generator_fails(self) -> None:
+        (self.analyzers / GENERATOR).unlink()
+        self.assert_rejects(f"missing source generator {GENERATOR}")
+
+    def test_payload_and_meta_require_valid_content(self) -> None:
+        (self.analyzers / GENERATOR).write_bytes(b"")
+        (self.analyzers / (GENERATOR + ".meta")).unlink()
+        meta = self.analyzers / (INTERNAL + ".meta")
+        for missing in ("PluginImporter:", "- RoslynAnalyzer", "0123456789abcdef0123456789abcdef"):
+            with self.subTest(missing=missing):
+                meta.write_text(META.replace(missing, ""), encoding="utf-8")
+                self.assert_rejects(
+                    f"{GENERATOR}: expected a nonempty analyzer DLL",
+                    f"{GENERATOR}.meta: missing analyzer metadata",
+                    f"{INTERNAL}.meta: expected PluginImporter, RoslynAnalyzer label and GUID",
+                )
+
+    def test_nested_asmdef_shadows_runtime_scope(self) -> None:
+        (self.analyzers / "Other.ASMDEF").write_text("{}", encoding="utf-8")
+        self.assert_rejects("expected governing asmdef")
+
+    def test_editor_only_runtime_asmdef_fails(self) -> None:
+        self.asmdef.write_text('{"includePlatforms":["Editor"]}', encoding="utf-8")
+        self.assert_rejects("analyzer payloads must reach runtime assemblies")
+
+    def test_distribution_rules_cover_dll_and_meta(self) -> None:
+        self.write_manifest([f"!Runtime/Analyzers/{GENERATOR}", f"!Runtime/Analyzers/{GENERATOR}.meta"])
+        self.assert_rejects(
+            f"exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}",
+            f"exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}.meta",
+            f"include the source generator entry Runtime/Analyzers/{GENERATOR}",
+            f"include the source generator entry Runtime/Analyzers/{GENERATOR}.meta",
+        )

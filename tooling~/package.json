@@ -6,6 +6,7 @@
     "node": ">=22.7.0"
   },
   "scripts": {
+    "pretest": "uv run --project . python scripts/check_analyzer_placement.py",
     "test": "node --test \"scripts/mcp/__tests__/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
     "test:logic": "dotnet run --project compat/testhost -c Release -- --noresult",
     "test:editor": "dotnet build compat/tests/tests-2021.3.csproj -c Release --nologo && dotnet build compat/testhost/testhost.csproj -c Release --nologo && dotnet run --project compat/testhost -c Release --no-build --",
