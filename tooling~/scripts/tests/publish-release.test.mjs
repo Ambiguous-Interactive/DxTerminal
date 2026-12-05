@@ -1,25 +1,14 @@
-/*
-    Contract tests for the release.mjs publish-flow subcommands (T14 phase 2,
-    issue #85): verify-release (tag/package/changelog agreement + dist-tag),
-    notes (shared changelog extractor, fail-closed), and publish-gate (the
-    already-published skip check, with an injectable registry probe).
-*/
+/* Release workflow contract tests. */
 import test from "node:test";
 import assert from "node:assert";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const toolingRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const releaseCli = path.join(toolingRoot, "scripts", "release", "release.mjs");
-const { distTagFor, evaluatePublishGate, extractReleaseNotes, verifyRelease } = await import(
-  pathToFileURL(releaseCli).href
-);
-
 const tempDirs = [];
 test.after(() => {
   for (const dir of tempDirs) {
@@ -31,14 +20,6 @@ function tempRoot(label) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `dxt-publish-${label}-`));
   tempDirs.push(dir);
   return dir;
-}
-
-function changelogFor(version, body = ["### Added", "", "- Something shipped."]) {
-  const dir = tempRoot(version.replaceAll(".", "-"));
-  const changelogPath = path.join(dir, "CHANGELOG.md");
-  const text = ["# Changelog", "", `## [${version}] - 2026-09-16`, "", ...body, ""].join("\n");
-  fs.writeFileSync(changelogPath, text);
-  return changelogPath;
 }
 
 const workflowRoot = path.resolve(toolingRoot, "../.github/workflows");
@@ -314,279 +295,15 @@ test("candidate verification uses the selected package version without a synthet
   }
 });
 
-for (const version of ["1.0.0-rc25.0", "1.0.1"]) {
-  test(`CLI candidate verifies existing ${version} without tags or publication`, () => {
-    const changelogPath = changelogFor(version);
-    const before = fs.readFileSync(changelogPath);
-    const out = path.join(tempRoot("candidate"), "output");
-    const args = [releaseCli, "verify-candidate", "--version", version, "--changelog", changelogPath, "--github-output", out];
-    const invoke = (args) => execFileSync(process.execPath, args, { encoding: "utf8", stdio: "pipe" });
-    mockedCli([...args.slice(1), "--dry-run"], null, "no child process allowed", []);
-    assert.strictEqual(fs.readFileSync(out, "utf8"), `version=${version}\ndist-tag=${version.includes("-") ? "next" : "latest"}\n`);
-    fs.unlinkSync(out);
-    for (const invalid of [args, [...args, "--dry-run", "--tag", `v${version}`],
-      [releaseCli, "verify-release", "--version", version, "--changelog", changelogPath, "--dry-run"],
-      [releaseCli, "publish-gate", "--candidate-ref", "master"]]) {
-      assert.throws(() => invoke(invalid), (error) => error.status === 1);
-      assert.strictEqual(fs.existsSync(out), false);
-    }
-    assert.deepStrictEqual(fs.readFileSync(changelogPath), before);
-    for (const text of [`## [${version}] - 2026-09-16\n\n`, "## Unreleased\n\n- Not released.\n"]) {
-      fs.writeFileSync(changelogPath, text);
-      assert.throws(() => invoke([...args, "--dry-run"]), (error) => error.status === 1);
-      assert.strictEqual(fs.existsSync(out), false);
-    }
-  });
-}
-
-const RC = "1.0.0-rc26.0";
-const STABLE = "1.0.1";
-
-test("verifyRelease accepts agreeing tag, version, and changelog heading", () => {
-  const result = verifyRelease({
-    version: RC,
-    tag: `v${RC}`,
-    changelogPath: changelogFor(RC)
-  });
-  assert.deepStrictEqual(result, { version: RC, tag: `v${RC}`, distTag: "next" });
+test("release policy comes from the workflow revision for older package tags", () => {
+  for (const name of ["verify", "publish-npm", "github-release"]) {
+    const step = job(publishWorkflow, name);
+    assert.match(step, /ref: \$\{\{ github.workflow_sha \}\}/);
+    assert.match(step, /path: \.release-policy/);
+    assert.match(step, /uv run --project \.release-policy\/tooling~ python \.release-policy\/tooling~\/scripts\/release\/release\.py/);
+    assert.doesNotMatch(step, /node tooling~\/scripts\/release\/release\.mjs/);
+  }
 });
-
-test("verifyRelease reports latest for a stable version", () => {
-  const result = verifyRelease({
-    version: STABLE,
-    tag: `v${STABLE}`,
-    changelogPath: changelogFor(STABLE)
-  });
-  assert.strictEqual(result.distTag, "latest");
-});
-
-const verifyFailures = [
-  case_("tag mismatch", { version: RC, tag: "v1.0.1" }, /does not match package.json version/),
-  case_("unprefixed tag", { version: RC, tag: RC }, /does not match package.json version/),
-  case_("invalid version", { version: "not-semver", tag: "vnot-semver" }, /invalid version/),
-  case_("missing heading", { version: "2.0.0", tag: "v2.0.0" }, /no "## \[2\.0\.0\] - date" heading/)
-];
-
-function case_(name, overrides, expected) {
-  return { name, overrides, expected };
-}
-
-for (const testCase of verifyFailures) {
-  test(`verifyRelease fails closed: ${testCase.name}`, () => {
-    assert.throws(
-      () =>
-        verifyRelease({
-          version: testCase.overrides.version,
-          tag: testCase.overrides.tag,
-          changelogPath: changelogFor(testCase.overrides.version === "2.0.0" ? RC : testCase.overrides.version)
-        }),
-      testCase.expected
-    );
-  });
-}
-
-for (const [label, body] of [
-  ["empty at EOF", []],
-  ["whitespace only", ["", " \t", ""]],
-  ["empty before an older release", ["## [0.9.0] - 2026-01-01", "", "- Older release notes."]]
-]) {
-  test(`verify-release rejects ${label} notes before emitting workflow outputs`, () => {
-    const changelogPath = changelogFor(RC, body);
-    const before = fs.readFileSync(changelogPath);
-    const outputPath = path.join(tempRoot("verify-empty"), "github-output.txt");
-    assert.throws(
-      () => verifyRelease({ version: RC, tag: `v${RC}`, changelogPath }),
-      /is empty; nothing to publish as release notes/
-    );
-    assert.throws(
-      () => execFileSync(
-        process.execPath,
-        [releaseCli, "verify-release", "--version", RC, "--tag", `v${RC}`,
-          "--changelog", changelogPath, "--github-output", outputPath],
-        { encoding: "utf8", stdio: "pipe" }
-      ),
-      (error) => {
-        assert.strictEqual(error.status, 1);
-        assert.match(error.stderr, /is empty; nothing to publish as release notes/);
-        return true;
-      }
-    );
-    assert.strictEqual(fs.existsSync(outputPath), false);
-    assert.deepStrictEqual(fs.readFileSync(changelogPath), before);
-  });
-}
-
-test("distTagFor branches on prerelease shape", () => {
-  assert.strictEqual(distTagFor(RC), "next");
-  assert.strictEqual(distTagFor(STABLE), "latest");
-  assert.strictEqual(distTagFor("2.0.0-beta.1+build"), "next");
-  assert.throws(() => distTagFor("nope"), /invalid semver version/);
-});
-
-test("extractReleaseNotes returns the dated section body", () => {
-  const body = extractReleaseNotes({ version: RC, changelogPath: changelogFor(RC) });
-  assert.strictEqual(body, "### Added\n\n- Something shipped.");
-});
-
-test("extractReleaseNotes picks the requested section, not the newest", () => {
-  const dir = tempRoot("two-sections");
-  const changelogPath = path.join(dir, "CHANGELOG.md");
-  fs.writeFileSync(
-    changelogPath,
-    [
-      "# Changelog",
-      "",
-      "## [1.0.1] - 2026-10-01",
-      "",
-      "- Newer entry.",
-      "",
-      `## [${RC}] - 2026-09-16`,
-      "",
-      "- Older entry.",
-      ""
-    ].join("\n")
-  );
-  assert.strictEqual(
-    extractReleaseNotes({ version: RC, changelogPath }),
-    "- Older entry."
-  );
-});
-
-test("extractReleaseNotes fails closed on a missing or empty section", () => {
-  const missing = changelogFor(RC);
-  assert.throws(
-    () => extractReleaseNotes({ version: "2.0.0", changelogPath: missing }),
-    /no "## \[2\.0\.0\] - date" heading/
-  );
-  const dir = tempRoot("empty-section");
-  const changelogPath = path.join(dir, "CHANGELOG.md");
-  fs.writeFileSync(changelogPath, `# Changelog\n\n## [${RC}] - 2026-09-16\n\n## [1.0.0] - 2026-01-01\n\n- Old.\n`);
-  assert.throws(
-    () => extractReleaseNotes({ version: RC, changelogPath }),
-    /is empty; nothing to publish as release notes/
-  );
-});
-
-for (const version of [RC, STABLE]) {
-  test(`registry boundary accepts identical bytes only: ${version}`, () => {
-    const artifact = path.join(tempRoot("integrity"), "package.tgz");
-    fs.writeFileSync(artifact, "release bytes");
-    const integrity = `sha512-${createHash("sha512").update("release bytes").digest("base64")}`;
-    const options = { name: "com.wallstop-studios.dxcommandterminal", version, artifact };
-    const exec = (command, args) => {
-      assert.match(command, /^npm(?:\.cmd)?$/);
-      assert.deepStrictEqual(args, ["view", `${options.name}@${version}`, "dist.integrity", "--json", "--registry=https://registry.npmjs.org"]);
-      return JSON.stringify(integrity);
-    };
-    assert.strictEqual(evaluatePublishGate(options, { exec }).publish, false);
-    fs.writeFileSync(artifact, "different bytes");
-    assert.throws(() => evaluatePublishGate(options, { exec }), /integrity does not match/);
-    for (const output of ["", "null", '"sha1-old"', "{}", "[]"]) {
-      assert.throws(() => evaluatePublishGate(options, { exec: () => output }));
-    }
-    for (const code of ["E404", "E401", "E503", undefined]) {
-      const probe = () => { throw { status: 1, stdout: JSON.stringify({ error: { code } }) }; };
-      if (code === "E404") {
-        const result = evaluatePublishGate(options, { exec: probe });
-        assert.strictEqual(result.publish, true);
-        assert.strictEqual(result.distTag, version === RC ? "next" : "latest");
-      } else {
-        assert.throws(() => evaluatePublishGate(options, { exec: probe }), /registry probe failed/);
-      }
-    }
-  });
-}
-
-test("evaluatePublishGate validates its inputs", () => {
-  assert.throws(
-    () => evaluatePublishGate({ name: "pkg", version: "bad" }, { registryHasVersion: () => false }),
-    /invalid semver version/
-  );
-  assert.throws(
-    () => evaluatePublishGate({ name: "", version: RC }, { registryHasVersion: () => false }),
-    /missing package name/
-  );
-  assert.throws(() => evaluatePublishGate({ version: RC }, { registryHasVersion: () => false }), /missing package name/);
-});
-
-test("CLI verify-release emits github-output; notes writes the notes file", () => {
-  const changelogPath = changelogFor(RC);
-  const out = path.join(tempRoot("cli"), "output.txt");
-  const stdout = execFileSync(
-    process.execPath,
-    [
-      releaseCli,
-      "verify-release",
-      "--version",
-      RC,
-      "--tag",
-      `v${RC}`,
-      "--changelog",
-      changelogPath,
-      "--github-output",
-      out
-    ],
-    { encoding: "utf8" }
-  );
-  assert.match(stdout, /dist-tag: next/);
-  assert.strictEqual(fs.readFileSync(out, "utf8"), `version=${RC}\ntag=v${RC}\ndist-tag=next\n`);
-
-  const notesPath = path.join(tempRoot("cli-notes"), "notes.md");
-  execFileSync(
-    process.execPath,
-    [releaseCli, "notes", "--version", RC, "--changelog", changelogPath, "--output", notesPath],
-    { encoding: "utf8" }
-  );
-  assert.strictEqual(fs.readFileSync(notesPath, "utf8"), "### Added\n\n- Something shipped.\n");
-});
-
-function mockedCli(args, output, expectedCommand, expectedArgs) {
-  const preload = `import cp from "node:child_process";
-    import {syncBuiltinESMExports} from "node:module";
-    import assert from "node:assert/strict";
-    cp.execFileSync = (command, args) => {
-      assert.equal(command, ${JSON.stringify(expectedCommand)});
-      assert.deepEqual(args, ${JSON.stringify(expectedArgs)});
-      const output = ${JSON.stringify(output)};
-      if (output === null) throw Error("remote unavailable");
-      return output;
-    };
-    syncBuiltinESMExports();`;
-  return execFileSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(preload)}`, releaseCli, ...args],
-    { encoding: "utf8", stdio: "pipe" });
-}
-
-for (const tag of ["v1.0.1", "v1.0.0-rc26.0", "v1.0.1-candidate.1"]) {
-  test(`CLI remote tag boundary: ${tag}, annotated/lightweight/moved/deleted/unavailable`, () => {
-    const sha = "a".repeat(40);
-    const ref = `refs/tags/${tag}`;
-    const args = ["verify-remote-tag", "--tag", tag, "--sha", sha];
-    const gitArgs = ["ls-remote", "--exit-code", "origin", ref, `${ref}^{}`];
-    for (const output of [`${sha}\t${ref}\n`, `${"b".repeat(40)}\t${ref}\n${sha}\t${ref}^{}\n`]) {
-      mockedCli(args, output, "git", gitArgs);
-    }
-    for (const output of [`${"b".repeat(40)}\t${ref}\n`, `${sha}\t${ref}\n${"b".repeat(40)}\t${ref}^{}\n`, "", null]) {
-      assert.throws(() => mockedCli(args, output, "git", gitArgs), (error) => error.status === 1);
-    }
-  });
-}
-
-test("CLI publish-gate compares downloaded tarball bytes before emitting skip output", () => {
-  const dir = tempRoot("cli-integrity");
-  const artifact = path.join(dir, "package.tgz");
-  const out = path.join(dir, "output.txt");
-  fs.writeFileSync(artifact, "release bytes");
-  const integrity = `sha512-${createHash("sha512").update("release bytes").digest("base64")}`;
-  const args = ["publish-gate", "--name", "pkg", "--version", RC, "--artifact", artifact, "--github-output", out];
-  const npmArgs = ["view", `pkg@${RC}`, "dist.integrity", "--json", "--registry=https://registry.npmjs.org"];
-  mockedCli(args, JSON.stringify(integrity), process.platform === "win32" ? "npm.cmd" : "npm", npmArgs);
-  assert.strictEqual(fs.readFileSync(out, "utf8"), "publish=false\ndist-tag=next\n");
-  fs.writeFileSync(artifact, "different bytes");
-  fs.unlinkSync(out);
-  assert.throws(() => mockedCli(args, JSON.stringify(integrity), process.platform === "win32" ? "npm.cmd" : "npm", npmArgs));
-  assert.strictEqual(fs.existsSync(out), false);
-});
-
 
 test("release flows have no opt-in switch or environment gate", () => {
   for (const name of ["release.yml", "release-tag.yml", "release-prepare.yml"]) {

@@ -142,7 +142,7 @@ jobs:
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_analyzer_placement test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_analyzer_placement test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_release_policy
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.

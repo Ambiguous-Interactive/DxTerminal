@@ -121,8 +121,8 @@ acceptance, and performance gates remain separate.
 
 ## Maintenance
 
-Run the release contract tests through `npm test` when changing these workflows. Keep immutable action SHA pins, minimal job permissions, and `persist-credentials=false`. Git
-pushes use the GitHub credential helper.
+Run `npm test` for the workflow contracts and `uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p test_release_policy.py` for release policy. Keep
+immutable action SHA pins, minimal job permissions, and `persist-credentials=false`. Git pushes use the GitHub credential helper.
 
 ### Player readiness measurements
 

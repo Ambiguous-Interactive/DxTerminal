@@ -242,7 +242,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
     "tooling~/docs/build.py",
-    "tooling~/scripts/release/validate_package_contents.py",
+    "tooling~/scripts/release",
     "tooling~/scripts/check_analyzer_placement.py",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/ci_pr_scope.py",
