@@ -70,6 +70,7 @@ MANAGED_CREDENTIALS = (
 # mode, scrub modes).
 SANDBOX_UNSET = (
     *MANAGED_CREDENTIALS,
+    "AI_BACKENDS_BIN_DIR",
     "AI_BACKENDS_REPO_ROOT",
     "DXT_WORKSPACE_ROOT",
     "DXT_ENV_AUTOLOAD_DISABLED",
@@ -416,6 +417,8 @@ class InstallContract(BackendsTestCase):
     def test_install_writes_all_five_launchers_and_the_profile_files(self) -> None:
         bin_dir = self.scratch("launchers")
         codex_home = self.scratch("codex-home2")
+        bin_dir.mkdir()
+        (bin_dir / "codex-zai").symlink_to("missing-launcher")
         for _ in (0, 1):
             # The second install runs over the first one's symlinks and
             # profile files: reinstalling an existing installation is the
@@ -424,7 +427,17 @@ class InstallContract(BackendsTestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
         for launcher in ("codex-zai", "claude-zai", "codex-openrouter", "claude-openrouter", "agy-gemini"):
             with self.subTest(launcher=launcher):
-                self.assertTrue((bin_dir / launcher).is_symlink(), f"{launcher} launcher is not a symlink")
+                self.assertEqual((bin_dir / launcher).readlink(), BACKENDS.resolve())
+        recorded = self.scratch("installed-codex.txt")
+        launch = subprocess.run(
+            [str(bin_dir / "codex-zai"), "argument with spaces"],
+            capture_output=True,
+            text=True,
+            env=self.env(CODEX_HOME=str(codex_home), ZAI_API_KEY="fake-key", FAKE_CLI_OUT=str(recorded)),
+            timeout=120,
+        )
+        self.assertEqual(launch.returncode, 0, launch.stderr)
+        self.assertIn("\nargument with spaces\n", recorded.read_text(encoding="utf-8"))
         profile = codex_home / "devcontainer-zai.config.toml"
         catalog = codex_home / "devcontainer-zai-models.json"
         self.assertTrue(profile.is_file(), "profile toml exists")
@@ -439,8 +452,20 @@ class InstallContract(BackendsTestCase):
             with self.subTest(path=path.name):
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
-    def test_install_fails_when_a_zai_output_path_is_a_directory(self) -> None:
-        for name in ("devcontainer-zai-models.json", "devcontainer-zai.config.toml"):
+    def test_install_uses_the_user_bin_on_path_or_the_codex_directory(self) -> None:
+        user_home = self.scratch("user-home")
+        user_bin = user_home / ".local" / "bin"
+        for expected_dir, path in (
+            (user_bin, f"{self.sandbox_path}:{user_bin}"),
+            (self.fake_bin, self.sandbox_path),
+        ):
+            with self.subTest(directory=expected_dir):
+                result, _ = self.run_launcher("install", HOME=str(user_home), PATH=path)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((expected_dir / "codex-zai").readlink(), BACKENDS.resolve())
+
+    def test_install_fails_when_a_profile_output_path_is_a_directory(self) -> None:
+        for name in ("devcontainer-zai-models.json", "devcontainer-zai.config.toml", "devcontainer-openrouter.config.toml"):
             with self.subTest(path=name):
                 home = self.scratch("blocked-codex-home")
                 blocked = home / name
@@ -454,10 +479,14 @@ class InstallContract(BackendsTestCase):
     def test_install_refuses_to_replace_non_symlink_launchers(self) -> None:
         bin_dir = self.scratch("launchers2")
         bin_dir.mkdir()
-        (bin_dir / "codex-zai").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        collision = bin_dir / "agy-gemini"
+        collision.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         result, _ = self.run_launcher("install", AI_BACKENDS_BIN_DIR=str(bin_dir))
         self.assertNotEqual(result.returncode, 0, "install should refuse to replace a non-symlink launcher")
         self.assert_contains(result.stderr, "non-symlink", "refusal message explains the problem")
+        self.assertEqual(collision.read_text(encoding="utf-8"), "#!/bin/sh\nexit 0\n")
+        self.assertEqual(list(bin_dir.iterdir()), [collision])
+        self.assertFalse(self.codex_home.exists())
 
 
 @SKIP_ON_WINDOWS
