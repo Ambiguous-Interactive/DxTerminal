@@ -62,7 +62,11 @@ def check_placement(repo_root: Path) -> list[str]:
     if payloads:
         asmdef = governing_asmdef(analyzer_directory, repo_root)
         if asmdef != RUNTIME_ASMDEF:
-            problems.append(f"{ANALYZERS.as_posix()}: expected governing asmdef {RUNTIME_ASMDEF.as_posix()}, found {asmdef}")
+            governing_path = asmdef.as_posix() if asmdef is not None else "none"
+            problems.append(
+                f"{ANALYZERS.as_posix()}: expected governing asmdef "
+                f"{RUNTIME_ASMDEF.as_posix()}, found {governing_path}"
+            )
         elif read_object(repo_root / RUNTIME_ASMDEF).get("includePlatforms") == ["Editor"]:
             problems.append(f"{RUNTIME_ASMDEF.as_posix()}: analyzer payloads must reach runtime assemblies")
 

@@ -42,7 +42,7 @@ class AnalyzerPlacementTests(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         for message in messages:
-            self.assertIn(message, result.stderr)
+            self.assertIn(f"[analyzer-placement] ERROR: {message}", result.stderr.splitlines())
 
     def test_correct_payloads_and_ignored_copies_pass(self) -> None:
         for directory in (".scratch", "Build~", "node_modules", "Library", "Temp", "obj", "bin"):
@@ -67,7 +67,7 @@ class AnalyzerPlacementTests(unittest.TestCase):
 
     def test_missing_generator_fails(self) -> None:
         (self.analyzers / GENERATOR).unlink()
-        self.assert_rejects(f"missing source generator {GENERATOR}")
+        self.assert_rejects(f"Runtime/Analyzers: missing source generator {GENERATOR}")
 
     def test_payload_and_meta_require_valid_content(self) -> None:
         (self.analyzers / GENERATOR).write_bytes(b"")
@@ -77,24 +77,29 @@ class AnalyzerPlacementTests(unittest.TestCase):
             with self.subTest(missing=missing):
                 meta.write_text(META.replace(missing, ""), encoding="utf-8")
                 self.assert_rejects(
-                    f"{GENERATOR}: expected a nonempty analyzer DLL",
-                    f"{GENERATOR}.meta: missing analyzer metadata",
-                    f"{INTERNAL}.meta: expected PluginImporter, RoslynAnalyzer label and GUID",
+                    f"Runtime/Analyzers/{GENERATOR}: expected a nonempty analyzer DLL",
+                    f"Runtime/Analyzers/{GENERATOR}.meta: missing analyzer metadata",
+                    f"Runtime/Analyzers/{INTERNAL}.meta: expected PluginImporter, RoslynAnalyzer label and GUID",
                 )
 
     def test_nested_asmdef_shadows_runtime_scope(self) -> None:
         (self.analyzers / "Other.ASMDEF").write_text("{}", encoding="utf-8")
-        self.assert_rejects("expected governing asmdef")
+        self.assert_rejects(
+            "Runtime/Analyzers: expected governing asmdef "
+            "Runtime/WallstopStudios.DxCommandTerminal.asmdef, found Runtime/Analyzers/Other.ASMDEF"
+        )
 
     def test_editor_only_runtime_asmdef_fails(self) -> None:
         self.asmdef.write_text('{"includePlatforms":["Editor"]}', encoding="utf-8")
-        self.assert_rejects("analyzer payloads must reach runtime assemblies")
+        self.assert_rejects(
+            "Runtime/WallstopStudios.DxCommandTerminal.asmdef: analyzer payloads must reach runtime assemblies"
+        )
 
     def test_distribution_rules_cover_dll_and_meta(self) -> None:
         self.write_manifest([f"!Runtime/Analyzers/{GENERATOR}", f"!Runtime/Analyzers/{GENERATOR}.meta"])
         self.assert_rejects(
-            f"exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}",
-            f"exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}.meta",
-            f"include the source generator entry Runtime/Analyzers/{GENERATOR}",
-            f"include the source generator entry Runtime/Analyzers/{GENERATOR}.meta",
+            f"package.json: exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}",
+            f"package.json: exclude the internal analyzer entry Runtime/Analyzers/{INTERNAL}.meta",
+            f"package.json: include the source generator entry Runtime/Analyzers/{GENERATOR}",
+            f"package.json: include the source generator entry Runtime/Analyzers/{GENERATOR}.meta",
         )
