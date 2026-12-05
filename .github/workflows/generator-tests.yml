@@ -17,6 +17,7 @@ on:
       - "Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs"
       - "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs"
       - "Runtime/CommandTerminal/Backend/CommandTier.cs"
+      - "tooling~/scripts/generator_ci.py"
       - "tooling~/scripts/verify_analyzer_payload.py"
       - "tooling~/scripts/tests/test_verify_analyzer_payload.py"
       - "tooling~/pyproject.toml"
@@ -47,6 +48,7 @@ jobs:
         Runtime/CommandTerminal/Backend/CommandCatalogEntry.cs
         Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs
         Runtime/CommandTerminal/Backend/CommandTier.cs
+        tooling~/scripts/generator_ci.py
         tooling~/scripts/verify_analyzer_payload.py
         tooling~/scripts/tests/test_verify_analyzer_payload.py
         tooling~/pyproject.toml
@@ -63,6 +65,7 @@ jobs:
     name: generator-tests (ubuntu-latest)
     runs-on: ubuntu-latest
     env:
+      GENERATOR_DIAGNOSTICS_DIR: generator-test-diagnostics
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
@@ -87,47 +90,21 @@ jobs:
 
       - name: Record runner diagnostics
         if: always()
-        shell: bash
         env:
-          GENERATOR_DIAGNOSTICS: ${{ runner.temp }}/generator-test-diagnostics
           NUGET_CACHE_HIT: ${{ steps.nuget-cache.outputs.cache-hit }}
           DOTNET_SETUP_OUTCOME: ${{ steps.dotnet.outcome }}
-        run: |
-          mkdir -p "$GENERATOR_DIAGNOSTICS"
-          printf 'GENERATOR_DIAGNOSTICS=%s\n' "$GENERATOR_DIAGNOSTICS" >> "$GITHUB_ENV"
-          {
-            printf 'workflow=%s\njob=%s\nrun_id=%s\nrun_attempt=%s\n' "$GITHUB_WORKFLOW" "$GITHUB_JOB" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
-            printf 'runner_os=%s\nrunner_arch=%s\n' "$RUNNER_OS" "$RUNNER_ARCH"
-            printf 'event_sha=%s\ncheckout_revision=' "$GITHUB_SHA"
-            git rev-parse HEAD || true
-            printf 'nuget_cache_hit=%s\ndotnet_setup_outcome=%s\n' "$NUGET_CACHE_HIT" "$DOTNET_SETUP_OUTCOME"
-            printf 'requested_sdk='
-            python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"])' || printf '<unavailable>\n'
-            awk -F ': ' '/^model name/ { print "cpu_model=" $2; found=1; exit } END { if (!found) print "cpu_model=<unavailable>" }' /proc/cpuinfo
-            printf 'logical_cpus='; getconf _NPROCESSORS_ONLN
-            printf 'available_cpus='; nproc
-            awk '/^(MemTotal|MemAvailable):/ { print }' /proc/meminfo
-            printf 'loadavg='; cat /proc/loadavg
-            for key in DOTNET_TieredCompilation COMPlus_TieredCompilation DOTNET_TieredPGO COMPlus_TieredPGO DOTNET_TC_QuickJit COMPlus_TC_QuickJit DOTNET_TC_QuickJitForLoops COMPlus_TC_QuickJitForLoops DOTNET_ReadyToRun COMPlus_ReadyToRun DOTNET_GCServer DOTNET_gcServer COMPlus_gcServer DOTNET_gcConcurrent COMPlus_gcConcurrent; do
-              if [[ -v "$key" ]]; then printf '%s=%s\n' "$key" "${!key}"; else printf '%s=<unset>\n' "$key"; fi
-            done
-            printf 'selected_sdk='
-            dotnet --version || true
-            printf 'available_sdks:\n'
-            dotnet --list-sdks || true
-            printf 'available_runtimes:\n'
-            dotnet --list-runtimes || true
-          } > "$GENERATOR_DIAGNOSTICS/runner.txt" 2>&1
+        run: python3 tooling~/scripts/generator_ci.py record
 
       - name: Run generator tests
-        shell: bash
         env:
           # The baseline tripwire (18 ms, recalibrated from the hosted
           # 7.2-12.1 ms median band) is enforced only here; issue #402.
           DX_GENERATOR_TIMING_ENFORCE_BASELINE: "1"
-        run: |
-          set -o pipefail
-          dotnet test "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests.csproj" -c Release --logger "trx;LogFileName=generator-tests.trx" --logger "console;verbosity=normal" --results-directory "$GENERATOR_DIAGNOSTICS" /clp:PerformanceSummary 2>&1 | tee "$GENERATOR_DIAGNOSTICS/generator-tests.log"
+        run: >-
+          python3 tooling~/scripts/generator_ci.py run generator-tests.log
+          dotnet test "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests.csproj"
+          -c Release --logger "trx;LogFileName=generator-tests.trx" --logger "console;verbosity=normal"
+          --results-directory "$RUNNER_TEMP/$GENERATOR_DIAGNOSTICS_DIR" /clp:PerformanceSummary
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -138,37 +115,24 @@ jobs:
         run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Test payload verifier with real compilers
-        shell: bash
-        run: |
-          set -o pipefail
-          uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p test_verify_analyzer_payload.py -v 2>&1 | tee "$GENERATOR_DIAGNOSTICS/payload-verifier-tests.log"
+        run: >-
+          python3 tooling~/scripts/generator_ci.py run payload-verifier-tests.log
+          uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p test_verify_analyzer_payload.py -v
 
       - name: Verify shipped analyzer payload and two-checkout reproducibility
-        shell: bash
-        run: |
-          set -o pipefail
-          uv run --project tooling~ python tooling~/scripts/verify_analyzer_payload.py --two-checkout 2>&1 | tee "$GENERATOR_DIAGNOSTICS/payload-reproducibility.log"
+        run: >-
+          python3 tooling~/scripts/generator_ci.py run payload-reproducibility.log
+          uv run --project tooling~ python tooling~/scripts/verify_analyzer_payload.py --two-checkout
 
       - name: Retain test runtime configuration
         if: always()
-        shell: bash
-        env:
-          GENERATOR_DIAGNOSTICS: ${{ runner.temp }}/generator-test-diagnostics
-        run: |
-          mkdir -p "$GENERATOR_DIAGNOSTICS"
-          config="Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/bin/Release/net11.0/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests.runtimeconfig.json"
-          if [[ -f "$config" ]]; then
-            cp "$config" "$GENERATOR_DIAGNOSTICS/test.runtimeconfig.json"
-            printf 'test_runtimeconfig=retained\n' > "$GENERATOR_DIAGNOSTICS/runtimeconfig-status.txt"
-          else
-            printf 'test_runtimeconfig=unavailable\n' > "$GENERATOR_DIAGNOSTICS/runtimeconfig-status.txt"
-          fi
+        run: python3 tooling~/scripts/generator_ci.py retain-runtimeconfig
 
       - name: Upload generator diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generator-tests-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/generator-test-diagnostics
+          path: ${{ runner.temp }}/${{ env.GENERATOR_DIAGNOSTICS_DIR }}
           if-no-files-found: warn
           retention-days: 7
