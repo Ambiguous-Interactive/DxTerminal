@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 import http.client
-import os
 import json
 import re
-import subprocess
 import sys
-import tempfile
-import textwrap
 import unittest
 import urllib.error
 from email.message import Message
@@ -183,30 +179,6 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(code, int(expected == "failure"))
                 self.assertEqual(writes, [("head", "pending"), ("head", expected)])
 
-
-
-class ScopeTests(unittest.TestCase):
-    def test_pr_scope_matches_a_complete_diff_including_rename_sources(self) -> None:
-        source = (WORKFLOWS / "ci-pr-scope.yml").read_text(encoding="utf-8")
-        script = textwrap.dedent(source.split("<<'PY'\n", 1)[1].rsplit("\n          PY", 1)[0])
-        for files, expected in [
-            ([{"filename": "Runtime/Foo.cs"}], False),
-            ([{"filename": "README.md"}], True),
-            ([{"filename": ".github/workflows/ci-merge-gate.yml"}], True),
-            ([{"filename": "README.txt", "previous_filename": ".llm/deep/README.md"}], True),
-            (None, True),
-            ([{"filename": "outside"}] * 300, True),
-        ]:
-            with self.subTest(expected=expected, count=len(files or [])), tempfile.TemporaryDirectory() as temp:
-                payload = Path(temp) / "compare.json"
-                output = Path(temp) / "output"
-                payload.write_text(json.dumps({"files": files}), encoding="utf-8")
-                subprocess.run(
-                    [sys.executable, "-c", script, str(payload)],
-                    env={**os.environ, "SCOPE_GLOBS": "**/*.md\n.github/workflows/**", "GITHUB_OUTPUT": str(output)},
-                    check=True,
-                )
-                self.assertEqual(output.read_text(encoding="utf-8"), f"matches={str(expected).lower()}\n")
 
 
 class ApiTests(unittest.TestCase):

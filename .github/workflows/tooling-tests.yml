@@ -220,13 +220,8 @@ jobs:
           uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
           uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_lint_braced_bodies.py" -v
 
-      - name: Test the CI merge gate contract
-        # Issue #391: the merge gate's verdict and poll-loop contract, pinned
-        # red/green in tooling~/scripts/tests/test_ci_merge_gate.py. The
-        # suite drives only fake fetch and sleep callables, so no poll
-        # reaches the API here.
-        shell: bash
-        run: uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_ci_merge_gate.py" -v
+      - name: Test the CI merge gate and PR scope
+        run: uv run --project tooling~ python -m unittest discover -s tooling~/scripts/tests -p "test_ci_*.py" -v
 
       - name: Lint member ordering
         run: node tooling~/scripts/lint-member-ordering.mjs

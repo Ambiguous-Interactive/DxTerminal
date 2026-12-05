@@ -17,49 +17,34 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     outputs:
-      matches: ${{ steps.paths.outputs.matches }}
+      matches: ${{ github.event_name != 'pull_request' && 'true' || steps.paths.outputs.matches }}
     steps:
+      - name: Checkout scope script
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tooling~/scripts/ci_pr_scope.py
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Python
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        if: github.event_name == 'pull_request'
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Evaluate the whole pull request diff
+        if: github.event_name == 'pull_request'
         id: paths
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          SCOPE_GLOBS: ${{ inputs.paths }}
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            echo 'matches=true' >> "$GITHUB_OUTPUT"
-            exit
-          fi
-          # An incomplete comparison can only trigger extra work.
-          if ! gh api "repos/$GITHUB_REPOSITORY/compare/$PR_BASE...$PR_HEAD" > "$RUNNER_TEMP/ci-scope.json"; then
-            echo 'matches=true' >> "$GITHUB_OUTPUT"
-            exit
-          fi
-          python3 - "$RUNNER_TEMP/ci-scope.json" <<'PY'
-          import json
-          import os
-          import re
-          import sys
-
-          def glob_regex(pattern):
-              tokens = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}
-              return re.compile("".join(
-                  tokens.get(part, re.escape(part))
-                  for part in re.split(r"(\*\*/|\*\*|\*)", pattern)
-              ), re.DOTALL)
-
-          with open(sys.argv[1], encoding="utf-8") as comparison:
-              files = json.load(comparison).get("files")
-          patterns = [glob_regex(line) for line in os.environ["SCOPE_GLOBS"].splitlines() if line]
-          matches = files is None or len(files) >= 300 or any(
-              pattern.fullmatch(changed.get(key, ""))
-              for changed in files
-              for key in ("filename", "previous_filename")
-              for pattern in patterns
-          )
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              print(f"matches={str(matches).lower()}", file=output)
-          PY
+          SCOPE_GLOBS: |
+            tooling~/scripts/ci_pr_scope.py
+            ${{ inputs.paths }}
+        run: uv run --no-project python tooling~/scripts/ci_pr_scope.py
