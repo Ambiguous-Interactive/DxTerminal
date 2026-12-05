@@ -36,7 +36,7 @@ POST_START = REPO_ROOT / ".devcontainer" / "post-start.sh"
 POST_START_PY = REPO_ROOT / ".devcontainer" / "post_start.py"
 DEVCONTAINER_SCRIPTS = DEVCONTAINER.parent
 CACHE_CONTRACT = DEVCONTAINER_SCRIPTS / "cache_contract.py"
-VERIFY_SCRIPT = REPO_ROOT / ".devcontainer" / "verify-opencode.sh"
+VERIFY_SCRIPT = DEVCONTAINER_SCRIPTS / "verify_opencode.py"
 
 # The checkout's credentials and the loader's own control variables must not
 # leak in from the caller, or process precedence hides what the lifecycle did.
@@ -119,13 +119,13 @@ def repair_cache_permissions(checkout: Path) -> bool:
     return True
 """
 
-STUB_INSTALLER_OK = """#!/usr/bin/env bash
-exit 0
-"""
+STUB_INSTALLER = """import os
+import sys
+from pathlib import Path
 
-STUB_INSTALLER = """#!/usr/bin/env bash
-printf '%s\\n' "installer $*" >> installer-calls.txt
-exit "${DXT_FAKE_INSTALLER_RESULT:-0}"
+with Path("installer-calls.txt").open("a", encoding="utf-8") as calls:
+    print("installer", *sys.argv[1:], file=calls)
+sys.exit(int(os.environ.get("DXT_FAKE_INSTALLER_RESULT", "0")))
 """
 
 STUB_AI_BACKENDS = """#!/usr/bin/env bash
@@ -264,7 +264,7 @@ class OpenCodeVerifierContract(unittest.TestCase):
         env["PATH"] = self.verify_path
         env.update(env_overrides)
         return subprocess.run(
-            ["/bin/bash", str(VERIFY_SCRIPT)],
+            [sys.executable, str(VERIFY_SCRIPT)],
             capture_output=True,
             text=True,
             env=env,
@@ -316,7 +316,10 @@ class BakedConfigurationContract(unittest.TestCase):
             '"workspaceFolder": "/workspaces/package"',
             '"UV_PROJECT_ENVIRONMENT": '
             '"${localEnv:UV_PROJECT_ENVIRONMENT:/workspaces/package/tooling~/.venv-container-linux}"',
-            '"postAttachCommand": "bash .devcontainer/post-start.sh --attach"',
+            '"updateContentCommand": ["python3", ".devcontainer/post_start.py", "--prepare"]',
+            '"postCreateCommand": ["python3", ".devcontainer/post_create.py"]',
+            '"postStartCommand": ["python3", ".devcontainer/post_start.py"]',
+            '"postAttachCommand": ["python3", ".devcontainer/post_start.py", "--attach"]',
             '"waitFor": "postCreateCommand"',
         ):
             with self.subTest(expected=expected):
@@ -362,9 +365,9 @@ class BakedConfigurationContract(unittest.TestCase):
     def test_dockerfile_installs_latest_clis_and_checks_opencode_twice(self) -> None:
         text = DOCKERFILE.read_text(encoding="utf-8")
         self.assertIn("WORKDIR /workspaces/package", text)
-        self.assertIn("COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh", text)
+        self.assertIn("COPY .devcontainer/verify_opencode.py /tmp/verify_opencode.py", text)
         self.assertEqual(
-            line_count(text, "bash /tmp/verify-opencode.sh"),
+            line_count(text, "python3 /tmp/verify_opencode.py"),
             2,
             "the verifier must run in the install and verification layers",
         )
@@ -697,20 +700,18 @@ class LifecycleContract(unittest.TestCase):
         (self.root / "tooling~/scripts/mcp").mkdir(parents=True)
         (self.root / "tooling~/node_modules").mkdir()
         for name in (
-            POST_START.name,
             POST_START_PY.name,
             "env-autoload.sh",
             "install_env_autoload.py",
             "lifecycle_lock.py",
             VERIFY_SCRIPT.name,
-            "verify_opencode.py",
             "ai-backends.sh",
             "backend_credentials.py",
             "backend_profiles.py",
         ):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
         write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)
-        write_script(self.devcontainer / "install-agent-clis.sh", STUB_INSTALLER_OK)
+        write_script(self.devcontainer / INSTALLER_PY.name, STUB_INSTALLER)
         write_script(self.bin / "node", STUB_NODE)
         write_script(self.bin / "opencode", STUB_OPENCODE)
         (self.home / ".bashrc").touch()
@@ -745,7 +746,7 @@ class LifecycleContract(unittest.TestCase):
             }
         )
         return subprocess.run(
-            ["/bin/bash", str(self.devcontainer / "post-start.sh"), *args],
+            [sys.executable, str(self.devcontainer / POST_START_PY.name), *args],
             capture_output=True,
             text=True,
             env=env,
@@ -757,13 +758,13 @@ class LifecycleContract(unittest.TestCase):
                   "Z_AI_API_KEY=zai-file-key", "GITHUB_PERSONAL_ACCESS_TOKEN=github-file-key")
         result = self.run_lifecycle()
         self.assertEqual(result.returncode, 0, result.stderr)
-        # The first run also spawns the background refresh, which rewrites the
-        # same service-token.txt. Wait for it so the assertions never race it.
+        # Each MCP probe follows a completed restart and token file write.
         deadline = time.monotonic() + 30
-        while self.calls().count("service restart") < 2:
+        while self.calls().count("mcp list") < 2:
             if time.monotonic() >= deadline:
                 self.fail(f"the background OpenCode refresh never finished ({len(self.calls())} call(s) seen)")
             time.sleep(0.2)
+        self.assertEqual((self.root / "installer-calls.txt").read_text(encoding="utf-8"), "installer\n")
         self.assertIn("UNITY=workstation-token", self.service_tokens(), "post-start passes the workstation bearer token to OpenCode")
         self.assertIn("GITHUB=github-file-key", self.service_tokens(), "post-start normalizes the GitHub alias")
         self.assertIn("ZAI=zai-file-key", self.service_tokens(), "post-start normalizes the Z.AI alias")
@@ -899,7 +900,8 @@ class LifecycleContract(unittest.TestCase):
         write_script(self.bin / "opencode", STUB_OPENCODE_V1)
         result = self.run_lifecycle("--attach")
         self.assertNotEqual(result.returncode, 0, "post-start attached with a v1-only OpenCode")
-        self.assertIn("OpenCode v2 or later is required", result.stderr)
+        self.assertEqual(result.stderr.count("OpenCode v2 or later is required"), 2)
+        self.assertEqual((self.root / "installer-calls.txt").read_text(encoding="utf-8"), "installer\n")
 
     def test_a_legacy_bash_env_loader_never_reaches_the_service(self) -> None:
         # post-start strips BASH_ENV before any child runs: a global loader
@@ -998,16 +1000,14 @@ class PostCreateContract(unittest.TestCase):
         (self.root / "tooling~/scripts/mcp").mkdir(parents=True)
         (self.root / "tooling~/node_modules").mkdir()
         for name in (
-            POST_CREATE.name,
             POST_CREATE_PY.name,
             "install_env_autoload.py",
             "lifecycle_lock.py",
             VERIFY_SCRIPT.name,
-            "verify_opencode.py",
         ):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
         write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)
-        write_script(self.devcontainer / "install-agent-clis.sh", STUB_INSTALLER)
+        write_script(self.devcontainer / INSTALLER_PY.name, STUB_INSTALLER)
         write_script(self.devcontainer / "ai-backends.sh", STUB_AI_BACKENDS)
         write_script(self.bin / "node", STUB_NODE_CONFIGURE)
         write_script(self.bin / "npm", STUB_NPM_PREFIX)
@@ -1038,7 +1038,7 @@ class PostCreateContract(unittest.TestCase):
             }
         )
         return subprocess.run(
-            ["/bin/bash", str(self.devcontainer / "post-create.sh")],
+            [sys.executable, str(self.devcontainer / POST_CREATE_PY.name)],
             capture_output=True,
             text=True,
             env=env,
@@ -1121,6 +1121,7 @@ class PostCreateContract(unittest.TestCase):
         result = self.run_post_create(DXT_FAKE_INSTALLER_RESULT="1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Agent refresh failed; the baked OpenCode command is usable", result.stdout)
+        self.assertEqual(self.calls("installer-calls.txt"), ["installer"])
 
     def test_a_failing_optional_step_continues_to_the_next(self) -> None:
         result = self.run_post_create(DXT_FAKE_NODE_CONFIGURE="1")
@@ -1165,14 +1166,12 @@ class PostCreateContract(unittest.TestCase):
         self.assertIn(f"DXT_WORKSPACE_ROOT='{overlay}'", self.rc_text(".bashrc"), "the autoload block did not use containerWorkspaceFolder")
 
     def test_a_legacy_bash_env_loader_never_reaches_the_children(self) -> None:
-        # The bash bootstrap unset BASH_ENV before anything ran; a global
-        # loader would otherwise hand every bash child its contents. The
-        # outer shim's own shell is not the contract (it sources BASH_ENV
-        # before python starts), the children's inherited environment is.
+        # A global loader would hand every Bash child its contents.
         loader = self.root / "leak-loader.sh"
         write_script(loader, BASH_ENV_LOADER.replace("$ROOT", str(self.root)))
         result = self.run_post_create(BASH_ENV=str(loader))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "bash-env-marker.txt").exists())
         self.assertEqual(self.calls("ai-backends-calls.txt"), ["install"], "the bootstrap never ran its bash children")
         self.assertEqual(
             self.calls("ai-backends-bash-env.txt"),

@@ -8,8 +8,8 @@ the .env.local autoload block, git safe.directory, and pre-commit - and print
 the welcome panel.
 
 The shared contracts stay in their single implementations and are invoked
-through `cache_contract.py`, `install-agent-clis.sh`,
-`verify-opencode.sh`, `install_env_autoload.py` (the shared, bounded autoload
+through `cache_contract.py`, `install_agent_clis.py`,
+`verify_opencode.py`, `install_env_autoload.py` (the shared, bounded autoload
 lock), and `ai-backends.sh install`.
 
 One deliberate simplification: the bash summary piped the CLI version probes
@@ -162,14 +162,14 @@ def configure_npm_prefix() -> bool:
 
 def install_agent_clis(devcontainer: Path) -> bool:
     """Refresh the CLIs, then verify OpenCode readiness."""
-    installer = devcontainer / "install-agent-clis.sh"
-    verifier = devcontainer / "verify-opencode.sh"
+    installer = devcontainer / "install_agent_clis.py"
+    verifier = devcontainer / "verify_opencode.py"
     refresh_status = 0
     if not installer.is_file():
-        log_warning("install-agent-clis.sh not found; checking the baked OpenCode CLI")
+        log_warning("install_agent_clis.py not found; checking the baked OpenCode CLI")
     else:
-        refresh_status = run_visible(["bash", str(installer)])
-    if run_visible(["bash", str(verifier)]) == 0:
+        refresh_status = run_visible([sys.executable, str(installer)])
+    if run_visible([sys.executable, str(verifier)]) == 0:
         if refresh_status != 0:
             log_warning("Agent refresh failed; the baked OpenCode command is usable")
         return True

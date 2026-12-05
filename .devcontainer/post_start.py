@@ -9,8 +9,8 @@ CLI refresh to a detached background job.
 The shared contracts stay in their single implementations and are invoked
 through their tracked entries: `ai-backends.sh env` (the one producer of the
 credential environment), `cache_contract.py`, `install_env_autoload.py` (the
-shared, bounded autoload lock), `verify-opencode.sh`, and
-`install-agent-clis.sh`.
+shared, bounded autoload lock), `verify_opencode.py`, and
+`install_agent_clis.py`.
 
 Modes:
     (no arguments)       the full postStartCommand flow
@@ -168,12 +168,12 @@ def configure_mcp(devcontainer: Path) -> None:
 
 def ensure_opencode_ready(devcontainer: Path) -> None:
     """A pre-v2 image must not reach the attach point; one bounded repair."""
-    verifier = devcontainer / "verify-opencode.sh"
-    if run_visible(["bash", str(verifier)]) == 0:
+    verifier = devcontainer / "verify_opencode.py"
+    if run_visible([sys.executable, str(verifier)]) == 0:
         return
     print(f"{PREFIX} No usable OpenCode command. Attempting the user-scoped repair.", file=sys.stderr)
-    run_visible(["bash", str(devcontainer / "install-agent-clis.sh")])
-    code = run_visible(["bash", str(verifier)])
+    run_visible([sys.executable, str(devcontainer / "install_agent_clis.py")])
+    code = run_visible([sys.executable, str(verifier)])
     if code != 0:
         sys.exit(code)
 
@@ -236,7 +236,7 @@ def refresh_opencode_service() -> bool:
 
 def background_refresh(devcontainer: Path, workspace: Path) -> None:
     """Every start checks the latest tags in the background; best effort."""
-    run_visible(["bash", str(devcontainer / "install-agent-clis.sh")])
+    run_visible([sys.executable, str(devcontainer / "install_agent_clis.py")])
     # Pick up a credential file edited while the installer was running.
     autoload(workspace)
     refresh_opencode_service()
