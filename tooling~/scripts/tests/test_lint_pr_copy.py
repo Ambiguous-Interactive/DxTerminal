@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -78,14 +79,53 @@ class CopyRulesTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
-    def run_lint(self, *args: str, body: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+    def run_lint(
+        self, *args: str, body: bytes | None = None, title: str | None = TITLE
+    ) -> subprocess.CompletedProcess[bytes]:
+        title_args = ["--title", title] if title is not None else []
         return subprocess.run(
-            [sys.executable, str(SCRIPTS / "lint_pr_copy.py"), "--title", TITLE, *args],
+            [sys.executable, str(SCRIPTS / "lint_pr_copy.py"), *title_args, *args],
             input=body,
             capture_output=True,
             check=False,
             env={**os.environ, "PYTHONIOENCODING": "ascii"},
         )
+
+    def test_reads_copy_from_one_github_response(self) -> None:
+        cases = (
+            (TITLE, VALID_BODY.replace("Reason.", "Révision.").replace("\n", "\r\n"), 0, b"ok:"),
+            (TITLE, None, 1, b"line 1 must be"),
+            ("release: v1.0.0", "", 0, b"ok:"),
+            ("x" * 71 + "🐈", VALID_BODY, 1, b"title is 73 chars"),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            snapshot = Path(temp) / "PR copy.json"
+            for title, body, status, message in cases:
+                with self.subTest(title=title, body=body):
+                    snapshot.write_text(
+                        json.dumps({"title": title, "body": body}, ensure_ascii=False),
+                        encoding="utf-8",
+                    )
+                    result = self.run_lint("--pr-json", str(snapshot), title=None)
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertIn(message, result.stdout if status == 0 else result.stderr)
+
+    def test_rejects_invalid_github_responses(self) -> None:
+        cases = (
+            "{",
+            "[]",
+            '{"title":"release: v1.0.0"}',
+            '{"title":null,"body":""}',
+            '{"title":"release: v1.0.0","body":12}',
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            snapshot = Path(temp) / "pr.json"
+            for response in cases:
+                with self.subTest(response=response):
+                    snapshot.write_text(response, encoding="utf-8")
+                    result = self.run_lint("--pr-json", str(snapshot), title=None)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(b"invalid PR JSON", result.stderr)
 
     def test_reads_body_argument_file_and_stdin(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
