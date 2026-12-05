@@ -70,8 +70,9 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 2. `csharpier` on staged `*.cs` files
 3. C# style linters run through typed Python under uv. The npm entries check comparison direction, member ordering, out-parameter discipline, and theme tokens. Use the `:fix`
    entries for comparison direction and member ordering.
-4. Use `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. Use `lint:minimal-comments` for short comments, `lint:multiline-comments` for
-   stacked or repeated comments, `lint:string-equality` for string comparisons, and `lint:unity-null-patterns` for Unity null assertions.
+4. Use `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. `lint:minimal-comments` flags comments with no content words or comments that
+   restate the code. Use `lint:multiline-comments` for stacked or repeated comments, `lint:string-equality` for string comparisons, and `lint:unity-null-patterns` for Unity null
+   assertions.
 5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter

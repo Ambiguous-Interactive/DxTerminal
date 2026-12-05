@@ -83,6 +83,11 @@ class ComparisonDirectionTests(unittest.TestCase):
             ('Write($"x: {a > b}");', 'Write($"x: {b < a}");'),
             ('Write($"{a > b} and {c >= d}");', 'Write($"{b < a} and {d <= c}");'),
             ("if (x > @return) { }", "if (@return < x) { }"),
+            ("if (x > y + when) { }", "if (y + when < x) { }"),
+            ("if (yield + x > obj.when) { }", "if (obj.when < yield + x) { }"),
+            ("case int x when x > 0: break;", "case int x when 0 < x: break;"),
+            ("if (values?[index] > limit) { }", "if (limit < values?[index]) { }"),
+            ('var s = $""" {limit > values?[index]} """;', 'var s = $""" {values?[index] < limit} """;'),
         ):
             with self.subTest(source=source):
                 plans = [plan_fix(source, item) for item in comparisons_in(source)]
@@ -93,6 +98,9 @@ class ComparisonDirectionTests(unittest.TestCase):
     def test_refuses_partial_or_unsafe_rewrites(self) -> None:
         for source in (
             "if (Next() > Peek()) { }",
+            "if (i > i++) { }",
+            "if ((a = Read()) > a) { }",
+            "if (Read() > state.Count) { }",
             "if (\n    someVeryLongName\n    > other) { }",
             "if (Read<int>() > 0) { }",
             "if (a >> b > c) { }",

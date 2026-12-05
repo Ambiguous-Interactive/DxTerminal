@@ -33,9 +33,15 @@ in out ref readonly
 """.split())
 OPERAND_BOUNDARIES = frozenset("""
 ( ) [ ] { } , ; : ? => == != && || ?? & | ^ = += -= *= /= %= &= |= ^= ??= ...
-return if while do for foreach switch case is as throw else in out ref lock using goto when yield
+return if while do for foreach switch case is as throw else in out ref lock using goto
 params const
 """.split())
+GROUP_OPENERS = frozenset(("(", "[", "?[", "{"))
+GROUP_CLOSERS = frozenset((")", "]", "}"))
+MUTATIONS = frozenset((
+    "++", "--", "new", "stackalloc", "await", "=", "+=", "-=", "*=", "/=", "%=",
+    "&=", "|=", "^=", "??=",
+))
 
 
 @dataclass(frozen=True)
@@ -114,7 +120,7 @@ def operand(source: str, comparison: Comparison, left: bool) -> range | None:
     tokens = comparison.tokens
     start = comparison.index - 1 if left else comparison.operator_token_end + 1
     step = -1 if left else 1
-    opens, closes = (")]}", "([{") if left else ("([{", ")]}")
+    opens, closes = (GROUP_CLOSERS, GROUP_OPENERS) if left else (GROUP_OPENERS, GROUP_CLOSERS)
     depth = 0
     index = start
     while 0 <= index < len(tokens):
@@ -129,8 +135,13 @@ def operand(source: str, comparison: Comparison, left: bool) -> range | None:
         elif not depth and value in ("<", ">"):
             # This scan cannot separate a shift or generic from a partial operand.
             return None
-        elif not depth and value in OPERAND_BOUNDARIES and source[token.start] != "@":
-            break
+        elif not depth and source[token.start] != "@":
+            if value in OPERAND_BOUNDARIES:
+                break
+            if left and value == "when" and index:
+                previous = tokens[index - 1]
+                if previous.kind in ("ident", "other") or previous.text in EXPRESSION_ENDS | {"}"}:
+                    break
         index += step
     if depth or index == start:
         return None
@@ -140,13 +151,20 @@ def operand(source: str, comparison: Comparison, left: bool) -> range | None:
 def impure(tokens: list[Token], indices: range) -> bool:
     for index in indices:
         token = tokens[index]
-        if token.text in ("++", "--", "new", "stackalloc", "await"):
+        if token.text in MUTATIONS:
             return True
         if token.text == "(" and index:
             previous = tokens[index - 1]
             if previous.kind == "ident" or previous.text in (">", ")", "]"):
                 return True
     return False
+
+
+def numeric_literal(tokens: list[Token], indices: range) -> bool:
+    start, stop = indices.start, indices.stop
+    if tokens[start].text in ("+", "-"):
+        start += 1
+    return stop == start + 1 and tokens[start].kind == "other" and tokens[start].text[0] in "0123456789"
 
 
 def token_end(source: str, token: Token) -> int:
@@ -170,8 +188,10 @@ def plan_fix(source: str, comparison: Comparison) -> Edit | str:
         return "comparison spans more than one line"
     if "//" in span or "/*" in span:
         return "comparison contains a comment"
-    if impure(tokens, left) and impure(tokens, right):
-        return "both operands can have a side effect, so swapping changes evaluation order"
+    if (impure(tokens, left) and not numeric_literal(tokens, right)) or (
+        impure(tokens, right) and not numeric_literal(tokens, left)
+    ):
+        return "an operand can change state observed by the other"
     lhs = source[start:token_end(source, tokens[left.stop - 1])]
     rhs = source[tokens[right.start].start:end]
     flipped = "<=" if comparison.operator == ">=" else "<"
