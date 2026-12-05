@@ -220,6 +220,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/t13",
     "tooling~/scripts/unity",
     "tooling~/scripts/tests",
+    "tooling~/docs/build.py",
     "tooling~/scripts/release/validate_package_contents.py",
     "tooling~/scripts/ci_merge_gate.py",
     "tooling~/scripts/csharp_production_scan.py",
@@ -287,8 +288,13 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
   ]);
   const docsCheck = checks.find((check) => check.name === "docs-guides");
+  assert.match(docsCheck.command, /^uv run --project tooling~ python tooling~\/docs\/build\.py --guides-only$/);
+  assert.equal(docsCheck.cacheUv, true);
+  assert.equal(docsCheck.cachePython, true);
   assert.equal(docsCheck.cacheDotnetTool, true);
   assert.equal(docsCheck.cacheDocsApi, true);
+  assert.ok(docsCheck.cachePaths.includes("tooling~/docs/build.py"));
+  assert.ok(docsCheck.cachePaths.includes("tooling~/pyproject.toml"));
   assert.ok(docsCheck.cachePaths.includes("tooling~/docs/toc.yml"));
   assert.equal(docsCheck.cacheEnvironment, undefined);
   const catalogCheck = checks.find((check) => check.name === "lint-docs-catalog");
