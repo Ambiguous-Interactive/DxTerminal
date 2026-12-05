@@ -1,0 +1,137 @@
+"""Exercise DocFX staging and failure handling in a scratch checkout."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from docs import build as docs_build
+
+
+class DocsBuildTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="dx-docs-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.docs = self.root / "tooling~/docs"
+        self.obj = self.docs / "obj"
+        self.guides = self.obj / "guides"
+        self.api = self.obj / "api"
+        self.refs = self.obj / "unity-refs"
+        self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
+        self.toc = b"- name: API Reference\r\n  href: ../api/toc.yml\r\n- name: Guide\r\n"
+        self.write("Documentation~/guide.md", self.guide)
+        self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
+        self.write("tooling~/docs/toc.yml", self.toc)
+
+        self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
+        self.write_json("tooling~/scripts/t11/scenario-catalog.json", {
+            "scenarios": {
+                "Visible": {"group": "theme", "summary": "Visible terminal"},
+                "Variant": {"group": "theme", "summary": "Alternate layout"},
+                "Closed": {"group": "negative", "summary": "Closed terminal", "baselined": False},
+            },
+        })
+        self.add_baseline("a-variant", False, {"Visible": "other.png", "Variant": "variant.png"})
+        self.add_baseline("z-pinned", True, {"Visible": "primary.png"})
+
+    def write(self, name: str, contents: bytes) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(contents)
+
+    def write_json(self, name: str, value: object) -> None:
+        self.write(name, json.dumps(value).encode("utf-8"))
+
+    def add_baseline(self, name: str, pinned: bool, screenshots: dict[str, str]) -> None:
+        relative = f"Tests/Runtime/Capture/Baselines~/{name}"
+        self.write_json(f"{relative}/index.json", {
+            "environment": {
+                "unityVersion": "2021.3.45f1", "graphicsApi": "D3D11", "colorSpace": "Linear",
+                "resolution": {"width": 400, "height": 500}, "logicalScale": 1, "pinned": pinned,
+            },
+            "scenarios": {
+                scenario: {"png": png, "capturedUtc": "2026-01-01T00:00:00Z", "theme": "dark"}
+                for scenario, png in screenshots.items()
+            },
+        })
+        for png in screenshots.values():
+            self.write(f"{relative}/{png}", png.encode("utf-8"))
+
+    def render_site(self, command: list[str], *, cwd: Path, check: bool) -> None:
+        self.assertTrue(check)
+        if command == ["dotnet", "tool", "restore"]:
+            self.assertEqual(cwd, self.root)
+            return
+        self.assertEqual(command, ["dotnet", "docfx", "build", "docfx.json"])
+        self.assertEqual(cwd, self.docs)
+        self.assertFalse(self.refs.exists())
+        self.assertFalse((self.obj / "_site").exists())
+        self.write("tooling~/docs/obj/_site/guide.html", b"<html></html>")
+
+    def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
+        self.write("tooling~/docs/obj/_site/stale.html", b"stale")
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            docs_build.build(self.docs, guides_only=True)
+        self.assertEqual(
+            (self.guides / "guide.md").read_bytes(), b"See Terminal (`Terminal`) and `CommandArg`.\r\n"
+        )
+        self.assertEqual((self.guides / "toc.yml").read_bytes(), b"- name: Guide\r\n")
+        self.assertEqual((self.guides / "samples/Example.cs").read_bytes(), b"// sample\r\n")
+        self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
+        self.assertEqual((self.guides / "images/Variant.png").read_bytes(), b"variant.png")
+        self.assertFalse((self.guides / "images/Closed.png").exists())
+        screenshots = (self.guides / "screenshots.md").read_text(encoding="utf-8")
+        self.assertIn("400x500 @ 1x", screenshots)
+        self.assertIn("theme `dark`", screenshots)
+        self.assertIn("- **Closed** - Closed terminal", screenshots)
+
+    def test_full_build_checks_fresh_metadata_and_cleans_reference_files(self) -> None:
+        managed = self.root / "editor modules"
+        self.write("editor modules/UnityEngine.CoreModule.dll", b"module")
+        self.write("editor modules/Unrelated.dll", b"skip")
+
+        for failure in (None, "incomplete", "docfx"):
+            with self.subTest(failure=failure):
+                self.write("tooling~/docs/obj/api/stale.yml", b"items:")
+                self.write("tooling~/docs/obj/unity-refs/old.dll", b"stale")
+
+                def run(command: list[str], *, cwd: Path, check: bool) -> None:
+                    if command != ["dotnet", "docfx", "metadata", "docfx.json"]:
+                        self.render_site(command, cwd=cwd, check=check)
+                        return
+                    self.assertTrue(check)
+                    self.assertEqual(cwd, self.docs)
+                    self.assertFalse(self.api.exists())
+                    self.assertEqual([file.name for file in self.refs.iterdir()], ["UnityEngine.CoreModule.dll"])
+                    if failure == "docfx":
+                        raise subprocess.CalledProcessError(7, command)
+                    self.api.mkdir()
+                    (self.api / "toc.yml").write_bytes(b"")
+                    for uid in docs_build.REQUIRED_API_PAGES:
+                        (self.api / f"{uid}.yml").write_bytes(b"toc:" if failure else b"items:")
+
+                with (
+                    patch.dict(os.environ, {"UNITY_EDITOR_MANAGED": str(managed)}),
+                    patch.object(docs_build.subprocess, "run", side_effect=run) as child,
+                ):
+                    if failure == "docfx":
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            docs_build.build(self.docs, guides_only=False)
+                    elif failure == "incomplete":
+                        with self.assertRaisesRegex(ValueError, "API extraction dropped 11 required"):
+                            docs_build.build(self.docs, guides_only=False)
+                    else:
+                        docs_build.build(self.docs, guides_only=False)
+                        self.assertEqual((self.guides / "guide.md").read_bytes(), self.guide)
+                        self.assertEqual((self.guides / "toc.yml").read_bytes(), self.toc)
+                self.assertEqual(child.call_count, 2 if failure else 3)
+                self.assertFalse(self.refs.exists())

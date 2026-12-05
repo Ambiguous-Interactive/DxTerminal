@@ -230,7 +230,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build 'tooling~/compat/tests/tests-2021.3.csproj' -c Release --nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run docs:build
+          python tooling~/docs/build.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tooling~/scripts/lint_docs_catalog.py
           exit $LASTEXITCODE

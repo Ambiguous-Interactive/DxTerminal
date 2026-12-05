@@ -231,14 +231,14 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_ci_merge_gate test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_validate_package_contents`,
+      command: `${pythonCommand} -m unittest test_ci_merge_gate test_docs_build test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_validate_package_contents`,
       cachePython: true,
       cacheGit: true,
       cacheGitConfig: true,
       cacheNpm: true,
       cacheNpmConfig: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/scripts/release/validate_package_contents.py", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/scripts/lint_unity_null_patterns.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/docs/build.py", "tooling~/scripts/release/validate_package_contents.py", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/scripts/lint_unity_null_patterns.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -320,10 +320,10 @@ export function buildChecks() {
     },
     {
       name: "docs-guides",
-      command: "node tooling~/docs/build.mjs --guides-only",
-      cacheNpm: true,
+      command: "uv run --project tooling~ python tooling~/docs/build.py --guides-only",
+      cacheUv: true,
+      cachePython: true,
       cacheRuntimeEnvironment: true,
-      cacheNpmConfig: true,
       cacheDotnet: true,
       cacheDotnetTool: true,
       cacheDocsApi: true,
@@ -332,12 +332,13 @@ export function buildChecks() {
         "Documentation~",
         "Samples~/TerminalCommands",
         "Tests/Runtime/Capture/Baselines~",
-        "tooling~/docs/build.mjs",
+        "tooling~/docs/build.py",
         "tooling~/docs/docfx.json",
         "tooling~/docs/toc.yml",
-        "tooling~/scripts/t11",
+        "tooling~/scripts/t11/scenario-catalog.json",
+        "tooling~/scripts/t11/scenario-registry.json",
         ".config/dotnet-tools.json",
-        "tooling~/package.json"
+        "tooling~/pyproject.toml"
       ]
     },
     // The compatibility compiles use the licensed runner's 2021.3 installation.
