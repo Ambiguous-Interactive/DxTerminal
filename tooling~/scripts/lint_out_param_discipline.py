@@ -31,6 +31,7 @@ class Statement:
     start: int
     end: int
     arms: tuple[list[Statement], ...] = ()
+    cleanup: list[Statement] | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +187,7 @@ class Parser:
             cursor = self.skip_group(cursor, end)
         arm, cursor = self.arm(cursor, end)
         arms = [arm]
+        cleanup: list[Statement] | None = None
         if word == "do":
             if self.word(cursor) != "while":
                 raise ParseError()
@@ -194,7 +196,7 @@ class Parser:
                 raise ParseError()
             cursor += 1
         elif word == "try":
-            while cursor < end and self.word(cursor) in ("catch", "finally"):
+            while cursor < end and self.word(cursor) == "catch":
                 cursor += 1
                 if self.value(cursor) == "(":
                     cursor = self.skip_group(cursor, end)
@@ -202,6 +204,8 @@ class Parser:
                     cursor = self.skip_group(cursor + 1, end)
                 arm, cursor = self.arm(cursor, end)
                 arms.append(arm)
+            if self.word(cursor) == "finally":
+                cleanup, cursor = self.arm(cursor + 1, end)
         elif word == "if":
             while cursor < end and self.word(cursor) == "else":
                 cursor += 1
@@ -209,7 +213,7 @@ class Parser:
                     cursor = self.skip_group(cursor + 1, end)
                 arm, cursor = self.arm(cursor, end)
                 arms.append(arm)
-        return Statement("control", start, cursor, tuple(arms))
+        return Statement("control", start, cursor, tuple(arms), cleanup)
 
     def assigned(self, statement: Statement) -> str | None:
         index = statement.start
@@ -219,24 +223,35 @@ class Parser:
 
     def overwritten(
         self, statements: list[Statement], params: set[str], following: set[str],
-        break_target: set[str], in_loop: bool = False,
+        break_target: set[str], exit_target: set[str], in_loop: bool = False,
     ) -> tuple[set[str], list[tuple[int, str]]]:
         # Track assignments reachable from this statement to the next exit.
         visible = following
         violations: list[tuple[int, str]] = []
         for statement in reversed(statements):
             if statement.kind == "terminal":
-                visible = break_target if self.word(statement.start) == "break" else set()
+                visible = break_target if self.word(statement.start) == "break" else exit_target
             elif statement.kind == "control":
                 control = self.word(statement.start)
                 in_arm_loop = in_loop or control in LOOP
                 arm_break = visible if control == "switch" or control in LOOP else break_target
+                arm_exit = exit_target
+                suffix = visible
+                if statement.cleanup is not None:
+                    suffix, nested = self.overwritten(
+                        statement.cleanup, params, visible, break_target, exit_target, in_loop,
+                    )
+                    violations.extend(nested)
+                    # A terminal in the try still executes the finally before leaving.
+                    writes, _ = self.overwritten(statement.cleanup, params, set(), set(), set(), True)
+                    arm_break = arm_break | writes
+                    arm_exit = exit_target | writes
                 branches: set[str] = set()
                 for arm in statement.arms:
-                    reachable, nested = self.overwritten(arm, params, visible, arm_break, in_arm_loop)
+                    reachable, nested = self.overwritten(arm, params, suffix, arm_break, arm_exit, in_arm_loop)
                     branches.update(reachable)
                     violations.extend(nested)
-                visible = visible | branches
+                visible = suffix | branches
             elif (param := self.assigned(statement)) is not None and param in params:
                 if not in_loop and param in visible:
                     violations.append((statement.start, param))
@@ -275,7 +290,7 @@ class Parser:
                 continue
             try:
                 statements = self.statements(body + 1, self.close(body, end))
-                _, overwritten = self.overwritten(statements, params, set(), set())
+                _, overwritten = self.overwritten(statements, params, set(), set(), set())
             except ParseError:
                 yield self.report(file, body, f"the body of '{name}' could not be parsed into statements; fix or extend the linter rather than letting this file pass on a silent skip")
                 continue

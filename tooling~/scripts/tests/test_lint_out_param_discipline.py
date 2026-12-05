@@ -320,6 +320,17 @@ bool T(out int v) {
 """
         self.assertEqual([item.line for item in analyze_source(source)], [3, 4])
 
+    def test_finally_reaches_assignments_before_a_return_or_throw(self) -> None:
+        for exit_statement in ("return true;", "throw new Exception();"):
+            with self.subTest(exit_statement=exit_statement):
+                source = f"""\
+bool T(out int v) {{
+    try {{ v = 0; {exit_statement} }}
+    finally {{ v = 1; }}
+}}
+"""
+                self.assertEqual([item.line for item in analyze_source(source)], [2])
+
     def test_diagnostics_report_malformed_and_excessively_nested_input(self) -> None:
         cases = (
             ("bool T(out ) { v = 0; v = 1; return true; }", "could not be parsed"),
