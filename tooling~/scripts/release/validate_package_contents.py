@@ -80,7 +80,7 @@ def read_object(text: str) -> dict[str, object]:
     return document
 
 
-def pack(root: Path, destination: Path) -> Path:
+def pack(root: Path, destination: Path, *, ignore_scripts: bool = False) -> Path:
     # Pass paths outside argv so Windows' npm.cmd receives only fixed arguments.
     environment = {
         key: value for key, value in os.environ.items()
@@ -88,8 +88,11 @@ def pack(root: Path, destination: Path) -> Path:
     }
     environment["npm_config_pack_destination"] = str(destination)
     npm = "npm.cmd" if os.name == "nt" else "npm"
+    command = [npm, "pack", "--loglevel=error"]
+    if ignore_scripts:
+        command.append("--ignore-scripts")
     subprocess.run(
-        [npm, "pack", "--loglevel=error"],
+        command,
         cwd=root, env=environment, stdout=subprocess.DEVNULL, check=True,
     )
     archives = list(destination.glob("*.tgz"))

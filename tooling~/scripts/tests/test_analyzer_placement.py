@@ -24,13 +24,14 @@ class AnalyzerPlacementTests(unittest.TestCase):
         self.analyzers.mkdir(parents=True)
         self.asmdef = self.analyzers.parent / "WallstopStudios.DxCommandTerminal.asmdef"
         self.asmdef.write_text("{}", encoding="utf-8")
-        self.write_manifest([f"!Runtime/Analyzers/{INTERNAL}", f"!Runtime/Analyzers/{INTERNAL}.meta"])
+        self.write_manifest(["Runtime", f"!Runtime/Analyzers/{INTERNAL}", f"!Runtime/Analyzers/{INTERNAL}.meta"])
         for name in (GENERATOR, INTERNAL):
             (self.analyzers / name).write_bytes(b"test payload")
             (self.analyzers / (name + ".meta")).write_text(META, encoding="utf-8")
 
     def write_manifest(self, files: list[str]) -> None:
-        (self.root / "package.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+        manifest = {"name": "analyzer-placement-fixture", "version": "1.0.0", "files": files}
+        (self.root / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     def check(self) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -103,3 +104,32 @@ class AnalyzerPlacementTests(unittest.TestCase):
             f"package.json: include the source generator entry Runtime/Analyzers/{GENERATOR}",
             f"package.json: include the source generator entry Runtime/Analyzers/{GENERATOR}.meta",
         )
+
+    def test_manifest_must_ship_generator_dll_and_meta(self) -> None:
+        self.write_manifest(["Editor", f"!Runtime/Analyzers/{INTERNAL}", f"!Runtime/Analyzers/{INTERNAL}.meta"])
+        self.assert_rejects(
+            f"npm archive: missing Runtime/Analyzers/{GENERATOR}",
+            f"npm archive: missing Runtime/Analyzers/{GENERATOR}.meta",
+        )
+
+    def test_package_must_ship_generator_meta_with_dll(self) -> None:
+        (self.analyzers / ".npmignore").write_text(GENERATOR + ".meta\n", encoding="utf-8")
+        self.assert_rejects(f"npm archive: missing Runtime/Analyzers/{GENERATOR}.meta")
+
+    def test_archive_check_ignores_package_scripts(self) -> None:
+        manifest = self.root / "package.json"
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+        document["scripts"] = {"prepack": 'node -e "process.exit(8)"'}
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_package_main_cannot_force_an_internal_entry_into_archive(self) -> None:
+        manifest = self.root / "package.json"
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+        for suffix in ("", ".meta"):
+            entry = f"Runtime/Analyzers/{INTERNAL}{suffix}"
+            with self.subTest(entry=entry):
+                document["main"] = entry
+                manifest.write_text(json.dumps(document), encoding="utf-8")
+                self.assert_rejects(f"npm archive: contains internal analyzer entry {entry}")

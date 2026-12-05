@@ -6,7 +6,12 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tarfile
+import tempfile
+
+from release.validate_package_contents import pack, read_archive
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -98,6 +103,24 @@ def check_placement(repo_root: Path) -> list[str]:
 
     for stray in sorted(stray_payloads(repo_root, analyzer_directory, payload_names)):
         problems.append(f"{stray.relative_to(repo_root).as_posix()}: stray analyzer copy")
+    if not problems:
+        problems.extend(check_archive(repo_root, payload_names))
+    return problems
+
+
+def check_archive(repo_root: Path, payload_names: set[str]) -> list[str]:
+    with tempfile.TemporaryDirectory(prefix="dxt-analyzer-pack-") as directory:
+        archive = pack(repo_root, Path(directory), ignore_scripts=True)
+        entries = read_archive(archive)
+    problems: list[str] = []
+    for name in sorted(payload_names):
+        relative = (ANALYZERS / name).as_posix()
+        for entry in (relative, relative + ".meta"):
+            if name == SHIPPED_PAYLOAD:
+                if entry not in entries:
+                    problems.append(f"npm archive: missing {entry}")
+            elif entry in entries:
+                problems.append(f"npm archive: contains internal analyzer entry {entry}")
     return problems
 
 
@@ -107,7 +130,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         problems = check_placement(args.repo_root.resolve())
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
         problems = [str(error)]
     for problem in problems:
         print(f"[analyzer-placement] ERROR: {problem}", file=sys.stderr)
