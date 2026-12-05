@@ -128,10 +128,17 @@ with Path("installer-calls.txt").open("a", encoding="utf-8") as calls:
 sys.exit(int(os.environ.get("DXT_FAKE_INSTALLER_RESULT", "0")))
 """
 
-STUB_AI_BACKENDS = """#!/usr/bin/env bash
-printf '%s\\n' "$*" >> ai-backends-calls.txt
-printf 'BASH_ENV=%s\\n' "${BASH_ENV-<unset>}" >> ai-backends-bash-env.txt
+STUB_AI_BACKENDS = """#!/usr/bin/env python3
+import os
+import sys
+from pathlib import Path
+
+with Path("ai-backends-calls.txt").open("a", encoding="utf-8") as log:
+    print(*sys.argv[1:], file=log)
+with Path("ai-backends-bash-env.txt").open("a", encoding="utf-8") as log:
+    print("BASH_ENV=" + os.environ.get("BASH_ENV", "<unset>"), file=log)
 """
+
 
 STUB_DOTNET = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> dotnet-calls.txt
@@ -348,7 +355,7 @@ class BakedConfigurationContract(unittest.TestCase):
         text = POST_START_PY.read_text(encoding="utf-8")
         for expected in (
             '"BASH_ENV"',
-            '"ai-backends.sh"',
+            '"ai_backends.py"',
             '"configure", "--offline"',
             '"service", "status"',
             '"service", "restart"',
@@ -705,7 +712,7 @@ class LifecycleContract(unittest.TestCase):
             "install_env_autoload.py",
             "lifecycle_lock.py",
             VERIFY_SCRIPT.name,
-            "ai-backends.sh",
+            "ai_backends.py",
             "backend_credentials.py",
             "backend_profiles.py",
         ):
@@ -784,7 +791,7 @@ class LifecycleContract(unittest.TestCase):
         env = sanitize_env(CREDENTIAL_NAMES)
         env["AI_BACKENDS_REPO_ROOT"] = str(self.root)
         result = subprocess.run(
-            ["/bin/bash", str(self.devcontainer / "ai-backends.sh"), "env"],
+            [sys.executable, "-I", str(self.devcontainer / "ai_backends.py"), "env"],
             capture_output=True,
             text=True,
             env=env,
@@ -1008,7 +1015,7 @@ class PostCreateContract(unittest.TestCase):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
         write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)
         write_script(self.devcontainer / INSTALLER_PY.name, STUB_INSTALLER)
-        write_script(self.devcontainer / "ai-backends.sh", STUB_AI_BACKENDS)
+        write_script(self.devcontainer / "ai_backends.py", STUB_AI_BACKENDS)
         write_script(self.bin / "node", STUB_NODE_CONFIGURE)
         write_script(self.bin / "npm", STUB_NPM_PREFIX)
         write_script(self.bin / "dotnet", STUB_DOTNET)
@@ -1189,7 +1196,7 @@ class PostCreateContract(unittest.TestCase):
             '"config", "set", "prefix"',
             '"configure", "--offline"',
             "dxt-mcp-configure.lock",
-            '"ai-backends.sh"',
+            '"ai_backends.py"',
             '"safe.directory"',
             "containerWorkspaceFolder",
         ):

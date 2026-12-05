@@ -23,9 +23,9 @@ if [ -z "${dxt_workspace_root}" ]; then
         || dxt_workspace_root=""
 fi
 if [ -n "${dxt_workspace_root}" ] \
-    && [ -f "${dxt_workspace_root}/.devcontainer/ai-backends.sh" ]; then
-    dxt_env_exports="$(AI_BACKENDS_REPO_ROOT="${dxt_workspace_root}" \
-        bash "${dxt_workspace_root}/.devcontainer/ai-backends.sh" env 2>/dev/null)" || dxt_env_exports=""
+    && [ -f "${dxt_workspace_root}/.devcontainer/ai_backends.py" ]; then
+    dxt_env_exports="$(AI_BACKENDS_REPO_ROOT="${dxt_workspace_root}" LC_ALL="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" \
+        python3 -I "${dxt_workspace_root}/.devcontainer/ai_backends.py" env 2>/dev/null)" || dxt_env_exports=""
     if [ -n "$dxt_env_exports" ]; then
         eval "${dxt_env_exports}"
     fi

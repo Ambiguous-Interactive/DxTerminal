@@ -4,7 +4,7 @@ Ports `test-ai-backends.sh` to typed stdlib Python: credential resolution
 (environment, aliases, `.env.local` parsed as data), the four provider
 launchers' exported environment and codex profiles, the BASH_ENV scrub
 guarantees, launcher installation, and the `.env.local` autoload wiring.
-Every launch drives the real `.devcontainer/ai-backends.sh` through a
+Each launch drives the real `.devcontainer/ai_backends.py` through a
 subprocess against fake codex/claude CLIs that record their arguments and
 environment, so nothing is ever billed.
 
@@ -35,7 +35,8 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).parents[3]
 DEVCONTAINER = REPO_ROOT / ".devcontainer"
-BACKENDS = DEVCONTAINER / "ai-backends.sh"
+BACKENDS = DEVCONTAINER / "ai_backends.py"
+LEGACY_BACKENDS = DEVCONTAINER / "ai-backends.sh"
 ENV_AUTOLOAD = DEVCONTAINER / "env-autoload.sh"
 
 sys.path.insert(0, str(DEVCONTAINER))
@@ -99,10 +100,10 @@ SANDBOX_UNSET = (
 )
 
 # The fake CLI dir must lead PATH, but system paths must follow so the
-# ai-backends shebang (#!/usr/bin/env bash) still resolves.
+# launcher and fake CLI shebangs can find Python and Bash.
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
-SKIP_ON_WINDOWS = unittest.skipIf(sys.platform == "win32", "the launchers are bash scripts")
+SKIP_ON_WINDOWS = unittest.skipIf(sys.platform == "win32", "the launcher fixtures use POSIX executable links")
 
 # Verbatim from the retired bash suite: the fake CLIs record their arguments
 # and environment to $FAKE_CLI_OUT, and optionally re-record the environment
@@ -142,7 +143,7 @@ class BackendsTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.work, True)
         self.fake_bin = self.work / "bin"
         self.fake_bin.mkdir()
-        for name in ("codex", "claude"):
+        for name in ("codex", "claude", "agy"):
             cli = self.fake_bin / name
             cli.write_text(FAKE_CLI, encoding="utf-8")
             cli.chmod(0o755)
@@ -173,7 +174,7 @@ class BackendsTestCase(unittest.TestCase):
         out = self.scratch(f"recorded-{action.replace('/', '-')}.txt")
         env = self.env(FAKE_CLI_OUT=str(out), **env_overrides)
         result = subprocess.run(
-            ["/bin/bash", str(BACKENDS), action, *args],
+            [sys.executable, "-I", str(BACKENDS), action, *args],
             capture_output=True,
             text=True,
             env=env,
@@ -198,7 +199,7 @@ class BackendsTestCase(unittest.TestCase):
 
 
 def copy_backends(checkout: Path) -> None:
-    for name in ("ai-backends.sh", "backend_credentials.py", "backend_profiles.py"):
+    for name in ("ai-backends.sh", "ai_backends.py", "backend_credentials.py", "backend_profiles.py"):
         shutil.copy2(DEVCONTAINER / name, checkout / ".devcontainer" / name)
 
 
@@ -283,7 +284,7 @@ class CodexZaiContract(BackendsTestCase):
         out = self.scratch("recorded-defroot.txt")
         env = self.env(FAKE_CLI_OUT=str(out))
         launcher = self.fake_bin / "codex-zai"
-        launcher.symlink_to(defroot / ".devcontainer" / "ai-backends.sh")
+        launcher.symlink_to(defroot / ".devcontainer" / BACKENDS.name)
         result = subprocess.run(
             [str(launcher)],
             capture_output=True,
@@ -297,6 +298,19 @@ class CodexZaiContract(BackendsTestCase):
             r"^ZAI_API_KEY=default-root-key$",
             "default .env.local resolves next to the checkout root",
         )
+
+    def test_legacy_launcher_link_preserves_action_and_arguments(self) -> None:
+        launcher = self.fake_bin / "agy-gemini"
+        launcher.symlink_to(LEGACY_BACKENDS)
+        result = subprocess.run(
+            [str(launcher), "--help", "with spaces"],
+            capture_output=True,
+            text=True,
+            env=self.env(GEMINI_API_KEY="fixture-key"),
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--help\nwith spaces\n", result.stdout)
 
     def test_missing_key_fails_loudly(self) -> None:
         empty_root = self.scratch("empty-root")
@@ -378,7 +392,7 @@ class ScrubbedAutoloadContract(BackendsTestCase):
             FAKE_CLI_SCRUB_ZAI="1",
         )
         result = subprocess.run(
-            ["/bin/bash", str(BACKENDS), "codex-zai"],
+            [sys.executable, "-I", str(BACKENDS), "codex-zai"],
             capture_output=True,
             text=True,
             env=env,
@@ -396,18 +410,24 @@ class ScrubbedAutoloadContract(BackendsTestCase):
 
 @SKIP_ON_WINDOWS
 class ScrubCallSiteContract(BackendsTestCase):
-    """Anchored call sites only: a comment or the definition must not satisfy this."""
+    """Every provider applies the shell autoload scrub."""
 
-    def test_every_provider_launcher_calls_the_scrub_helper(self) -> None:
-        call_sites = sum(
-            1
-            for line in BACKENDS.read_text(encoding="utf-8").splitlines()
-            if line == "    prepare_scrubbed_agent_environment"
-        )
-        self.assertEqual(
-            call_sites, 5,
-            "found the wrong number of scrub call sites; expected one per provider launcher",
-        )
+    def test_every_provider_disables_shell_autoload_before_exec(self) -> None:
+        for provider, key in (
+            ("codex-zai", "ZAI_API_KEY"),
+            ("codex-openrouter", "OPENROUTER_API_KEY"),
+            ("claude-zai", "ZAI_API_KEY"),
+            ("claude-openrouter", "OPENROUTER_API_KEY"),
+            ("agy-gemini", "GEMINI_API_KEY"),
+        ):
+            with self.subTest(provider=provider):
+                result, recorded = self.run_launcher(
+                    provider, **{"AI_BACKENDS_CONTAINER_MODE": "yes",
+                                 "BASH_ENV": "must-not-reach-cli", key: "fixture-key"},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assert_contains(recorded, r"^DXT_ENV_AUTOLOAD_DISABLED=1$", "autoload disabled")
+                self.assert_contains(recorded, r"^BASH_ENV=/dev/null$", "BASH_ENV scrubbed")
 
 
 @SKIP_ON_WINDOWS
@@ -658,12 +678,6 @@ class ClaudeOpenRouterContract(BackendsTestCase):
 class AgyGeminiContract(BackendsTestCase):
     """agy-gemini: a session-only Gemini provider with no persisted settings."""
 
-    def setUp(self) -> None:
-        super().setUp()
-        agy = self.fake_bin / "agy"
-        agy.write_text(FAKE_CLI, encoding="utf-8")
-        agy.chmod(0o755)
-
     def record_agy(self, *args: str, **env_overrides: str) -> str:
         result, recorded = self.run_launcher("agy-gemini", *args, **env_overrides)
         self.assertEqual(result.returncode, 0, f"agy-gemini failed: {result.stderr}")
@@ -752,14 +766,9 @@ class EnvExportsContract(BackendsTestCase):
         self.assert_contains(output, r"^export GITHUB_TOKEN='gh-token-file'$", "env maps GitHub aliases onto GITHUB_TOKEN")
         self.assert_contains(output, r"^export UNITY_PROJECT_PATH='/unity/path'$", "env exports UNITY_PROJECT_PATH")
 
-    def test_exports_with_only_the_shim_and_python_dependencies(self) -> None:
+    def test_exports_with_only_python_on_path(self) -> None:
         minimal_bin = self.scratch("minimal-bin")
         minimal_bin.mkdir()
-        for name in ("basename", "realpath"):
-            executable = shutil.which(name)
-            assert executable is not None
-            (minimal_bin / name).symlink_to(executable)
-        (minimal_bin / "python3").symlink_to(sys.executable)
 
         root = self.env_root()
         (root / ".env.local").write_bytes(

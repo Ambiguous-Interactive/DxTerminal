@@ -7,7 +7,7 @@ OpenCode service from the credential-bearing environment, and hand the agent
 CLI refresh to a detached background job.
 
 The shared contracts stay in their single implementations and are invoked
-through their tracked entries: `ai-backends.sh env` (the one producer of the
+through their tracked entries: `ai_backends.py env` (the one producer of the
 credential environment), `cache_contract.py`, `install_env_autoload.py` (the
 shared, bounded autoload lock), `verify_opencode.py`, and
 `install_agent_clis.py`.
@@ -36,7 +36,7 @@ PREFIX = "[post-start]"
 LOCK_WAIT_SECONDS = 30.0
 SERVICE_POLL_ROUNDS = 5
 
-# `ai-backends.sh env` emits `export KEY='value'` lines with embedded quotes
+# `ai_backends.py env` emits `export KEY='value'` lines with embedded quotes
 # escaped the way eval needs them (`'\''`). Parsed as data, never sourced. A
 # record that does not rebuild into its own line is refused whole, so a
 # newline-bearing value can never apply as a corrupt fragment.
@@ -68,7 +68,7 @@ def apply_env_exports(text: str, environment: MutableMapping[str, str]) -> None:
 
 
 def autoload(workspace: Path) -> None:
-    """Load .env.local through `ai-backends.sh env`; process env wins.
+    """Load .env.local through `ai_backends.py env`; process env wins.
 
     Mirrors env-autoload.sh: the disable flag keeps credentials away from
     every descendant (agent launchers set it to scrub inherited secrets), the
@@ -81,10 +81,10 @@ def autoload(workspace: Path) -> None:
         return
     os.environ["DXT_ENV_AUTOLOAD_ACTIVE"] = "1"
     root = os.environ.get("DXT_WORKSPACE_ROOT") or str(workspace)
-    producer = Path(root) / ".devcontainer" / "ai-backends.sh"
+    producer = Path(root) / ".devcontainer" / "ai_backends.py"
     if root and producer.is_file():
         completed = subprocess.run(
-            ["bash", str(producer), "env"],
+            [sys.executable, "-I", str(producer), "env"],
             env={**os.environ, "AI_BACKENDS_REPO_ROOT": root},
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
