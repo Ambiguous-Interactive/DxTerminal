@@ -257,6 +257,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/t11/scenario-catalog.json",
     "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/scripts/lint_linq_production.py",
+    "tooling~/scripts/lint_member_ordering.py",
     "tooling~/scripts/lint_minimal_comments.py",
     "tooling~/scripts/lint_multiline_comments.py",
     "tooling~/scripts/lint_pr_copy.py",
@@ -310,7 +311,6 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/preflight.mjs",
     "tooling~/scripts/preflight-cache.mjs",
     "tooling~/scripts/lint-comparison-direction.mjs",
-    "tooling~/scripts/lint-member-ordering.mjs",
     "tooling~/scripts/lib",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
