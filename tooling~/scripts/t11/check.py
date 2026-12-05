@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import TypeGuard
+from typing import NoReturn, TypeGuard
 
 DEFAULT_STORE = Path(__file__).resolve().parents[3] / "Tests/Runtime/Capture/Baselines~"
 REGISTRY = Path(__file__).with_name("scenario-registry.json")
@@ -191,8 +191,12 @@ def check_entry(
     return True
 
 
+def reject_json_constant(value: str) -> NoReturn:
+    raise ValueError(f"invalid JSON numeric constant {value}")
+
+
 def read_index(path: Path) -> tuple[dict[str, object], dict[str, object]]:
-    index: object = json.loads(path.read_text(encoding="utf-8"))
+    index: object = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_json_constant)
     if not isinstance(index, dict):
         raise ValueError("index must be a JSON object")
     version = index.get("version")
@@ -270,7 +274,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
     args = parser.parse_args(argv)
-    registry: dict[str, list[str]] = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    registry: dict[str, list[str]] = json.loads(
+        REGISTRY.read_text(encoding="utf-8"), parse_constant=reject_json_constant
+    )
     problems = check_baseline_store(args.store.resolve(), registry["canon"], registry["variant"])
     if problems:
         print("T11 store rejected:\n  - " + "\n  - ".join(problems), file=sys.stderr)

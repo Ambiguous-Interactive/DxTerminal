@@ -132,6 +132,17 @@ class BaselineStoreTests(unittest.TestCase):
         (directory / "index.json").unlink()
         self.assertEqual(self.check_environment(directory), ["missing index.json"])
 
+    def test_rejects_non_json_constants_in_index(self) -> None:
+        directory, _ = self.write_environment(CANON)
+        index = directory / "index.json"
+        text = index.read_text(encoding="utf-8")
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                index.write_text(f'{text[:-1]}, "extra": {constant}}}', encoding="utf-8")
+                self.assertEqual(self.check_environment(directory), [
+                    f"index.json is unreadable (invalid JSON numeric constant {constant})",
+                ])
+
     def test_reports_per_environment_coverage(self) -> None:
         directory, _ = self.write_environment(("SurfaceA", "Stray"))
         self.assertEqual(self.check_environment(directory), [
