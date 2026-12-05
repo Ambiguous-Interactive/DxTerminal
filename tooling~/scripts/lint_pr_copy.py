@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from collections.abc import Sequence
@@ -20,7 +21,8 @@ TRIM_CHARS = (
 USAGE = (
     "usage: uv run --project tooling~ python tooling~/scripts/lint_pr_copy.py "
     "--title <text> (--body-file <path> | --body <text>)\n"
-    '       (reads the body from stdin when --body-file is "-")'
+    '       (reads the body from stdin when --body-file is "-")\n'
+    "       or pass --pr-json <path> to lint a GitHub PR response"
 )
 
 
@@ -110,7 +112,26 @@ def lint_pull_request_copy(title: str, body: str) -> list[str]:
     return violations
 
 
+def read_pr_json(path: Path) -> tuple[str, str]:
+    try:
+        response: object = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("invalid PR JSON (expected a UTF-8 JSON object)") from error
+
+    if isinstance(response, dict) and "body" in response:
+        title: object = response.get("title")
+        body: object = response["body"]
+        if isinstance(title, str) and (body is None or isinstance(body, str)):
+            return title, body or ""
+    raise ValueError("invalid PR JSON (expected a text title and a text or null body)")
+
+
 def parse_args(args: Sequence[str]) -> tuple[str, str]:
+    if args and args[0] == "--pr-json":
+        if len(args) != 2:
+            raise ValueError("pass --pr-json with exactly one path")
+        return read_pr_json(Path(args[1]))
+
     title = ""
     body: str | None = None
     arguments = iter(args)

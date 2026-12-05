@@ -27,6 +27,12 @@ jobs:
     name: pr-copy
     runs-on: ubuntu-latest
     steps:
+      - name: Read the current PR title and description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title,body > "$RUNNER_TEMP/pr-copy.json"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,12 +47,4 @@ jobs:
         run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Lint the PR title and description
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr view "${{ github.event.pull_request.number }}" --json title,body \
-            --jq '.title' > pr-title.txt
-          gh pr view "${{ github.event.pull_request.number }}" --json title,body \
-            --jq '.body // ""' > pr-body.txt
-          uv run --project tooling~ python tooling~/scripts/lint_pr_copy.py \
-            --title "$(cat pr-title.txt)" --body-file pr-body.txt
+        run: uv run --project tooling~ python tooling~/scripts/lint_pr_copy.py --pr-json "$RUNNER_TEMP/pr-copy.json"
