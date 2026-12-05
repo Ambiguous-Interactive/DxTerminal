@@ -52,10 +52,9 @@ const [
   { parse: parseToml, stringify: stringifyToml },
   { parse: parseJsonc }
 ] = mcpDependencies;
-// T11 baseline compare: pure stdlib, no dynamic dependencies.
+// T11 baseline lookup and Python pixel comparison.
 import {
   compareScenario,
-  emitComparisonArtifacts,
   environmentKey,
   environmentProvenance,
   provenanceOf,
@@ -2966,9 +2965,8 @@ export function compareT4Baselines(options, validManifests, problems) {
   for (const { scenario, manifest, manifestPath } of validManifests) {
     let envKey = "unknown-environment";
     let index;
-    let baselinePng;
-    let actualPng;
     let outcome;
+    const artifactsDir = path.join(artifactsRoot, scenario);
     try {
       envKey = environmentKey(provenanceOf(manifest));
       index = readBaselineIndex(storeDir, envKey);
@@ -2981,13 +2979,14 @@ export function compareT4Baselines(options, validManifests, problems) {
           if (entry.png !== `${scenario}.png`) {
             throw new Error(`baseline index png must be the bare filename ${scenario}.png`);
           }
-          baselinePng = fs.readFileSync(path.join(storeDir, envKey, entry.png));
-          actualPng = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.png));
+          const baselinePng = fs.readFileSync(path.join(storeDir, envKey, entry.png));
+          const actualPng = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.png));
           outcome = compareScenario(
             baselinePng,
             actualPng,
             environmentProvenance(index.environment, entry.theme, entry.font),
-            provenanceOf(manifest)
+            provenanceOf(manifest),
+            artifactsDir
           );
         }
       }
@@ -3009,12 +3008,6 @@ export function compareT4Baselines(options, validManifests, problems) {
       );
       continue;
     }
-    const artifactsDir = emitComparisonArtifacts(
-      path.join(artifactsRoot, scenario),
-      baselinePng,
-      actualPng,
-      outcome
-    );
     const problemText = outcome.problems.join("; ");
     problems.push(
       `${scenario}: `

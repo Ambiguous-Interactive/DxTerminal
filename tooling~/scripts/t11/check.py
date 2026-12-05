@@ -23,7 +23,15 @@ PNG_CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
 INFLATE_BLOCK_BYTES = 64 * 1024
 
 
-def png_dimensions(data: bytes) -> tuple[int, int]:
+@dataclass(frozen=True)
+class PngPayload:
+    width: int
+    height: int
+    channels: int
+    compressed: bytes
+
+
+def png_payload(data: bytes) -> PngPayload:
     if not data.startswith(PNG_SIGNATURE):
         raise ValueError("bad signature")
 
@@ -91,9 +99,13 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
         raise ValueError("missing IDAT")
 
     width, height = dimensions
-    stride = width * channels + 1
-    check_png_rows(b"".join(compressed), stride, height)
-    return dimensions
+    return PngPayload(width, height, channels, b"".join(compressed))
+
+
+def png_dimensions(data: bytes) -> tuple[int, int]:
+    payload = png_payload(data)
+    check_png_rows(payload.compressed, payload.width * payload.channels + 1, payload.height)
+    return payload.width, payload.height
 
 
 def check_png_rows(compressed: bytes, stride: int, height: int) -> None:
