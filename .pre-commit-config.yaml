@@ -41,7 +41,7 @@ repos:
           No --fix by design; the body shape is a per-site edit.
       - id: comparison-direction-lint
         name: Lint C# comparison direction (only '<' and '<='; issue #51)
-        entry: node tooling~/scripts/lint-comparison-direction.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_comparison_direction.py
         language: system
         files: \.cs$
         pass_filenames: false
@@ -140,7 +140,7 @@ repos:
           choice per site, and name-shaped comparisons are OrdinalIgnoreCase by convention.
       - id: out-param-discipline-lint
         name: Lint out-parameter discipline (assign per path, before return; rule 13, issue #119)
-        entry: node tooling~/scripts/lint-out-param-discipline.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_out_param_discipline.py
         language: system
         files: \.cs$
         pass_filenames: false

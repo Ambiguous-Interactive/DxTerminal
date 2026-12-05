@@ -154,10 +154,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     );
   }
   const linterCheck = checks.find((check) => check.name === "lint-comparison-direction");
-  assert.ok(
-    linterCheck.cacheExcludes.includes("Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/obj"),
-    "the C# linters must not key generator build outputs"
-  );
+  assert.equal(linterCheck.cache, false, "external source overrides must be scanned afresh");
   const baselineCheck = checks.find((check) => check.name === "t11-check");
   assert.equal(baselineCheck.command, "uv run --project tooling~ python tooling~/scripts/t11/check.py");
   assert.equal(baselineCheck.cachePython, true);
@@ -220,6 +217,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.match(pythonTests.command, /\btest_lint_linq_production\b/);
   assert.match(pythonTests.command, /\btest_lint_minimal_comments\b/);
   assert.match(pythonTests.command, /\btest_lint_multiline_comments\b/);
+  assert.match(pythonTests.command, /\btest_lint_out_param_discipline\b/);
   assert.equal(checks.find((check) => check.name === "lint-exception-tostring").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-blocking-waits").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-minimal-comments").cache, false);
@@ -251,6 +249,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_blocking_waits.py",
     "tooling~/scripts/lint_braced_bodies.py",
+    "tooling~/scripts/lint_comparison_direction.py",
     "tooling~/scripts/lint_docs_catalog.py",
     "tooling~/scripts/lint_exception_tostring.py",
     "tooling~/scripts/t11/check.py",
@@ -260,6 +259,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_member_ordering.py",
     "tooling~/scripts/lint_minimal_comments.py",
     "tooling~/scripts/lint_multiline_comments.py",
+    "tooling~/scripts/lint_out_param_discipline.py",
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_string_equality.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
@@ -310,7 +310,6 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/mcp/__tests__",
     "tooling~/scripts/preflight.mjs",
     "tooling~/scripts/preflight-cache.mjs",
-    "tooling~/scripts/lint-comparison-direction.mjs",
     "tooling~/scripts/lib",
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
