@@ -705,6 +705,7 @@ class LifecycleContract(unittest.TestCase):
             VERIFY_SCRIPT.name,
             "verify_opencode.py",
             "ai-backends.sh",
+            "backend_credentials.py",
         ):
             shutil.copy2(REPO_ROOT / ".devcontainer" / name, self.devcontainer / name)
         write_script(self.devcontainer / CACHE_CONTRACT.name, STUB_CACHE_CONTRACT)

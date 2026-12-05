@@ -66,8 +66,8 @@ replaces the running binary in place; a root-owned `/usr/local/bin` copy fails e
 failed update or a missing copy as a warning: it is not part of the npm failure count, and an image that predates the bake still opens.
 
 `agy-gemini` passes `--settings '{"modelProvider":"gemini"}'` for one process instead of writing `modelProvider` into `~/.gemini/antigravity-cli/settings.json`. A persisted
-provider makes the CLI refuse to start once `GEMINI_API_KEY` is gone. `GEMINI_API_KEY` is another managed producer name: add it to `print_env_exports` in `ai-backends.sh` and to
-`MANAGED_CREDENTIALS` in `test_ai_backends.py` in the same change.
+provider makes the CLI refuse to start once `GEMINI_API_KEY` is gone. `GEMINI_API_KEY` is another managed producer name: keep `EXPORT_KEYS` in `backend_credentials.py` and
+`MANAGED_CREDENTIALS` in `test_ai_backends.py` in sync.
 
 ## Host path versus container path
 

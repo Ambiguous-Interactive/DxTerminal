@@ -87,8 +87,7 @@ Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
 - Google Antigravity CLI: `GEMINI_API_KEY` (used by `agy-gemini`; plain `agy` keeps Google sign-in)
 - Unity bridge: `UNITY_PROJECT_PATH`, `UNITY_PROJECT_CONTAINER_PATH`, `UNITY_MCP_BRIDGE_PORT`, `UNITY_MCP_BEARER_TOKEN`
 
-Every launcher reads `.env.local` (parsed as data, never sourced), so a key placed in the file works for `claude-zai`, `codex-zai`, `claude-openrouter`, `codex-openrouter`,
-`agy-gemini`, and the MCP config generator alike.
+The launchers and shell autoload use the Python 3 resolver in `backend_credentials.py`. The resolver and MCP config generator read `.env.local` as data.
 
 **Interactive shell loading:** post-create installs a guarded shell block, and trusted lifecycle scripts source `.devcontainer/env-autoload.sh` explicitly. The container does not
 set `BASH_ENV`, so arbitrary Bash subprocesses do not inherit credentials. Native agents launched from the integrated terminal (`claude`, `codex`, `opencode`, `nanocoder`, and

@@ -37,103 +37,15 @@ resolve_action() {
     esac
 }
 
-# Reads one KEY= entry from the checkout's .env.local, parsed as data and never
-# sourced. AI_BACKENDS_REPO_ROOT overrides the repository root; by default it is
-# derived from this script's real location. Prints the value; returns 1 when the
-# file is absent or the key is missing/empty.
-env_local_value() {
-    local key="$1" root env_file value
-    if [ -n "${AI_BACKENDS_REPO_ROOT:-}" ]; then
-        root="${AI_BACKENDS_REPO_ROOT}"
-    else
-        root="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)"
-    fi
-    env_file="${root}/.env.local"
-    [ -f "${env_file}" ] || return 1
-    local line candidate bom
-    bom=$'\xEF\xBB\xBF'
-    value=""
-    while IFS= read -r line || [ -n "${line}" ]; do
-        line="${line%$'\r'}"
-        if [[ "${line}" == "${bom}"* ]]; then
-            line="${line#"${bom}"}"
-        fi
-        if [[ "${line}" =~ ^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=(.*)$ ]]; then
-            candidate="${BASH_REMATCH[2]}"
-            candidate="${candidate#"${candidate%%[![:space:]]*}"}"
-            candidate="${candidate%"${candidate##*[![:space:]]}"}"
-        else
-            continue
-        fi
-        value="${candidate}"
-    done < "${env_file}"
-    case "${value}" in
-        \"*\")
-            value="${value#\"}"
-            value="${value%\"}"
-            ;;
-        \'*\')
-            value="${value#\'}"
-            value="${value%\'}"
-            ;;
-    esac
-    [ -n "${value}" ] || return 1
-    printf '%s' "${value}"
+backend_credentials() {
+    local script_path
+    script_path="$(realpath -- "${BASH_SOURCE[0]}")" || return
+    # Keep Python from coercing the caller's C locale to UTF-8.
+    LC_ALL="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" python3 -I "${script_path%/*}/backend_credentials.py" "$@"
 }
 
-# Prints the first non-empty value for the given variable names. Documented
-# precedence: every alias is checked in the process environment first (empty
-# environment variables are ignored), then in .env.local in the same order.
 find_credential() {
-    local key value
-    for key in "$@"; do
-        value="$(printenv "${key}" || true)"
-        if [ -n "${value}" ]; then
-            printf '%s' "${value}"
-            return 0
-        fi
-    done
-    for key in "$@"; do
-        if value="$(env_local_value "${key}")"; then
-            printf '%s' "${value}"
-            return 0
-        fi
-    done
-    return 1
-}
-
-# Resolves the first non-empty value for the given keys, exactly as
-# find_credential does, and additionally names the key that supplied it in the
-# variable named by the second argument. Consumers that must export the value
-# under the name it was found under (OpenCode resolves {env:NAME} against the
-# exact key, so an alias-supplied credential has to travel under its own name)
-# use this; value-only readers keep find_credential. The two output arguments
-# are namerefs: an assignment through one writes the caller's variable, local
-# or not, which a printf -v on the bare name would not.
-resolve_credential_source() {
-    # The nameref targets must not collide with this function's own locals: a
-    # ref named like a local here resolves to that local, and the caller's
-    # variable never sees the value.
-    local -n __resolved_value="$1"
-    local -n __resolved_source="$2"
-    shift 2
-    local candidate_key candidate_value
-    for candidate_key in "$@"; do
-        candidate_value="$(printenv "${candidate_key}" || true)"
-        if [ -n "${candidate_value}" ]; then
-            __resolved_value="${candidate_value}"
-            __resolved_source="${candidate_key}"
-            return 0
-        fi
-    done
-    for candidate_key in "$@"; do
-        if candidate_value="$(env_local_value "${candidate_key}")"; then
-            __resolved_value="${candidate_value}"
-            __resolved_source="${candidate_key}"
-            return 0
-        fi
-    done
-    return 1
+    backend_credentials get "$@"
 }
 
 resolve_zai_key() {
@@ -268,7 +180,7 @@ install_backend_support() {
 }
 
 # OpenRouter resolves the key from the environment first, then from the checkout's
-# .env.local (parsed as data, never sourced) via find_credential/env_local_value.
+# .env.local (parsed as data, never sourced) via find_credential.
 resolve_openrouter_key() {
     local openrouter_key
     if openrouter_key="$(find_credential OPENROUTER_API_KEY)"; then
@@ -561,39 +473,6 @@ launch_agy_gemini() {
     exec agy --settings '{"modelProvider":"gemini"}' "$@"
 }
 
-# Emits `export KEY='value'` lines for every managed credential that resolves
-# from the environment or .env.local; keys absent from both are omitted. The
-# output is safe to eval: values are single-quoted with embedded quotes escaped.
-print_env_exports() {
-    emit_export() {
-        local canonical="$1" value="" supplier="" escaped
-        shift
-        if ! resolve_credential_source value supplier "$@"; then
-            return 0
-        fi
-        escaped="$(printf '%s' "${value}" | sed "s/'/'\\\\''/g")"
-        printf "export %s='%s'\n" "${canonical}" "${escaped}"
-        if [ -n "${supplier}" ] && [ "${supplier}" != "${canonical}" ]; then
-            # OpenCode configs reference the key that supplied the value
-            # ({env:GITHUB_MCP_PAT}, {env:Z_AI_API_KEY}), and a {env:NAME}
-            # lookup resolves only when that exact name is exported - so an
-            # alias-supplied credential travels under its own name too, not
-            # just under the canonical one.
-            printf "export %s='%s'\n" "${supplier}" "${escaped}"
-        fi
-    }
-    emit_export ZAI_API_KEY ZAI_API_KEY Z_AI_API_KEY
-    # Native opencode's built-in "Z.AI Coding Plan" provider reads ZHIPU_API_KEY.
-    emit_export ZHIPU_API_KEY ZHIPU_API_KEY ZAI_API_KEY Z_AI_API_KEY
-    emit_export OPENROUTER_API_KEY OPENROUTER_API_KEY
-    # Antigravity CLI's Gemini-API-key mode (agy-gemini) reads this name only.
-    emit_export GEMINI_API_KEY GEMINI_API_KEY
-    emit_export GITHUB_TOKEN GITHUB_TOKEN GH_TOKEN GITHUB_PERSONAL_ACCESS_TOKEN GITHUB_PAT GITHUB_MCP_PAT
-    emit_export UNITY_MCP_BEARER_TOKEN UNITY_MCP_BEARER_TOKEN
-    emit_export UNITY_MCP_ENABLED UNITY_MCP_ENABLED
-    emit_export UNITY_PROJECT_PATH UNITY_PROJECT_PATH
-}
-
 print_help() {
     cat <<'HELP'
 Usage:
@@ -656,7 +535,7 @@ fi
 
 case "${action}" in
     install) install_backend_support ;;
-    env) print_env_exports ;;
+    env) backend_credentials env ;;
     codex-zai) launch_codex_zai "$@" ;;
     claude-zai) launch_claude_zai "$@" ;;
     codex-openrouter) launch_codex_openrouter "$@" ;;

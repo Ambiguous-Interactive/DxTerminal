@@ -38,6 +38,9 @@ DEVCONTAINER = REPO_ROOT / ".devcontainer"
 BACKENDS = DEVCONTAINER / "ai-backends.sh"
 ENV_AUTOLOAD = DEVCONTAINER / "env-autoload.sh"
 
+sys.path.insert(0, str(DEVCONTAINER))
+from backend_credentials import EXPORT_KEYS
+
 # Every managed credential name `ai-backends.sh env` can export. An
 # interactive devcontainer shell carries the whole set (the rc autoload), so
 # a case that means "this credential is absent" must clear every name, not
@@ -193,30 +196,18 @@ class BackendsTestCase(unittest.TestCase):
         self.assertIsNone(re.search(pattern, text, re.MULTILINE), f"{label}: {pattern!r} found")
 
 
+def copy_backends(checkout: Path) -> None:
+    for name in ("ai-backends.sh", "backend_credentials.py"):
+        shutil.copy2(DEVCONTAINER / name, checkout / ".devcontainer" / name)
+
+
 @SKIP_ON_WINDOWS
 class ScrubListParity(BackendsTestCase):
-    """Every emit_export name is scrubbed, and only those."""
+    """Every managed export name is scrubbed."""
 
-    def emit_export_names(self) -> List[str]:
-        names: List[str] = []
-        for line in BACKENDS.read_text(encoding="utf-8").splitlines():
-            match = re.match(r"^    emit_export (.+)$", line)
-            if match:
-                names.extend(match.group(1).split())
-        return sorted(set(names))
-
-    def test_scrub_list_matches_the_emit_export_set(self) -> None:
-        # A credential or alias added to print_env_exports without landing in
-        # MANAGED_CREDENTIALS (or the reverse) would re-open the ambient-leak
-        # hole this suite's sanitized environment guards against.
-        names = self.emit_export_names()
-        self.assertGreater(len(names), 0, "no emit_export call sites found in the launcher")
-        for name in names:
-            with self.subTest(name=name):
-                self.assertIn(name, MANAGED_CREDENTIALS, "emit_export name missing from MANAGED_CREDENTIALS")
-        for name in MANAGED_CREDENTIALS:
-            with self.subTest(name=name):
-                self.assertIn(name, names, "scrub-list name is not an emit_export name")
+    def test_scrub_list_matches_managed_exports(self) -> None:
+        names = {key.decode("ascii") for group in EXPORT_KEYS for key in group}
+        self.assertEqual(names, set(MANAGED_CREDENTIALS))
 
 
 @SKIP_ON_WINDOWS
@@ -276,12 +267,14 @@ class CodexZaiContract(BackendsTestCase):
         # carry its own .env.local) must not satisfy the assertion.
         defroot = self.scratch("defroot")
         (defroot / ".devcontainer").mkdir(parents=True)
-        shutil.copy2(BACKENDS, defroot / ".devcontainer" / "ai-backends.sh")
+        copy_backends(defroot)
         (defroot / ".env.local").write_text("ZAI_API_KEY=default-root-key\n", encoding="utf-8")
         out = self.scratch("recorded-defroot.txt")
         env = self.env(FAKE_CLI_OUT=str(out))
+        launcher = self.fake_bin / "codex-zai"
+        launcher.symlink_to(defroot / ".devcontainer" / "ai-backends.sh")
         result = subprocess.run(
-            ["/bin/bash", str(defroot / ".devcontainer" / "ai-backends.sh"), "codex-zai"],
+            [str(launcher)],
             capture_output=True,
             text=True,
             env=env,
@@ -705,6 +698,31 @@ class EnvExportsContract(BackendsTestCase):
         self.assert_contains(output, r"^export GITHUB_TOKEN='gh-token-file'$", "env maps GitHub aliases onto GITHUB_TOKEN")
         self.assert_contains(output, r"^export UNITY_PROJECT_PATH='/unity/path'$", "env exports UNITY_PROJECT_PATH")
 
+    def test_exports_with_only_the_shim_and_python_dependencies(self) -> None:
+        minimal_bin = self.scratch("minimal-bin")
+        minimal_bin.mkdir()
+        for name in ("basename", "realpath"):
+            executable = shutil.which(name)
+            assert executable is not None
+            (minimal_bin / name).symlink_to(executable)
+        (minimal_bin / "python3").symlink_to(sys.executable)
+
+        root = self.env_root()
+        (root / ".env.local").write_bytes(
+            b"ZAI_API_KEY=file-key\r\nexport GITHUB_PAT = old\r\n"
+            b"\xef\xbb\xbfexport GITHUB_PAT = \"file'key\""
+        )
+        output = self.run_env(root, PATH=str(minimal_bin), Z_AI_API_KEY="process-alias")
+        self.assertEqual(
+            output,
+            "export ZAI_API_KEY='process-alias'\n"
+            "export Z_AI_API_KEY='process-alias'\n"
+            "export ZHIPU_API_KEY='process-alias'\n"
+            "export Z_AI_API_KEY='process-alias'\n"
+            "export GITHUB_TOKEN='file'\\''key'\n"
+            "export GITHUB_PAT='file'\\''key'\n",
+        )
+
     def test_unset_keys_are_omitted_and_output_evaluates_cleanly(self) -> None:
         output = self.run_env(ZAI_API_KEY="env-only-zai")
         eval_script = self.scratch("eval-env.sh")
@@ -726,6 +744,11 @@ class EnvExportsContract(BackendsTestCase):
         output = self.run_env(root, ZAI_API_KEY="env-zai-wins")
         self.assert_contains(output, r"^export ZAI_API_KEY='env-zai-wins'$", "env honors environment precedence")
 
+    def test_respects_the_c_locale_selected_by_lang(self) -> None:
+        root = self.env_root("\u2003GEMINI_API_KEY=ignored", "OPENROUTER_API_KEY=present")
+        output = self.run_env(root, LC_ALL="", LC_CTYPE="", LANG="C")
+        self.assertEqual(output, "export OPENROUTER_API_KEY='present'\n")
+
 
 @SKIP_ON_WINDOWS
 class EnvAutoloadContract(BackendsTestCase):
@@ -736,7 +759,7 @@ class EnvAutoloadContract(BackendsTestCase):
         self.assertTrue(ENV_AUTOLOAD.is_file(), "env-autoload snippet exists")
         self.autoload_root = self.env_root("ZAI_API_KEY=zai-file-key", "OPENROUTER_API_KEY=or-file-key", name="autoload-root")
         (self.autoload_root / ".devcontainer").mkdir()
-        shutil.copy2(BACKENDS, self.autoload_root / ".devcontainer" / "ai-backends.sh")
+        copy_backends(self.autoload_root)
 
     def source_autoload(self, command: str, workspace_root: Optional[Path] = None, merge_stderr: bool = False, **env_overrides: str) -> str:
         env = self.env(
@@ -789,7 +812,7 @@ class PostCreateAutoloadContract(BackendsTestCase):
         (home / ".config").mkdir(parents=True)
         autoload_root = self.env_root("ZAI_API_KEY=zai-file-key", "OPENROUTER_API_KEY=or-file-key", name="pc-autoload-root")
         (autoload_root / ".devcontainer").mkdir()
-        shutil.copy2(BACKENDS, autoload_root / ".devcontainer" / "ai-backends.sh")
+        copy_backends(autoload_root)
         old_root = self.work / "old-workspace"
         for rc_name in (".bashrc", ".profile"):
             (home / rc_name).write_text(
