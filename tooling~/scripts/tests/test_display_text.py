@@ -13,7 +13,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 from csharp_production_scan import REPO_ROOT, scan_cs_files
-from lint_braced_bodies import consume_literal
+from lint_braced_bodies import consume_literal, mark_generics, tokenize
 
 SANITIZE = "LogTextSanitizer.Sanitize("
 GUI = re.compile(r"\bGUIContent\s+\w+\s*=\s*new\s*\(|\bnew\s+GUIContent\s*\(")
@@ -22,6 +22,9 @@ JOIN = re.compile(r"^(?:UnityEngine\.)?JoinArguments\s*\(")
 VISIBLE_ROOTS = ("Runtime", "Editor", "Packs", "Styles", "Samples~")
 NON_NEWLINE = re.compile(r"[^\r\n]")
 GROUPS = {"(": ")", "[": "]", "{": "}"}
+AFTER_TYPE_ARGUMENTS = frozenset(
+    "( ) [ ] { } : ; , . ? ?. ?[ ?? == != | ^ && || & => < is as".split()
+)
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,9 @@ def scan(source: str) -> Code:
     return Code("".join(masked), tuple(holes))
 
 
-def argument_end(masked: str, open_paren: int, *, first_only: bool = False) -> int | None:
+def argument_end(
+    masked: str, open_paren: int, *, first_only: bool = False, generic_angles: frozenset[int] = frozenset(),
+) -> int | None:
     if masked[open_paren:open_paren + 1] != "(":
         return None
     stack = [")"]
@@ -62,7 +67,9 @@ def argument_end(masked: str, open_paren: int, *, first_only: bool = False) -> i
         character = masked[index]
         if character in GROUPS:
             stack.append(GROUPS[character])
-        elif character == stack[-1]:
+        elif character == "<" and index in generic_angles:
+            stack.append(">")
+        elif character == stack[-1] and (character != ">" or index in generic_angles):
             stack.pop()
             if not stack:
                 return index
@@ -100,10 +107,29 @@ def popup_finding(code: Code) -> bool:
     return "EditorGUILayout.Popup(" in code.masked and "LogTextSanitizer." not in code.masked
 
 
+def generic_angle_offsets(source: str) -> frozenset[int]:
+    tokens = tokenize(source, on_hole=lambda _: None)
+
+    def accepts_span(start: int, close: int) -> bool:
+        # A relational expression in the context argument can have its own >.
+        if close + 1 == len(tokens):
+            return False
+        following = tokens[close + 1]
+        return following.text in AFTER_TYPE_ARGUMENTS or (
+            following.kind == "ident" and start >= 2 and tokens[start - 2].text in {"is", "case", "out"}
+        )
+
+    return frozenset(tokens[index].start for index in mark_generics(tokens, accepts_span=accepts_span))
+
+
 def log_findings(source: str, code: Code) -> Iterator[str]:
-    for match in LOG.finditer(code.masked):
+    matches = tuple(LOG.finditer(code.masked))
+    if not matches:
+        return
+    generic_angles = generic_angle_offsets(source) if "<" in code.masked else frozenset()
+    for match in matches:
         start = match.end()
-        end = argument_end(code.masked, start - 1, first_only=True)
+        end = argument_end(code.masked, start - 1, first_only=True, generic_angles=generic_angles)
         if end is None:
             continue
         holes = [source[hole:close].strip() for hole, close in code.holes if start <= hole and close <= end]
@@ -169,6 +195,13 @@ class DisplayTextTests(unittest.TestCase):
             ('Debug.LogWarning(\nLogTextSanitizer.Sanitize($"assembly {name} failed" + $" ({reason})"),\nthis);', []),
             ('Debug.Log(LogTextSanitizer.Sanitize(currentFont == null ? $"a {font.name}" : $"b {font.name}"), this);', []),
             ('Debug.LogError("Cannot set null font.", this);', []),
+            ('Debug.Log(Format<Pair<A, B>>($"name {value}"));', ["line 1: value"]),
+            ('Debug.Log(Pair<A, B>.Format($"name {value}"), this);', ["line 1: value"]),
+            ('Debug.Log(LogTextSanitizer.Sanitize(Format<Pair<A, B>>($"name {value}")), this);', []),
+            ('Debug.Log(left < right, context > floor ? $"other {value}" : null);', []),
+            ('Debug.Log(left < right, context >> 1 == 0 ? $"other {value}" : null);', []),
+            ('Debug.Log(model is Pair<A, B> pair ? $"found {pair}" : "");', ["line 1: pair"]),
+            ('Debug.Log(new Pair<A, B> { Name = $"name {value}" }, this);', ["line 1: value"]),
             ('Debug.Log(message);', []),
             ('Debug.LogFormat("legacy {0}", name);', []),
             ('Debug.DrawLine(a, b);', []),
