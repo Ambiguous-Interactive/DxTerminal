@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
@@ -164,10 +165,12 @@ def verify_sample_assembly(project: Path) -> str:
     return assembly.name
 
 
-def run_process(command: list[str], timeout: int, console: Path) -> int:
+def run_process(
+    command: list[str], timeout: int, console: Path, *, extra_env: Mapping[str, str] | None = None,
+) -> int:
     with console.open("wb") as stream, subprocess.Popen(
         command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
-        env={k: v for k, v in os.environ.items() if k not in {"UNITY_SERIAL", "UNITY_EMAIL", "UNITY_PASSWORD"}},
+        env={k: v for k, v in {**os.environ, **(extra_env or {})}.items() if k not in {"UNITY_SERIAL", "UNITY_EMAIL", "UNITY_PASSWORD"}},
     ) as process:
         try:
             return process.wait(timeout=timeout)
@@ -277,7 +280,8 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
         try:
             code = run_process([node, str(SCRIPTS / "t13/compatibility-fixtures.mjs"),
                                 "--unity", str(unity), "--artifact", str(artifact), "--only", leg,
-                                "--out", str(workspace), "--timeout-minutes", "12"], 3000, raw / (leg + ".log"))
+                                "--out", str(workspace), "--timeout-minutes", "12"], 3000, raw / (leg + ".log"),
+                               extra_env={"UNITYPACKAGE_EXPORT_PYTHON": sys.executable})
             if code:
                 errors.append(f"T13 {leg} exited {code}")
             else:

@@ -108,6 +108,24 @@ class ExportTests(unittest.TestCase):
         collision = collect_assets(self.root, paths)
         self.assertTrue(any("duplicate guid" in message for message in collision.violations))
 
+    def test_implicit_npm_entry_points_invalidate_cached_archives(self) -> None:
+        for index, field in enumerate(("main", "bin", "browser")):
+            with self.subTest(field=field):
+                root = self.fixture(f"entry-{field}")
+                document = json.loads((root / "package.json").read_bytes())
+                entry = root / "entry.js"
+                entry.write_text("entry before\n")
+                self.meta(root, "entry.js", f"{100 + index:032x}")
+                document["files"].append("entry.js.meta")
+                document[field] = {"test-cli": "entry.js"} if field == "bin" else "entry.js"
+                (root / "package.json").write_bytes(json.dumps(document).encode())
+                self.assertIn("entry.js", packaged_list(root).files)
+                before = artifact_cache_key(root, "")
+                cached = export_unitypackage(root, use_cache=True)
+                entry.write_text("edited entry content\n")
+                self.assertNotEqual(artifact_cache_key(root, ""), before)
+                self.assertNotEqual(export_unitypackage(root, use_cache=True).buffer, cached.buffer)
+
     def test_cache_preserves_known_bytes_and_invalidates_inputs(self) -> None:
         result = export_unitypackage(self.root, use_cache=True)
         key = artifact_cache_key(self.root, "")

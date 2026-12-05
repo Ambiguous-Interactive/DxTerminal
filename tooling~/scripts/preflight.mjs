@@ -113,6 +113,7 @@ export function buildChecks() {
             artifact cache states, and a node upgrade carries its npm
             behind the always-keyed node version.
          */
+        cacheEnvironment: ["UNITYPACKAGE_EXPORT_PYTHON"],
         cacheUv: true,
         cachePython: true,
         cacheBash: true,
@@ -157,8 +158,9 @@ export function buildChecks() {
       ],
       {
         // export-unitypackage-real spawns npm pack over the packaged
-        // allowlist; key the npm bytes and config through the workspace
-        // install (the cheap dependencies fold), not an executable walk.
+        // allowlist; key the uv interpreter and the workspace npm inputs.
+        cacheEnvironment: ["UNITYPACKAGE_EXPORT_PYTHON"],
+        cacheUv: true,
         cachePython: true,
         cacheDependencies: true,
         cacheNpmConfig: true

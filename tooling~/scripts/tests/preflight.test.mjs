@@ -197,8 +197,9 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(csharpCheck.cacheNpm, undefined, "npm keys through install bytes, not an executable walk");
   for (const gate of [toolingCheck, csharpCheck]) {
     assert.equal(gate.cacheNpmConfig, true, `${gate.name} spawns npm pack`);
+    assert.deepEqual(gate.cacheEnvironment, ["UNITYPACKAGE_EXPORT_PYTHON"]);
   }
-  assert.equal(csharpCheck.cacheUv, undefined, "no tree-keyed member spawns uv");
+  assert.equal(csharpCheck.cacheUv, true, "the real exporter uses the uv interpreter");
   const placement = checks.find((check) => check.name === "analyzer-placement");
   assert.equal(placement?.cache, false, "placement scans new and untracked paths");
   assert.equal(

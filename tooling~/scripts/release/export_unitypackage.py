@@ -215,6 +215,24 @@ def allowlist_paths(root: Path, files: list[str]) -> list[str] | None:
     return sorted((path for path in paths if path not in omitted and not path.startswith(omitted_dirs)), key=compare_path)
 
 
+def required_npm_entries(document: dict[str, object]) -> list[str] | None:
+    if document.get("bundleDependencies") or document.get("bundledDependencies"):
+        # Bundled dependencies can extend the walk into node_modules.
+        return None
+    entries = [document.get("main"), document.get("browser")]
+    bins = document.get("bin")
+    entries.extend(bins.values() if isinstance(bins, dict) else (bins,))
+    paths: list[str] = []
+    for entry in entries:
+        if entry is None:
+            continue
+        if not isinstance(entry, str):
+            return None
+        if entry:
+            paths.append(PurePosixPath(checked_path(entry)).as_posix())
+    return paths
+
+
 @lru_cache(maxsize=4)
 def npm_version() -> bytes:
     return subprocess.check_output([NPM, "--version"], timeout=15).strip()
@@ -222,7 +240,8 @@ def npm_version() -> bytes:
 
 def artifact_cache_key(root: Path, prefix: str) -> str | None:
     try:
-        files = manifest(root).get("files")
+        document = manifest(root)
+        files = document.get("files")
         if not isinstance(files, list):
             return None
         entries: list[str] = []
@@ -231,7 +250,9 @@ def artifact_cache_key(root: Path, prefix: str) -> str | None:
                 return None
             entries.append(item)
         paths = allowlist_paths(root, entries)
-        if paths is None:
+        required = required_npm_entries(document)
+        forced = allowlist_paths(root, required) if required is not None else None
+        if paths is None or forced is None:
             return None
         hashed = hashlib.sha256((root / "package.json").read_bytes())
         hashed.update(Path(__file__).read_bytes())
@@ -248,9 +269,9 @@ def artifact_cache_key(root: Path, prefix: str) -> str | None:
             path.name for path in root.iterdir()
             if path.is_file() and re.match(r"(?:readme|licen[cs]e|copying)(?:\.|$)", path.name, re.I)
         ]
-        for path in sorted(set(paths) | set(auto_included), key=compare_path):
+        for path in sorted(set(paths) | set(forced) | set(auto_included), key=compare_path):
             info = (root / path).stat()
-            hashed.update(f"{path}\0{info.st_size}\0{info.st_mtime_ns}\0{info.st_ino}\0".encode("utf-8"))
+            hashed.update(f"{path}\0{info.st_size}\0{info.st_mtime_ns}\0{info.st_ctime_ns}\0{info.st_ino}\0".encode("utf-8"))
         return hashed.hexdigest()
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
