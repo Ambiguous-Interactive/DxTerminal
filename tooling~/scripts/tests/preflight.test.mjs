@@ -224,6 +224,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(checks.find((check) => check.name === "lint-blocking-waits").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-minimal-comments").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-multiline-comments").cache, false);
+  assert.match(pythonTests.command, /\btest_ci_pr_scope\b/);
   assert.match(pythonTests.command, /\btest_grammar_inputs\b/);
   assert.match(pythonTests.command, /\btest_lint_pr_copy\b/);
   assert.match(pythonTests.command, /\btest_lint_string_equality\b/);
@@ -244,6 +245,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/release/validate_package_contents.py",
     "tooling~/scripts/check_analyzer_placement.py",
     "tooling~/scripts/ci_merge_gate.py",
+    "tooling~/scripts/ci_pr_scope.py",
     "tooling~/scripts/grammar_inputs.py",
     "tooling~/scripts/csharp_production_scan.py",
     "tooling~/scripts/lint_blocking_waits.py",
