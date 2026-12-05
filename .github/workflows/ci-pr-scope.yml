@@ -19,6 +19,17 @@ jobs:
     outputs:
       matches: ${{ github.event_name != 'pull_request' && 'true' || steps.paths.outputs.matches }}
     steps:
+      # The first page covers changed files across all commits.
+      - name: Fetch the pull request comparison
+        if: github.event_name == 'pull_request'
+        id: compare
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: timeout 30s gh api "repos/$GITHUB_REPOSITORY/compare/$PR_BASE...$PR_HEAD?per_page=1" > "$RUNNER_TEMP/ci-scope.json"
+
       - name: Checkout scope script
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,9 +52,7 @@ jobs:
         if: github.event_name == 'pull_request'
         id: paths
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          COMPARE_FILE: ${{ steps.compare.outcome == 'success' && format('{0}/ci-scope.json', runner.temp) || '' }}
           SCOPE_GLOBS: |
             tooling~/scripts/ci_pr_scope.py
             ${{ inputs.paths }}
