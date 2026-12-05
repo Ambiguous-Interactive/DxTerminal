@@ -68,7 +68,7 @@ DEFAULT_SCAN_ROOTS: tuple[str, ...] = (
 
 _CS_FILE_SUFFIXES = (".cs", ".cs.txt")
 
-# Longest-match first, matching lint-comparison-direction.mjs: `=>` must win over `=`,
+# Longest-match first, matching the comparison-direction linter: `=>` must win over `=`,
 # and `>>=` must never lex as one token that hides an arrow.
 _PUNCTUATORS: tuple[str, ...] = (
     "??=",
@@ -104,7 +104,7 @@ _IDENT_CHARACTERS = frozenset(
 _IDENT_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
 
 # Punctuation allowed inside a type-argument list, matching the comparison-direction
-# linter's TYPE_ARGUMENT_PUNCTUATION set.
+# linter's type argument rules.
 _TYPE_ARGUMENT_PUNCTUATION = frozenset((".", ",", "?", "[", "]", "*", "::", "(", ")"))
 
 
@@ -476,7 +476,9 @@ def tokenize(
     return tokens
 
 
-def mark_generics(tokens: list[Token]) -> set[int]:
+def mark_generics(
+    tokens: list[Token], *, is_type_word: Callable[[Token], bool] | None = None,
+) -> set[int]:
     """Indexes of the angle tokens that open or close type-argument lists,
     ported from the comparison-direction linter's markGenerics: a `<` after an
     identifier scans forward over identifier/keyword/punctuation-only tokens
@@ -485,12 +487,14 @@ def mark_generics(tokens: list[Token]) -> set[int]:
     comparison as a generic costs a conversion, never a broken verdict - which
     is exactly the error direction an arm-boundary read of the same comma can
     afford."""
+    accepts_type_word = is_type_word or (lambda token: token.kind == "ident")
+
     generic: set[int] = set()
     for index, token in enumerate(tokens):
         if token.kind != "punct" or token.text != "<" or index in generic:
             continue
         previous = tokens[index - 1] if index > 0 else None
-        if previous is None or previous.kind != "ident":
+        if previous is None or not accepts_type_word(previous):
             continue
 
         depth = 0
@@ -516,7 +520,10 @@ def mark_generics(tokens: list[Token]) -> set[int]:
                 # opened it, so this `<` was a comparison: `if (a < b) M(c > d)`.
                 if group < 0:
                     break
-            if inner.kind == "punct" and inner.text not in _TYPE_ARGUMENT_PUNCTUATION:
+            if inner.kind == "punct":
+                if inner.text not in _TYPE_ARGUMENT_PUNCTUATION:
+                    break
+            elif not accepts_type_word(inner):
                 break
         if matched < 0:
             continue

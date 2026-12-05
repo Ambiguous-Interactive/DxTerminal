@@ -46,14 +46,14 @@
 
     Exit codes: 0 = clean, 1 = at least one violation (or nothing was scanned).
 
-    Tokenizer adapted from the repository's lint-comparison-direction.mjs
+    Tokenizer adapted from the repository's C# lexer
     (issues #50/#51 lineage); linter conventions follow unity-helpers
     (MIT, Ambiguous-Interactive).
 */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { tokenize } from "./lint-comparison-direction.mjs";
+import { tokenize } from "./lib/csharp-tokenizer.mjs";
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

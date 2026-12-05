@@ -29,7 +29,7 @@ const { analyzeSource, outParameters } = await import(
   pathToFileURL(linterPath).href
 );
 const { tokenize } = await import(
-  pathToFileURL(path.join(repoRoot, "scripts", "lint-comparison-direction.mjs")).href
+  pathToFileURL(path.join(repoRoot, "scripts", "lib", "csharp-tokenizer.mjs")).href
 );
 
 function violationsIn(source) {

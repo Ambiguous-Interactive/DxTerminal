@@ -69,14 +69,14 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 1. `dotnet-tool-restore` (pre-commit, pre-push, post-checkout, post-rewrite)
 2. `csharpier` on staged `*.cs` files
 3. C# style linters (Node, whole-tree scans; each has a contract-test suite under `tooling~/scripts/tests/` and a CI step; invoke with `node tooling~/scripts/lint-<name>.mjs`):
-    - `comparison-direction` (only `<`, `<=`, `==`; `:fix` swaps operands)
     - `member-ordering` (member order, nested types last, explicit enum values and obsolete zero sentinels; `:fix` only reorders members, never renumbers enums)
     - `out-param-discipline` (assign each `out` value on every return path; no `:fix`)
     - `theme-palette-tokens` (USS theme tokens + palette fallbacks)
-4. Typed Python linters under uv. Use npm entries `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. Use `lint:minimal-comments` for
-   comments in `Runtime/`, `Editor/`, `Tests/`, and `Generator~/`. Use `lint:multiline-comments` for stacked or repeated comments. Use `lint:multiline-comments:fix` to convert safe
-   runs. Use `lint:string-equality` for implicit equality with string literals or `string.Empty` in production C#. Use `lint:unity-null-patterns` to check Unity null assertions.
-   Use `lint:unity-null-patterns:fix` to convert safe calls.
+4. Typed Python linters under uv. Use `lint:comparison-direction` to check comparison direction and `lint:comparison-direction:fix` to swap operands. Use npm entries
+   `lint:linq-production`, `lint:exception-tostring`, and `lint:blocking-waits` for production C#. Use `lint:minimal-comments` for comments in `Runtime/`, `Editor/`, `Tests/`, and
+   `Generator~/`. Use `lint:multiline-comments` for stacked or repeated comments. Use `lint:multiline-comments:fix` to convert safe runs. Use `lint:string-equality` for implicit
+   equality with string literals or `string.Empty` in production C#. Use `lint:unity-null-patterns` to check Unity null assertions. Use `lint:unity-null-patterns:fix` to convert
+   safe calls.
 5. LLM-context linters: `lint_llm_instructions.py`, `lint_skill_sizes.py` (see [manage-skills](../manage-skills/SKILL.md))
 
 Hook scoping rule: repo-wide linters run on `files:` patterns that match their input domain (a staged change outside the domain cannot change the verdict), and CI runs every linter
