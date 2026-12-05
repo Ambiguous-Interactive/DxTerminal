@@ -157,6 +157,16 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     linterCheck.cacheExcludes.includes("Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/obj"),
     "the C# linters must not key generator build outputs"
   );
+  const baselineCheck = checks.find((check) => check.name === "t11-check");
+  assert.equal(baselineCheck.command, "uv run --project tooling~ python tooling~/scripts/t11/check.py");
+  assert.equal(baselineCheck.cachePython, true);
+  assert.equal(baselineCheck.cacheUv, true);
+  assert.deepEqual(baselineCheck.cachePaths, [
+    "Tests/Runtime/Capture/Baselines~",
+    "tooling~/scripts/t11/check.py",
+    "tooling~/scripts/t11/scenario-registry.json",
+    "tooling~/pyproject.toml"
+  ]);
   const packageCheck = checks.find((check) => check.name === "package-validate");
   assert.equal(packageCheck.cacheGitTracked, true);
   assert.equal(packageCheck.cacheNpm, true);
@@ -195,6 +205,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.equal(pythonTests.cache, undefined, "python-tests keys its suite and module bytes");
   assert.equal(pythonTests.startBeforeCache, undefined, "python-tests keys before running");
   assert.equal(pythonTests.cachePython, true, "the suites run under the resolved python");
+  assert.match(pythonTests.command, /\btest_t11_check\b/);
   assert.match(pythonTests.command, /\btest_lint_blocking_waits\b/);
   assert.match(pythonTests.command, /\btest_lint_docs_catalog\b/);
   assert.match(pythonTests.command, /\btest_lint_exception_tostring\b/);
@@ -228,6 +239,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_braced_bodies.py",
     "tooling~/scripts/lint_docs_catalog.py",
     "tooling~/scripts/lint_exception_tostring.py",
+    "tooling~/scripts/t11/check.py",
     "tooling~/scripts/t11/scenario-catalog.json",
     "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/scripts/lint_linq_production.py",

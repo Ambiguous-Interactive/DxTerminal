@@ -3,10 +3,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import {
-  checkBaselineEnvironment,
-  checkBaselineStore
-} from "../t11/check.mjs";
 import { compareT4Baselines } from "../mcp/unity-mcp.mjs";
 import {
   collectRunManifests,
@@ -163,7 +159,7 @@ describe("promoteRun", () => {
     }
   });
 
-  it("marks a subset-promoted environment variant and demands a pinned canon host", () => {
+  it("marks a subset-promoted environment variant", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
     try {
       const runDir = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
@@ -177,44 +173,6 @@ describe("promoteRun", () => {
       });
       assert.deepEqual(result.problems, []);
       assert.equal(readBaselineIndex(store, envKey).environment.pinned, false);
-
-      // The variant environment declares its own coverage: a canon gap is
-      // not a per-environment problem, and an unknown scenario still is.
-      const ghostIndex = readBaselineIndex(store, envKey);
-      ghostIndex.scenarios.CapturesSurfaceA.png = "ghost.png";
-      writeBaselineIndex(store, envKey, ghostIndex);
-      const ghost = checkBaselineEnvironment(store, envKey, SCENARIOS, []);
-      assert.ok(ghost.problems.some((problem) => problem.includes("missing PNG ghost.png")));
-
-      // A scenario outside expected plus the allowed variants is rejected.
-      ghostIndex.scenarios.CapturesSurfaceA.png = "CapturesSurfaceA.png";
-      writeBaselineIndex(store, envKey, ghostIndex);
-      const stray = checkBaselineEnvironment(store, envKey, ["CapturesSurfaceB"], []);
-      assert.ok(stray.problems.some((problem) => problem.includes("unexpected baseline scenario")));
-
-      // An empty variant environment is rejected.
-      const emptied = readBaselineIndex(store, envKey);
-      const originalEntry = emptied.scenarios.CapturesSurfaceA;
-      emptied.scenarios = {};
-      writeBaselineIndex(store, envKey, emptied);
-      const empty = checkBaselineEnvironment(store, envKey, SCENARIOS, []);
-      assert.ok(empty.problems.some((problem) => problem.includes("holds no baseline scenarios")));
-      emptied.scenarios.CapturesSurfaceA = originalEntry;
-      writeBaselineIndex(store, envKey, emptied);
-
-      // Store level: a variant-only store has no pinned canon coverage, and
-      // SurfaceB is baselined nowhere - both invariants fire.
-      const storeProblems = checkBaselineStore(store, SCENARIOS, []);
-      assert.ok(
-        storeProblems.some((problem) =>
-          problem.includes("no pinned environment covers the pinned scenario canon")
-        )
-      );
-      assert.ok(
-        storeProblems.some((problem) =>
-          problem.includes("no environment baselines scenario CapturesSurfaceB")
-        )
-      );
 
       // Mixed promote: the canon scenario and the variant scenario resolve
       // to different environments in ONE run, and each fresh environment is
@@ -724,115 +682,6 @@ describe("compareT4Baselines", () => {
       const problems = gate(root, store, fixtureImage(), { theme: "light-theme" });
       assert.equal(problems.length, 1);
       assert.ok(problems[0].includes("baseline provenance mismatch"));
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("checkBaselineStore", () => {
-  it("approves a store that covers exactly the pinned scenarios", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-check-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(), {}]
-      ]);
-      const store = createStore(root);
-      promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS],
-        pinnedScenarios: [...SCENARIOS]
-      });
-      assert.deepEqual(checkBaselineStore(store, SCENARIOS, []), []);
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects a missing or empty store", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-check-"));
-    try {
-      assert.equal(checkBaselineStore(path.join(root, "nope"), SCENARIOS).length, 1);
-      assert.equal(checkBaselineStore(createStore(root), SCENARIOS, []).length, 1);
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("catches a renamed environment directory (the lookup key must match)", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-check-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(), {}]
-      ]);
-      const store = createStore(root);
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS]
-      });
-      fs.renameSync(path.join(store, envKey), path.join(store, "renamed-env"));
-      const problems = checkBaselineStore(store, SCENARIOS);
-      assert.ok(
-        problems.some((problem) => problem.includes("does not match its environment")),
-        JSON.stringify(problems)
-      );
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("enforces coverage: gaps, strays, corrupt PNGs, and index lies", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-check-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(), {}]
-      ]);
-      const store = createStore(root);
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS],
-        pinnedScenarios: [...SCENARIOS]
-      });
-
-      // Gap: SurfaceB missing from coverage.
-      const gap = checkBaselineEnvironment(store, envKey, ["CapturesSurfaceA"], []);
-      assert.ok(gap.problems.some((problem) => problem.includes("unexpected baseline scenario")));
-      const gapStore = checkBaselineStore(store, ["CapturesSurfaceA", "CapturesSurfaceC"], []);
-      assert.ok(gapStore.some((problem) => problem.includes("missing baseline scenario CapturesSurfaceC")));
-
-      // Stray PNG referenced by the index but not on disk.
-      const index = readBaselineIndex(store, envKey);
-      index.scenarios.CapturesSurfaceB.png = "ghost.png";
-      writeBaselineIndex(store, envKey, index);
-      const stray = checkBaselineEnvironment(store, envKey, SCENARIOS, []);
-      assert.ok(stray.problems.some((problem) => problem.includes("missing PNG ghost.png")));
-
-      // Corrupt baseline PNG (index restored first).
-      const pngBytes = fs.readFileSync(path.join(store, envKey, "CapturesSurfaceB.png"));
-      index.scenarios.CapturesSurfaceB.png = "CapturesSurfaceB.png";
-      writeBaselineIndex(store, envKey, index);
-      fs.writeFileSync(path.join(store, envKey, "CapturesSurfaceB.png"), Buffer.from("junk"));
-      const corrupt = checkBaselineEnvironment(store, envKey, SCENARIOS, []);
-      assert.ok(corrupt.problems.some((problem) => problem.includes("undecodable PNG")));
-
-      // Index lying about the byte size.
-      fs.writeFileSync(path.join(store, envKey, "CapturesSurfaceB.png"), pngBytes);
-      const restored = readBaselineIndex(store, envKey);
-      restored.scenarios.CapturesSurfaceB.metrics.pngBytes = 1;
-      writeBaselineIndex(store, envKey, restored);
-      const lie = checkBaselineEnvironment(store, envKey, SCENARIOS, []);
-      assert.ok(lie.problems.some((problem) => problem.includes("png bytes")));
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
