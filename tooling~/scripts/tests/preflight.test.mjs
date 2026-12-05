@@ -220,6 +220,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.match(pythonTests.command, /\btest_lint_linq_production\b/);
   assert.match(pythonTests.command, /\btest_lint_minimal_comments\b/);
   assert.match(pythonTests.command, /\btest_lint_multiline_comments\b/);
+  assert.match(pythonTests.command, /\btest_lint_out_param_discipline\b/);
   assert.equal(checks.find((check) => check.name === "lint-exception-tostring").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-blocking-waits").cache, false);
   assert.equal(checks.find((check) => check.name === "lint-minimal-comments").cache, false);
@@ -260,6 +261,7 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "tooling~/scripts/lint_member_ordering.py",
     "tooling~/scripts/lint_minimal_comments.py",
     "tooling~/scripts/lint_multiline_comments.py",
+    "tooling~/scripts/lint_out_param_discipline.py",
     "tooling~/scripts/lint_pr_copy.py",
     "tooling~/scripts/lint_string_equality.py",
     "tooling~/scripts/lint_theme_palette_tokens.py",
