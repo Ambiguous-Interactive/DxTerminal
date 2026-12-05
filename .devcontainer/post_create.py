@@ -10,7 +10,7 @@ the welcome panel.
 The shared contracts stay in their single implementations and are invoked
 through `cache_contract.py`, `install_agent_clis.py`,
 `verify_opencode.py`, `install_env_autoload.py` (the shared, bounded autoload
-lock), and `ai-backends.sh install`.
+lock), and `ai_backends.py install`.
 
 One deliberate simplification: the bash summary piped the CLI version probes
 through `head -n1`, so a CLI that printed a version and then exited nonzero
@@ -304,7 +304,7 @@ def main() -> int:
         ["npm", "--prefix", "tooling~", "install", "--prefer-online", "--no-audit", "--no-fund"],
     )
     run_optional("Configuring MCP servers for every agent front end", step=lambda: configure_agent_mcps(devcontainer, workspace))
-    run_optional("Installing Z.AI and OpenRouter agent launchers", ["bash", str(devcontainer / "ai-backends.sh"), "install"])
+    run_optional("Installing Z.AI and OpenRouter agent launchers", [sys.executable, "-I", str(devcontainer / "ai_backends.py"), "install"])
     lifecycle_target = os.environ.get("containerWorkspaceFolder") or str(workspace)
     run_optional("Installing .env.local shell autoload", step=lambda: install_autoload_block(devcontainer, lifecycle_target))
     run_optional("Configuring git safe.directory", ["git", "config", "--global", "--add", "safe.directory", lifecycle_target])

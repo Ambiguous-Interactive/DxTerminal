@@ -171,7 +171,7 @@ def install(home: str, openrouter_profile: str) -> None:
         check_launcher_target(target)
 
     bin_dir.mkdir(parents=True, exist_ok=True)
-    launcher_script = Path(__file__).resolve().with_name("ai-backends.sh")
+    launcher_script = Path(__file__).resolve().with_name("ai_backends.py")
     with tempfile.TemporaryDirectory(prefix=".backend-launchers-", dir=bin_dir) as staging:
         staged = Path(staging)
         for name in LAUNCHERS:

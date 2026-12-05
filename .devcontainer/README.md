@@ -65,7 +65,7 @@ is still being published.
 | `postStartCommand`     | `post_start.py`           | Ownership repair, offline MCP configure, OpenCode service credential refresh, and background CLI refresh (npm plus `agy update`)                                              |
 | `postAttachCommand`    | `post_start.py --attach`  | Refresh credentials, MCP config, and an existing OpenCode service after reattach                                                                                              |
 
-The hooks run with the image's `python3` before project dependencies are installed. The Bash commands remain available for manual use. The hooks share `ai-backends.sh`,
+The hooks run with the image's `python3` before project dependencies are installed. The Bash commands remain available for manual use. The hooks share `ai_backends.py`,
 `cache_contract.py`, `install_env_autoload.py`, `verify_opencode.py`, and `install_agent_clis.py`.
 
 Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
@@ -88,14 +88,14 @@ Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
 
 The launchers and shell autoload use the Python 3 resolver in `backend_credentials.py`. The resolver and MCP config generator read `.env.local` as data.
 
-**Interactive shell loading:** post-create installs a guarded shell block, and trusted lifecycle scripts source `.devcontainer/env-autoload.sh` explicitly. The container does not
-set `BASH_ENV`, so arbitrary Bash subprocesses do not inherit credentials. Native agents launched from the integrated terminal (`claude`, `codex`, `opencode`, `nanocoder`, and
-`gh`) receive the managed exports. The OpenCode Z.AI provider uses the loader's `ZHIPU_API_KEY` mirror. Provider launchers disable autoloading before starting their agent
-subprocesses. If an OpenCode background service was already running, `post_start.py` restarts it from the credential-bearing lifecycle shell, so a window reload ends any running
-OpenCode session. Non-interactive contexts can still evaluate the exports explicitly:
+**Interactive shell loading:** post-create installs a guarded shell block, which sources `.devcontainer/env-autoload.sh` in the interactive shell. The container does not set
+`BASH_ENV`, so arbitrary Bash subprocesses do not inherit credentials. Native agents launched from the integrated terminal (`claude`, `codex`, `opencode`, `nanocoder`, and `gh`)
+receive the managed exports. The OpenCode Z.AI provider uses the loader's `ZHIPU_API_KEY` mirror. Provider launchers disable autoloading before starting their agent subprocesses.
+If an OpenCode background service was already running, `post_start.py` restarts it from the credential-bearing lifecycle shell, so a window reload ends any running OpenCode
+session. Non-interactive contexts can still evaluate the exports explicitly:
 
 ```bash
-eval "$(bash .devcontainer/ai-backends.sh env)"
+eval "$(uv run --project tooling~ python -I .devcontainer/ai_backends.py env)"
 ```
 
 The loader prints one `export KEY='value'` line per credential found (single-quote escaped) and omits keys absent from both the environment and `.env.local`.
@@ -106,12 +106,12 @@ mode 0600. Antigravity reads the workspace-scoped `.agents/mcp_config.json`; its
 shared `.llm/skills` catalog. The 300-second execution timeout covers a Play Mode suite over the bridge. Generated OpenCode credentials use `{env:NAME}` references; they are not
 written into the config. It also converts existing v1 MCP and skill fields without replacing explicit values. Session `share` stays `disabled` so transcripts never sync to a public
 URL. OpenCode references the variable that supplied each credential: the accepted alias itself when it supplied the value, else the canonical `GITHUB_TOKEN` / `ZAI_API_KEY` names.
-`ai-backends.sh env` exports that supplying name as well as the canonical one, so `{env:NAME}` resolves outside the devcontainer too. After editing `.env.local`, run
+`ai_backends.py env` exports that supplying name as well as the canonical one, so `{env:NAME}` resolves outside the devcontainer too. After editing `.env.local`, run
 `npm run unity:mcp:configure -- --offline` and restart the agents' MCP connections.
 
 ## Alternate agent backends (`claude-zai` / `codex-zai` / `claude-openrouter` / `codex-openrouter` / `agy-gemini`)
 
-`.devcontainer/ai-backends.sh install` installs process-scoped launchers that never touch the native `claude`/`codex`/`agy` defaults:
+`npm run ai:backends -- install` installs process-scoped launchers that never touch the native `claude`/`codex`/`agy` defaults:
 
 - `claude-zai` — isolated `CLAUDE_CONFIG_DIR`, `ANTHROPIC_BASE_URL=https://api.z.ai/api/anthropic`, model defaults `glm-5.3[1m]` / `glm-5.3-flash[1m]`, sandbox handling tuned for
   running inside (sandbox off, container is the boundary) vs outside (scrubber on). `ZAI_API_KEY`/`Z_AI_API_KEY` resolve from the environment or `.env.local`.
