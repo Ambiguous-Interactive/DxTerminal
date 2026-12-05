@@ -300,6 +300,12 @@ bool TryChain(out int v)
 """
         self.assertEqual([violation.line for violation in analyze_source(source)], [3, 6])
 
+    def test_checked_and_unchecked_blocks_expose_assignments(self) -> None:
+        for keyword in ("checked", "unchecked", "unsafe"):
+            with self.subTest(keyword=keyword):
+                source = f"bool T(out int v) {{\n    v = 0;\n    {keyword} {{ v = 1; }}\n    return true;\n}}"
+                self.assertEqual([item.line for item in analyze_source(source)], [2])
+
     def test_diagnostics_report_malformed_and_excessively_nested_input(self) -> None:
         cases = (
             ("bool T(out ) { v = 0; v = 1; return true; }", "could not be parsed"),

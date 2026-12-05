@@ -158,8 +158,9 @@ class Parser:
 
     def statement(self, start: int, end: int) -> Statement:
         word = self.word(start)
-        if self.value(start) == "{":
-            arm, cursor = self.arm(start, end)
+        block = start + (word in ("checked", "unchecked", "unsafe"))
+        if self.value(block) == "{":
+            arm, cursor = self.arm(block, end)
             return Statement("control", start, cursor, (arm,))
         if word in CONTROL and (word != "using" or self.value(start + 1) == "("):
             return self.control(word, start, end)
