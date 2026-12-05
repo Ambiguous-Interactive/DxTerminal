@@ -32,6 +32,12 @@ ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
 
 INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDeviceTests.ModifierChordsRequireTheModifierHeld"
 
+T13_LEGS = {
+    "2021.3.45f1": ("unity-2021",),
+    "2022.3.45f1": ("unity-2022",),
+    "6000.5.2f1": ("unity-6", "unity-6-no-reload"),
+}
+
 
 def redact(text: str) -> str:
     # The Editor can print licensing-client identifiers even when credentials
@@ -291,15 +297,42 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def github_actions_args() -> list[str]:
+    version = os.environ["UNITY_VERSION"]
+    run_id = os.environ["GITHUB_RUN_ID"]
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    out = Path(os.environ["RUNNER_TEMP"]) / f"dxterminal-{run_id}-{attempt}-{version}"
+    args = ["--unity", os.environ["UNITY_EDITOR_PATH"], "--version", version, "--out", str(out)]
+    if os.getenv("FULL_MATRIX", "").casefold() == "true":
+        if version not in T13_LEGS:
+            raise ValueError(f"No T13 legs for Unity {version}")
+        for leg in T13_LEGS[version]:
+            args.extend(("--t13", leg))
+    if os.getenv("CAPTURE_GRAPHICS", "").casefold() == "true":
+        args.append("--graphics")
+    return args
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Use --github-actions by itself to read the workflow environment.",
+    )
     parser.add_argument("--unity", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--graphics", action="store_true", help="Require rendered capture evidence")
     parser.add_argument("--t13", action="append", default=[],
-                        choices=("unity-2021", "unity-2022", "unity-6", "unity-6-no-reload"))
-    args = parser.parse_args()
+                        choices=tuple(leg for legs in T13_LEGS.values() for leg in legs))
+    argv = sys.argv[1:]
+    if argv == ["--github-actions"]:
+        try:
+            argv = github_actions_args()
+        except KeyError as exc:
+            parser.error(f"Missing GitHub Actions environment variable {exc.args[0]}")
+        except ValueError as exc:
+            parser.error(str(exc))
+    args = parser.parse_args(argv)
     started = time.monotonic()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)

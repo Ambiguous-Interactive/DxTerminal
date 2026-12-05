@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
@@ -21,6 +22,49 @@ def windows_error(code: int) -> OSError:
 
 
 class PackageTests(unittest.TestCase):
+    def test_github_actions_entry_keeps_report_path_options_and_exit_status(self) -> None:
+        cases = (
+            ("2021.3.45f1", "true", "false", ["unity-2021"]),
+            ("2022.3.45f1", "True", "false", ["unity-2022"]),
+            ("6000.5.2f1", "true", "false", ["unity-6", "unity-6-no-reload"]),
+            ("6000.5.2f1", "false", "false", []),
+            ("6000.5.2f1", "true", "true", ["unity-6", "unity-6-no-reload"]),
+        )
+        for version, full_matrix, graphics, legs in cases:
+            with self.subTest(version=version, full_matrix=full_matrix, graphics=graphics):
+                with TemporaryDirectory(prefix="Unity CI ") as directory:
+                    root = Path(directory)
+                    result = subprocess.run(
+                        [sys.executable, runner.__file__, "--github-actions"],
+                        env={**os.environ, "RUNNER_TEMP": directory, "GITHUB_RUN_ID": "1234",
+                             "GITHUB_RUN_ATTEMPT": "2", "UNITY_VERSION": version,
+                             "UNITY_EDITOR_PATH": str(root / "Missing Unity.exe"),
+                             "FULL_MATRIX": full_matrix, "CAPTURE_GRAPHICS": graphics},
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    report = json.loads(
+                        (root / f"dxterminal-1234-2-{version}" / "run.json").read_text(encoding="utf-8")
+                    )
+                    self.assertEqual(report["requestedEditor"], version)
+                    self.assertEqual(report["graphics"], graphics == "true")
+                    self.assertEqual(report["t13"], legs)
+                    self.assertFalse(report["passed"])
+                    self.assertTrue(report["errors"])
+
+    def test_github_actions_full_matrix_requires_known_fixture_legs(self) -> None:
+        with TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, runner.__file__, "--github-actions"],
+                env={**os.environ, "RUNNER_TEMP": directory, "GITHUB_RUN_ID": "1234",
+                     "GITHUB_RUN_ATTEMPT": "2", "UNITY_VERSION": "6000.5.3f1",
+                     "UNITY_EDITOR_PATH": str(Path(directory) / "Missing Unity.exe"),
+                     "FULL_MATRIX": "true", "CAPTURE_GRAPHICS": "false"},
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("No T13 legs for Unity 6000.5.3f1", result.stderr)
+
     def test_consumer_project_compiles_the_archived_terminal_sample(self) -> None:
         with TemporaryDirectory() as directory:
             raw = Path(directory)
