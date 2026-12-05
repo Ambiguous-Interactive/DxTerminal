@@ -25,6 +25,17 @@ permissions:
   pull-requests: read
 
 jobs:
+  t13-scope:
+    uses: ./.github/workflows/ci-pr-scope.yml
+    with:
+      paths: |
+        .github/workflows/unity-tests.yml
+        tooling~/scripts/t13/**
+        tooling~/scripts/release/export_unitypackage.py
+        tooling~/scripts/release/import_drill.py
+        tooling~/scripts/release/unitypackage_artifact.py
+        tooling~/scripts/unity/package_tests.py
+
   runner-preflight:
     name: Self-hosted runner registration preflight
     if: >-
@@ -55,7 +66,7 @@ jobs:
 
   unity-tests:
     name: Package tests (Unity ${{ matrix.unity-version }})
-    needs: runner-preflight
+    needs: [runner-preflight, t13-scope]
     if: >-
       ${{
         github.event_name != 'pull_request' ||
@@ -191,7 +202,12 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          FULL_MATRIX: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          # Reuse the single licensed PR job when the compatibility tooling changes.
+          FULL_MATRIX: >-
+            ${{
+              github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+              (github.event_name == 'pull_request' && needs.t13-scope.outputs.matches == 'true')
+            }}
           CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
