@@ -335,11 +335,14 @@ class PackageTests(unittest.TestCase):
             raw = Path(directory)
             out = raw / "evidence"
 
-            def simulate(command: list[str], timeout: int, console: Path) -> int:
+            def simulate(
+                command: list[str], timeout: int, console: Path, *, extra_env: dict[str, str] | None = None,
+            ) -> int:
                 destination = Path(command[command.index("--out") + 1])
                 if "--only" not in command:
                     destination.write_bytes(b"test package")
                 else:
+                    self.assertEqual(extra_env, {"UNITYPACKAGE_EXPORT_PYTHON": sys.executable})
                     self.assertEqual(Path(command[command.index("--artifact") + 1]).read_bytes(), b"test package")
                     leg = command[command.index("--only") + 1]
                     project = destination / leg / "project"

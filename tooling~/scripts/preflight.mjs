@@ -45,7 +45,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/mcp/__tests__/ports.test.mjs",
     "tooling~/scripts/mcp/__tests__/tests-command.test.mjs",
     "tooling~/scripts/tests/docs-pages.test.mjs",
-    "tooling~/scripts/tests/export-unitypackage.test.mjs",
     "tooling~/scripts/tests/export-unitypackage-cache.test.mjs",
     "tooling~/scripts/tests/generator-workflow.test.mjs",
     "tooling~/scripts/tests/import-drill.test.mjs",
@@ -114,7 +113,9 @@ export function buildChecks() {
             artifact cache states, and a node upgrade carries its npm
             behind the always-keyed node version.
          */
+        cacheEnvironment: ["UNITYPACKAGE_EXPORT_PYTHON"],
         cacheUv: true,
+        cachePython: true,
         cacheBash: true,
         cacheDependencies: true,
         cacheNpmConfig: true
@@ -157,8 +158,10 @@ export function buildChecks() {
       ],
       {
         // export-unitypackage-real spawns npm pack over the packaged
-        // allowlist; key the npm bytes and config through the workspace
-        // install (the cheap dependencies fold), not an executable walk.
+        // allowlist; key the uv interpreter and the workspace npm inputs.
+        cacheEnvironment: ["UNITYPACKAGE_EXPORT_PYTHON"],
+        cacheUv: true,
+        cachePython: true,
         cacheDependencies: true,
         cacheNpmConfig: true
       }
@@ -193,7 +196,7 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_analyzer_placement test_ci_merge_gate test_ci_pr_scope test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_braced_bodies test_lint_comparison_direction test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_out_param_discipline test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_release_policy test_validate_package_contents`,
+      command: `${pythonCommand} -m unittest test_analyzer_placement test_ci_merge_gate test_ci_pr_scope test_docs_build test_export_unitypackage test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_braced_bodies test_lint_comparison_direction test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_out_param_discipline test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_release_policy test_validate_package_contents`,
       cachePython: true,
       cacheGit: true,
       cacheGitConfig: true,
