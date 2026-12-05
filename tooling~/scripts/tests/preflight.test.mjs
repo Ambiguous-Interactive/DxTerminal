@@ -271,8 +271,10 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
   assert.deepEqual(devcontainerContract.cachePaths, [
     ".devcontainer",
     "tooling~/scripts/tests/test_devcontainer.py",
-    "tooling~/scripts/tests/test_ai_backends.py"
+    "tooling~/scripts/tests/test_ai_backends.py",
+    "tooling~/scripts/tests/test_install_env_autoload.py"
   ]);
+  assert.match(devcontainerContract.command, /\btest_install_env_autoload\b/);
   assert.deepEqual(csharpCheck.cachePaths, [
     "Runtime",
     "Editor",

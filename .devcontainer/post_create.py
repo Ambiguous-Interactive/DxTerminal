@@ -9,7 +9,7 @@ the welcome panel.
 
 The shared contracts stay in their single implementations and are invoked
 through `cache_contract.py`, `install-agent-clis.sh`,
-`verify-opencode.sh`, `install-env-autoload.sh` (the shared, bounded autoload
+`verify-opencode.sh`, `install_env_autoload.py` (the shared, bounded autoload
 lock), and `ai-backends.sh install`.
 
 One deliberate simplification: the bash summary piped the CLI version probes
@@ -23,16 +23,11 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
-from typing import IO, Any, Callable, Optional
+from typing import Callable, Optional
 
 from cache_contract import repair_cache_permissions
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - non-POSIX hosts never take locks
-    fcntl = None  # type: ignore[assignment]
+from lifecycle_lock import acquire_lock, tmp_dir
 
 PREFIX = "[post-create]"
 MCP_LOCK_WAIT_SECONDS = 180.0
@@ -67,10 +62,6 @@ RC_PATH_COMMENT = "# Ensure npm user-global binaries are available"
 
 def script_dir() -> Path:
     return Path(__file__).resolve().parent
-
-
-def tmp_dir() -> Path:
-    return Path(os.environ.get("TMPDIR") or "/tmp")
 
 
 def log_info(message: str) -> None:
@@ -117,34 +108,6 @@ def run_optional(label: str, command: Optional[list[str]] = None, step: Optional
     else:
         log_warning(f"{label} failed (continuing)")
     return ok
-
-
-def acquire_lock(path: Path, wait: float = MCP_LOCK_WAIT_SECONDS) -> Optional[IO[Any]]:
-    """Hold an exclusive lock for up to `wait` seconds, mirroring flock -w.
-
-    Returns the open handle (release by closing it) or None when the lock
-    cannot be taken - a timeout or an unusable lock path, like a failing
-    flock. When POSIX locks are unavailable the flow runs unlocked, like the
-    bash command -v guard.
-    """
-    try:
-        handle = open(path, "a+b")
-    except OSError:
-        # An unusable lock path degrades to the failure run_optional reports,
-        # not a traceback that would abort the remaining bootstrap steps.
-        return None
-    if fcntl is None:
-        return handle
-    deadline = time.monotonic() + wait
-    while True:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return handle
-        except OSError:
-            if time.monotonic() >= deadline:
-                handle.close()
-                return None
-            time.sleep(0.2)
 
 
 def ensure_path_line(rc_file: Path) -> bool:
@@ -217,7 +180,7 @@ def install_agent_clis(devcontainer: Path) -> bool:
 def configure_agent_mcps(devcontainer: Path, workspace: Path) -> bool:
     """Offline configure under the lock post-start shares; overlap-safe."""
     mcp_script = devcontainer.parent / "tooling~" / "scripts" / "mcp" / "unity-mcp.mjs"
-    lock = acquire_lock(tmp_dir() / "dxt-mcp-configure.lock")
+    lock = acquire_lock(tmp_dir() / "dxt-mcp-configure.lock", MCP_LOCK_WAIT_SECONDS)
     if lock is None:
         print(f"{PREFIX} Could not take the MCP configure lock.", file=sys.stderr)
         return False
@@ -229,16 +192,7 @@ def configure_agent_mcps(devcontainer: Path, workspace: Path) -> bool:
 
 
 def install_autoload_block(devcontainer: Path, workspace: str) -> bool:
-    completed = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; install_env_local_autoload "$2"',
-            "_",
-            str(devcontainer / "install-env-autoload.sh"),
-            workspace,
-        ]
-    )
+    completed = subprocess.run([sys.executable, str(devcontainer / "install_env_autoload.py"), workspace])
     return completed.returncode == 0
 
 

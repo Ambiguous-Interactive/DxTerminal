@@ -236,29 +236,21 @@ export function buildChecks() {
     },
     {
       /*
-          CI's ubuntu-only devcontainer contract step: the typed ports of
-          the retired test-devcontainer.sh and test-ai-backends.sh
-          (issue #220). The suites drive the real .devcontainer scripts
-          through /bin/bash with stubbed CLIs, so they skip themselves on
-          Windows exactly where CI gates the step to one leg. Keys: the
-          whole .devcontainer directory (every script and baked config the
-          suites read or copy), both suite files, bash, and the python
-          runtime. Stated coin: a new suite helper imported from the tests
-          directory without touching either suite file ages a cached pass
-          until the next keyed edit - the sibling python-tests gate keys
-          the whole tests directory instead and pays that over-invalidation
-          on every suite edit.
+          The Linux lifecycle suites exercise the real scripts with stubbed
+          CLIs. They skip on Windows, where CI omits the lifecycle step.
+          The Python installer suite also checks the shell block with Bash.
        */
       name: "devcontainer-contract",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_devcontainer test_ai_backends`,
+      command: `${pythonCommand} -m unittest test_devcontainer test_ai_backends test_install_env_autoload`,
       cachePython: true,
       cacheBash: true,
       cacheRuntimeEnvironment: true,
       cachePaths: [
         ".devcontainer",
         "tooling~/scripts/tests/test_devcontainer.py",
-        "tooling~/scripts/tests/test_ai_backends.py"
+        "tooling~/scripts/tests/test_ai_backends.py",
+        "tooling~/scripts/tests/test_install_env_autoload.py"
       ]
     },
     {

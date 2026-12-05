@@ -8,7 +8,7 @@ CLI refresh to a detached background job.
 
 The shared contracts stay in their single implementations and are invoked
 through their tracked entries: `ai-backends.sh env` (the one producer of the
-credential environment), `cache_contract.py`, `install-env-autoload.sh` (the
+credential environment), `cache_contract.py`, `install_env_autoload.py` (the
 shared, bounded autoload lock), `verify-opencode.sh`, and
 `install-agent-clis.sh`.
 
@@ -27,14 +27,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import IO, Any, MutableMapping, Optional
+from typing import MutableMapping, Optional
 
 from cache_contract import repair_cache_permissions
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - non-POSIX hosts never take locks
-    fcntl = None  # type: ignore[assignment]
+from lifecycle_lock import acquire_lock, tmp_dir
 
 PREFIX = "[post-start]"
 LOCK_WAIT_SECONDS = 30.0
@@ -55,37 +51,6 @@ _SERVICE_REJECTION = "Unauthorized|Authorization header|401|forbidden"
 
 def script_dir() -> Path:
     return Path(__file__).resolve().parent
-
-
-def tmp_dir() -> Path:
-    return Path(os.environ.get("TMPDIR") or "/tmp")
-
-
-def acquire_lock(path: Path, wait: float = LOCK_WAIT_SECONDS) -> Optional[IO[Any]]:
-    """Hold an exclusive lock for up to `wait` seconds, mirroring flock -w.
-
-    Returns the open handle (release by closing it) or None when the lock
-    cannot be taken - a timeout or an unusable lock path, like a failing
-    flock. When POSIX locks are unavailable the flow runs unlocked, like the
-    bash guard.
-    """
-    try:
-        handle = open(path, "a+b")
-    except OSError:
-        return None
-    if fcntl is None:
-        # No POSIX locks off Linux; run unlocked, like the bash command -v guard.
-        return handle
-    deadline = time.monotonic() + wait
-    while True:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return handle
-        except OSError:
-            if time.monotonic() >= deadline:
-                handle.close()
-                return None
-            time.sleep(0.2)
 
 
 def apply_env_exports(text: str, environment: MutableMapping[str, str]) -> None:
@@ -188,7 +153,7 @@ def run_visible(command: list[str], timeout: Optional[float] = None) -> int:
 def configure_mcp(devcontainer: Path) -> None:
     """Configuration must finish before clients start; failure stops the flow."""
     mcp_script = devcontainer.parent / "tooling~" / "scripts" / "mcp" / "unity-mcp.mjs"
-    lock = acquire_lock(tmp_dir() / "dxt-mcp-configure.lock")
+    lock = acquire_lock(tmp_dir() / "dxt-mcp-configure.lock", LOCK_WAIT_SECONDS)
     if lock is None:
         print(f"{PREFIX} Timed out waiting for the MCP configure lock.", file=sys.stderr)
         sys.exit(1)
@@ -214,16 +179,7 @@ def ensure_opencode_ready(devcontainer: Path) -> None:
 
 
 def install_autoload_block(devcontainer: Path, workspace: Path) -> None:
-    completed = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; install_env_local_autoload "$2"',
-            "_",
-            str(devcontainer / "install-env-autoload.sh"),
-            str(workspace),
-        ]
-    )
+    completed = subprocess.run([sys.executable, str(devcontainer / "install_env_autoload.py"), str(workspace)])
     if completed.returncode != 0:
         print(f"{PREFIX} Could not update the shell autoload block.", file=sys.stderr)
 
@@ -234,7 +190,7 @@ def refresh_opencode_service() -> bool:
     Only a positively identified rejection destroys state: an unrecognized or
     empty probe is reported and the service is left running.
     """
-    lock = acquire_lock(tmp_dir() / "dxt-opencode-service.lock")
+    lock = acquire_lock(tmp_dir() / "dxt-opencode-service.lock", LOCK_WAIT_SECONDS)
     if lock is None:
         print(f"{PREFIX} Timed out waiting for another OpenCode service refresh.", file=sys.stderr)
         return False

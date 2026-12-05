@@ -1,15 +1,16 @@
-"""Exercise the real shell entry point with hostile rc files and workspace paths."""
+"""Exercise the installer with concurrent writers and hostile rc files."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-INSTALLER = ROOT / ".devcontainer" / "install-env-autoload.sh"
+INSTALLER = ROOT / ".devcontainer" / "install_env_autoload.py"
 START = b"# >>> dxcommandterminal .env.local autoload >>>"
 END = b"# <<< dxcommandterminal .env.local autoload <<<"
 
@@ -22,10 +23,38 @@ class AutoloadInstallerTests(unittest.TestCase):
         self.root = Path(self.scratch.name)
         self.rc = self.root / ".bashrc"
 
+    def run_python(self, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+        environment = {**os.environ, "HOME": str(self.root), "TMPDIR": str(self.root), "PATH": ""}
+        return subprocess.run(
+            [sys.executable, *arguments], cwd=INSTALLER.parent, env=environment,
+            capture_output=True, timeout=40,
+        )
+
     def install(self, workspace: str = "/workspace") -> subprocess.CompletedProcess[bytes]:
-        environment = {**os.environ, "HOME": str(self.root), "TMPDIR": str(self.root), "BASH_ENV": "/dev/null"}
-        return subprocess.run(["bash", "-c", 'source "$1"; install_env_local_autoload "$2"', "_",
-                               str(INSTALLER), workspace], env=environment, capture_output=True, timeout=40)
+        return self.run_python(str(INSTALLER), workspace)
+
+    def test_held_lock_refuses_to_write_until_the_owner_releases_it(self) -> None:
+        import fcntl
+
+        original = b"export KEEP=1\n"
+        self.rc.write_bytes(original)
+        profile = self.root / ".profile"
+        with (self.root / "dxt-env-autoload.lock").open("a+b") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            profile.write_bytes(START + b"\n")
+            result = self.run_python(
+                "-c",
+                "import install_env_autoload as installer; "
+                "installer.LOCK_WAIT_SECONDS = 0; "
+                "raise SystemExit(installer.main(['/workspace']))",
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn(b"Could not acquire the environment autoload lock", result.stderr)
+            self.assertEqual(self.rc.read_bytes(), original)
+            profile.write_bytes(b"updated by the lock owner\n")
+        self.assertEqual(self.install().returncode, 0)
+        self.assertIn(b"DXT_WORKSPACE_ROOT='/workspace'", self.rc.read_bytes())
+        self.assertTrue(profile.read_bytes().startswith(b"updated by the lock owner\n"))
 
     def test_malformed_blocks_refuse_without_changing_either_rc(self) -> None:
         for markers in ((START,), (END, START), (START, START, END, END), (START, END, END)):

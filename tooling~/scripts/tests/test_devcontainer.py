@@ -700,8 +700,8 @@ class LifecycleContract(unittest.TestCase):
             POST_START.name,
             POST_START_PY.name,
             "env-autoload.sh",
-            "install-env-autoload.sh",
             "install_env_autoload.py",
+            "lifecycle_lock.py",
             VERIFY_SCRIPT.name,
             "verify_opencode.py",
             "ai-backends.sh",
@@ -737,6 +737,7 @@ class LifecycleContract(unittest.TestCase):
                 "DXT_FAKE_OTHER_MCP_FAILURE": env_overrides.pop("other_failure", "0"),
                 "HOME": str(self.home),
                 "WORKSPACE_FOLDER": str(self.root),
+                "TMPDIR": str(self.root),
                 "PATH": f"{self.bin}:{LIFECYCLE_PATH}",
                 **env_overrides,
             }
@@ -829,16 +830,10 @@ class LifecycleContract(unittest.TestCase):
     def run_autoload_installer(self) -> subprocess.CompletedProcess[str]:
         env = sanitize_env()
         env["HOME"] = str(self.home)
+        env["TMPDIR"] = str(self.root)
         env["PATH"] = f"{self.bin}:{LIFECYCLE_PATH}"
         return subprocess.run(
-            [
-                "/bin/bash",
-                "-c",
-                'source "$1"; install_env_local_autoload "$2"',
-                "_",
-                str(self.devcontainer / "install-env-autoload.sh"),
-                str(self.root),
-            ],
+            [sys.executable, str(self.devcontainer / "install_env_autoload.py"), str(self.root)],
             capture_output=True,
             text=True,
             env=env,
@@ -1003,8 +998,8 @@ class PostCreateContract(unittest.TestCase):
         for name in (
             POST_CREATE.name,
             POST_CREATE_PY.name,
-            "install-env-autoload.sh",
             "install_env_autoload.py",
+            "lifecycle_lock.py",
             VERIFY_SCRIPT.name,
             "verify_opencode.py",
         ):
@@ -1194,7 +1189,6 @@ class PostCreateContract(unittest.TestCase):
             '"configure", "--offline"',
             "dxt-mcp-configure.lock",
             '"ai-backends.sh"',
-            'source "$1"; install_env_local_autoload "$2"',
             '"safe.directory"',
             "containerWorkspaceFolder",
         ):
