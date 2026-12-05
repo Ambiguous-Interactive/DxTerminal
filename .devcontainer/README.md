@@ -60,14 +60,13 @@ is still being published.
 
 | Hook                   | Script                    | Work                                                                                                                                                                          |
 | ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `updateContentCommand` | `post-start.sh --prepare` | Repair caches, verify OpenCode v2 or later, and configure MCP offline                                                                                                         |
-| `postCreateCommand`    | `post-create.sh`          | npm prefix, agent CLI refresh (npm plus native `agy update`), `dotnet tool restore`, `npm install`, MCP configure, launcher install, pre-commit, welcome panel; VS Code waits |
-| `postStartCommand`     | `post-start.sh`           | Ownership repair, offline MCP configure, OpenCode service credential refresh, and background CLI refresh (npm plus `agy update`)                                              |
-| `postAttachCommand`    | `post-start.sh --attach`  | Refresh credentials, MCP config, and an existing OpenCode service after reattach                                                                                              |
+| `updateContentCommand` | `post_start.py --prepare` | Repair caches, verify OpenCode v2 or later, and configure MCP offline                                                                                                         |
+| `postCreateCommand`    | `post_create.py`          | npm prefix, agent CLI refresh (npm plus native `agy update`), `dotnet tool restore`, `npm install`, MCP configure, launcher install, pre-commit, welcome panel; VS Code waits |
+| `postStartCommand`     | `post_start.py`           | Ownership repair, offline MCP configure, OpenCode service credential refresh, and background CLI refresh (npm plus `agy update`)                                              |
+| `postAttachCommand`    | `post_start.py --attach`  | Refresh credentials, MCP config, and an existing OpenCode service after reattach                                                                                              |
 
-`post-start.sh` and `post-create.sh` are shims over the typed flows in `post_start.py` and `post_create.py` (stdlib only, covered by the pinned pyright gate). The shared contracts
-stay in their single implementations and are invoked through their tracked entries: `ai-backends.sh env` and `ai-backends.sh install`, `cache_contract.py`,
-`install_env_autoload.py`, `verify-opencode.sh`, and `install-agent-clis.sh`.
+The hooks run with the image's `python3` before project dependencies are installed. The Bash commands remain available for manual use. The hooks share `ai-backends.sh`,
+`cache_contract.py`, `install_env_autoload.py`, `verify_opencode.py`, and `install_agent_clis.py`.
 
 Logs for the background refresh: `/tmp/dxt-agent-cli-refresh.log`.
 
@@ -92,7 +91,7 @@ The launchers and shell autoload use the Python 3 resolver in `backend_credentia
 **Interactive shell loading:** post-create installs a guarded shell block, and trusted lifecycle scripts source `.devcontainer/env-autoload.sh` explicitly. The container does not
 set `BASH_ENV`, so arbitrary Bash subprocesses do not inherit credentials. Native agents launched from the integrated terminal (`claude`, `codex`, `opencode`, `nanocoder`, and
 `gh`) receive the managed exports. The OpenCode Z.AI provider uses the loader's `ZHIPU_API_KEY` mirror. Provider launchers disable autoloading before starting their agent
-subprocesses. If an OpenCode background service was already running, `post-start.sh` restarts it from the credential-bearing lifecycle shell, so a window reload ends any running
+subprocesses. If an OpenCode background service was already running, `post_start.py` restarts it from the credential-bearing lifecycle shell, so a window reload ends any running
 OpenCode session. Non-interactive contexts can still evaluate the exports explicitly:
 
 ```bash

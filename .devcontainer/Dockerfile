@@ -150,7 +150,6 @@ RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 # refresh pulls the latest npm releases; these copies keep offline
 # launches working.
 # ------------------------------------------------------------------------------
-COPY .devcontainer/verify-opencode.sh /tmp/verify-opencode.sh
 COPY .devcontainer/verify_opencode.py /tmp/verify_opencode.py
 COPY .devcontainer/install_agent_clis.py /tmp/install_agent_clis.py
 RUN refresh_tmp="$(mktemp -d)" \
@@ -168,7 +167,7 @@ RUN refresh_tmp="$(mktemp -d)" \
         --no-audit \
     && claude --version \
     && codex --version \
-    && bash /tmp/verify-opencode.sh \
+    && python3 /tmp/verify_opencode.py \
     && nanocoder --version
 
 # MCP configuration must work before the workspace volume has dependencies.
@@ -259,7 +258,7 @@ RUN echo "=== Environment Verification ===" \
     && echo "--- Node tooling ---" && node --version && npm --version \
     && echo "--- Agent CLIs ---" \
     && claude --version && codex --version \
-    && bash /tmp/verify-opencode.sh \
+    && python3 /tmp/verify_opencode.py \
     && nanocoder --version \
     && agy --version \
     && echo "--- MCP executables ---" \

@@ -74,13 +74,13 @@ jobs:
           --load
           .
 
-      # The Dockerfile already runs /tmp/verify-opencode.sh in the install
+      # The Dockerfile already runs the Python verifier in the install
       # layer and again in the verification layer; this re-runs it against the
       # final image state and prints the agreement the script enforces.
       - name: Verify OpenCode in the built image
         run: |
           docker run --rm dxt-devcontainer:ci bash -euo pipefail -c '
-            bash /tmp/verify-opencode.sh
+            python3 /tmp/verify_opencode.py
             printf "opencode:  %s\n" "$(opencode --version)"
             if command -v opencode2 >/dev/null 2>&1; then
               printf "opencode2: %s\n" "$(opencode2 --version)"
@@ -99,6 +99,6 @@ jobs:
             --volume "$PWD:/workspaces/package" \
             dxt-devcontainer:ci \
             bash -euo pipefail -c '
-              bash .devcontainer/post-create.sh
+              python3 .devcontainer/post_create.py
               codex --version
             '

@@ -79,10 +79,10 @@
   // ---------------------------------------------------------------------------
   // Lifecycle Commands
   // ---------------------------------------------------------------------------
-  "updateContentCommand": "bash .devcontainer/post-start.sh --prepare",
-  "postCreateCommand": "bash .devcontainer/post-create.sh",
-  "postStartCommand": "bash .devcontainer/post-start.sh",
-  "postAttachCommand": "bash .devcontainer/post-start.sh --attach",
+  "updateContentCommand": ["python3", ".devcontainer/post_start.py", "--prepare"],
+  "postCreateCommand": ["python3", ".devcontainer/post_create.py"],
+  "postStartCommand": ["python3", ".devcontainer/post_start.py"],
+  "postAttachCommand": ["python3", ".devcontainer/post_start.py", "--attach"],
   // Wait for user-scoped setup so the first terminal sees v2 and MCP configs.
   "waitFor": "postCreateCommand",
   // ---------------------------------------------------------------------------
