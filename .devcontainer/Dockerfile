@@ -68,19 +68,10 @@ RUN --mount=type=bind,source=global.json,target=/tmp/dxt-global.json,readonly \
     && rm /tmp/dotnet-install.sh
 
 # ------------------------------------------------------------------------------
-# PowerShell: the repository's lint/skill scripts are PowerShell.
+# PowerShell for cross-platform Unity and host-tool diagnostics.
 # ------------------------------------------------------------------------------
-RUN case "$TARGETARCH" in \
-        amd64) pwsh_arch=x64; pwsh_sha=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb ;; \
-        arm64) pwsh_arch=arm64; pwsh_sha=e59c89776eaa59790d44b3edd14277435225ab08b6e7603763101b89de83d935 ;; \
-        *) exit 1 ;; \
-    esac \
-    && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-linux-${pwsh_arch}.tar.gz" -o /tmp/pwsh.tar.gz \
-    && echo "$pwsh_sha  /tmp/pwsh.tar.gz" | sha256sum -c - \
-    && mkdir -p /opt/microsoft/powershell \
-    && tar -xzf /tmp/pwsh.tar.gz -C /opt/microsoft/powershell \
-    && chmod +x /opt/microsoft/powershell/pwsh \
-    && rm /tmp/pwsh.tar.gz \
+RUN --mount=type=bind,source=.devcontainer/install_native_tools.py,target=/tmp/install_native_tools.py,readonly \
+    python3 /tmp/install_native_tools.py powershell --arch "$TARGETARCH" \
     && ln -sf /opt/microsoft/powershell/pwsh /usr/local/bin/pwsh \
     && pwsh --version
 
@@ -118,31 +109,10 @@ RUN test "$(node -p 'process.versions.node.split(".")[0]')" = 26 \
 ENV PATH="/home/vscode/.local/bin:${PATH}"
 
 # ------------------------------------------------------------------------------
-# Antigravity CLI: a native single binary, not an npm package. Install the
-# vendor manifest's latest payload for the target architecture with checksum
-# verification. It lives in the user-owned prefix so the lifecycle's
-# `agy update` can replace it at runtime.
+# Antigravity CLI: the user-owned binary can refresh itself at runtime.
 # ------------------------------------------------------------------------------
-# The global ARG before FROM only feeds FROM; a stage must re-declare a
-# platform ARG before reading it.
-ARG TARGETARCH
-RUN arch="$(case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-        amd64) printf '%s' amd64 ;; \
-        arm64) printf '%s' arm64 ;; \
-        *) printf '%s' unsupported ;; \
-    esac)" \
-    && test "${arch}" != unsupported \
-    && manifest="$(curl -fsSL "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${arch}.json")" \
-    && version="$(printf '%s' "${manifest}" | jq -er '.version')" \
-    && payload="$(printf '%s' "${manifest}" | jq -er '.url')" \
-    && checksum="$(printf '%s' "${manifest}" | jq -er '.sha512')" \
-    && test -n "${version}" && test -n "${payload}" && test -n "${checksum}" \
-    && curl -fsSL -o /tmp/antigravity-cli.tar.gz "${payload}" \
-    && printf '%s  /tmp/antigravity-cli.tar.gz\n' "${checksum}" | sha512sum -c - \
-    && tar -xzf /tmp/antigravity-cli.tar.gz -C /tmp antigravity \
-    && install -d -m 0755 -o vscode -g vscode /home/vscode/.local/bin \
-    && install -m 0755 -o vscode -g vscode /tmp/antigravity /home/vscode/.local/bin/agy \
-    && rm -f /tmp/antigravity-cli.tar.gz /tmp/antigravity \
+RUN --mount=type=bind,source=.devcontainer/install_native_tools.py,target=/tmp/install_native_tools.py,readonly \
+    python3 /tmp/install_native_tools.py antigravity --arch "$TARGETARCH" \
     && agy --version
 
 # ------------------------------------------------------------------------------
