@@ -40,7 +40,8 @@ resolve_action() {
 backend_credentials() {
     local script_path
     script_path="$(realpath -- "${BASH_SOURCE[0]}")" || return
-    python3 -I "${script_path%/*}/backend_credentials.py" "$@"
+    # Keep Python from coercing the caller's C locale to UTF-8.
+    LC_ALL="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" python3 -I "${script_path%/*}/backend_credentials.py" "$@"
 }
 
 find_credential() {

@@ -744,6 +744,11 @@ class EnvExportsContract(BackendsTestCase):
         output = self.run_env(root, ZAI_API_KEY="env-zai-wins")
         self.assert_contains(output, r"^export ZAI_API_KEY='env-zai-wins'$", "env honors environment precedence")
 
+    def test_respects_the_c_locale_selected_by_lang(self) -> None:
+        root = self.env_root("\u2003GEMINI_API_KEY=ignored", "OPENROUTER_API_KEY=present")
+        output = self.run_env(root, LC_ALL="", LC_CTYPE="", LANG="C")
+        self.assertEqual(output, "export OPENROUTER_API_KEY='present'\n")
+
 
 @SKIP_ON_WINDOWS
 class EnvAutoloadContract(BackendsTestCase):
