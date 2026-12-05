@@ -24,6 +24,8 @@ GRAMMAR_INPUTS = (
     "tooling~/scripts/mcp/unity-mcp.mjs",
     "tooling~/scripts/npm_cache_directory.py",
     "tooling~/scripts/t11/comparator.mjs",
+    "tooling~/scripts/t11/comparator.py",
+    "tooling~/scripts/t11/check.py",
     "tooling~/scripts/t11/scenarios.mjs",
     "tooling~/scripts/t11/scenario-registry.json",
     "tooling~/yarn.lock",

@@ -4,17 +4,28 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { compareT4Baselines } from "../mcp/unity-mcp.mjs";
-import {
-  collectRunManifests,
-  promoteRun
-} from "../t11/update.mjs";
-import {
-  encodePng,
-  readBaselineIndex,
-  writeBaselineIndex
-} from "../t11/comparator.mjs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { readBaselineIndex } from "../t11/comparator.mjs";
 
-const SCENARIOS = ["CapturesSurfaceA", "CapturesSurfaceB"];
+const python = process.platform === "win32" ? "python" : "python3";
+const codec = fileURLToPath(new URL("../t11/comparator.py", import.meta.url));
+
+function encodePng(width, height, rgba) {
+  const code = [
+    "import sys",
+    "from comparator import Image, encode_png",
+    "sys.stdout.buffer.write(encode_png(Image(int(sys.argv[1]), int(sys.argv[2]), sys.stdin.buffer.read())))"
+  ].join(";");
+  return execFileSync(python, ["-c", code, String(width), String(height)], {
+    cwd: path.dirname(codec), input: rgba
+  });
+}
+
+function writeBaselineIndex(store, key, index) {
+  fs.writeFileSync(path.join(store, key, "index.json"), JSON.stringify(index));
+}
+
 const WIDTH = 32;
 const HEIGHT = 24;
 
@@ -54,483 +65,6 @@ const manifest = (scenario, overrides = {}) => ({
   ...overrides
 });
 
-/** Writes a self-consistent capture run: <run>/<stamp>/<scenario>.{png,manifest.json}. */
-function writeRun(root, entries) {
-  const runDir = path.join(root, "run");
-  const stampDir = path.join(runDir, "2026-09-22T04-00-00-000Z");
-  fs.mkdirSync(stampDir, { recursive: true });
-  for (const [scenario, image, overrides] of entries) {
-    const m = manifest(scenario, overrides);
-    const png = encodePng(WIDTH, HEIGHT, image);
-    m.metrics.pngBytes = png.length;
-    fs.writeFileSync(path.join(stampDir, `${scenario}.png`), png);
-    fs.writeFileSync(
-      path.join(stampDir, `${scenario}.manifest.json`),
-      JSON.stringify(m, null, 2)
-    );
-  }
-  return runDir;
-}
-
-function createStore(root) {
-  const store = path.join(root, "Baselines~");
-  fs.mkdirSync(store, { recursive: true });
-  return store;
-}
-
-describe("collectRunManifests", () => {
-  it("finds requested scenarios recursively and prefers the newest copy", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-run-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(), {}]
-      ]);
-      // A stale duplicate of SurfaceA in a second directory must lose to the newer file.
-      const older = path.join(runDir, "2026-09-22T03-00-00-000Z");
-      fs.mkdirSync(older, { recursive: true });
-      fs.writeFileSync(path.join(older, "CapturesSurfaceA.png"), encodePng(WIDTH, HEIGHT, fixtureImage()));
-      fs.writeFileSync(path.join(older, "CapturesSurfaceA.manifest.json"), "{}");
-      fs.utimesSync(path.join(older, "CapturesSurfaceA.manifest.json"), new Date(1_000), new Date(1_000));
-
-      const found = collectRunManifests(runDir, [...SCENARIOS]);
-      assert.deepEqual(
-        found.map((entry) => entry.scenario),
-        SCENARIOS
-      );
-      assert.ok(found[0].entryPath.includes("04-00-00"));
-      assert.equal(collectRunManifests(runDir, ["Missing"])[0], null);
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("ignores the palette repeat and negative-control manifests", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-run-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceA-repeat", fixtureImage(), {}],
-        ["BlankRenderFailsBounds", Buffer.alloc(WIDTH * HEIGHT * 4), { complete: false, violations: ["blank"] }]
-      ]);
-      assert.deepEqual(
-        collectRunManifests(runDir, [...SCENARIOS]).map((entry) =>
-          entry === null ? null : entry.scenario
-        ),
-        ["CapturesSurfaceA", null]
-      );
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("promoteRun", () => {
-  it("seeds a new store with valid captures", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(1), {}]
-      ]);
-      const store = createStore(root);
-      const { written, problems } = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS],
-        pinnedScenarios: [...SCENARIOS]
-      });
-      assert.deepEqual(problems, []);
-      assert.deepEqual(
-        written.map((entry) => entry.verdict),
-        ["new", "new"]
-      );
-      const index = readBaselineIndex(store, "6000.4.6f1-metal-linear-32x24-scale1");
-      assert.deepEqual(Object.keys(index.scenarios), SCENARIOS);
-      assert.equal(index.environment.pinned, true);
-      assert.equal(index.scenarios.CapturesSurfaceA.theme, "dark-theme");
-      assert.equal(
-        fs.statSync(path.join(store, "6000.4.6f1-metal-linear-32x24-scale1", "CapturesSurfaceB.png")).size,
-        index.scenarios.CapturesSurfaceB.metrics.pngBytes
-      );
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("marks a subset-promoted environment variant", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const store = createStore(root);
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      const result = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.deepEqual(result.problems, []);
-      assert.equal(readBaselineIndex(store, envKey).environment.pinned, false);
-
-      // Mixed promote: the canon scenario and the variant scenario resolve
-      // to different environments in ONE run, and each fresh environment is
-      // pinned by its own coverage, not by the run's global list.
-      const mixedStore = path.join(root, "MixedBaselines~");
-      fs.mkdirSync(mixedStore, { recursive: true });
-      const mixedRun = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const mixedStamp = path.join(mixedRun, "2026-09-22T04-00-00-000Z");
-      const variantPng = encodePng(64, 48, fixtureImage(5, 64, 48));
-      fs.writeFileSync(path.join(mixedStamp, "CapturesSurfaceB.png"), variantPng);
-      const variantManifest = manifest("CapturesSurfaceB", {
-        resolution: { width: 64, height: 48 }
-      });
-      variantManifest.metrics.width = 64;
-      variantManifest.metrics.height = 48;
-      variantManifest.metrics.pngBytes = variantPng.length;
-      fs.writeFileSync(
-        path.join(mixedStamp, "CapturesSurfaceB.manifest.json"),
-        JSON.stringify(variantManifest, null, 2)
-      );
-      const mixed = promoteRun({
-        runDir: mixedRun,
-        storeDir: mixedStore,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: SCENARIOS,
-        pinnedScenarios: ["CapturesSurfaceA"]
-      });
-      assert.deepEqual(mixed.problems, []);
-      // The environment holding the full canon is pinned; the environment
-      // holding only the variant scenario is variant.
-      assert.equal(
-        readBaselineIndex(mixedStore, "6000.4.6f1-metal-linear-32x24-scale1").environment.pinned,
-        true
-      );
-      assert.equal(
-        readBaselineIndex(mixedStore, "6000.4.6f1-metal-linear-64x48-scale1").environment.pinned,
-        false
-      );
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("replaces a baseline and reports identical or changed verdicts", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), {}],
-        ["CapturesSurfaceB", fixtureImage(), {}]
-      ]);
-      const store = createStore(root);
-      const promote = () =>
-        promoteRun({
-          runDir,
-          storeDir: store,
-          artifactsRoot: path.join(root, "artifacts"),
-          scenarioNames: [...SCENARIOS]
-        });
-      assert.deepEqual(promote().problems, []);
-
-      // Same pixels: identical, no artifacts.
-      const identical = promote();
-      assert.deepEqual(
-        identical.written.map((entry) => entry.verdict),
-        ["identical", "identical"]
-      );
-      assert.ok(identical.written.every((entry) => entry.artifactsDir === undefined));
-
-      // An identical re-promote keeps the original index entry verbatim:
-      // capturedUtc records when the baselined pixels were captured, so a
-      // no-op re-run must not churn it.
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      const before = readBaselineIndex(store, envKey).scenarios.CapturesSurfaceA.capturedUtc;
-      const later = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), { capturedUtc: "2027-01-01T00:00:00.0000000Z" }]
-      ]);
-      const reread = promoteRun({
-        runDir: later,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.deepEqual(reread.problems, []);
-      assert.equal(reread.written[0].verdict, "identical");
-      assert.equal(
-        readBaselineIndex(store, envKey).scenarios.CapturesSurfaceA.capturedUtc,
-        before
-      );
-
-      // Different pixels: changed with a failing gate verdict, diff
-      // artifacts written for review; the promotion itself still lands.
-      const stampDir = path.join(runDir, "2026-09-22T04-00-00-000Z");
-      const png = encodePng(WIDTH, HEIGHT, fixtureImage(3));
-      fs.writeFileSync(path.join(stampDir, "CapturesSurfaceA.png"), png);
-      const changedManifest = manifest("CapturesSurfaceA");
-      changedManifest.metrics.pngBytes = png.length;
-      fs.writeFileSync(
-        path.join(stampDir, "CapturesSurfaceA.manifest.json"),
-        JSON.stringify(changedManifest, null, 2)
-      );
-
-      const changed = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS]
-      });
-      assert.deepEqual(changed.problems, []);
-      assert.equal(changed.written[0].verdict, "changed");
-      assert.equal(changed.written[0].gate, false);
-      assert.ok(fs.existsSync(changed.written[0].artifactsDir));
-      assert.ok(fs.existsSync(path.join(changed.written[0].artifactsDir, "diff.png")));
-      assert.ok(fs.existsSync(path.join(changed.written[0].artifactsDir, "report.json")));
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("refuses incomplete captures, missing scenarios, and undecodable PNGs", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const store = createStore(root);
-      const missing = promoteRun({
-        runDir: path.join(root, "missing-run"),
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS]
-      });
-      assert.equal(missing.written.length, 0);
-      assert.equal(missing.problems.length, 1);
-      assert.ok(missing.problems[0].includes("does not exist"));
-
-      const incomplete = writeRun(root, [
-        ["CapturesSurfaceA", fixtureImage(), { complete: false, violations: ["blank"] }]
-      ]);
-      const rejected = promoteRun({
-        runDir: incomplete,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: [...SCENARIOS]
-      });
-      assert.equal(rejected.written.length, 0);
-      assert.equal(rejected.problems.length, 2);
-      assert.ok(rejected.problems.some((problem) => problem.includes("capture incomplete")));
-      assert.ok(rejected.problems.some((problem) => problem.includes("no capture found")));
-
-      const corrupt = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const stampDir = path.join(corrupt, "2026-09-22T04-00-00-000Z");
-      fs.writeFileSync(path.join(stampDir, "CapturesSurfaceA.png"), Buffer.from("not a png"));
-      const undecodable = promoteRun({
-        runDir: corrupt,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(undecodable.written.length, 0);
-      assert.ok(undecodable.problems[0].includes("undecodable PNG"));
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("flags a replacement whose pixels drift outside the gate", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const store = createStore(root);
-      promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-
-      // Replace with content that violates the budget on most pixels.
-      const drifted = fixtureImage();
-      for (let offset = 0; offset < drifted.length; offset += 4) drifted[offset] = 255 - drifted[offset];
-      const stampDir = path.join(root, "run", "drift");
-      fs.mkdirSync(stampDir, { recursive: true });
-      fs.writeFileSync(path.join(stampDir, "CapturesSurfaceA.png"), encodePng(WIDTH, HEIGHT, drifted));
-      const m = manifest("CapturesSurfaceA");
-      m.metrics.pngBytes = encodePng(WIDTH, HEIGHT, drifted).length;
-      fs.writeFileSync(
-        path.join(stampDir, "CapturesSurfaceA.manifest.json"),
-        JSON.stringify(m)
-      );
-      // Pin mtimes so "newest wins" cannot flake on a coarse-mtime filesystem.
-      fs.utimesSync(
-        path.join(runDir, "2026-09-22T04-00-00-000Z", "CapturesSurfaceA.manifest.json"),
-        new Date(1_000),
-        new Date(1_000)
-      );
-      fs.utimesSync(path.join(stampDir, "CapturesSurfaceA.manifest.json"), new Date(2_000), new Date(2_000));
-
-      const result = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.deepEqual(result.problems, []);
-      assert.equal(result.written[0].verdict, "changed");
-      assert.equal(result.written[0].gate, false);
-      assert.ok(fs.existsSync(result.written[0].artifactsDir));
-
-      // Cross-environment promotion is refused outright: same environment
-      // key (theme is not part of it), different theme provenance.
-      const foreign = manifest("CapturesSurfaceA", { theme: "light-theme" });
-      foreign.metrics.pngBytes = encodePng(WIDTH, HEIGHT, drifted).length;
-      const foreignDir = path.join(root, "run", "foreign");
-      fs.mkdirSync(foreignDir, { recursive: true });
-      fs.writeFileSync(path.join(foreignDir, "CapturesSurfaceA.png"), encodePng(WIDTH, HEIGHT, drifted));
-      fs.writeFileSync(path.join(foreignDir, "CapturesSurfaceA.manifest.json"), JSON.stringify(foreign));
-      fs.utimesSync(path.join(foreignDir, "CapturesSurfaceA.manifest.json"), new Date(3_000), new Date(3_000));
-      const refused = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(refused.written.length, 0);
-      assert.ok(
-        refused.problems.some((problem) => problem.includes("refusing to promote across provenance"))
-      );
-
-      // A tampered body (scenario disagreeing with its filename) is refused,
-      // so a hostile manifest can never rename a write outside the store.
-      const impostor = manifest("CapturesSurfaceB");
-      impostor.metrics.pngBytes = encodePng(WIDTH, HEIGHT, drifted).length;
-      fs.writeFileSync(
-        path.join(foreignDir, "CapturesSurfaceA.manifest.json"),
-        JSON.stringify(impostor)
-      );
-      fs.utimesSync(path.join(foreignDir, "CapturesSurfaceA.manifest.json"), new Date(4_000), new Date(4_000));
-      const tampered = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(tampered.written.length, 0);
-      assert.ok(tampered.problems.some((problem) => problem.includes("does not match its filename")));
-
-      // A manifest without theme/font is refused instead of poisoning the store.
-      const themeless = manifest("CapturesSurfaceA");
-      delete themeless.theme;
-      themeless.metrics.pngBytes = encodePng(WIDTH, HEIGHT, drifted).length;
-      fs.writeFileSync(
-        path.join(foreignDir, "CapturesSurfaceA.manifest.json"),
-        JSON.stringify(themeless)
-      );
-      fs.utimesSync(path.join(foreignDir, "CapturesSurfaceA.manifest.json"), new Date(5_000), new Date(5_000));
-      const poisoned = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(poisoned.written.length, 0);
-      assert.ok(poisoned.problems.some((problem) => problem.includes("theme must be")));
-
-      // A manifest without colorSpace would derive a garbage env key; refuse it.
-      const colorless = manifest("CapturesSurfaceA");
-      delete colorless.colorSpace;
-      colorless.metrics.pngBytes = encodePng(WIDTH, HEIGHT, drifted).length;
-      fs.writeFileSync(
-        path.join(foreignDir, "CapturesSurfaceA.manifest.json"),
-        JSON.stringify(colorless)
-      );
-      fs.utimesSync(path.join(foreignDir, "CapturesSurfaceA.manifest.json"), new Date(5_000), new Date(5_000));
-      const colorlessResult = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(colorlessResult.written.length, 0);
-      assert.ok(colorlessResult.problems.some((problem) => problem.includes("colorSpace must be")));
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("refuses a corrupt baseline index entry instead of crashing", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const store = createStore(root);
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      const index = {
-        version: 1,
-        environment: {
-          unityVersion: "6000.4.6f1",
-          graphicsApi: "Metal",
-          colorSpace: "Linear",
-          resolution: { width: WIDTH, height: HEIGHT },
-          logicalScale: 1
-        },
-        scenarios: { CapturesSurfaceA: null }
-      };
-      fs.mkdirSync(path.join(store, envKey), { recursive: true });
-      writeBaselineIndex(store, envKey, index);
-      fs.writeFileSync(
-        path.join(store, envKey, "CapturesSurfaceA.png"),
-        encodePng(WIDTH, HEIGHT, fixtureImage())
-      );
-
-      const result = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.equal(result.written.length, 0);
-      assert.ok(result.problems.some((problem) => problem.includes("entry is corrupt")));
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("treats an orphaned baseline PNG without an index entry as new", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "t11-promote-"));
-    try {
-      const runDir = writeRun(root, [["CapturesSurfaceA", fixtureImage(), {}]]);
-      const store = createStore(root);
-      const envKey = "6000.4.6f1-metal-linear-32x24-scale1";
-      const index = {
-        version: 1,
-        environment: {
-          unityVersion: "6000.4.6f1",
-          graphicsApi: "Metal",
-          colorSpace: "Linear",
-          resolution: { width: WIDTH, height: HEIGHT },
-          logicalScale: 1
-        },
-        scenarios: {}
-      };
-      fs.mkdirSync(path.join(store, envKey), { recursive: true });
-      writeBaselineIndex(store, envKey, index);
-      fs.writeFileSync(
-        path.join(store, envKey, "CapturesSurfaceA.png"),
-        encodePng(WIDTH, HEIGHT, fixtureImage())
-      );
-
-      const result = promoteRun({
-        runDir,
-        storeDir: store,
-        artifactsRoot: path.join(root, "artifacts"),
-        scenarioNames: ["CapturesSurfaceA"]
-      });
-      assert.deepEqual(result.problems, []);
-      assert.equal(result.written[0].verdict, "new");
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("compareT4Baselines", () => {
   const ENV = "6000.4.6f1-metal-linear-32x24-scale1";
 
@@ -538,15 +72,18 @@ describe("compareT4Baselines", () => {
   function setup(root, baselineImage) {
     const store = path.join(root, "Tests", "Runtime", "Capture", "Baselines~");
     fs.mkdirSync(store, { recursive: true });
-    const runDir = writeRun(root, [["CapturesSurfaceA", baselineImage, {}]]);
-    const promote = promoteRun({
-      runDir,
-      storeDir: store,
-      artifactsRoot: path.join(root, "artifacts"),
-      scenarioNames: ["CapturesSurfaceA"]
+    const environment = path.join(store, ENV);
+    fs.mkdirSync(environment, { recursive: true });
+    const base = manifest("CapturesSurfaceA");
+    const png = encodePng(WIDTH, HEIGHT, baselineImage);
+    fs.writeFileSync(path.join(environment, base.png), png);
+    writeBaselineIndex(store, ENV, {
+      version: 1,
+      environment: { unityVersion: base.unityVersion, graphicsApi: base.graphicsApi, colorSpace: base.colorSpace,
+        resolution: base.resolution, logicalScale: base.logicalScale },
+      scenarios: { CapturesSurfaceA: { png: base.png, theme: base.theme, font: base.font } }
     });
-    assert.deepEqual(promote.problems, []);
-    return { store, runDir };
+    return { store };
   }
 
   function gate(root, store, actualImage, manifestOverrides = {}) {
