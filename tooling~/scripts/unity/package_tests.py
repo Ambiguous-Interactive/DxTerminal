@@ -267,7 +267,7 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
         raise ValueError("T13 requires Node.js on PATH")
     export_log = raw / "export.log"
     try:
-        if run_process([node, str(SCRIPTS / "release/export-unitypackage.mjs"), "--out", str(artifact)], 300, export_log):
+        if run_process([sys.executable, str(SCRIPTS / "release/export_unitypackage.py"), "--out", str(artifact)], 300, export_log):
             raise ValueError("T13 package export failed")
     finally:
         copy_text(export_log, out / "export.log")

@@ -47,11 +47,12 @@
          as a Roslyn analyzer over this compilation. Without it the
          generated catalog is absent and the catalog/discovery fixtures
          would correctly report a missing catalog - a harness gap, not a
-         product answer. -->
+         product answer. Keep the build from touching the packaged DLL. -->
     <ProjectReference
         Include="../../../Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/WallstopStudios.DxCommandTerminal.SourceGenerators.csproj"
         OutputItemType="Analyzer"
         ReferenceOutputAssembly="false"
+        AdditionalProperties="CopyAnalyzerPayload=false"
     />
   </ItemGroup>
   <ItemGroup>
