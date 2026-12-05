@@ -138,6 +138,10 @@ class GrammarInputsTests(unittest.TestCase):
         self.commit("Change npm config", ".npmrc")
         self.assertTrue(self.gate(before=self.before))
 
+    def test_push_checks_npm_cache_lookup(self) -> None:
+        self.commit("Change cache lookup", "tooling~/scripts/npm_cache_directory.py")
+        self.assertTrue(self.gate(before=self.before))
+
     def test_push_checks_npm_lockfile_changes(self) -> None:
         for file in ("npm-shrinkwrap.json", "package-lock.json", "yarn.lock"):
             with self.subTest(file=file):
