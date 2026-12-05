@@ -49,7 +49,6 @@ export const NODE_TEST_SPLITS = {
     "tooling~/scripts/tests/export-unitypackage-cache.test.mjs",
     "tooling~/scripts/tests/generator-workflow.test.mjs",
     "tooling~/scripts/tests/import-drill.test.mjs",
-    "tooling~/scripts/tests/lint-comparison-direction.test.mjs",
     "tooling~/scripts/tests/prepare-release.test.mjs",
     "tooling~/scripts/tests/publish-release.test.mjs",
     "tooling~/scripts/tests/python-entries.test.mjs",
@@ -87,31 +86,6 @@ export function buildChecks() {
     cacheRuntimeEnvironment: true,
     cachePaths,
     ...extra
-  });
-  const csharpCheck = (name, command, script, roots, cacheEnvironment) => ({
-    name,
-    command,
-    cacheEnvironment,
-    cacheRuntimeEnvironment: true,
-    /*
-        Generator~'s obj/bin are build outputs the linters never read as
-        inputs; keying them made every first key pay a 3 s content walk
-        (now stat signatures) and invalidated linter keys on every local
-        generator build.
-     */
-    cacheExcludes: [
-      "Generator~/WallstopStudios.DxCommandTerminal.Analyzers/obj",
-      "Generator~/WallstopStudios.DxCommandTerminal.Analyzers/bin",
-      "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/obj",
-      "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/bin",
-      "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/obj",
-      "Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators.Tests/bin"
-    ],
-    cachePaths: [
-      ...roots,
-      `tooling~/scripts/${script}`,
-      "tooling~/scripts/lint-comparison-direction.mjs"
-    ]
   });
   return [
     nodeTestsCheck(
@@ -179,7 +153,6 @@ export function buildChecks() {
         "tooling~/scripts/mcp/__tests__",
         "tooling~/scripts/preflight.mjs",
         "tooling~/scripts/preflight-cache.mjs",
-        "tooling~/scripts/lint-comparison-direction.mjs",
         "tooling~/scripts/lib",
         "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
         "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
@@ -222,14 +195,14 @@ export function buildChecks() {
        */
       name: "python-tests",
       cwd: "tooling~/scripts/tests",
-      command: `${pythonCommand} -m unittest test_analyzer_placement test_ci_merge_gate test_ci_pr_scope test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_braced_bodies test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_out_param_discipline test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_validate_package_contents`,
+      command: `${pythonCommand} -m unittest test_analyzer_placement test_ci_merge_gate test_ci_pr_scope test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_braced_bodies test_lint_comparison_direction test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_out_param_discipline test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity test_validate_package_contents`,
       cachePython: true,
       cacheGit: true,
       cacheGitConfig: true,
       cacheNpm: true,
       cacheNpmConfig: true,
       cacheRuntimeEnvironment: true,
-      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/docs/build.py", "tooling~/scripts/release/validate_package_contents.py", "tooling~/scripts/check_analyzer_placement.py", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/ci_pr_scope.py", "tooling~/scripts/grammar_inputs.py", "tooling~/scripts/npm_cache_directory.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/check.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_member_ordering.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_out_param_discipline.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/scripts/lint_unity_null_patterns.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
+      cachePaths: [".devcontainer", ".github/workflows", "tooling~/scripts/t13", "tooling~/scripts/unity", "tooling~/scripts/tests", "tooling~/docs/build.py", "tooling~/scripts/release/validate_package_contents.py", "tooling~/scripts/check_analyzer_placement.py", "tooling~/scripts/ci_merge_gate.py", "tooling~/scripts/ci_pr_scope.py", "tooling~/scripts/grammar_inputs.py", "tooling~/scripts/npm_cache_directory.py", "tooling~/scripts/csharp_production_scan.py", "tooling~/scripts/lint_blocking_waits.py", "tooling~/scripts/lint_braced_bodies.py", "tooling~/scripts/lint_comparison_direction.py", "tooling~/scripts/lint_docs_catalog.py", "tooling~/scripts/lint_exception_tostring.py", "tooling~/scripts/t11/check.py", "tooling~/scripts/t11/scenario-catalog.json", "tooling~/scripts/t11/scenario-registry.json", "tooling~/scripts/lint_linq_production.py", "tooling~/scripts/lint_member_ordering.py", "tooling~/scripts/lint_minimal_comments.py", "tooling~/scripts/lint_multiline_comments.py", "tooling~/scripts/lint_out_param_discipline.py", "tooling~/scripts/lint_pr_copy.py", "tooling~/scripts/lint_string_equality.py", "tooling~/scripts/lint_theme_palette_tokens.py", "tooling~/scripts/lint_unity_null_patterns.py", "Styles", "Editor/Helper/TerminalThemeStyleSheetHelper.cs", "tooling~/compat/player-smoke", "tooling~/compat/fixture-packages.json"]
     },
     {
       /*
@@ -366,13 +339,12 @@ export function buildChecks() {
       // The linter owns its roots, and the environment can point outside the repo.
       cache: false
     },
-    csharpCheck(
-      "lint-comparison-direction",
-      "node tooling~/scripts/lint-comparison-direction.mjs",
-      "lint-comparison-direction.mjs",
-      ["Runtime", "Editor", "Tests", "Generator~"],
-      ["COMPARISON_DIRECTION_ROOTS"]
-    ),
+    {
+      name: "lint-comparison-direction",
+      command: "uv run --project tooling~ python tooling~/scripts/lint_comparison_direction.py",
+      // An override can select source outside the repository.
+      cache: false
+    },
     {
       name: "lint-member-ordering",
       command: "uv run --project tooling~ python tooling~/scripts/lint_member_ordering.py",
