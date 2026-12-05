@@ -54,7 +54,7 @@ repos:
           pattern) fails the hook; use `--fix` to swap operands.
       - id: member-ordering-lint
         name: Lint C# member ordering and nested-type placement (issue #50)
-        entry: node tooling~/scripts/lint-member-ordering.mjs
+        entry: uv run --project tooling~ python tooling~/scripts/lint_member_ordering.py
         language: system
         files: \.cs$
         pass_filenames: false
