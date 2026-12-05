@@ -105,13 +105,13 @@ jobs:
 
       - name: Cache tooling node_modules
         id: tooling-modules
-        # Pure-JS devDependencies pinned to exact versions and no lockfile, so
-        # a tree restored from package.json's hash is the tree npm install
-        # builds; the install below only runs on a miss (a manifest change).
+        # Key the installed tree on npm's dependency and configuration inputs.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tooling~/node_modules
-          key: ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json') }}
+          key: >-
+            ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json', 'tooling~/package-lock.json',
+            'tooling~/npm-shrinkwrap.json', 'tooling~/yarn.lock', 'tooling~/.npmrc', '.npmrc') }}
 
       - name: Resolve npm cache directory
         if: steps.tooling-modules.outputs.cache-hit != 'true'
@@ -143,7 +143,7 @@ jobs:
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_analyzer_placement test_docs_build test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_analyzer_placement test_docs_build test_grammar_inputs test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.
@@ -292,45 +292,17 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Resolve whether the grammar inputs changed
         id: grammar-inputs
-        shell: bash
-        run: |
-          # Everything the job reads: the grammar project and the two dev
-          # tool C# files it compiles, the reader import plus its module-scope
-          # t11 imports, SDK pin, npm inputs, and this workflow.
-          #
-          # The base must span the event's WHOLE change range, not the
-          # last commit: a PR diffs from its base SHA (the merge-ref
-          # first parent stands in when the payload SHA is absent from
-          # the shallow clone), a push diffs from the pushed-over tip
-          # (fetched on demand), so a multi-commit push cannot skip the
-          # gate on an earlier commit's input change. Last resort is
-          # HEAD~1, the same safe direction as the fetch guard.
-          base="$PR_BASE_SHA"
-          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null; then
-            base=""
-          fi
-          if [ -z "$base" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            git fetch -q --no-tags --depth=1 origin "$PUSH_BEFORE" 2>/dev/null && base="$PUSH_BEFORE"
-          fi
-          if [ -z "$base" ]; then
-            base="$(git rev-parse HEAD~1)"
-          fi
-          if git diff --name-only "$base" HEAD -- \
-            global.json \
-            tooling~/scripts/mcp/grammar \
-            tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt \
-            tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt \
-            tooling~/scripts/mcp/unity-mcp.mjs \
-            tooling~/scripts/t11/comparator.mjs \
-            tooling~/scripts/t11/scenarios.mjs \
-            tooling~/scripts/t11/scenario-registry.json \
-            tooling~/package.json \
-            tooling~/.npmrc \
-            .github/workflows/tooling-tests.yml | grep -q .; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: uv run --project tooling~ python tooling~/scripts/grammar_inputs.py
 
       - name: Setup Node
         if: steps.grammar-inputs.outputs.changed == 'true'
@@ -365,7 +337,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tooling~/node_modules
-          key: ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json') }}
+          key: >-
+            ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json', 'tooling~/package-lock.json',
+            'tooling~/npm-shrinkwrap.json', 'tooling~/yarn.lock', 'tooling~/.npmrc', '.npmrc') }}
 
       - name: Resolve npm cache directory
         if: steps.grammar-inputs.outputs.changed == 'true' && steps.tooling-modules.outputs.cache-hit != 'true'
