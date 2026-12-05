@@ -11,6 +11,7 @@ on:
       - ".devcontainer/**"
       - "tooling~/**"
       - "Runtime/**"
+      - "**/*.dll"
       - "Editor/**"
       - "Packs/**"
       - "Styles/**"
@@ -49,6 +50,7 @@ jobs:
         .devcontainer/**
         tooling~/**
         Runtime/**
+        **/*.dll
         Editor/**
         Packs/**
         Styles/**
@@ -129,6 +131,9 @@ jobs:
         if: steps.tooling-modules.outputs.cache-hit != 'true'
         run: npm --prefix tooling~ install --no-audit --no-fund --prefer-online
 
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Test tooling
         run: npm --prefix tooling~ test
 
@@ -138,7 +143,7 @@ jobs:
         # any suite failure still fails the step, and three fewer steps of
         # per-step overhead leave both legs sooner.
         working-directory: tooling~/scripts/tests
-        run: python -m unittest test_docs_build test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
+        run: python -m unittest test_analyzer_placement test_docs_build test_t11_check test_lint_blocking_waits test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production test_lint_minimal_comments test_lint_multiline_comments test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns test_verify_opencode test_player_smoke test_player_readiness test_webgl_player test_package_unity
 
       - name: Check shell entry syntax
         # One file per call: `bash -n a b` checks a and passes b as arguments.
@@ -152,9 +157,6 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         working-directory: tooling~/scripts/tests
         run: python -m unittest test_devcontainer test_ai_backends test_install_agent_clis test_install_env_autoload
-
-      - name: Install uv
-        run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Check capture baselines
         run: uv run --project tooling~ python tooling~/scripts/t11/check.py
