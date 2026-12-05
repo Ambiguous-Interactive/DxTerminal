@@ -271,6 +271,9 @@ def artifact_cache_key(root: Path, prefix: str) -> str | None:
         ]
         for path in sorted(set(paths) | set(forced) | set(auto_included), key=compare_path):
             info = (root / path).stat()
+            if path.endswith(".meta"):
+                folder_exists = (root / path.removesuffix(".meta")).is_dir()
+                hashed.update(bytes((int(folder_exists),)))
             hashed.update(f"{path}\0{info.st_size}\0{info.st_mtime_ns}\0{info.st_ctime_ns}\0{info.st_ino}\0".encode("utf-8"))
         return hashed.hexdigest()
     except (OSError, ValueError, subprocess.SubprocessError):

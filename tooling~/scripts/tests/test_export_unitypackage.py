@@ -126,6 +126,16 @@ class ExportTests(unittest.TestCase):
                 self.assertNotEqual(artifact_cache_key(root, ""), before)
                 self.assertNotEqual(export_unitypackage(root, use_cache=True).buffer, cached.buffer)
 
+    def test_removing_empty_folder_invalidates_cached_archive(self) -> None:
+        folder = self.root / "Runtime/Empty"
+        folder.mkdir()
+        self.meta(self.root, "Runtime/Empty", "f" * 32, folder=True)
+        cached = export_unitypackage(self.root, use_cache=True)
+        self.assertEqual(cached.meta.folderCount, 2)
+        folder.rmdir()
+        with self.assertRaisesRegex(ValueError, "orphan meta"):
+            export_unitypackage(self.root, use_cache=True)
+
     def test_cache_preserves_known_bytes_and_invalidates_inputs(self) -> None:
         result = export_unitypackage(self.root, use_cache=True)
         key = artifact_cache_key(self.root, "")
