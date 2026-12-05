@@ -2,7 +2,7 @@
 // Host: bridge exposes the Unity CLI over authenticated HTTP.
 // Container: configure writes MCP clients; probe checks editor readiness; capture
 // pulls Unity editor/game state into .artifacts through the bridge.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -52,14 +52,6 @@ const [
   { parse: parseToml, stringify: stringifyToml },
   { parse: parseJsonc }
 ] = mcpDependencies;
-// T11 baseline lookup and Python pixel comparison.
-import {
-  compareScenario,
-  environmentKey,
-  environmentProvenance,
-  provenanceOf,
-  readBaselineIndex
-} from "../t11/comparator.mjs";
 export const REPO_ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 export const GITHUB_MCP_URL = "https://api.githubcopilot.com/mcp/";
 export const DEFAULTS = Object.freeze({
@@ -2685,116 +2677,21 @@ export function parseT4Scenarios(raw) {
   return names;
 }
 
-/** Schema + completeness check for one capture manifest object. */
-export function validateT4Manifest(manifest, expectComplete) {
-  const problems = [];
-  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
-    return ["manifest is not a JSON object"];
+const CAPTURE_EVIDENCE = fileURLToPath(new URL("../t11/capture_evidence.py", import.meta.url));
+const TOOLING_PROJECT = fileURLToPath(new URL("../..", import.meta.url));
+
+function inspectCaptureEvidence(repoRoot, sinceMs, scenarios) {
+  try {
+    return JSON.parse(execFileSync("uv", [
+      "run", "--project", TOOLING_PROJECT, "python", CAPTURE_EVIDENCE,
+      "--repo-root", repoRoot, "--since-ms", String(sinceMs), "--", ...scenarios
+    ], {
+      encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"]
+    }));
+  } catch (error) {
+    fail(`Could not validate capture evidence: ${error.stderr?.trim() || error.message}`);
   }
-  for (const field of ["scenario", "capturedUtc", "unityVersion", "graphicsApi", "png"]) {
-    if (typeof manifest[field] !== "string" || manifest[field].length === 0) {
-      problems.push(`missing ${field}`);
-    }
-  }
-  const resolution = manifest.resolution;
-  if (
-    resolution === null ||
-    typeof resolution !== "object" ||
-    !Number.isInteger(resolution.width) ||
-    !Number.isInteger(resolution.height) ||
-    resolution.width < 1 ||
-    resolution.height < 1
-  ) {
-    problems.push("resolution must record positive integer width/height");
-  }
-  const metrics = manifest.metrics;
-  if (
-    metrics === null ||
-    typeof metrics !== "object" ||
-    !Number.isInteger(metrics.distinctColors) ||
-    typeof metrics.backgroundFraction !== "number" ||
-    !Number.isInteger(metrics.pngBytes) ||
-    metrics.pngBytes < 1
-  ) {
-    problems.push("metrics must record distinctColors, backgroundFraction, and pngBytes");
-  }
-  if (!Array.isArray(manifest.violations)) problems.push("violations must be an array");
-  if (manifest.complete === true && manifest.violations?.length > 0) {
-    problems.push("complete manifest must have no violations");
-  }
-  if (expectComplete && manifest.complete !== true) {
-    problems.push(`capture incomplete: ${(manifest.violations ?? []).join("; ") || "unknown"}`);
-  }
-  if (!expectComplete && manifest.complete === true) {
-    problems.push("expected an incomplete manifest (negative control must fail bounds)");
-  }
-  return problems;
 }
-
-/**
- * Manifests of the capture runs that started at or after `sinceEpochMs`, oldest
- * first, one per scenario (the newest copy wins).
- *
- * A run mints one UTC-stamped directory per capture test
- * (`TerminalSurfaceCapture.CreateRunDirectory`), so the directory name is the
- * run's own start time and scopes collection to the run at hand. A flat
- * time-window over file mtimes instead collects the previous run's manifests
- * when the two are seconds apart - the full PlayMode suite runs these same
- * capture tests - which compared 16 scenarios twice and could fail the command
- * on evidence from a run that was already over, or satisfy a scenario's
- * coverage check with a stale copy.
- *
- * The scenario comes from the filename, which is the same string the capture
- * wrote, so this stays one read per file.
- */
-export function collectT4ManifestPaths(artifactRoot, sinceEpochMs) {
-  const root = path.resolve(artifactRoot);
-  if (!fs.existsSync(root)) return [];
-  const manifests = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !isCaptureRunDirectory(entry.name, sinceEpochMs)) continue;
-    const directory = path.join(root, entry.name);
-    for (const file of fs.readdirSync(directory)) {
-      if (!file.endsWith(".manifest.json")) continue;
-      const filePath = path.join(directory, file);
-      manifests.push({ filePath, mtimeMs: fs.statSync(filePath).mtimeMs });
-    }
-  }
-  manifests.sort((a, b) => a.mtimeMs - b.mtimeMs);
-  return newestPerScenario(manifests);
-}
-
-/**
- * A capture run directory is stamped `yyyy-MM-ddTHH-mm-ss-fffZ` in UTC, so the
- * name parses back to the run's start instant. Anything else is not a directory
- * this harness made and is left alone.
- */
-function isCaptureRunDirectory(name, sinceEpochMs) {
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/u.exec(name);
-  if (match === null) {
-    return false;
-  }
-
-  const stamp = Date.parse(
-    `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}.${match[7]}Z`
-  );
-  return Number.isFinite(stamp) && stamp >= sinceEpochMs;
-}
-
-/** One entry per scenario, the newest copy kept, oldest first. */
-export function newestPerScenario(entries) {
-  const newest = new Map();
-  for (const entry of entries) {
-    const scenario = path.basename(entry.filePath, ".manifest.json");
-    const current = newest.get(scenario);
-    if (current === undefined || entry.mtimeMs >= current.mtimeMs) {
-      newest.set(scenario, entry);
-    }
-  }
-  return [...newest.values()].sort((left, right) => left.mtimeMs - right.mtimeMs);
-}
-
 
 /**
  * T04 fixture capture through the bridge: wait for an idle editor, run the
@@ -2887,44 +2784,10 @@ export async function runT4Capture(options, runtime = {}) {
 
     console.log(testSummaryLine(summary));
 
-    const artifactRoot = path.join(options.repoRoot, ".artifacts", "t4");
-    const manifestPaths = collectT4ManifestPaths(artifactRoot, startedAt - RUN_DIR_SLACK_MS);
-    const problems = [];
-    const validated = new Set();
-    const validManifests = [];
-    for (const { filePath: manifestPath } of manifestPaths) {
-      let manifest;
-      try {
-        manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-      } catch (error) {
-        problems.push(`${manifestPath}: unreadable (${error.message})`);
-        continue;
-      }
-
-      const scenario = manifest.scenario;
-      // The negative control is expected incomplete regardless of what the
-      // manifest claims; a complete:true blank capture is itself a failure
-      // (it would mean the harness approved a blank render).
-      const expectComplete = !T4_EXPECTED_INCOMPLETE.includes(scenario);
-      const scenarioProblems = validateT4Manifest(manifest, expectComplete);
-      if (scenarioProblems.length > 0) {
-        problems.push(`${manifestPath}: ${scenarioProblems.join("; ")}`);
-        continue;
-      }
-      validated.add(scenario);
-      if (T4_ALL_SCENARIOS.includes(scenario)) {
-        validManifests.push({ scenario, manifest, manifestPath });
-      }
-      console.log(`  ok ${scenario} (${manifest.resolution.width}x${manifest.resolution.height})`);
-    }
-
-    for (const scenario of scenarios) {
-      if (!validated.has(scenario)) {
-        problems.push(`no valid manifest captured for ${scenario}`);
-      }
-    }
-
-    compareT4Baselines(options, validManifests, problems);
+    const { validated, messages, problems } = inspectCaptureEvidence(
+      options.repoRoot, startedAt - RUN_DIR_SLACK_MS, scenarios
+    );
+    for (const message of messages) console.log(message);
 
     if (summary.failed > 0) {
       problems.push(`${summary.failed} capture test(s) failed in the editor`);
@@ -2932,94 +2795,9 @@ export async function runT4Capture(options, runtime = {}) {
     if (problems.length > 0) {
       fail(`T04 capture rejected:\n  - ${problems.join("\n  - ")}`);
     }
-    console.log(`T04 capture approved: ${validated.size} manifest(s) validated.`);
-    return { validated: [...validated], summary };
+    console.log(`T04 capture approved: ${validated.length} manifest(s) validated.`);
+    return { validated, summary };
   }, fetchImpl);
-}
-
-/**
- * T11 gate on top of the T04 harness: compare every validated capture
- * against its committed baseline (never across environments - provenance
- * must match exactly). A missing store or missing baseline is reported as
- * pending, not failed (first capture on a new environment); a mismatching
- * baseline fails the command and emits review artifacts.
- */
-export function compareT4Baselines(options, validManifests, problems) {
-  if (validManifests.length === 0) return;
-  const storeDir = path.join(
-    options.repoRoot,
-    "Tests",
-    "Runtime",
-    "Capture",
-    "Baselines~"
-  );
-  if (!fs.existsSync(storeDir)) {
-    console.log("No T11 baseline store yet; run npm run t11:update to seed one.");
-    return;
-  }
-
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const artifactsRoot = path.join(options.repoRoot, ".artifacts", "t11", `t4-${stamp}`);
-  let compared = 0;
-  let pending = 0;
-  for (const { scenario, manifest, manifestPath } of validManifests) {
-    let envKey = "unknown-environment";
-    let index;
-    let outcome;
-    const artifactsDir = path.join(artifactsRoot, scenario);
-    try {
-      envKey = environmentKey(provenanceOf(manifest));
-      index = readBaselineIndex(storeDir, envKey);
-      if (index !== null) {
-        const entry = index.scenarios[scenario];
-        if (entry === null) {
-          throw new Error(`baseline index entry for ${scenario} is corrupt`);
-        }
-        if (entry !== undefined) {
-          if (entry.png !== `${scenario}.png`) {
-            throw new Error(`baseline index png must be the bare filename ${scenario}.png`);
-          }
-          const baselinePng = fs.readFileSync(path.join(storeDir, envKey, entry.png));
-          const actualPng = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.png));
-          outcome = compareScenario(
-            baselinePng,
-            actualPng,
-            environmentProvenance(index.environment, entry.theme, entry.font),
-            provenanceOf(manifest),
-            artifactsDir
-          );
-        }
-      }
-    } catch (error) {
-      problems.push(`${scenario}: baseline compare failed (${error.message})`);
-      continue;
-    }
-    if (index === null || outcome === undefined) {
-      ++pending;
-      console.log(`  pending baseline ${scenario} (${envKey}); run npm run t11:update`);
-      continue;
-    }
-
-    ++compared;
-    if (outcome.pass) {
-      console.log(
-        `  baseline ok ${scenario}`
-          + (outcome.result?.identical ? " (byte-identical)" : " (within tolerance)")
-      );
-      continue;
-    }
-    const problemText = outcome.problems.join("; ");
-    problems.push(
-      `${scenario}: `
-        + (outcome.result === null
-          ? `baseline provenance mismatch (${problemText})`
-          : `pixels differ from the baseline (${problemText})`)
-        + `; review artifacts at ${artifactsDir}`
-    );
-  }
-  if (compared > 0 || pending > 0) {
-    console.log(`T11 baseline compare: ${compared} compared, ${pending} pending.`);
-  }
 }
 
 // ---------------------------------------------------------------------------

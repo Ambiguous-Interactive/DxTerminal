@@ -23,7 +23,7 @@ GRAMMAR_INPUTS = (
     "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
     "tooling~/scripts/mcp/unity-mcp.mjs",
     "tooling~/scripts/npm_cache_directory.py",
-    "tooling~/scripts/t11/comparator.mjs",
+    "tooling~/scripts/t11/capture_evidence.py",
     "tooling~/scripts/t11/comparator.py",
     "tooling~/scripts/t11/check.py",
     "tooling~/scripts/t11/scenarios.mjs",

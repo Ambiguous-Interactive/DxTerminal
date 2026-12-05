@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import re
 import struct
-import sys
 import zlib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -311,23 +309,3 @@ def emit_comparison_artifacts(directory: Path, before: bytes, after: bytes, outc
         (directory / "overlay.png").write_bytes(encode_png(overlay))
     (directory / "report.json").write_bytes((json.dumps(outcome.serialized(), indent=2) + "\n").encode("utf-8"))
     return directory
-
-
-def main() -> int:
-    """Serve one synchronous capture comparison for the Node Unity bridge."""
-    try:
-        request = json.load(sys.stdin)
-        before = base64.b64decode(request["baseline"], validate=True)
-        after = base64.b64decode(request["actual"], validate=True)
-        outcome = compare_scenario(before, after, request["expected"], request["provenance"])
-        if not outcome.passed and (directory := request.get("artifacts")) is not None:
-            emit_comparison_artifacts(Path(directory), before, after, outcome)
-        print(json.dumps(outcome.serialized()))
-        return 0
-    except (ValueError, KeyError, TypeError, OSError) as error:
-        print(f"t11: {error}", file=sys.stderr)
-        return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
