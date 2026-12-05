@@ -92,16 +92,32 @@ jobs:
           echo "Package source: $RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "Build workflow revision: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      # The workflow revision supplies policy even when the package tag predates it.
+      - name: Checkout release policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Verify tag, package.json, and changelog agreement
         id: verify
         run: |
           version=$(node -p "require('./package.json').version")
           if [ -n "$TAG" ]; then
-            node tooling~/scripts/release/release.mjs verify-release \
+            uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-release \
               --version "$version" --tag "$TAG" \
               --changelog CHANGELOG.md --github-output "$GITHUB_OUTPUT"
           else
-            node tooling~/scripts/release/release.mjs verify-candidate --dry-run \
+            uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-candidate --dry-run \
               --version "$version" --changelog CHANGELOG.md --github-output "$GITHUB_OUTPUT"
           fi
 
@@ -246,6 +262,22 @@ jobs:
           node-version: 26
           registry-url: https://registry.npmjs.org
 
+      # The workflow revision supplies policy even when the package tag predates it.
+      - name: Checkout release policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
+
       - name: Download the tarball
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -259,12 +291,12 @@ jobs:
         run: |
           version=${{ needs.verify.outputs.version }}
           name=$(node -p "require('./package.json').name")
-          node tooling~/scripts/release/release.mjs publish-gate \
+          uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py publish-gate \
             --name "$name" --version "$version" \
             --artifact "com.wallstop-studios.dxcommandterminal-${version}.tgz" --github-output "$GITHUB_OUTPUT"
 
       - name: Verify remote tag before npm
-        run: node tooling~/scripts/release/release.mjs verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
+        run: uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
 
       - name: Publish to npm
         if: ${{ steps.gate.outputs.publish == 'true' }}
@@ -289,10 +321,21 @@ jobs:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # The workflow revision supplies policy even when the package tag predates it.
+      - name: Checkout release policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 26
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.13.12
 
       - name: Download the artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -311,7 +354,7 @@ jobs:
 
       - name: Extract release notes
         run: |
-          node tooling~/scripts/release/release.mjs notes \
+          uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py notes \
             --version "${{ needs.verify.outputs.version }}" \
             --changelog CHANGELOG.md --output release-notes.md
 
@@ -323,7 +366,7 @@ jobs:
           # instead of failing the re-run. Prerelease versions (dist-tag
           # next) must never become GitHub "Latest", so they carry
           # --prerelease explicitly (gh does not infer it from the tag).
-          node tooling~/scripts/release/release.mjs verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
+          uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
           args=(--verify-tag --draft --title "DxTerminal ${{ needs.verify.outputs.version }}" --notes-file release-notes.md)
           if [ "${{ needs.verify.outputs.dist-tag }}" = "next" ]; then
             args+=(--prerelease)
@@ -337,7 +380,7 @@ jobs:
         run: |
           version=${{ needs.verify.outputs.version }}
           prefix="com.wallstop-studios.dxcommandterminal-${version}"
-          node tooling~/scripts/release/release.mjs verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
+          uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
           gh release upload "$TAG" --clobber \
             "$prefix.tgz" "$prefix.tgz.sha256" \
             "$prefix.unitypackage" "$prefix.unitypackage.sha256"
@@ -348,5 +391,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node tooling~/scripts/release/release.mjs verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
+          uv run --project .release-policy/tooling~ python .release-policy/tooling~/scripts/release/release.py verify-remote-tag --tag "$TAG" --sha "$RELEASE_SHA"
           gh release edit "$TAG" --draft=false
