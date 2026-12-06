@@ -17,6 +17,7 @@ from lint_theme_palette_tokens import (
     REQUIRED_TOKENS,
     Violation,
     extract_blocks,
+    legacy_parity_violations,
     strip_comments,
     uss_violations,
 )
@@ -105,6 +106,49 @@ class ThemePaletteTests(unittest.TestCase):
             [Violation(6, "--made-up", "token is not guaranteed in every shipped theme")],
         )
 
+    def test_legacy_parity_requires_a_rule_for_each_scoped_role_selector(self) -> None:
+        base = """.palette-prompt { color: var(--dxt-accent); }
+.palette-panel { padding: 12px; }
+.terminal-log-row { color: var(--dxt-ink); }
+/* .palette-hidden { color: var(--dxt-ink); } */
+.palette-row-hint,
+.terminal-severities  .terminal-type-chip__glyph { color: var(--dxt-ink-muted); }
+.palette-input > #unity-text-input { --unity-selection-color: var(--dxt-text-selection); }
+.palette-row-hint { margin: 0; color: var(--dxt-ink-muted); }"""
+        self.assertEqual(
+            legacy_parity_violations(base, ""),
+            [
+                Violation(1, ".palette-prompt", "role-colored selector has no .dxt-legacy rule"),
+                Violation(5, ".palette-row-hint", "role-colored selector has no .dxt-legacy rule"),
+                Violation(5, ".terminal-severities .terminal-type-chip__glyph", "role-colored selector has no .dxt-legacy rule"),
+                Violation(7, ".palette-input > #unity-text-input", "role-colored selector has no .dxt-legacy rule"),
+            ],
+        )
+        legacy = """.dxt-legacy .palette-prompt { color: var(--caret-color); }
+.dxt-legacy .palette-row-hint,
+.dxt-legacy   .terminal-severities .terminal-type-chip__glyph { color: var(--text-shell); }
+/* .dxt-legacy .palette-input > #unity-text-input { color: red; } */"""
+        self.assertEqual(
+            legacy_parity_violations(base, legacy),
+            [Violation(7, ".palette-input > #unity-text-input", "role-colored selector has no .dxt-legacy rule")],
+        )
+
+    def test_legacy_parity_scope_prefixes(self) -> None:
+        for selector, checked in (
+            (".palette-feedback--error", True),
+            (".terminal-header-tab:focus", True),
+            (".terminal-search-field", True),
+            (".terminal-severities .terminal-button", True),
+            (".terminal-input-field > #unity-text-input", True),
+            (".input-container .terminal-button:focus", True),
+            (".terminal-validation", False),
+            (".terminal-actions-run:focus", False),
+            (".dxt-legacy .palette-prompt", False),
+        ):
+            with self.subTest(selector=selector):
+                found = legacy_parity_violations(f"{selector} {{ color: var(--dxt-ink); }}", "")
+                self.assertEqual([violation.token for violation in found], [selector] if checked else [])
+
     def test_editor_required_variable_list_matches(self) -> None:
         helper = REPO_ROOT / "Editor/Helper/TerminalThemeStyleSheetHelper.cs"
         source = helper.read_text(encoding="utf-8-sig")
@@ -153,6 +197,28 @@ class ThemePaletteCliTests(unittest.TestCase):
         self.assertEqual(len(result.stderr.splitlines()), len(REQUIRED_TOKENS))
         self.assertIn("Thème.uss:1: theme block does not define '--caret-color'", result.stderr)
         self.assertIn("Palette.uss:1: missing var() fallback '--terminal-bg'", result.stderr)
+
+    def test_base_styles_needs_its_legacy_sibling(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "BaseStyles.uss"
+            base.write_text(".palette-prompt { color: var(--dxt-accent); }\n", encoding="utf-8")
+            result = run_linter(base)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("BaseStyles.uss:1: parity check cannot read the sibling 'LegacyColors.uss'", result.stderr)
+
+            (Path(directory) / "LegacyColors.uss").write_text("", encoding="utf-8")
+            result = run_linter(base)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            findings = result.stderr.strip().splitlines()
+            self.assertEqual(len(findings), 1, result.stderr)
+            self.assertTrue(
+                findings[0].endswith("BaseStyles.uss:1: role-colored selector has no .dxt-legacy rule '.palette-prompt'"),
+                result.stderr,
+            )
+
+            (Path(directory) / "LegacyColors.uss").write_text(".dxt-legacy .palette-prompt { color: red; }\n", encoding="utf-8")
+            result = run_linter(base)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_missing_root_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

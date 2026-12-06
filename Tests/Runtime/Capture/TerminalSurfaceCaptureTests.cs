@@ -38,9 +38,11 @@
     {
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const string ThemePackPath = "Packs/Themes/Medium.asset";
+        private const string ClassicThemePackPath = "Packs/Themes/ClassicThemes.asset";
         private const string FontPackPath = "Packs/Fonts/Medium.asset";
         private const string LightThemeName = "light";
         private const string DarkThemeName = "dark";
+        private const string DraculaThemeName = "dracula";
 
         /*
             Readiness-poll headroom, not a fixed expectation: panels under
@@ -1136,6 +1138,18 @@
             Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator CapturesClassicDarkQuickLaunchAndHeader()
+        {
+            yield return CaptureClassicQuickLaunchAndHeader(DarkThemeName, nameof(CapturesClassicDarkQuickLaunchAndHeader));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesClassicDraculaQuickLaunchAndHeader()
+        {
+            yield return CaptureClassicQuickLaunchAndHeader(DraculaThemeName, nameof(CapturesClassicDraculaQuickLaunchAndHeader));
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteTextSelection()
@@ -1549,7 +1563,7 @@
             return region;
         }
 
-        private IEnumerator SpawnTerminal(float? panelScale = null, string fontPackPath = FontPackPath, bool useEditorDefaults = false)
+        private IEnumerator SpawnTerminal(float? panelScale = null, string fontPackPath = FontPackPath, bool useEditorDefaults = false, string themePackPath = ThemePackPath)
         {
             _diagnosticsSuffix = string.Empty;
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -1585,7 +1599,7 @@
 #endif
             {
                 _terminal = _surfaceObject.AddComponent<TerminalUI>();
-                _terminal._themePack = LoadPack<TerminalThemePack>(ThemePackPath);
+                _terminal._themePack = LoadPack<TerminalThemePack>(themePackPath);
             }
             _terminal._uiDocument = document;
             _terminal.resetStateOnInit = true;
@@ -1604,7 +1618,13 @@
             }) { StackTraceMode = Terminal.Buffer.StackTraceMode };
         }
 
-        private IEnumerator SpawnCalibratedTerminal(TerminalState state, bool withPalette = false, float? panelScale = null, string fontPackPath = FontPackPath)
+        private IEnumerator SpawnCalibratedTerminal(
+            TerminalState state,
+            bool withPalette = false,
+            float? panelScale = null,
+            string fontPackPath = FontPackPath,
+            string themePackPath = ThemePackPath
+        )
         {
             /*
                 The host game view's zoom and Retina backing decide how many
@@ -1613,7 +1633,7 @@
                 the manifest; scenario layouts that stay inside the small
                 state capture cleanly at any stretch factor.
              */
-            yield return SpawnTerminal(panelScale, fontPackPath);
+            yield return SpawnTerminal(panelScale, fontPackPath, themePackPath: themePackPath);
             if (withPalette)
             {
                 AttachPalette();
@@ -1800,6 +1820,44 @@
                     DetachRenderTarget(target);
                 }
             }
+        }
+
+        /*
+            A legacy-only Classic sheet draws the Dx Dark structure through
+            LegacyColors.uss (#475): raised chips with status glyphs, then
+            Quick launch with its prompt, input border and row selection, then
+            the failed-run error block.
+         */
+        private IEnumerator CaptureClassicQuickLaunchAndHeader(string friendlyTheme, string scenario)
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, withPalette: true, themePackPath: ClassicThemePackPath);
+            _terminal.SetTheme(friendlyTheme);
+            yield return WaitForTheme(friendlyTheme);
+            Terminal.Log("capture-classic ready");
+            Terminal.Log(TerminalLogType.Warning, "capture-classic warning line");
+            Terminal.Log(TerminalLogType.Error, "capture-classic error line");
+            _terminal.SetCursorBlinkPaused(true);
+            yield return CaptureSurface(scenario + "Header", CaptureBounds.Default(), TerminalBandRegion());
+            AssertAcceptable(_lastOutcome);
+            Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.True);
+
+            RegisterFixtureCommands(CaptureCommandNames);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = PaletteQuery;
+            yield return WaitForPaletteRows(PaletteQuery);
+            yield return CapturePaletteSurface(scenario + "QuickLaunch");
+            AssertAcceptable(_lastOutcome);
+            Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
+            Assert.That(_palette._rows[0].ClassListContains("palette-row-selected"), Is.True);
+
+            _palette._input.value = PaletteEmptyQuery;
+            yield return SettleRenders();
+            Assert.That(_palette.Submit(), Is.False, "An unknown command fails and shows the error block");
+            yield return SettleRenders();
+            Assert.That(_palette._feedback.ClassListContains("palette-feedback--error"), Is.True);
+            yield return CapturePaletteSurface(scenario + "Error");
+            AssertAcceptable(_lastOutcome);
         }
 
         /*
