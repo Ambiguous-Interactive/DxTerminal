@@ -205,6 +205,7 @@ jobs:
         run: python tooling~/scripts/unity/activate_seat.py
 
       - name: Run package suites and requested compatibility fixtures
+        id: package_tests
         # Two package suites plus two T13 profiles on Unity 6 need time to save failure reports.
         timeout-minutes: 255
         shell: pwsh
@@ -215,7 +216,7 @@ jobs:
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
       - name: Upload package test evidence
-        if: ${{ always() && !cancelled() && steps.acquire_lock.outputs.acquired == 'true' }}
+        if: ${{ always() && !cancelled() && (steps.package_tests.outcome == 'success' || steps.package_tests.outcome == 'failure') }}
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
