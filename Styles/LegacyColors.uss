@@ -98,6 +98,10 @@
     color: var(--button-selected-text);
 }
 
+.dxt-legacy .terminal-header-tab:focus {
+    border-color: var(--caret-color);
+}
+
 .dxt-legacy .terminal-header-tab-count {
     color: var(--text-shell);
 }
@@ -110,6 +114,23 @@
     background-color: var(--button-bg);
     border-color: var(--button-hover-bg);
     color: var(--button-text);
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip__glyph,
+.dxt-legacy .terminal-severities .terminal-type-chip__glyph--message {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip__glyph--error {
+    color: var(--text-error);
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip__glyph--warning {
+    color: var(--text-warning);
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip__text {
+    color: var(--input-text-color);
 }
 
 .dxt-legacy .terminal-severities .terminal-type-chip--excluded {
@@ -231,11 +252,6 @@
     color: var(--text-error);
 }
 
-.dxt-legacy .terminal-severities .terminal-type-chip {
-    background-color: var(--button-selected-bg);
-    color: var(--button-selected-text);
-}
-
 .dxt-legacy .terminal-severities .terminal-type-chip--excluded {
     background-color: var(--button-bg);
     color: var(--button-text);
@@ -247,6 +263,15 @@
     border-color: var(--button-bg);
 }
 
+.dxt-legacy .palette-input-container {
+    background-color: var(--input-field-bg);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy .palette-prompt {
+    color: var(--caret-color);
+}
+
 .dxt-legacy .palette-input > #unity-text-input,
 .dxt-legacy .palette-input > #unity-text-input > .unity-text-element {
     color: var(--input-text-color);
@@ -255,11 +280,24 @@
 .dxt-legacy .palette-input > #unity-text-input {
     --unity-cursor-color: var(--caret-color);
     --unity-selection-color: var(--button-hover-bg);
-    background-color: var(--input-field-bg);
+    background-color: transparent;
+}
+
+.dxt-legacy .palette-panel .terminal-validation {
+    background-color: var(--button-bg);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy .palette-panel .terminal-validation--error {
+    border-color: var(--text-error);
 }
 
 .dxt-legacy .palette-divider {
     background-color: var(--button-bg);
+}
+
+.dxt-legacy .palette-recent-header {
+    color: var(--text-shell);
 }
 
 .dxt-legacy .palette-results .unity-scroller .unity-base-slider__dragger {
@@ -297,7 +335,8 @@
     color: var(--button-selected-text);
 }
 
-.dxt-legacy .palette-row-help {
+.dxt-legacy .palette-row-help,
+.dxt-legacy .palette-row-hint {
     color: var(--text-shell);
 }
 
@@ -307,6 +346,10 @@
 
 .dxt-legacy .palette-feedback {
     color: var(--text-error);
+}
+
+.dxt-legacy .palette-feedback--error {
+    border-color: var(--text-error);
 }
 
 .dxt-legacy .completion-keys,

@@ -31,6 +31,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 600;
 
+        private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
+
         private TerminalUI _terminal;
         private GameObject _terminalObject;
         private PanelSettings _panelSettings;
@@ -117,6 +119,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(label.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measured.x), $"{button.name} label {labelName} must fit '{label.text}'");
             Assert.That(label.worldBound.xMin, Is.GreaterThanOrEqualTo(button.worldBound.xMin - 0.5f), $"{labelName} must stay inside {button.name} left bound");
             Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(button.worldBound.xMax + 0.5f), $"{labelName} must stay inside {button.name} right bound");
+        }
+
+        private static Color32 ReadThemeColor(VisualElement themed, string variable)
+        {
+            Assert.That(themed.customStyle.TryGetValue(new CustomStyleProperty<Color>(variable), out Color color), Is.True, $"{variable} resolves on {themed.name}");
+            return color;
+        }
+
+        private static void ResolveStyles(VisualElement element)
+        {
+            /* Pick validates styles in batch mode; the legacy class toggles in a style callback, so validate twice. */
+            element.panel.Pick(Vector2.zero);
+            element.panel.Pick(Vector2.zero);
         }
 
         [SetUp]
@@ -243,6 +258,65 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Submit(messages);
             yield return WaitForRefresh();
             Assert.That(messages.ClassListContains("terminal-type-chip--excluded"), Is.False, "Toggling back on clears the excluded state");
+        }
+
+        /*
+            Legacy-only Classic sheets define no roles, so the chips and Quick
+            launch reach their colors through LegacyColors.uss (#475). Status
+            glyphs sit on the raised chip fill, never on the selection fill.
+         */
+        [UnityTest]
+        public IEnumerator ClassicSheetsColorTheChipsAndQuickLaunchThroughLegacyColors()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            VisualElement severities = root.Q("LogSeverities");
+            Button messages = severities.Q<Button>("LogMessages");
+            Button warnings = severities.Q<Button>("LogWarnings");
+            Button errors = severities.Q<Button>("LogErrors");
+            foreach (string theme in ClassicThemes)
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(terminalRoot);
+                Assert.That(terminalRoot.ClassListContains("dxt-legacy"), Is.True, theme);
+                Assert.AreEqual(ReadThemeColor(terminalRoot, "--button-bg"), (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: an on chip is raised, not selected");
+                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-error"), (Color32)errors.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
+                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-warning"), (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
+                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-shell"), (Color32)messages.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
+                Assert.AreEqual(ReadThemeColor(terminalRoot, "--input-text-color"), (Color32)errors.Q<Label>("TerminalChipText").resolvedStyle.color, theme);
+            }
+
+            CommandPaletteUI palette = _terminalObject.AddComponent<CommandPaletteUI>();
+            palette._uiDocument = _terminal._uiDocument;
+            palette._themePack = _terminal._themePack;
+            palette.Open();
+            yield return null;
+            palette._input.value = "classicnosuchcommand";
+            yield return null;
+            Assert.That(palette.Submit(), Is.False, "An unknown command fails and shows the error block");
+            VisualElement paletteRoot = palette._paletteRoot;
+            VisualElement container = paletteRoot.Q("PaletteInputContainer");
+            foreach (string theme in ClassicThemes)
+            {
+                foreach (string other in ClassicThemes)
+                {
+                    paletteRoot.EnableInClassList(other, string.Equals(other, theme, System.StringComparison.Ordinal));
+                }
+
+                yield return WaitForRefresh();
+                ResolveStyles(paletteRoot);
+                Assert.That(paletteRoot.ClassListContains("dxt-legacy"), Is.True, theme);
+                Color32 line = ReadThemeColor(paletteRoot, "--button-bg");
+                Assert.AreEqual(ReadThemeColor(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
+                Assert.AreEqual(ReadThemeColor(paletteRoot, "--input-field-bg"), (Color32)container.resolvedStyle.backgroundColor, theme);
+                Assert.AreEqual(line, (Color32)container.resolvedStyle.borderTopColor, $"{theme}: the input has a border");
+                Assert.AreEqual(line, (Color32)container.resolvedStyle.borderBottomColor, theme);
+                Assert.AreEqual(1f, container.resolvedStyle.borderLeftWidth, theme);
+                Assert.AreEqual(0f, palette._input.Q("unity-text-input").resolvedStyle.backgroundColor.a, $"{theme}: no grey block inside the input");
+                Assert.AreEqual(ReadThemeColor(paletteRoot, "--text-error"), (Color32)palette._feedback.resolvedStyle.borderTopColor, $"{theme}: the error block has its border");
+            }
         }
 
         [UnityTest]

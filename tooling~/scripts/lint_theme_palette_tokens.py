@@ -43,6 +43,12 @@ REQUIRED_DEFINITIONS = {
 THEME_SELECTOR = re.compile(r"theme-|-theme", re.IGNORECASE | re.ASCII)
 PALETTE_SELECTOR = re.compile(r"^(?:\.dxt-legacy )?\.palette-")
 PARENTHESIS = re.compile(r"[()]")
+INNER_SPACE = re.compile(rf"{WHITESPACE}+")
+LEGACY_CLASS = ".dxt-legacy "
+# Classic sheets reach these widgets only through LegacyColors.uss (#475).
+LEGACY_PARITY_SCOPE = re.compile(
+    r"^\.(?:palette-|terminal-header|terminal-search|terminal-severities|terminal-input|input-container)"
+)
 
 
 @dataclass(frozen=True)
@@ -76,6 +82,31 @@ def extract_blocks(text: str) -> Iterator[Block]:
             end = len(text)
         yield Block(EDGE_SPACE.sub("", text[start:opening]), text[start:end], start)
         offset = end + 1
+
+
+def selector_parts(block: Block) -> list[str]:
+    return [INNER_SPACE.sub(" ", EDGE_SPACE.sub("", part)) for part in block.selector.split(",")]
+
+
+def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation]:
+    legacy = {
+        part
+        for block in extract_blocks(strip_comments(legacy_text))
+        for part in selector_parts(block)
+    }
+    text = strip_comments(base_text)
+    violations: list[Violation] = []
+    reported: set[str] = set()
+    for block in extract_blocks(text):
+        if not any(match[1].startswith("--dxt-") for match in VAR.finditer(block.contents)):
+            continue
+        line = text.count("\n", 0, block.start) + 1
+        for part in selector_parts(block):
+            if part in reported or not LEGACY_PARITY_SCOPE.match(part) or LEGACY_CLASS + part in legacy:
+                continue
+            reported.add(part)
+            violations.append(Violation(line, part, "role-colored selector has no .dxt-legacy rule"))
+    return violations
 
 
 def fallback_end(source: str, start: int) -> int | None:
@@ -189,6 +220,13 @@ def main() -> int:
     for path in files:
         text = path.read_bytes().decode("utf-8", errors="replace")
         violations = uss_violations(text, path.name)
+        if path.name == "BaseStyles.uss":
+            legacy = path.with_name("LegacyColors.uss")
+            if legacy.is_file():
+                legacy_text = legacy.read_bytes().decode("utf-8", errors="replace")
+                violations.extend(legacy_parity_violations(text, legacy_text))
+            else:
+                violations.append(Violation(1, legacy.name, "parity check cannot read the sibling"))
         if not violations:
             continue
         try:

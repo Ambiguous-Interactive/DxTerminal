@@ -57,7 +57,8 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - Keep selectors minimal and stable - `TerminalUI` queries elements by name; renaming UI elements requires updating selectors in the same change.
 - `BaseStyles.uss` reads semantic `--dxt-*` roles. Use bare `var(--role)` references so older Unity can resolve defined colors.
 - `LegacyColors.uss` preserves widget colors for sheets that only supply legacy variables. Keep those variables in that stylesheet when editing a legacy rule.
-- `npm --prefix tooling~ run lint:theme-palette-tokens` checks BaseStyles role names, legacy palette defaults, and shipped theme variables.
+- `npm --prefix tooling~ run lint:theme-palette-tokens` checks BaseStyles role names, legacy palette defaults, and shipped theme variables. It also requires a `.dxt-legacy` rule
+  for each role-colored palette, header, search, chip and input selector in `BaseStyles.uss`.
 
 ## Responsive layout settings
 
