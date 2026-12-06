@@ -19,7 +19,7 @@ button{font:inherit;cursor:pointer}
         <label style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #050C08; border: 1px solid #2F7A4F; border-radius: 8px">
           <span aria-hidden="true" style="color: #5CD68F; font-size: 15px">›</span>
           <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Command</span>
-          <input class="ql-input" type="text" value="capture" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0px; background: none; border: 0px; outline: none; color: rgb(200, 247, 217); caret-color: rgb(92, 214, 143); font: 15px &quot;JetBrains Mono&quot;, monospace;">
+          <input class="ql-input" type="text" value="capture" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0px; background: none; border: 0px; outline: none; color: rgb(200, 247, 217); text-decoration: none; text-underline-offset: 4px; caret-color: rgb(92, 214, 143); font: 15px &quot;JetBrains Mono&quot;, monospace;">
         </label>
         <div style="height: 1px; background: #1A3324"></div>
         
@@ -47,12 +47,13 @@ button{font:inherit;cursor:pointer}
         <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The text keeps the ink colour. The highlight is the neutral text-selection token, not the row-selection green, so the field never looks like a list row.</div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px">
-        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · error, once</div>
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · unknown word only</div>
         <div style="background: #07110B; border: 1px solid #1A3324; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
-          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #050C08; border: 1px solid #B4445A; border-radius: 8px; font-size: 15px"><span style="color: #5CD68F">›</span><span style="color: #C8F7D9">captur3</span></div>
-          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid #B4445A; background: #0C1A11; color: #8FE3B0; font-size: 13px; display: flex; gap: 8px"><span style="color: #FF5C74">■</span><span>No command named <span style="color: #C8F7D9">captur3</span>.</span></div>
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #050C08; border: 1px solid #B4445A; border-radius: 8px; font-size: 15px"><span style="color: #5CD68F">›</span><span style="color: #FF7A8E; text-decoration: underline wavy; text-underline-offset: 4px">captur3</span></div>
+          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid #B4445A; background: #0C1A11; color: #8FE3B0; font-size: 13px; display: flex; gap: 8px"><span style="color: #FF5C74">■</span><span>No command <span style="color: #C8F7D9">captur3</span>.</span></div>
+          <div style="font-size: 11px; color: #5FB383; padding: 0 2px">Edit the line to retry</div>
         </div>
-        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The error shows up as one border, one glyph and one sentence. The typed text stays ink, with no squiggle. It clears as soon as the user types again.</div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">Only the unknown word is marked: error text and a wavy underline on the plain input, never on a selection fill. After Enter the error block repeats the logged message and the footer says how to retry.</div>
       </div>
     </div>
   </div>

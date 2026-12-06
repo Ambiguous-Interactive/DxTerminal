@@ -37,7 +37,7 @@ a{color:#5CD68F}a:hover{color:#B8F2CF}
     <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px">
       <li style="display: flex; gap: 14px">
         <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #3A1820; color: #FF7A8E; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">1</span>
-        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">A valid prefix is drawn as an error</div><div style="font-size: 14px; line-height: 1.45">"capture" matches two commands but gets error red plus a squiggle. Error colour should only appear after Enter on input with no match, and in the feedback row, never on text the user is still typing.</div></div>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">A valid prefix is drawn as an error</div><div style="font-size: 14px; line-height: 1.45">"capture" matches two commands but gets error red plus a squiggle. Error colour belongs only on a word that can no longer match, never on a prefix the user is still typing.</div></div>
       </li>
       <li style="display: flex; gap: 14px">
         <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #3A1820; color: #FF7A8E; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">2</span>
@@ -60,7 +60,7 @@ a{color:#5CD68F}a:hover{color:#B8F2CF}
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
     <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 1</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">One accent per theme. It marks focus, the caret and the current row, and nothing else.</div></div>
-    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 2</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">Status colours (error, warning, info) describe output, never what the user is typing.</div></div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 2</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">Text that can still become valid is never a status colour. Only a word that cannot match is marked.</div></div>
     <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 3</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">Every theme, legacy included, fills the same ~18 semantic tokens. Widgets never read raw theme vars.</div></div>
   </div>
 </div>

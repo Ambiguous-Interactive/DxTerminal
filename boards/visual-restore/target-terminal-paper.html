@@ -13,7 +13,7 @@ input::placeholder{color:inherit;opacity:.8}
       <span style="color: #5F5A4F; font-size: 13px">DxTerminal</span>
       <nav aria-label="Views" style="display: flex; gap: 4px; align-self: stretch">
         
-          <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid #19683D; padding: 0 12px; color: #1B1813; font-size: 13px">Log</button>
+          <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid #1F7A47; padding: 0 12px; color: #1B1813; font-size: 13px">Log</button>
         
           <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: #5F5A4F; font-size: 13px">Actions</button>
         
@@ -42,7 +42,7 @@ input::placeholder{color:inherit;opacity:.8}
         <button type="button" aria-pressed="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #E4DFD1; background: #FAF8F3; color: #1B1813; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: none"><span style="color: #5F5A4F">·</span>248 Messages</button>
       
       <div style="flex-grow: 1"></div>
-      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #46423A; font-size: 12px">Collapse</button>
+      <button type="button" aria-pressed="false" style="height: 28px; padding: 0 10px; border: 1px solid #E4DFD1; border-radius: 6px; background: transparent; color: #46423A; font-size: 12px">Collapse</button>
       <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #46423A; font-size: 12px">Clear</button>
     </div>
 
@@ -77,13 +77,13 @@ input::placeholder{color:inherit;opacity:.8}
     </div>
 
     <div style="height: 44px; box-sizing: border-box; margin: 0 12px 12px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #4F9068; border-radius: 8px; font-size: 14px">
-      <span style="color: #19683D">›</span>
-      <span style="color: #1B1813">spawn enemy</span><span style="width: 2px; height: 18px; background: #19683D"></span><span style="color: #5F5A4F">&lt;count:int&gt; [elite:bool]</span>
+      <span style="color: #1F7A47">›</span>
+      <span style="color: #1B1813">spawn enemy</span><span style="width: 2px; height: 18px; background: #1F7A47"></span><span style="color: #5F5A4F">&lt;count:int&gt; [elite:bool]</span>
     </div>
   </div>
 
   <div style="flex-grow: 1; padding: 28px 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #9AA3AF">
-    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions, bordered chips for toggles, and an accent underline for the current tab. Nothing in the bar is filled with the accent.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions (Clear, size, close). Bordered chips for toggles (severity, Collapse). An accent indicator under the current tab. Nothing is filled with the accent.</div>
     <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Chips say what they filter</div>Each chip shows a glyph, a count and a word. A chip that is off is struck through and muted, so its state still reads in greyscale. Click one to try it.</div>
     <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Input belongs to the accent</div>The focused field has an accent-tinted border, an accent caret and an accent prompt. The argument hint is ink-muted. No status colours on typed text.</div>
   </div>

@@ -27,12 +27,12 @@ CASES = [
     ("Terminal.dc.html", {"theme": "Dx Paper"}, {}, "target-terminal-paper", 660),
     ("Terminal.dc.html", {"theme": "Phosphor"}, {}, "target-terminal-phosphor", 660),
     ("Terminal.dc.html", {"theme": "Dx Dark"}, {"off": {"warning": True, "message": True}}, "target-terminal-dark-chips-off", 660),
-    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {}, "target-ql-dark", 480),
-    ("QuickLaunch.dc.html", {"theme": "Dx Paper"}, {}, "target-ql-paper", 480),
-    ("QuickLaunch.dc.html", {"theme": "Phosphor"}, {}, "target-ql-phosphor", 480),
-    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "", "sel": 0}, "target-ql-dark-empty", 480),
-    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "c", "sel": 1}, "target-ql-dark-second-row", 480),
-    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "captur3", "failed": True}, "target-ql-dark-no-match", 480),
+    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {}, "target-ql-dark", 520),
+    ("QuickLaunch.dc.html", {"theme": "Dx Paper"}, {}, "target-ql-paper", 520),
+    ("QuickLaunch.dc.html", {"theme": "Phosphor"}, {}, "target-ql-phosphor", 520),
+    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "", "sel": 0}, "target-ql-dark-empty", 520),
+    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "c", "sel": 1}, "target-ql-dark-second-row", 520),
+    ("QuickLaunch.dc.html", {"theme": "Dx Dark"}, {"q": "captur3", "failed": True}, "target-ql-dark-no-match", 520),
 ]
 
 

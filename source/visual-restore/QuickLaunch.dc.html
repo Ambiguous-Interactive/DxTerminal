@@ -30,7 +30,7 @@ button{font:inherit;cursor:pointer}
         <label style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{inputBorder}}; border-radius: 8px">
           <span aria-hidden="true" style="color: {{t.accent}}; font-size: 15px">›</span>
           <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Command</span>
-          <input class="ql-input" type="text" value="{{q}}" onChange="{{onType}}" onKeyDown="{{onKey}}" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: {{t.ink}}; caret-color: {{t.accent}}; font: 15px 'JetBrains Mono', monospace">
+          <input class="ql-input" type="text" value="{{q}}" onChange="{{onType}}" onKeyDown="{{onKey}}" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: {{inputColor}}; text-decoration: {{inputDeco}}; text-underline-offset: 4px; caret-color: {{t.accent}}; font: 15px 'JetBrains Mono', monospace">
         </label>
         <div style="height: 1px; background: {{t.line}}"></div>
         <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
@@ -40,9 +40,9 @@ button{font:inherit;cursor:pointer}
           </button>
         </sc-for>
         <sc-if value="{{showFeedback}}" hint-placeholder-val="{{ false }}">
-          <div role="status" style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command named <span style="color: {{t.ink}}">{{q}}</span>. Esc clears it.</span></div>
+          <div role="status" style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command <span style="color: {{t.ink}}">{{q}}</span>.</span></div>
         </sc-if>
-        <div style="font-size: 11px; color: {{t.inkMuted}}; padding: 2px 2px 0">↑↓ select · Tab accept · → accept word · Enter run · Esc close</div>
+        <div style="font-size: 11px; color: {{t.inkMuted}}; padding: 2px 2px 0">{{footer}}</div>
       </div>
     </div>
 
@@ -55,12 +55,13 @@ button{font:inherit;cursor:pointer}
         <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The text keeps the ink colour. The highlight is the neutral text-selection token, not the row-selection green, so the field never looks like a list row.</div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px">
-        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · error, once</div>
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · unknown word only</div>
         <div style="background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
-          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.errorLine}}; border-radius: 8px; font-size: 15px"><span style="color: {{t.accent}}">›</span><span style="color: {{t.ink}}">captur3</span></div>
-          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command named <span style="color: {{t.ink}}">captur3</span>.</span></div>
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.errorLine}}; border-radius: 8px; font-size: 15px"><span style="color: {{t.accent}}">›</span><span style="color: {{t.error}}; text-decoration: underline wavy; text-underline-offset: 4px">captur3</span></div>
+          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command <span style="color: {{t.ink}}">captur3</span>.</span></div>
+          <div style="font-size: 11px; color: {{t.inkMuted}}; padding: 0 2px">Edit the line to retry</div>
         </div>
-        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The error shows up as one border, one glyph and one sentence. The typed text stays ink, with no squiggle. It clears as soon as the user types again.</div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">Only the unknown word is marked: error text and a wavy underline on the plain input, never on a selection fill. After Enter the error block repeats the logged message and the footer says how to retry.</div>
       </div>
     </div>
   </div>
@@ -72,7 +73,7 @@ class Component extends DCLogic {
   renderVals() {
     const T = {
       'Dx Dark': { errorGlyph: '#EC4661', surface: '#0D1117', raised: '#161C25', hover: '#1D2530', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accentSoft: '#B8F2CF', accent: '#5CD68F', accentLine: '#347E52', rowSel: '#12301F', textSel: '#2A3441', error: '#FF7A8E', errorLine: '#B4445A' },
-      'Dx Paper': { errorGlyph: '#C42847', surface: '#F4F1EA', raised: '#FAF8F3', hover: '#EFEBE1', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accentSoft: '#23704A', accent: '#19683D', accentLine: '#4F9068', rowSel: '#DCEFE3', textSel: '#D9D4C6', error: '#C42847', errorLine: '#C4677A' },
+      'Dx Paper': { errorGlyph: '#C42847', surface: '#F4F1EA', raised: '#FAF8F3', hover: '#EFEBE1', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accentSoft: '#23704A', accent: '#1F7A47', accentLine: '#4F9068', rowSel: '#DCEFE3', textSel: '#E6ECF5', error: '#C42847', errorLine: '#C4677A' },
       'Phosphor': { errorGlyph: '#FF5C74', surface: '#07110B', raised: '#0C1A11', hover: '#12251A', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accentSoft: '#B8F2CF', accent: '#5CD68F', accentLine: '#2F7A4F', rowSel: '#143D26', textSel: '#1F3A2A', error: '#FF7A8E', errorLine: '#B4445A' },
     };
     const t = T[this.props.theme ?? 'Dx Dark'] || T['Dx Dark'];
@@ -94,11 +95,15 @@ class Component extends DCLogic {
         bg: on ? t.rowSel : 'transparent', border: on ? t.accentLine : 'transparent', nameColor: on ? t.ink : t.inkBody,
         pick: () => this.setState({ sel: i }) };
     });
-    const failed = this.state.failed && matches.length === 0 && ql.length > 0;
+    const unknown = matches.length === 0 && ql.length > 0;
+    const failed = this.state.failed && unknown;
     return {
       t, q, rows,
       showFeedback: failed,
       inputBorder: failed ? t.errorLine : t.accentLine,
+      inputColor: unknown ? t.error : t.ink,
+      inputDeco: unknown ? 'underline wavy' : 'none',
+      footer: failed ? 'Edit the line to retry' : '↑↓ select · Tab accept · → accept word · Enter run · Esc close',
       onType: (e) => this.setState({ q: e.target.value, sel: 0, failed: false }),
       onKey: (e) => {
         if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ sel: Math.min(sel + 1, matches.length - 1) }); }

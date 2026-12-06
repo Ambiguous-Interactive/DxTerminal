@@ -1,17 +1,17 @@
 # Visual restore target (#472)
 
-This branch holds everything that track F (#472-#478) needs. It does not need a Claude login or any other account. Do not delete the branch.
+This branch holds everything that track F (#472-#478) needs, with no Claude login or other account. Do not delete the branch or the tag `visual-restore-target-v2`.
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `captures/visual-restore/target-*.png` | Target screenshots. These are the acceptance reference for F6. |
+| `captures/visual-restore/target-*.png` | Target screenshots. F6 compares against these. |
 | `captures/visual-restore/current-*.png` | Current state, from the PR #471 graphics CI run. |
-| `boards/visual-restore/target-*.html` | Static HTML of each target. Open it in a browser. Fonts load from Google Fonts. |
-| `source/visual-restore/*.dc.html` | Board sources. The scripts make the boards interactive: tabs, chips, typing, arrow keys, Tab, Enter and Esc. |
-| `source/visual-restore/tokens.json` | Role values per theme, Classic mapping, derivations and contrast gates. Machine-readable. |
-| `source/visual-restore/contrast.py` | Checks `tokens.json` against its gates over black, mid-grey and white backdrops. |
+| `boards/visual-restore/target-*.html` | Static HTML of each target. Open it in a browser. Fonts come from Google Fonts; offline, the browser uses fallback fonts. |
+| `source/visual-restore/*.dc.html` | Board sources. Their scripts make them interactive: tabs, chips, typing, arrow keys, Tab, Enter and Esc. |
+| `source/visual-restore/tokens.json` | Role values for Dx Dark, Dx Paper, Phosphor and Dx High Contrast, the Classic mapping, and the contrast pairs. |
+| `source/visual-restore/contrast.py` | Checks `tokens.json`. It mirrors `ThemeContrast.Pairs`, which is the real gate. |
 | `source/visual-restore/render.py` + `harness.js` | Regenerate every PNG and HTML file above. |
 
 ## Targets
@@ -25,30 +25,37 @@ This branch holds everything that track F (#472-#478) needs. It does not need a 
 | Quick launch, typing a prefix (`capture`) | `target-ql-dark.png`, `-paper.png`, `-phosphor.png` |
 | Quick launch, empty input | `target-ql-dark-empty.png` |
 | Quick launch, second row selected | `target-ql-dark-second-row.png` |
-| Quick launch, Enter with no match | `target-ql-dark-no-match.png` |
+| Quick launch, unknown word, then Enter | `target-ql-dark-no-match.png` |
 
-The two Quick launch side panels show the "text selected" and "no match after Enter" states in every capture.
+Every Quick launch capture also shows two side panels: "text selected" and "no match after Enter". Browsers do not draw an underline inside an `<input>`, so the live left panel shows the unknown word without its wavy underline. The "no match" side panel shows the intended result.
+
+The boards show Dx themes only. A Classic theme must have the same structure as Dx Dark in the same state: the prompt, the input border, row selection, the chips and the error block. Its colors come from its own sheet through `LegacyColors.uss`. "Default Classic" means `dark-theme` (`Styles/Themes/DarkTheme.uss`).
 
 ## Rules
 
-1. One accent per theme. It marks the prompt, the caret, focus and the current row or tab. Nothing in the header is filled with it.
-2. Error, warning and info colors are for output and failed runs only. Text that is still being typed is always `ink`.
-3. Every theme, Classic included, fills the same roles. Widget rules read only `--dxt-*`.
+1. One accent per theme. It marks the prompt, the caret, focus and the current-tab indicator. Nothing is filled with it.
+2. Text that can still become valid is `ink`. Only a word that can no longer match gets `error-text` and a wavy underline (DESIGN.md 4.1 and 4.5). It never sits on a selection fill.
+3. Every widget has the same structure in every theme. Dx themes fill the `--dxt-*` roles. Classic sheets reach the same widgets through `LegacyColors.uss`, using the `legacy` column of `tokens.json`.
 
 ## Changes to DESIGN.md
 
-The pinned spec is [DESIGN.md at ad2541d9](https://github.com/Ambiguous-Interactive/DxTerminal/blob/ad2541d953273698ea4f1c5889e5c9fcb67df9b5/DESIGN.md). These changes override it:
+The pinned spec is [DESIGN.md at ad2541d9](https://github.com/Ambiguous-Interactive/DxTerminal/blob/ad2541d953273698ea4f1c5889e5c9fcb67df9b5/DESIGN.md). It is not on `master`, so do not edit it. This list and #472 are the record of the changes.
 
-- **3.2:** New role `text-selection`, which gives 18 roles. The Paper `accent` moves from `#1F7A47` to `#19683D`, because the old value is 4.45:1 on `selection`.
-- **4.1:** Token 0 is `unknown command` only if no registered command starts with it, the caret has left token 0, or the line was submitted.
-- **5:** The current tab gets `ink` text and a 2 px `accent` underline instead of a `selection` fill. Action buttons are ghost buttons. Toggles are chips with a border on all four sides.
-- **6, first defect row:** Selected input text is `ink` on `text-selection`, not on `selection`.
+- **3.2:** New role `text-selection`, so the 17 color roles become 18 (21 counting `syn-*`). Values are in `tokens.json`. Its pairs join `ThemeContrast.Pairs`.
+- **4.1:** While editing, token 0 is not `unknown command` if it ends the line and a registered command starts with it. `TerminalValidationView` already uses this rule (`typingPrefix`). Echo rows and help examples keep the strict rule.
+- **5:** The current tab is `ink` with a 2 px `accent` indicator. Draw the indicator as a child element, not as a one-sided border (#371). Actions are ghost buttons. Toggles (severity chips, Collapse) are chips with a 1 px border on all four sides.
+- **6, first defect row:** Selected input text is drawn on `text-selection`, not on `selection`.
 
-DESIGN.md stays in force for everything the boards do not show or simplify: the 38 px single header row, tab counts, search with `/`, the signature line, the expanded error row, ghost text, the group column, `Recent`, and the sizes in section 6. Where a board and DESIGN.md differ in layout, DESIGN.md wins. Where they differ in color, emphasis or button style, the board wins.
+DESIGN.md stays in force for everything the boards do not show or simplify:
+- the single 38 px header row, tab counts, and search with `/`
+- the signature line, the expanded error row, ghost text, the group column and Recent
+- the sizes in section 6
+
+Where a board and DESIGN.md differ in layout, DESIGN.md wins. Where they differ in color, emphasis or button style, the board wins. Copy comes from DESIGN.md and the T13 tests, never from the boards.
 
 ## Regenerate
 
-Run from the branch root:
+From the branch root:
 
 ```sh
 uv run --isolated --with playwright python -m playwright install chromium

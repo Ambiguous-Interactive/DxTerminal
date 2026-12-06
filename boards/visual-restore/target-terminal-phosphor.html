@@ -42,7 +42,7 @@ input::placeholder{color:inherit;opacity:.8}
         <button type="button" aria-pressed="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #1A3324; background: #0C1A11; color: #C8F7D9; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: none"><span style="color: #5FB383">·</span>248 Messages</button>
       
       <div style="flex-grow: 1"></div>
-      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #8FE3B0; font-size: 12px">Collapse</button>
+      <button type="button" aria-pressed="false" style="height: 28px; padding: 0 10px; border: 1px solid #1A3324; border-radius: 6px; background: transparent; color: #8FE3B0; font-size: 12px">Collapse</button>
       <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #8FE3B0; font-size: 12px">Clear</button>
     </div>
 
@@ -83,7 +83,7 @@ input::placeholder{color:inherit;opacity:.8}
   </div>
 
   <div style="flex-grow: 1; padding: 28px 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #9AA3AF">
-    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions, bordered chips for toggles, and an accent underline for the current tab. Nothing in the bar is filled with the accent.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions (Clear, size, close). Bordered chips for toggles (severity, Collapse). An accent indicator under the current tab. Nothing is filled with the accent.</div>
     <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Chips say what they filter</div>Each chip shows a glyph, a count and a word. A chip that is off is struck through and muted, so its state still reads in greyscale. Click one to try it.</div>
     <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Input belongs to the accent</div>The focused field has an accent-tinted border, an accent caret and an accent prompt. The argument hint is ink-muted. No status colours on typed text.</div>
   </div>

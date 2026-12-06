@@ -1,4 +1,7 @@
-"""Check tokens.json against its gates. Translucent colors are composited over each backdrop; the worst case counts.
+"""Check tokens.json: ThemeContrast.Pairs plus the pairs F2 adds.
+
+Translucent colors are composited over black, mid grey and white; the worst case counts.
+The repo gate is Runtime/CommandTerminal/Themes/ThemeContrast.cs; this script mirrors it.
 
     python3 source/visual-restore/contrast.py
 """
@@ -7,6 +10,8 @@ import re
 from pathlib import Path
 
 DATA = json.loads((Path(__file__).resolve().parent / "tokens.json").read_text())
+TABLE = {**DATA["roles"], **DATA["syntax"]}
+BACKDROPS = [(0, 0, 0, 1.0), (128, 128, 128, 1.0), (255, 255, 255, 1.0)]
 
 
 def parse(value):
@@ -34,24 +39,19 @@ def ratio(a, b):
 
 
 def color(theme, role):
-    value = DATA["roles"][role][theme]
-    if value.startswith("="):
-        return color(theme, value[1:])
-    return parse(value)
+    value = TABLE[role][theme]
+    return color(theme, value[1:]) if value.startswith("=") else parse(value)
 
 
 failures = 0
 for theme in DATA["themes"]:
-    for name, gate in DATA["gates"].items():
-        for bg in gate["bg"]:
-            for fg in gate["fg"]:
-                worst = min(
-                    ratio(over(color(theme, fg), over(color(theme, bg), parse(backdrop))), over(color(theme, bg), parse(backdrop)))
-                    for backdrop in DATA["backdrops"]
-                )
-                mark = "ok  " if worst >= gate["min"] else "FAIL"
-                failures += worst < gate["min"]
-                if worst < gate["min"] or fg == "ink" and bg == "text-selection":
-                    print(f"{mark} {theme:9} {fg:15} on {bg:15} {worst:5.2f} (min {gate['min']})")
+    for group in ("existing", "new"):
+        for fg, bg, minimum in DATA["gates"][group]:
+            if theme == "Dx High Contrast" and minimum >= 4.5:
+                minimum = DATA["gates"]["highContrastText"]
+            worst = min(ratio(over(color(theme, fg), over(color(theme, bg), b)), over(color(theme, bg), b)) for b in BACKDROPS)
+            if worst < minimum or group == "new":
+                failures += worst < minimum
+                print(f"{'FAIL' if worst < minimum else 'ok  '} {group:8} {theme:16} {fg:12} on {bg:14} {worst:5.2f} (min {minimum})")
 print(f"{failures} failing pairs")
 raise SystemExit(1 if failures else 0)
