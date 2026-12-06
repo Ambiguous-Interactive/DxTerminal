@@ -690,28 +690,52 @@
 
             yield return SetInputText("capture-alpha");
             yield return SetInputCaret(13);
-            yield return null;
+            yield return WaitForLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.Command, DisplayStyle.None);
+            Assert.That(HasLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.Command, DisplayStyle.None), Is.True);
             string inkTag = overlay.text.Substring(0, overlay.text.IndexOf('>') + 1);
 
             yield return SetInputText("xyzzy");
             yield return SetInputCaret(5);
-            yield return null;
+            yield return WaitForLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand, DisplayStyle.Flex);
+            Assert.That(HasLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand, DisplayStyle.Flex), Is.True);
             string errorTag = overlay.text.Substring(0, overlay.text.IndexOf('>') + 1);
             Assert.That(errorTag, Is.Not.EqualTo(inkTag), "The rig must tell ink from the error color");
 
             yield return SetInputText("capture");
             yield return SetInputCaret(7);
-            yield return null;
-            Assert.That(_terminal._commandInputHighlight.Spans[0].Role, Is.EqualTo(CommandSyntaxClassifier.CommandSyntaxRole.PendingCommand));
+            yield return WaitForLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.PendingCommand, DisplayStyle.None);
+            Assert.That(
+                HasLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.PendingCommand, DisplayStyle.None),
+                Is.True,
+                "A typed command prefix is pending and the inline message agrees that it is still typing"
+            );
             Assert.That(overlay.text, Does.StartWith(inkTag + "capture</color>"), "A typed command prefix is ink at regular weight");
-            Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The inline message agrees that the prefix is still typing");
 
             yield return SetInputText("capture ");
             yield return SetInputCaret(8);
-            yield return null;
-            Assert.That(_terminal._commandInputHighlight.Spans[0].Role, Is.EqualTo(CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand));
-            Assert.That(overlay.text, Does.StartWith(errorTag + "capture</color>"), "A finished name that matches no command is an error");
-            Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            yield return WaitForLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand, DisplayStyle.Flex);
+            Assert.That(
+                HasLeadRole(bar, CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand, DisplayStyle.Flex),
+                Is.True,
+                "A finished name that matches no command is an error in the input and the inline message"
+            );
+            Assert.That(overlay.text, Does.StartWith(errorTag + "capture</color>"));
+        }
+
+        [Test]
+        public void SyntaxPaletteColorsEveryRole()
+        {
+            CommandInputHighlight.Palette palette = new();
+            foreach (CommandSyntaxClassifier.CommandSyntaxRole role in Enum.GetValues(typeof(CommandSyntaxClassifier.CommandSyntaxRole)))
+            {
+                if (role == default)
+                {
+                    continue;
+                }
+
+                List<CommandSyntaxClassifier.CommandSyntaxSpan> spans = new() { new CommandSyntaxClassifier.CommandSyntaxSpan(0, 1, role) };
+                Assert.That(palette.FormatEchoLine("x", spans, monoTag: null), Does.StartWith("<color=#"), $"Role {role} needs a color in the syntax palette");
+            }
         }
 
         [UnityTest]
@@ -1458,6 +1482,21 @@
                 _terminal._commandInput.cursorIndex == expectedCaretIndex || _terminal._pendingCaretIndex == expectedCaretIndex,
                 $"{message}: cursor={_terminal._commandInput.cursorIndex}" + $" queued={_terminal._pendingCaretIndex}"
             );
+        }
+
+        private IEnumerator WaitForLeadRole(VisualElement bar, CommandSyntaxClassifier.CommandSyntaxRole role, DisplayStyle barDisplay)
+        {
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && !HasLeadRole(bar, role, barDisplay))
+            {
+                yield return null;
+            }
+        }
+
+        private bool HasLeadRole(VisualElement bar, CommandSyntaxClassifier.CommandSyntaxRole role, DisplayStyle barDisplay)
+        {
+            IReadOnlyList<CommandSyntaxClassifier.CommandSyntaxSpan> spans = _terminal._commandInputHighlight.Spans;
+            return 0 < spans.Count && spans[0].Role == role && bar.resolvedStyle.display == barDisplay;
         }
 
         private IEnumerator WaitForHintCount(int expectedCount)

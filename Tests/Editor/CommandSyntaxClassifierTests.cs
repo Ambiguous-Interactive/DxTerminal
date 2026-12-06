@@ -149,6 +149,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void RoleSlotCountCoversEveryRole()
+        {
+            int highest = 0;
+            foreach (CommandSyntaxRole role in Enum.GetValues(typeof(CommandSyntaxRole)))
+            {
+                highest = Math.Max(highest, role.ToIndex());
+            }
+
+            Assert.That(CommandSyntaxRoleExtensions.RoleSlotCount, Is.EqualTo(highest + 1), "Role tables need a slot for the last role");
+        }
+
+        [Test]
         public void WarmClassifierReadsCurrentVariableAndParserConfiguration()
         {
             CommandShell shell = new(new CommandHistory(16));
