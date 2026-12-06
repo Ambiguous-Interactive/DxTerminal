@@ -246,6 +246,61 @@ class PackageTests(unittest.TestCase):
             self.assertEqual((raw / "out" / log.name).read_text(), "Project created")
             self.assertIn("activeInputHandler: 2", settings.read_text())
 
+    def test_project_preparation_recovers_from_one_upm_disconnect(self) -> None:
+        disconnect = "IPCStream (Upm-38816): IPC stream failed to read (Not connected)"
+        cancellation = "[Package Manager] Failed to resolve packages: operation cancelled."
+        diagnostic = f"{disconnect}\n{cancellation}\n"
+        for first_code, first_log, second_code, retries in (
+            (1, diagnostic, 0, True),
+            (1, diagnostic, 1, True),
+            (1, cancellation, 0, False),
+            (1, disconnect, 0, False),
+            (1, None, 0, False),
+            (2, diagnostic, 0, False),
+            (0, diagnostic, 0, False),
+        ):
+            with self.subTest(first_code=first_code, first_log=first_log, second_code=second_code):
+                with TemporaryDirectory() as directory:
+                    raw = Path(directory)
+                    project = raw / "p"
+                    out = raw / "out"
+                    projects: list[Path] = []
+
+                    def editor(command: list[str], _timeout: int, console: Path) -> int:
+                        target = Path(command[command.index("-createProject") + 1])
+                        self.assertFalse(target.exists())
+                        projects.append(target)
+                        first = len(projects) == 1
+                        settings = target / "ProjectSettings/ProjectSettings.asset"
+                        settings.parent.mkdir(parents=True)
+                        settings.write_text("PlayerSettings:\n  activeInputHandler: 0\n")
+                        log = Path(command[command.index("-logFile") + 1])
+                        content = first_log if first else diagnostic
+                        if content is not None:
+                            log.write_text(content.rstrip("\n") + "\nAuthorization: Bearer fake-token\n")
+                        console.write_text("first" if first else "second")
+                        return first_code if first else second_code
+
+                    with patch.object(runner, "run_process", side_effect=editor):
+                        if first_code == 0 or (retries and second_code == 0):
+                            prepared = runner.prepare_profile(Path("Unity"), project, raw, out)
+                            self.assertEqual(prepared, projects[-1])
+                            settings = prepared / "ProjectSettings/ProjectSettings.asset"
+                            self.assertIn("activeInputHandler: 2", settings.read_text())
+                        else:
+                            with self.assertRaisesRegex(ValueError, "Creating the consumer project failed"):
+                                runner.prepare_profile(Path("Unity"), project, raw, out)
+                    self.assertEqual(len(projects), 2 if retries else 1)
+                    self.assertEqual((out / "create-console.log").read_text(), "first")
+                    self.assertEqual((out / "create-project.log").exists(), first_log is not None)
+                    if first_log is not None:
+                        self.assertIn(first_log, (out / "create-project.log").read_text())
+                    if retries:
+                        self.assertEqual((out / "create-console-retry.log").read_text(), "second")
+                        self.assertIn(diagnostic, (out / "create-project-retry.log").read_text())
+                    for log in out.glob("*.log"):
+                        self.assertNotIn("fake-token", log.read_text())
+
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows file sharing")
     def test_workspace_cleanup_waits_for_a_real_windows_log_handle(self) -> None:
         with TemporaryDirectory() as directory:
