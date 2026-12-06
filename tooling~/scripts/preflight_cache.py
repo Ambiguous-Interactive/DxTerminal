@@ -17,7 +17,7 @@ from typing import Protocol
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIRECTORY = REPO_ROOT / "tooling~/scripts/.preflight-cache"
-CACHE_VERSION = 7
+CACHE_VERSION = 8
 CONTENT_LIMIT = 1024 * 1024
 PYTHON_COMMAND = "python" if os.name == "nt" else "python3"
 NPM_COMMAND = "npm.cmd" if os.name == "nt" else "npm"
@@ -60,7 +60,7 @@ class Check:
 @dataclass(frozen=True)
 class GitStatus:
     changed: tuple[str, ...]
-    worktree_dirty: frozenset[str]
+    dirty_paths: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ def parse_status_records(output: bytes) -> GitStatus:
         name = os.fsdecode(record[3:])
         if index != b" " or worktree != b" ":
             changed.append(name)
-        if worktree != b" " and index != b"?":
+        if (index != b" " or worktree != b" ") and index != b"?":
             dirty.add(name)
         if index in (b"R", b"C"):
             next(records, None)
@@ -94,7 +94,7 @@ def digest_text(value: str | bytes) -> str:
 
 
 def state_bytes(info: os.stat_result) -> bytes:
-    return f"{info.st_mode}\0{info.st_size}\0{info.st_mtime_ns}\0{info.st_ino}\0".encode("ascii")
+    return f"{info.st_mode}\0{info.st_size}\0{info.st_mtime_ns}\0{info.st_ctime_ns}\0{info.st_ino}\0".encode("ascii")
 
 
 def stat_or_bytes(path: Path, info: os.stat_result) -> bytes:
@@ -166,7 +166,8 @@ class CacheContext:
                 hashed = hashlib.sha256()
                 self.walk(path, name, hashed, set(), ())
                 return hashed.digest()
-            return stat_or_bytes(path, info)
+            mode = str(info.st_mode).encode("ascii")
+            return mode + b"\0" + stat_or_bytes(path, info)
         except FileNotFoundError:
             return b"missing"
 
@@ -187,7 +188,7 @@ class CacheContext:
             hashed.update(os.fsencode(name) + b"\0")
             if listing.tracked[name].startswith(b"120000 "):
                 self.walk(self.root / name, name, hashed, set(), excludes)
-            elif name in listing.state.worktree_dirty:
+            elif name in listing.state.dirty_paths:
                 hashed.update(hashlib.sha256(self.flagged(name)).digest())
             else:
                 hashed.update(b"git\0" + listing.tracked[name] + b"\0" + listing.eol + b"\0")
@@ -263,7 +264,7 @@ class CacheContext:
             listing = self.git("ls-files", "-s", "-z", "--", *specs)
             status = self.git("status", "--porcelain=v1", "-z", "--untracked-files=no", "--", *specs)
             hashed = hashlib.sha256(listing + status)
-            for name in sorted(parse_status_records(status).worktree_dirty):
+            for name in sorted(parse_status_records(status).dirty_paths):
                 hashed.update(os.fsencode(name) + b"\0")
                 hashed.update(hashlib.sha256(self.flagged(name)).digest())
             self._listings[specs] = hashed.hexdigest()
@@ -318,6 +319,8 @@ class CacheContext:
             version = manifest["tools"][name]["version"]
         except (ValueError, OSError, KeyError, TypeError):
             return "missing"
+        if not isinstance(version, str) or not version:
+            raise ValueError(f"invalid version for .NET tool {name}")
         cli_home = Path(os.environ.get("DOTNET_CLI_HOME", Path.home()))
         nuget = Path(os.environ.get("NUGET_PACKAGES", cli_home / ".nuget/packages"))
         return self.path_state(tuple(map(str, (cli_home / ".dotnet/tools/.store" / name, nuget / name / version))))

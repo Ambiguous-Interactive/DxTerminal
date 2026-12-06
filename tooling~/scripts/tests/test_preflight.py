@@ -7,10 +7,12 @@ import io
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -52,6 +54,8 @@ class Gates(unittest.TestCase):
             parse_names(["--only=node-tests-csharp"], "--only", list(checks)), {"package-export-real"}
         )
         self.assertIn("test_export_unitypackage_real", checks["package-export-real"].command)
+        for path in ("Runtime", "Editor", "Packs", "Styles", "Fonts"):
+            self.assertIn(path + ".meta", checks["package-export-real"].paths)
         self.assertIn("test_preflight", checks["python-tests"].command)
         self.assertIn("tooling~/scripts/preflight_cache.py", checks["python-tests"].paths)
         self.assertIn("test_lint_member_ordering", checks["python-tests"].command)
@@ -63,6 +67,11 @@ class Gates(unittest.TestCase):
         self.assertEqual(checks["lint-md-format"].tracked_paths, (
             "*.md", ":!.llm/skills/index.md", ".prettierrc.json", ".editorconfig",
         ))
+
+    def test_theme_roots_override_disables_only_theme_cache(self) -> None:
+        with patch.dict(os.environ, {"THEME_TOKEN_ROOTS": "outside"}):
+            theme = next(check for check in build_checks() if check.name == "lint-theme-palette-tokens")
+            self.assertFalse(cacheable(theme))
 
     def test_every_node_suite_belongs_to_one_gate(self) -> None:
         suite_paths = (
@@ -119,20 +128,82 @@ class Gates(unittest.TestCase):
         self.assertIn("check exceeded 0.3s; killed", timed.tail)
         self.assertEqual(output_tail("a\nb\n\nc\n", 2), "... (1 earlier lines trimmed)\nb\nc")
 
+    @unittest.skipIf(os.name == "nt", "requires POSIX detached subprocesses")
+    def test_timeout_does_not_wait_for_an_escaped_stdout_writer(self) -> None:
+        source = (
+            "import subprocess, sys, time\n"
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(4)'], start_new_session=True)\n"
+            "print('worker ready', flush=True)\n"
+            "time.sleep(30)\n"
+        )
+        started = time.monotonic()
+        result = run_one(Check("escaped", command(source)), timeout=0.6)
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertIn("worker ready", result.tail)
+        self.assertFalse(result.ok)
+
+    @unittest.skipIf(os.name == "nt", "requires POSIX SIGINT")
+    def test_interrupt_stops_active_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "pid"
+            source = command(
+                f"import os, pathlib, time; pathlib.Path({str(marker)!r}).write_text(str(os.getpid())); time.sleep(12)"
+            )
+            driver = f"from preflight import Check, main; raise SystemExit(main(['--no-cache'], [Check('wait', {source!r})]))"
+            process = subprocess.Popen(
+                [sys.executable, "-c", driver], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONPATH": str(SCRIPTS)}, text=True,
+            )
+            try:
+                limit = time.monotonic() + 6
+                while not marker.exists() and time.monotonic() < limit:
+                    time.sleep(0.02)
+                self.assertTrue(marker.exists(), "worker did not start")
+                process.send_signal(signal.SIGINT)
+                output, _ = process.communicate(timeout=3)
+                self.assertEqual(process.returncode, 130, output)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate(timeout=3)
+                if marker.exists():
+                    with contextlib.suppress(ProcessLookupError, ValueError):
+                        os.kill(int(marker.read_text()), signal.SIGKILL)
+
+    def test_fixture_respects_its_own_git_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            clean_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+            subprocess.run(["git", "init", "-q", directory], check=True, env=clean_env)
+            subprocess.run(["git", "-C", directory, "config", "user.name", "External fixture"],
+                           check=True, env=clean_env)
+            fixture = CacheFixture()
+            with patch.dict(os.environ, {"GIT_DIR": str(Path(directory) / ".git"), "GIT_WORK_TREE": directory}):
+                try:
+                    fixture.setUp()
+                    self.assertTrue((fixture.root / ".git").is_dir())
+                finally:
+                    fixture.doCleanups()
+            name = subprocess.check_output(
+                ["git", "-C", directory, "config", "user.name"], text=True, env=clean_env,
+            ).strip()
+            self.assertEqual(name, "External fixture")
+
 
 class CacheFixture(unittest.TestCase):
     def setUp(self) -> None:
         fixture = tempfile.TemporaryDirectory()
         self.addCleanup(fixture.cleanup)
         self.root = Path(fixture.name)
+        clean_env = patch.dict(os.environ, {"CI": ""})
+        clean_env.start()
+        self.addCleanup(clean_env.stop)
+        for key in [name for name in os.environ if name.startswith("GIT_")]:
+            del os.environ[key]
         self.git("init", "-q")
         self.git("config", "user.name", "Preflight Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("config", "core.autocrlf", "false")
         self.git("config", "commit.gpgsign", "false")
-        clean_env = patch.dict(os.environ, {"CI": ""})
-        clean_env.start()
-        self.addCleanup(clean_env.stop)
 
     def git(self, *args: str) -> bytes:
         return subprocess.check_output(["git", *args], cwd=self.root, stderr=subprocess.DEVNULL, timeout=15)
@@ -153,7 +224,7 @@ class CacheFixture(unittest.TestCase):
     def test_repo_rename_consumes_second_path_as_data(self) -> None:
         status = parse_status_records(b"RM new\0?? old-name\0 M dirty\0?? scratch\0")
         self.assertEqual(status.changed, ("new", "dirty", "scratch"))
-        self.assertEqual(status.worktree_dirty, {"new", "dirty"})
+        self.assertEqual(status.dirty_paths, {"new", "dirty"})
 
     def test_tracked_content_and_untracked_files_move_only_their_root(self) -> None:
         self.put(".gitignore", "src/ignored.txt\n")
@@ -174,6 +245,47 @@ class CacheFixture(unittest.TestCase):
         self.assertEqual(self.key(check), old)
         self.put("src/untracked.cs", "new")
         self.assertNotEqual(self.key(check), old)
+
+    def test_staging_between_index_and_status_never_uses_the_old_blob(self) -> None:
+        file = self.put("src/input", "first")
+        self.commit()
+        check = Check("probe", "noop", paths=("src",))
+        clean = CacheContext(self.root).key_for(check)
+        context = CacheContext(self.root)
+        git = context.git
+
+        def git_with_stage(*args: str) -> bytes:
+            if args[0] == "status":
+                file.write_bytes(b"second")
+                self.git("add", "src/input")
+            return git(*args)
+
+        with patch.object(context, "git", side_effect=git_with_stage):
+            self.assertNotEqual(context.key_for(check), clean)
+
+    def test_success_after_an_input_change_is_not_cached_as_the_old_key(self) -> None:
+        file = self.put("src/input", "old")
+        self.commit()
+        check = Check("probe", command(f"import pathlib; pathlib.Path({str(file)!r}).write_bytes(b'new')"),
+                      paths=("src",))
+        context = CacheContext(self.root)
+        key = context.key_for(check)
+        store = ResultCache(self.root / "cache")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main((), [check], context=context, storage=store), 0)
+        self.assertEqual(file.read_bytes(), b"new")
+        self.assertFalse(store.read(check, key))
+
+    def test_malformed_docfx_manifest_skips_cache_and_runs_the_gate(self) -> None:
+        self.put(".config/dotnet-tools.json", '{"tools":{"docfx":{"version":2}}}')
+        check = Check("docs", command("print('docs run')"), inputs=("docfx_tool",))
+        store = ResultCache(self.root / "cache")
+        context = CacheContext(self.root)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main((), [check], context=context, storage=store), 0)
+        self.assertIn("ok   docs", output.getvalue())
+        self.assertFalse(store.directory.exists())
 
     def test_ignored_root_hashes_names_empty_directories_and_bytes(self) -> None:
         self.put(".gitignore", "scratch/\n")
@@ -336,13 +448,17 @@ class CacheFixture(unittest.TestCase):
         directory = self.root / "cache"
         directory.mkdir()
         store = ResultCache(directory)
-        target = self.put("external", '{"not":"cache"}')
+        self.assertTrue(store.write(check, "key"))
+        self.assertTrue(store.read(check, "key"))
         entry = store.entry(check, "key")
+        target = self.root / "external"
+        entry.replace(target)
+        contents = target.read_bytes()
         entry.symlink_to(target)
         self.assertFalse(store.read(check, "key"))
         store.clear(check, "key")
         self.assertFalse(entry.is_symlink())
-        self.assertEqual(target.read_text(), '{"not":"cache"}')
+        self.assertEqual(target.read_bytes(), contents)
         alias = self.root / "alias"
         alias.symlink_to(directory, target_is_directory=True)
         self.assertFalse(ResultCache(alias).write(check, "key"))

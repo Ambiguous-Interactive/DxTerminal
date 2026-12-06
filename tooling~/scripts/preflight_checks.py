@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from preflight_cache import Check, PYTHON_COMMAND
 
 NODE_TOOLING_TESTS = (
@@ -39,12 +41,17 @@ def build_checks() -> tuple[Check, ...]:
             runtime_environment=True,
             paths=(
                 'Runtime',
+                'Runtime.meta',
                 'Editor',
+                'Editor.meta',
                 'Tests',
                 'Generator~',
                 'Packs',
+                'Packs.meta',
                 'Styles',
+                'Styles.meta',
                 'Fonts',
+                'Fonts.meta',
                 'Samples~',
                 'Media',
                 'package.json',
@@ -307,6 +314,7 @@ def build_checks() -> tuple[Check, ...]:
         Check(
             'lint-theme-palette-tokens',
             'uv run --project tooling~ python tooling~/scripts/lint_theme_palette_tokens.py',
+            cache=not os.environ.get("THEME_TOKEN_ROOTS"),
             runtime_environment=True,
             paths=(
                 'Styles/Themes',
