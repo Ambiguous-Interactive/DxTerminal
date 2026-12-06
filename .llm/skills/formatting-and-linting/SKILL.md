@@ -52,13 +52,12 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 
 - Treat each preflight check as a cache input contract. Inventory its source files, generated files, package ignore files, environment/config, installed dependencies/tools, and Git
   state.
-- `cachePaths` walks the real filesystem. Include ignored files when the command can read them. Do not derive its contents from `git ls-files`.
+- `Check.paths` walks the real filesystem. Include ignored files when the command can read them. Do not derive its contents from `git ls-files`.
 - A change outside a check's declared inputs may reuse its cache. A change inside one must invalidate it.
 - Hash installed dependency and tool contents, not only lockfiles or version strings. Disable caching when an opaque external input cannot be fingerprinted.
-- The node suite runs as two cached gates (`node-tests-tooling`, `node-tests-csharp`) with per-file input enumeration (#307): assign each new suite file to the gate whose key spans
-  its read surface, and put a file whose inputs reach outside `tooling~` in `node-tests-csharp` - worst case it re-runs, and a stale pass is the hazard that matters. The python
-  gates (`python-tests`, `devcontainer-contract`) key the suite files, the modules they exercise, and the python runtime (`cachePython`).
-- Opt into `startBeforeCache` only when fixture writes stay outside every other gate's inputs; cache-ineligible checks otherwise wait for keying.
+- `node-tests-tooling` runs the Node integration suites. `python-tests` and `devcontainer-contract` key the Python suites and the modules they exercise.
+- `package-export-real` runs the live archive and preflight contract tests. The `node-tests-csharp` alias preserves both suites under `--only` and `--skip`.
+- Set `start_before_cache` only when fixture writes stay outside every other gate's inputs. Uncached checks otherwise wait for keying.
 - Environment inputs are per check. Key raw values, path contents, and effective config files only when the child command reads them.
 - Add a contract test for every new input category. Cover content changes, ignored files, missing paths, generated symlinks, dependencies, tools, and config.
 
