@@ -4,7 +4,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
     internal static class CommandSyntaxRoleExtensions
     {
-        internal const int RoleSlotCount = (int)CommandSyntaxRole.Invalid + 1;
+        internal const int RoleSlotCount = (int)CommandSyntaxRole.PendingCommand + 1;
 
         internal static int ToIndex(this CommandSyntaxRole role)
         {

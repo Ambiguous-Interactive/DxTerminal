@@ -680,6 +680,41 @@
         }
 
         [UnityTest]
+        public IEnumerator TypedCommandPrefixStaysInkUntilItCannotMatch()
+        {
+            yield return SpawnOpenTerminal();
+            Assert.That(Terminal.Shell.AddCommand("capture-alpha", _ => { }), Is.True);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement bar = root.Q<VisualElement>("CommandValidation");
+            Label overlay = root.Q<Label>("CommandInputHighlight");
+
+            yield return SetInputText("capture-alpha");
+            yield return SetInputCaret(13);
+            yield return null;
+            string inkTag = overlay.text.Substring(0, overlay.text.IndexOf('>') + 1);
+
+            yield return SetInputText("xyzzy");
+            yield return SetInputCaret(5);
+            yield return null;
+            string errorTag = overlay.text.Substring(0, overlay.text.IndexOf('>') + 1);
+            Assert.That(errorTag, Is.Not.EqualTo(inkTag), "The rig must tell ink from the error color");
+
+            yield return SetInputText("capture");
+            yield return SetInputCaret(7);
+            yield return null;
+            Assert.That(_terminal._commandInputHighlight.Spans[0].Role, Is.EqualTo(CommandSyntaxClassifier.CommandSyntaxRole.PendingCommand));
+            Assert.That(overlay.text, Does.StartWith(inkTag + "capture</color>"), "A typed command prefix is ink at regular weight");
+            Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The inline message agrees that the prefix is still typing");
+
+            yield return SetInputText("capture ");
+            yield return SetInputCaret(8);
+            yield return null;
+            Assert.That(_terminal._commandInputHighlight.Spans[0].Role, Is.EqualTo(CommandSyntaxClassifier.CommandSyntaxRole.UnknownCommand));
+            Assert.That(overlay.text, Does.StartWith(errorTag + "capture</color>"), "A finished name that matches no command is an error");
+            Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
         public IEnumerator SubcommandSignatureTracksExactNamesAndVariableRoutes()
         {
             yield return SpawnOpenTerminal();

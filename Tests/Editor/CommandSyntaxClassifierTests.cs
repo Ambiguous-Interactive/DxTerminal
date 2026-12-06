@@ -120,6 +120,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(actualArguments, Is.EqualTo(expectedArguments));
         }
 
+        [TestCase("capture", true, "PendingCommand:capture")]
+        [TestCase("CAPT", true, "PendingCommand:CAPT")]
+        [TestCase("  capt", true, "PendingCommand:capt")]
+        [TestCase("\"capt\"", true, "Punctuation:\"|PendingCommand:capt|Punctuation:\"")]
+        [TestCase("capture", false, "UnknownCommand:capture")]
+        [TestCase("capture x", true, "UnknownCommand:capture|String:x")]
+        [TestCase("capture ", true, "UnknownCommand:capture")]
+        [TestCase("missing", true, "UnknownCommand:missing")]
+        [TestCase("\"capt", true, "Punctuation:\"|UnknownCommand:capt")]
+        [TestCase("capture-alpha", true, "Command:capture-alpha")]
+        public void EditingModeKeepsTypedCommandPrefixPending(string line, bool editing, string expectedSpans)
+        {
+            CommandShell shell = new(new CommandHistory(16));
+            Assert.IsTrue(shell.AddCommand(CommandBuilder.Create("capture-alpha").Contexts(CommandExecutionContextSets.All).Handler((_, _) => { }), out _));
+            CommandSyntaxClassifier classifier = new();
+            List<CommandSyntaxSpan> spans = new();
+
+            classifier.Classify(line, shell, spans, editing: editing);
+
+            List<string> actualSpans = new();
+            foreach (CommandSyntaxSpan span in spans)
+            {
+                actualSpans.Add($"{span.Role}:{line.Substring(span.Start, span.End - span.Start)}");
+            }
+
+            Assert.That(string.Join("|", actualSpans), Is.EqualTo(expectedSpans));
+        }
+
         [Test]
         public void WarmClassifierReadsCurrentVariableAndParserConfiguration()
         {

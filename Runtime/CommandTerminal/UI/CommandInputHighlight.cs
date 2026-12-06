@@ -190,12 +190,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
                 else if (lineChanged)
                 {
-                    _classifier.Classify(line, shell, _spans);
+                    _classifier.Classify(line, shell, _spans, editing: true);
                     _labelDirty = true;
                 }
                 else
                 {
-                    _classifier.Classify(line, shell, _nextSpans);
+                    _classifier.Classify(line, shell, _nextSpans, editing: true);
                     if (!SpansMatch(_spans, _nextSpans))
                     {
                         (_spans, _nextSpans) = (_nextSpans, _spans);
@@ -627,6 +627,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 changed |= SetRole(CommandSyntaxRole.Variable, inkBody);
                 changed |= SetRole(CommandSyntaxRole.Punctuation, muted);
                 changed |= SetRole(CommandSyntaxRole.Invalid, error);
+                changed |= SetRole(CommandSyntaxRole.PendingCommand, ink);
                 if (!changed)
                 {
                     return false;
