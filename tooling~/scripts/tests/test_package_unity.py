@@ -51,6 +51,15 @@ class CompatibilityDocsTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def test_fixture_node_setup_uses_the_job_matrix_flag(self) -> None:
+        workflow = (runner.ROOT / ".github/workflows/unity-tests.yml").read_text(encoding="utf-8")
+        unity_job = workflow.split("\n  unity-tests:\n", 1)[1]
+        job_config = unity_job.split("\n    steps:\n", 1)[0]
+        node_step = unity_job.split("\n      - name: Set up Node for compatibility fixtures\n", 1)[1]
+        self.assertIn("      FULL_MATRIX: >-", job_config)
+        self.assertIn("needs.t13-scope.outputs.matches == 'true'", job_config)
+        self.assertIn("if: ${{ env.FULL_MATRIX == 'true' }}", node_step.split("\n      - name:", 1)[0])
+
     def test_github_actions_entry_keeps_report_path_options_and_exit_status(self) -> None:
         cases = (
             ("2021.3.45f1", "true", "false", ["unity-2021"]),
@@ -335,14 +344,12 @@ class PackageTests(unittest.TestCase):
             raw = Path(directory)
             out = raw / "evidence"
 
-            def simulate(
-                command: list[str], timeout: int, console: Path, *, extra_env: dict[str, str] | None = None,
-            ) -> int:
+            def simulate(command: list[str], timeout: int, console: Path) -> int:
+                self.assertEqual(command[0], sys.executable)
                 destination = Path(command[command.index("--out") + 1])
                 if "--only" not in command:
                     destination.write_bytes(b"test package")
                 else:
-                    self.assertEqual(extra_env, {"UNITYPACKAGE_EXPORT_PYTHON": sys.executable})
                     self.assertEqual(Path(command[command.index("--artifact") + 1]).read_bytes(), b"test package")
                     leg = command[command.index("--only") + 1]
                     project = destination / leg / "project"
@@ -357,7 +364,7 @@ class PackageTests(unittest.TestCase):
                 return 0
 
             errors: list[str] = []
-            with patch.object(runner, "run_process", side_effect=simulate), patch.object(runner.shutil, "which", return_value="node"):
+            with patch.object(runner, "run_process", side_effect=simulate):
                 runner.run_t13(Path("Unity"), ["unity-6"], raw, out, errors)
             self.assertEqual(errors, [])
             self.assertEqual({p.name for p in (out / "unity-6").iterdir()}, {"manifest.json", "matrix-manifest.json", "results.xml", "playmode-results.xml"})

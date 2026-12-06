@@ -273,7 +273,11 @@ test("buildChecks: unique names, non-empty commands, expected canaries", () => {
     "Packs",
     "Samples~",
     "tooling~/scripts/t11/comparator.py",
-    "tooling~/scripts/t11/update.py"
+    "tooling~/scripts/t11/update.py",
+    "tooling~/compat/fixtures",
+    "tooling~/compat/matrix.json",
+    "tooling~/scripts/mcp/DxTerminalStateCapture.cs.txt",
+    "tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt"
   ]);
   const devcontainerContract = checks.find((check) => check.name === "devcontainer-contract");
   assert.equal(devcontainerContract.cache, undefined, "devcontainer-contract keys its suite bytes");
