@@ -44,7 +44,7 @@ These are acceptance targets, not current pass claims. See session evidence for 
 
 - Release operations and current rehearsal behavior: [release runbook](../tooling~/docs/release-runbook.md).
 - Consumer drill: `tooling~/scripts/t7/consumer/runner.mjs`.
-- Import drill: `tooling~/scripts/t7/import-drill.mjs`.
+- Import drill: `tooling~/scripts/release/import_drill.py`.
 - Host matrix: `npm --prefix tooling~ run t13:compat`.
 - Windows player drill: `tooling~/scripts/t13/player_smoke.py`.
 - Use short Windows editor/output roots, complete native support payloads, and a licensed regular editor build.
