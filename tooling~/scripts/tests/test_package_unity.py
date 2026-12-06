@@ -1,6 +1,8 @@
 """Terminal package test evidence must come from both named Unity assemblies."""
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -277,10 +279,13 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(sleep.call_count, retries)
 
     def test_activation_keeps_private_logs_and_retries_only_transient_license_failures(self) -> None:
-        for diagnostic, expected in [
-            ("Licensing:: error 20111", 2),
-            ("Licensing:: error 20111 and 20113", 1),
-            ("Editor error", 1),
+        for diagnostic, exit_codes, reason in [
+            ("Licensing:: error 20111", [1, 0], None),
+            ("Licensing:: error 20111", [1, 1], "activation limit"),
+            ("Licensing:: error 20111 and 20113", [1], "licensing code 20113"),
+            ("Failed to resolve packages: operation cancelled", [1], "package resolution cancelled"),
+            ("Editor error", [1], "unrecognized editor log"),
+            (None, [1], "editor log missing"),
         ]:
             with self.subTest(diagnostic=diagnostic), TemporaryDirectory() as directory:
                 environment = {
@@ -290,23 +295,33 @@ class PackageTests(unittest.TestCase):
 
                 def open_editor(command, *, cwd, env, **_kwargs):
                     self.assertEqual(env, {key: environment[key] for key in ("RUNNER_TEMP", "UNITY_EDITOR_PATH")})
-                    Path(command[command.index("-logFile") + 1]).write_text(diagnostic)
+                    if diagnostic is not None:
+                        log = Path(command[command.index("-logFile") + 1])
+                        log.write_text(diagnostic + "\nemail serial password raw-log-marker", encoding="utf-8")
                     self.assertEqual(cwd.parent, Path(directory))
                     return process.return_value
 
-                with (patch.dict(os.environ, environment, clear=True),
+                output = StringIO()
+                with (redirect_stdout(output),
+                      patch.dict(os.environ, environment, clear=True),
                       patch.object(activate_seat.subprocess, "Popen") as process,
                       patch.object(activate_seat.time, "sleep") as sleep):
                     process.side_effect = open_editor
-                    process.return_value.__enter__.return_value.wait.side_effect = [1, 0]
-                    if expected == 2:
+                    process.return_value.__enter__.return_value.wait.side_effect = exit_codes
+                    if reason is None:
                         activate_seat.activate()
-                        sleep.assert_called_once_with(15)
                     else:
-                        with self.assertRaisesRegex(SystemExit, "failed \\(exit 1\\)"):
+                        with self.assertRaises(SystemExit) as failure:
                             activate_seat.activate()
+                        self.assertEqual(str(failure.exception), f"Unity activation failed (exit 1, {reason})")
+                    if len(exit_codes) == 2:
+                        sleep.assert_called_once_with(15)
+                        self.assertEqual(output.getvalue(),
+                                         "Unity activation failed (exit 1, activation limit). Retrying.\n")
+                    else:
                         sleep.assert_not_called()
-                    self.assertEqual(process.call_count, expected)
+                        self.assertEqual(output.getvalue(), "")
+                    self.assertEqual(process.call_count, len(exit_codes))
                 self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_rendered_evidence_requires_runtime_and_theme_captures(self) -> None:

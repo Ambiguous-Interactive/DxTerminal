@@ -35,10 +35,25 @@ def activate() -> None:
                     raise SystemExit("Unity activation timed out") from None
             if code == 0:
                 return
-            diagnostic = read_editor_text(log) or ""
+            try:
+                diagnostic = read_editor_text(log)
+            except OSError:
+                raise SystemExit(f"Unity activation failed (exit {code}, editor log unreadable)") from None
+            if diagnostic is None:
+                raise SystemExit(f"Unity activation failed (exit {code}, editor log missing)")
+
             transient = re.search(r"Licensing::[^\r\n]*(?:\b20111\b|maximum number of activations)", diagnostic, re.I)
-            if attempt or not transient or "20113" in diagnostic:
-                raise SystemExit(f"Unity activation failed (exit {code})")
+            # Publish fixed reasons because Unity can echo credentials in its editor log.
+            if "20113" in diagnostic:
+                raise SystemExit(f"Unity activation failed (exit {code}, licensing code 20113)")
+            if not transient:
+                reason = "unrecognized editor log"
+                if "Failed to resolve packages: operation cancelled" in diagnostic:
+                    reason = "package resolution cancelled"
+                raise SystemExit(f"Unity activation failed (exit {code}, {reason})")
+            if attempt:
+                raise SystemExit(f"Unity activation failed (exit {code}, activation limit)")
+            print(f"Unity activation failed (exit {code}, activation limit). Retrying.", flush=True)
         time.sleep(15)
 
 
