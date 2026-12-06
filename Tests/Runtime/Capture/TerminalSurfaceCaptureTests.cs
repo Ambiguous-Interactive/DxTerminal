@@ -1397,8 +1397,10 @@
                 _firstInteractionCaretFreeze = TerminalSurfaceCapture.FreezeCursor(_palette._input);
                 AssertInputOwnsFocus("the palette input owns focus in the frame the input is processed");
                 TerminalSurfaceCapture.CapturedFrame firstFrame = CaptureRenderFrame(target, scenario);
+                RecordPaletteCaptureBounds("open");
                 CapturePixelMetrics settledFrame = CaptureSettledRender(target, scenario + "-settled");
-                AssertFrameComplete(firstFrame.Metrics, settledFrame, "first palette interaction");
+                CaptureRenderFrame(target, scenario + "-settled-fresh");
+                RecordPaletteCaptureBounds("settled-fresh");
 
                 /*
                     A focus steal, a deferred re-layout, or a palette that
@@ -1406,6 +1408,8 @@
                  */
                 yield return null;
                 AssertInputOwnsFocus("the palette input still owns focus on the next frame");
+                CaptureRenderFrame(target, scenario + "-next");
+                RecordPaletteCaptureBounds("next");
 
                 _palette.Close();
                 CapturePixelMetrics afterClose = CaptureRender(target, scenario + "-after-close");
@@ -1414,7 +1418,12 @@
                 _palette.Open();
                 AssertInputOwnsFocus("the reopened palette input owns focus immediately");
                 TerminalSurfaceCapture.CapturedFrame reopenFrame = CaptureRenderFrame(target, scenario + "-reopen");
+                RecordPaletteCaptureBounds("reopen");
                 CapturePixelMetrics reopenSettled = CaptureSettledRender(target, scenario + "-reopen-settled");
+                CaptureRenderFrame(target, scenario + "-reopen-settled-fresh");
+                RecordPaletteCaptureBounds("reopen-settled-fresh");
+
+                AssertFrameComplete(firstFrame.Metrics, settledFrame, "first palette interaction");
                 AssertFrameComplete(reopenFrame.Metrics, reopenSettled, "reopened palette");
                 AssertRendersIdentically(firstFrame, reopenFrame);
 
@@ -1889,6 +1898,15 @@
         {
             ClearCaptureTarget(target);
             return TerminalSurfaceCapture.CaptureToPng(target, _terminal._uiDocument.rootVisualElement, Path.Combine(_runDirectory, scenario + ".png"));
+        }
+
+        private void RecordPaletteCaptureBounds(string phase)
+        {
+            TestContext.WriteLine(
+                $"Palette capture {phase} palette={FormatBound(_palette._paletteRoot)} "
+                    + $"inputContainer={FormatBound(_palette._paletteRoot.Q("PaletteInputContainer"))} "
+                    + $"input={FormatBound(_palette._input)} freeze={_firstInteractionCaretFreeze.Describe()}"
+            );
         }
 
         private void AssertRendersNothing(CapturePixelMetrics metrics, string because)
