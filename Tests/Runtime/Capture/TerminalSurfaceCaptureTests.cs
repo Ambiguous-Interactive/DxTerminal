@@ -1397,6 +1397,7 @@
                 _firstInteractionCaretFreeze = TerminalSurfaceCapture.FreezeCursor(_palette._input);
                 AssertInputOwnsFocus("the palette input owns focus in the frame the input is processed");
                 TerminalSurfaceCapture.CapturedFrame firstFrame = CaptureRenderFrame(target, scenario);
+                AssertPaletteInputVisible("open");
                 CapturePixelMetrics settledFrame = CaptureSettledRender(target, scenario + "-settled");
                 AssertFrameComplete(firstFrame.Metrics, settledFrame, "first palette interaction");
 
@@ -1406,6 +1407,9 @@
                  */
                 yield return null;
                 AssertInputOwnsFocus("the palette input still owns focus on the next frame");
+                CapturePixelMetrics nextFrame = CaptureRender(target, scenario + "-next");
+                AssertPaletteInputVisible("next frame");
+                AssertFrameComplete(nextFrame, settledFrame, "next palette frame");
 
                 _palette.Close();
                 CapturePixelMetrics afterClose = CaptureRender(target, scenario + "-after-close");
@@ -1414,6 +1418,7 @@
                 _palette.Open();
                 AssertInputOwnsFocus("the reopened palette input owns focus immediately");
                 TerminalSurfaceCapture.CapturedFrame reopenFrame = CaptureRenderFrame(target, scenario + "-reopen");
+                AssertPaletteInputVisible("reopen");
                 CapturePixelMetrics reopenSettled = CaptureSettledRender(target, scenario + "-reopen-settled");
                 AssertFrameComplete(reopenFrame.Metrics, reopenSettled, "reopened palette");
                 AssertRendersIdentically(firstFrame, reopenFrame);
@@ -1887,8 +1892,19 @@
          */
         private CapturePixelMetrics CaptureSettledRender(RenderTexture target, string scenario)
         {
-            ClearCaptureTarget(target);
-            return TerminalSurfaceCapture.CaptureToPng(target, _terminal._uiDocument.rootVisualElement, Path.Combine(_runDirectory, scenario + ".png"));
+            TerminalSurfaceCapture.ForcePanelRender(_terminal._uiDocument.rootVisualElement);
+            return CaptureRender(target, scenario);
+        }
+
+        private void AssertPaletteInputVisible(string phase)
+        {
+            TextField input = _palette._input;
+            VisualElement editable = input.Q("unity-text-input");
+            Assert.That(editable, Is.Not.Null, $"The editable palette input exists on {phase}");
+            Rect bounds = editable.worldBound;
+            TestContext.WriteLine($"Palette input on {phase}: field={FormatRegion(input.worldBound)} editable={FormatRegion(bounds)}");
+            Assert.That(editable.visible, Is.True, $"The editable palette input is visible on {phase}");
+            Assert.That(0f < bounds.width && 0f < bounds.height, Is.True, $"The editable palette input has visible area on {phase}: {FormatRegion(bounds)}");
         }
 
         private void AssertRendersNothing(CapturePixelMetrics metrics, string because)
