@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Text.RegularExpressions;
     using Backend;
     using NUnit.Framework;
     using UI;
@@ -14,17 +15,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     {
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal/";
         private const string BaseStylesPath = "Styles/BaseStyles.uss";
+        private const string LegacyColorsPath = "Styles/LegacyColors.uss";
 
-        private static string LoadBaseStyles()
+        private static string LoadStyles(string relativePath)
         {
 #if UNITY_EDITOR
-            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + BaseStylesPath);
-            return File.ReadAllText(Path.Combine(package.resolvedPath, BaseStylesPath));
+            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + relativePath);
+            return File.ReadAllText(Path.Combine(package.resolvedPath, relativePath));
 #else
             DirectoryInfo directory = new(TestContext.CurrentContext.TestDirectory);
             while (directory != null)
             {
-                string candidate = Path.Combine(directory.FullName, BaseStylesPath);
+                string candidate = Path.Combine(directory.FullName, relativePath);
                 if (File.Exists(candidate))
                 {
                     return File.ReadAllText(candidate);
@@ -33,7 +35,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 directory = directory.Parent;
             }
 
-            Assert.Fail($"Could not locate {BaseStylesPath} from {TestContext.CurrentContext.TestDirectory}");
+            Assert.Fail($"Could not locate {relativePath} from {TestContext.CurrentContext.TestDirectory}");
             return string.Empty;
 #endif
         }
@@ -47,14 +49,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         [Test]
         public void BaseStylesDefineS4QuickLaunchGeometryAndDefectFixes()
         {
-            string uss = LoadBaseStyles();
+            string uss = LoadStyles(BaseStylesPath);
             Assert.That(uss, Does.Contain(".palette-input-container"), "Input container hosts the prompt and 44 px input");
             Assert.That(uss, Does.Contain(".palette-prompt"), "Prompt glyph sits inside the input container");
-            Assert.That(uss, Does.Contain("--unity-selection-color: var(--dxt-selection);"), "Selected input text uses ink on selection");
             Assert.That(uss, Does.Contain(".palette-feedback--error"), "Failed run uses one styled error block");
             Assert.That(uss, Does.Contain("border-color: var(--dxt-error-line);"), "Failed run error block uses the error-line border token");
             Assert.That(uss, Does.Contain(".palette-root--narrow"), "Narrow/touch viewports expand Quick launch to full width");
             Assert.That(uss, Does.Contain("text-overflow: ellipsis;"), "Help column truncates long descriptions with an ellipsis");
+        }
+
+        [TestCase(BaseStylesPath, ".terminal-input-field > #unity-text-input", "var(--dxt-text-selection)")]
+        [TestCase(BaseStylesPath, ".palette-input > #unity-text-input", "var(--dxt-text-selection)")]
+        [TestCase(BaseStylesPath, ".terminal-search-field > #unity-text-input", "var(--dxt-text-selection)")]
+        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-input-field > #unity-text-input", "var(--button-hover-bg)")]
+        [TestCase(LegacyColorsPath, ".dxt-legacy .palette-input > #unity-text-input", "var(--button-hover-bg)")]
+        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-search-field > #unity-text-input", "var(--button-hover-bg)")]
+        public void InputsDrawSelectedTextOnTheTextSelectionColor(string sheet, string selector, string color)
+        {
+            string uss = LoadStyles(sheet);
+            MatchCollection rules = Regex.Matches(uss, $@"^{Regex.Escape(selector)}\s*\{{([^}}]*)\}}", RegexOptions.Multiline);
+            Assert.That(rules.Count, Is.EqualTo(1), selector);
+            Assert.That(rules[0].Groups[1].Value, Does.Contain($"--unity-selection-color: {color};"), selector);
+            Assert.That(uss, Does.Not.Contain("--unity-selection-color: var(--dxt-selection);"), sheet);
         }
 
         [Test]

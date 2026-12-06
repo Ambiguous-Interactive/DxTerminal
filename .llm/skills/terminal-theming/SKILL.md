@@ -21,7 +21,7 @@ Built-in packs ship as ScriptableObject assets under `Packs/Themes/` and `Packs/
 
 ## Theme assets (generated sheets)
 
-New theme assets start with the 20 Dx Dark roles. The Inspector checks the serialized colors against the same contrast pairs as the shipped-theme gate. Generated USS includes
+New theme assets start with the 21 Dx Dark roles. The Inspector checks the serialized colors against the same contrast pairs as the shipped-theme gate. Generated USS includes
 widget aliases for theme pack discovery. Old assets still generate their original widget colors.
 
 `TerminalThemeAssetPostProcessor` writes `<AssetName>.uss` on import:

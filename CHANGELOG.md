@@ -41,6 +41,8 @@ lines. Details live in the docs and the linked issue.
 - Add JetBrains Mono and IBM Plex Sans terminal font packs ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
 - Add a Convert Legacy Theme menu item that creates a semantic theme copy ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
 - Add semantic color roles and contrast checks to new theme assets ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
+- Add a `text-selection` role to themes and theme assets for selected input text. A theme asset saved before it uses its own `hover` color, which its sheet gets when the asset is
+  next imported ([#474](https://github.com/Ambiguous-Interactive/DxTerminal/issues/474)).
 - Add a selection outline to Dx theme palette results and completion hints ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
 - Add the Dx theme pack with Dx Dark, Dx Paper, and Phosphor ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
 - Add serialized PlayerInput action names and custom-map routing through C# events ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
@@ -102,6 +104,8 @@ lines. Details live in the docs and the linked issue.
 
 - Fix a command name you are still typing showing in the error color with a wavy underline; a name no command starts with keeps the error
   ([#473](https://github.com/Ambiguous-Interactive/DxTerminal/issues/473)).
+- Fix selected text in the terminal input, Quick launch input, and search field drawing on the row-selection green or Unity's default blue
+  ([#474](https://github.com/Ambiguous-Interactive/DxTerminal/issues/474)).
 - Fix the Quick launch input collapsing to zero height ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243),
   [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix compilation when importing the Typed Command Builder Examples sample ([#420](https://github.com/Ambiguous-Interactive/DxTerminal/pull/420)).

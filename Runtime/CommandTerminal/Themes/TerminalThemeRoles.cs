@@ -5,8 +5,15 @@
     using UnityEngine;
 
     [Serializable]
-    internal sealed class TerminalThemeRoles
+    internal sealed class TerminalThemeRoles : ISerializationCallbackReceiver
     {
+        /*
+            Data saved before text-selection has no version. Unity keeps a
+            field initializer for a missing field, so that data would get the
+            Dx Dark value instead of a color from its own theme.
+         */
+        private const int TextSelectionVersion = 1;
+
         [SerializeField]
         private Color _surface = new(13f / 255f, 17f / 255f, 23f / 255f, 0.94f);
 
@@ -47,6 +54,9 @@
         private Color _selectionLine = new(52f / 255f, 126f / 255f, 82f / 255f);
 
         [SerializeField]
+        private Color _textSelection = new(42f / 255f, 52f / 255f, 65f / 255f);
+
+        [SerializeField]
         private Color _warning = new(244f / 255f, 168f / 255f, 54f / 255f);
 
         [SerializeField]
@@ -67,6 +77,10 @@
         [SerializeField]
         private Color _synChoice = new(194f / 255f, 245f / 255f, 216f / 255f);
 
+        [SerializeField]
+        [HideInInspector]
+        private int _version;
+
         internal TerminalThemeRoles() { }
 
         internal TerminalThemeRoles(
@@ -80,6 +94,7 @@
             Color accent,
             Color accentSoft,
             Color selection,
+            Color textSelection,
             Color warning,
             Color errorText
         )
@@ -94,6 +109,7 @@
             _accent = accent;
             _accentSoft = accentSoft;
             _selection = selection;
+            _textSelection = textSelection;
             _warning = warning;
             _errorText = errorText;
         }
@@ -106,6 +122,20 @@
         private static Color Quantize(Color color)
         {
             return new Color(QuantizeChannel(color.r) / 255f, QuantizeChannel(color.g) / 255f, QuantizeChannel(color.b) / 255f, (float)Math.Round(Mathf.Clamp01(color.a), 3));
+        }
+
+        public void OnBeforeSerialize()
+        {
+            _version = TextSelectionVersion;
+        }
+
+        public void OnAfterDeserialize()
+        {
+            if (_version < TextSelectionVersion)
+            {
+                _textSelection = _hover;
+                _version = TextSelectionVersion;
+            }
         }
 
         internal void RepairContrast()
@@ -148,6 +178,7 @@
                 ["on-accent"] = Quantize(_onAccent),
                 ["selection"] = Quantize(_selection),
                 ["selection-line"] = Quantize(_selectionLine),
+                ["text-selection"] = Quantize(_textSelection),
                 ["warning"] = Quantize(_warning),
                 ["error"] = Quantize(_error),
                 ["error-line"] = Quantize(_errorLine),

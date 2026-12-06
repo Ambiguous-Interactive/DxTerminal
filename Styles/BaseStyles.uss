@@ -170,6 +170,7 @@
 
 .terminal-search-field > #unity-text-input {
     --unity-cursor-color: var(--dxt-accent);
+    --unity-selection-color: var(--dxt-text-selection);
     min-width: 0;
     background-color: var(--dxt-input);
     color: var(--dxt-ink);
@@ -999,6 +1000,7 @@
 }
 
 .terminal-input-field > #unity-text-input {
+    --unity-selection-color: var(--dxt-text-selection);
     background-color: var(--dxt-input);
     border-top-width: 0;
     border-bottom-width: 0;
@@ -1240,7 +1242,7 @@
 
 .palette-input > #unity-text-input {
     --unity-cursor-color: var(--dxt-accent);
-    --unity-selection-color: var(--dxt-selection);
+    --unity-selection-color: var(--dxt-text-selection);
     background-color: transparent;
     border-width: 0;
     border-radius: 0;
