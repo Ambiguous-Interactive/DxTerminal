@@ -56,7 +56,7 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 - A change outside a check's declared inputs may reuse its cache. A change inside one must invalidate it.
 - Hash installed dependency and tool contents, not only lockfiles or version strings. Disable caching when an opaque external input cannot be fingerprinted.
 - `node-tests-tooling` runs the Node integration suites. `python-tests` and `devcontainer-contract` key the Python suites and the modules they exercise.
-- `package-export-real` keys the packaged roots, npm inputs, and Python exporter. The preflight option `node-tests-csharp` is an alias for this gate.
+- `package-export-real` runs the live archive and preflight contract tests. The `node-tests-csharp` alias preserves both suites under `--only` and `--skip`.
 - Set `start_before_cache` only when fixture writes stay outside every other gate's inputs. Uncached checks otherwise wait for keying.
 - Environment inputs are per check. Key raw values, path contents, and effective config files only when the child command reads them.
 - Add a contract test for every new input category. Cover content changes, ignored files, missing paths, generated symlinks, dependencies, tools, and config.

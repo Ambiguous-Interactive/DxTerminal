@@ -33,10 +33,7 @@ def build_checks() -> tuple[Check, ...]:
         ),
         Check(
             'package-export-real',
-            PYTHON_COMMAND + (
-                ' -m unittest'
-                ' test_export_unitypackage_real'
-            ),
+            PYTHON_COMMAND + ' -m unittest test_export_unitypackage_real test_preflight',
             cwd='tooling~/scripts/tests',
             runtime_environment=True,
             paths=(
@@ -71,8 +68,8 @@ def build_checks() -> tuple[Check, ...]:
                 'tooling~/scripts/unity/package_tests.py',
                 'tooling~/package.json',
             ),
-            runtimes=('npm', 'python'),
-            inputs=('npm_config', 'dependencies'),
+            runtimes=('npm', 'python', 'git'),
+            inputs=('npm_config', 'dependencies', 'git_config'),
         ),
         Check(
             'python-tests',
@@ -87,7 +84,6 @@ def build_checks() -> tuple[Check, ...]:
                 ' test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns'
                 ' test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness'
                 ' test_webgl_player test_package_unity test_release_policy test_validate_package_contents'
-                ' test_preflight'
             ),
             cwd='tooling~/scripts/tests',
             runtime_environment=True,
@@ -137,9 +133,6 @@ def build_checks() -> tuple[Check, ...]:
                 'tooling~/scripts/mcp/DxTerminalTestRunReporter.cs.txt',
                 'tooling~/scripts/t7',
                 'tooling~/scripts/t11/capture_evidence.py',
-                'tooling~/scripts/preflight.py',
-                'tooling~/scripts/preflight_cache.py',
-                'tooling~/scripts/preflight_checks.py',
             ),
             runtimes=('npm', 'python', 'git'),
             inputs=('npm_config', 'git_config'),

@@ -53,11 +53,13 @@ class Gates(unittest.TestCase):
         self.assertEqual(
             parse_names(["--only=node-tests-csharp"], "--only", list(checks)), {"package-export-real"}
         )
-        self.assertIn("test_export_unitypackage_real", checks["package-export-real"].command)
+        remaining = {check.name for check in select(["--skip=node-tests-csharp"], list(checks.values()))}
+        self.assertEqual(remaining, expected - {"package-export-real"})
+        for suite in ("test_export_unitypackage_real", "test_preflight"):
+            self.assertIn(suite, checks["package-export-real"].command)
+            self.assertNotIn(suite, checks["python-tests"].command)
         for path in ("Runtime", "Editor", "Packs", "Styles", "Fonts"):
             self.assertIn(path + ".meta", checks["package-export-real"].paths)
-        self.assertIn("test_preflight", checks["python-tests"].command)
-        self.assertIn("tooling~/scripts/preflight_cache.py", checks["python-tests"].paths)
         self.assertIn("test_lint_member_ordering", checks["python-tests"].command)
         self.assertIn("Styles/Themes/DxThemes.uss", checks["editor-run"].paths)
         self.assertIn("tooling~/compat/testhost/obj", checks["editor-run"].excludes)
@@ -430,7 +432,9 @@ class CacheFixture(unittest.TestCase):
         code, output = run(("--no-cache",))
         self.assertEqual(code, 0)
         self.assertNotIn("cached probe", output)
-        self.assertIn("no checks to run", run(("--skip=probe",))[1])
+        code, output = run(("--skip=probe",))
+        self.assertEqual(code, 1)
+        self.assertIn("no checks to run", output)
         key = context.key_for(check)
         store.entry(check, key).write_text("{broken", encoding="utf-8")
         self.assertFalse(store.read(check, key))
