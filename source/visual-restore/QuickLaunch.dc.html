@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick launch, restored</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+button{font:inherit;cursor:pointer}
+.ql-input::selection{background:var(--tsel);color:var(--ink)}
+</style>
+</helmet>
+<div style="width: 1280px; height: 780px; box-sizing: border-box; padding: 40px 48px; background: #05070A; color: #9AA3AF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; align-items: baseline; gap: 16px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; color: #E6EDF3">Quick launch: three states, one colour story</h1>
+    <span style="font-size: 14px">Try the left panel: type, use ↑ ↓, and press Enter on a word with no match.</span>
+  </div>
+
+  <div style="display: flex; gap: 32px; flex-grow: 1; font-family: 'JetBrains Mono', monospace">
+    <div style="width: 660px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">Typing · live</div>
+      <div style="--tsel: {{t.textSel}}; --ink: {{t.ink}}; background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+        <label style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{inputBorder}}; border-radius: 8px">
+          <span aria-hidden="true" style="color: {{t.accent}}; font-size: 15px">›</span>
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Command</span>
+          <input class="ql-input" type="text" value="{{q}}" onChange="{{onType}}" onKeyDown="{{onKey}}" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: {{t.ink}}; caret-color: {{t.accent}}; font: 15px 'JetBrains Mono', monospace">
+        </label>
+        <div style="height: 1px; background: {{t.line}}"></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <button type="button" onClick="{{r.pick}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 8px; border: 1px solid {{r.border}}; background: {{r.bg}}; font-size: 14px">
+            <span style="width: 170px; flex-shrink: 0; color: {{r.nameColor}}"><span style="color: {{t.accent}}; font-weight: 500">{{r.hit}}</span>{{r.rest}}</span>
+            <span style="flex-grow: 1; color: {{t.inkMuted}}; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{r.help}}</span>
+          </button>
+        </sc-for>
+        <sc-if value="{{showFeedback}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.error}}">●</span><span>No command named <span style="color: {{t.ink}}">{{q}}</span>. Esc clears it.</span></div>
+        </sc-if>
+        <div style="font-size: 11px; color: {{t.inkMuted}}; padding: 2px 2px 0">↑↓ select · Tab accept · → accept word · Enter run · Esc close</div>
+      </div>
+    </div>
+
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">Text selected · neutral tint</div>
+        <div style="background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 12px; padding: 12px">
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.accentLine}}; border-radius: 8px; font-size: 15px"><span style="color: {{t.accent}}">›</span><span style="background: {{t.textSel}}; color: {{t.ink}}; padding: 2px 1px">capture</span></div>
+        </div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The text keeps the ink colour. The highlight is the neutral text-selection token, not the row-selection green, so the field never looks like a list row.</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · error, once</div>
+        <div style="background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.errorLine}}; border-radius: 8px; font-size: 15px"><span style="color: {{t.accent}}">›</span><span style="color: {{t.ink}}">captur3</span></div>
+          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.error}}">●</span><span>No command named <span style="color: {{t.ink}}">captur3</span>.</span></div>
+        </div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The error shows up as one border, one glyph and one sentence. The typed text stays ink, with no squiggle. It clears as soon as the user types again.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dx Dark","Dx Paper","Phosphor"],"default":"Dx Dark"},"$preview":{"width":1280,"height":780}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { q: 'capture', sel: 0, failed: false }; }
+  renderVals() {
+    const T = {
+      'Dx Dark': { surface: '#0D1117', raised: '#161C25', hover: '#1D2530', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accent: '#5CD68F', accentLine: '#347E52', rowSel: '#12301F', textSel: '#2A3441', error: '#FF7A8E', errorLine: '#B4445A' },
+      'Dx Paper': { surface: '#F4F1EA', raised: '#FAF8F3', hover: '#EFEBE1', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accent: '#19683D', accentLine: '#4F9068', rowSel: '#DCEFE3', textSel: '#D9D4C6', error: '#C42847', errorLine: '#C4677A' },
+      'Phosphor': { surface: '#07110B', raised: '#0C1A11', hover: '#12251A', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accent: '#5CD68F', accentLine: '#2F7A4F', rowSel: '#143D26', textSel: '#1F3A2A', error: '#FF7A8E', errorLine: '#B4445A' },
+    };
+    const t = T[this.props.theme ?? 'Dx Dark'] || T['Dx Dark'];
+    const all = [
+      ['capture-alpha', 'Capture fixture command capture-alpha'],
+      ['capture-bravo', 'Capture fixture command capture-bravo'],
+      ['clear', 'Clear the log'],
+      ['set-timescale', 'Set Time.timeScale'],
+      ['spawn-enemy', 'Spawn N enemies at the cursor'],
+      ['list-themes', 'Print every theme in the active pack'],
+    ];
+    const q = this.state.q;
+    const ql = q.trim().toLowerCase();
+    const matches = all.filter(([n]) => n.startsWith(ql)).slice(0, 4);
+    const sel = Math.min(this.state.sel, Math.max(matches.length - 1, 0));
+    const rows = matches.map(([name, help], i) => {
+      const on = i === sel;
+      return { hit: name.slice(0, ql.length), rest: name.slice(ql.length), help,
+        bg: on ? t.rowSel : 'transparent', border: on ? t.accentLine : 'transparent', nameColor: on ? t.ink : t.inkBody,
+        pick: () => this.setState({ sel: i }) };
+    });
+    const failed = this.state.failed && matches.length === 0 && ql.length > 0;
+    return {
+      t, q, rows,
+      showFeedback: failed,
+      inputBorder: failed ? t.errorLine : t.accentLine,
+      onType: (e) => this.setState({ q: e.target.value, sel: 0, failed: false }),
+      onKey: (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ sel: Math.min(sel + 1, matches.length - 1) }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ sel: Math.max(sel - 1, 0) }); }
+        else if (e.key === 'Tab' && matches[sel]) { e.preventDefault(); this.setState({ q: matches[sel][0] }); }
+        else if (e.key === 'Enter') { this.setState({ failed: matches.length === 0 }); }
+        else if (e.key === 'Escape') { this.setState({ q: '', failed: false }); }
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal, restored</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:inherit;opacity:.8}
+</style>
+</helmet>
+<div style="width: 1280px; height: 780px; box-sizing: border-box; background: #05070A; font-family: 'JetBrains Mono', monospace; display: flex; flex-direction: column">
+  <div style="height: 520px; box-sizing: border-box; background: {{t.surface}}; border-bottom: 1px solid {{t.line}}; display: flex; flex-direction: column; color: {{t.inkBody}}; font-size: 13px">
+
+    <div style="height: 44px; box-sizing: border-box; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 20px; border-bottom: 1px solid {{t.line}}">
+      <span style="color: {{t.inkMuted}}; font-size: 13px">DxTerminal</span>
+      <nav aria-label="Views" style="display: flex; gap: 4px; align-self: stretch">
+        <sc-for list="{{tabs}}" as="tab" hint-placeholder-count="3">
+          <button type="button" onClick="{{tab.pick}}" style="background: transparent; border: 0; border-bottom: 2px solid {{tab.bar}}; padding: 0 12px; color: {{tab.color}}; font-size: 13px">{{tab.label}}</button>
+        </sc-for>
+      </nav>
+      <div style="flex-grow: 1"></div>
+      <button type="button" aria-label="Full screen" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkMuted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9"/></svg></button>
+      <button type="button" aria-label="Close" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkMuted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+
+    <div style="padding: 8px 12px 8px 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid {{t.line}}">
+      <label style="display: flex; align-items: center; gap: 8px; height: 30px; width: 260px; box-sizing: border-box; padding: 0 10px; background: {{t.input}}; border: 1px solid {{t.line}}; border-radius: 6px; color: {{t.inkMuted}}">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="6" r="4.5"/><path d="M9.5 9.5L13 13"/></svg>
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter log</span>
+        <input type="text" placeholder="Filter log" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: {{t.ink}}; font: 13px 'JetBrains Mono', monospace">
+      </label>
+      <button type="button" aria-label="Previous match" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkMuted}}">‹</button>
+      <button type="button" aria-label="Next match" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkMuted}}">›</button>
+      <span style="width: 1px; height: 18px; background: {{t.line}}; margin: 0 6px"></span>
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="3">
+        <button type="button" aria-pressed="{{c.on}}" onClick="{{c.toggle}}" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid {{c.border}}; background: {{c.bg}}; color: {{c.ink}}; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: {{c.strike}}"><span style="color: {{c.glyphColor}}">{{c.glyph}}</span>{{c.count}} {{c.word}}</button>
+      </sc-for>
+      <div style="flex-grow: 1"></div>
+      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkBody}}; font-size: 12px">Collapse</button>
+      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: {{t.inkBody}}; font-size: 12px">Clear</button>
+    </div>
+
+    <div role="log" style="flex-grow: 1; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; line-height: 20px">
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="12">
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: {{t.inkMuted}}; width: 64px; flex-shrink: 0">{{l.time}}</span><span style="color: {{l.glyphColor}}; width: 10px; flex-shrink: 0">{{l.glyph}}</span><span style="color: {{l.color}}">{{l.text}}</span></div>
+      </sc-for>
+    </div>
+
+    <div style="height: 44px; box-sizing: border-box; margin: 0 12px 12px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.accentLine}}; border-radius: 8px; font-size: 14px">
+      <span style="color: {{t.accent}}">›</span>
+      <span style="color: {{t.ink}}">spawn enemy</span><span style="width: 2px; height: 18px; background: {{t.accent}}"></span><span style="color: {{t.inkMuted}}">&lt;count:int&gt; [elite:bool]</span>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; padding: 28px 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #9AA3AF">
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions, bordered chips for toggles, and an accent underline for the current tab. Nothing in the bar is filled with the accent.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Chips say what they filter</div>Each chip shows a glyph, a count and a word. A chip that is off is struck through and muted, so its state still reads in greyscale. Click one to try it.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Input belongs to the accent</div>The focused field has an accent-tinted border, an accent caret and an accent prompt. The argument hint is ink-muted. No status colours on typed text.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dx Dark","Dx Paper","Phosphor"],"default":"Dx Dark"},"$preview":{"width":1280,"height":780}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'Log', off: {} }; }
+  renderVals() {
+    const T = {
+      'Dx Dark': { surface: '#0D1117', raised: '#161C25', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accent: '#5CD68F', accentLine: '#347E52', echo: '#B8F2CF', warning: '#F4A836', error: '#FF7A8E', info: '#6CB6FF' },
+      'Dx Paper': { surface: '#F4F1EA', raised: '#FAF8F3', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accent: '#19683D', accentLine: '#4F9068', echo: '#23704A', warning: '#9A5B00', error: '#C42847', info: '#1F5FA8' },
+      'Phosphor': { surface: '#07110B', raised: '#0C1A11', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accent: '#5CD68F', accentLine: '#2F7A4F', echo: '#B8F2CF', warning: '#F4B04A', error: '#FF7A8E', info: '#8FE3B0' },
+    };
+    const t = T[this.props.theme ?? 'Dx Dark'] || T['Dx Dark'];
+    const tabs = ['Log', 'Actions', 'Watches'].map((label) => {
+      const on = this.state.tab === label;
+      return { label, color: on ? t.ink : t.inkMuted, bar: on ? t.accent : 'transparent', pick: () => this.setState({ tab: label }) };
+    });
+    const sev = [
+      { key: 'error', glyph: '●', count: 3, word: 'Errors', c: t.error },
+      { key: 'warning', glyph: '▲', count: 12, word: 'Warnings', c: t.warning },
+      { key: 'message', glyph: '■', count: 248, word: 'Messages', c: t.inkMuted },
+    ];
+    const off = this.state.off;
+    const chips = sev.map((s) => {
+      const on = !off[s.key];
+      return { ...s, on: on ? 'true' : 'false', bg: on ? t.raised : 'transparent', border: t.line, ink: on ? t.ink : t.inkMuted, glyphColor: on ? s.c : t.inkMuted, strike: on ? 'none' : 'line-through',
+        toggle: () => this.setState({ off: { ...off, [s.key]: on } }) };
+    });
+    const raw = [
+      ['12:04:01', 'message', 'Scene "Arena_02" loaded in 412 ms'],
+      ['12:04:01', 'message', 'Input system: 2 devices bound'],
+      ['12:04:03', 'echo', '› spawn enemy 3'],
+      ['12:04:03', 'message', 'Spawned 3 × Grunt at (14.0, 0.0, -6.5)'],
+      ['12:04:07', 'warning', 'NavMesh agent "Grunt (2)" is off the mesh; snapping to the nearest point'],
+      ['12:04:09', 'echo', '› set timescale 0.5'],
+      ['12:04:09', 'message', 'timeScale = 0.5'],
+      ['12:04:12', 'error', 'NullReferenceException: Weapon.Fire () at Assets/Scripts/Weapon.cs:88'],
+      ['12:04:12', 'message', 'Retrying with the fallback projectile pool'],
+      ['12:04:15', 'warning', 'Audio voice limit reached (32); culling the quietest source'],
+      ['12:04:18', 'echo', '› watch player.health'],
+      ['12:04:18', 'message', 'Watching player.health'],
+      ['12:04:20', 'message', 'Checkpoint saved'],
+    ];
+    const lines = raw.filter(([, k]) => k === 'echo' || !off[k]).map(([time, k, text]) => ({
+      time, text,
+      glyph: k === 'error' ? '●' : k === 'warning' ? '▲' : '',
+      glyphColor: k === 'error' ? t.error : t.warning,
+      color: k === 'error' ? t.error : k === 'warning' ? t.warning : k === 'echo' ? t.echo : t.inkBody,
+    }));
+    return { t, tabs, chips, lines };
+  }
+}
+</script>
+</body>
+</html>

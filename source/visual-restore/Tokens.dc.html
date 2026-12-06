@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Token ladder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1120px; box-sizing: border-box; padding: 48px 56px; background: #0D1117; color: #C9D2DC; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA3AF">Proposal · Styles/Themes/DxThemes.uss + LegacyColors.uss</div>
+    <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; color: #E6EDF3">One token ladder, filled by every theme</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; max-width: 900px">Widgets read only <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">--dxt-*</span>. Dx themes set them by hand. Legacy themes get them from one shared block that maps their nine colours, so the 130 classic themes all get the same structure without being edited one by one. Two tokens are new: <span style="color: #E6EDF3">text-selection</span> and <span style="color: #E6EDF3">match</span>.</p>
+  </div>
+
+  <div style="border: 1px solid #232C38; border-radius: 12px; overflow: hidden">
+    <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; background: #161C25; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA3AF; text-transform: uppercase; letter-spacing: 0.06em">
+      <div style="padding: 10px 16px">Token</div>
+      <div style="padding: 10px 16px">Dx Dark</div>
+      <div style="padding: 10px 16px">Dx Paper</div>
+      <div style="padding: 10px 16px">Phosphor</div>
+      <div style="padding: 10px 16px">Legacy source</div>
+    </div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="17">
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: {{r.nameColor}}">{{r.name}}</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: {{r.d}}"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">{{r.d}}</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: {{r.p}}"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">{{r.p}}</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: {{r.g}}"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">{{r.g}}</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">{{r.legacy}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Contrast floor</div>Text roles ≥ 4.5 : 1 on surface, raised, hover and row-selection. Checked: ink on text-selection 10.7 (Dark) and 11.9 (Paper); match on row-selection 7.8 (Dark). Paper's accent moves #1F7A47 → #19683D because 4.45 : 1 fails.</div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Derived, not picked</div>line = surface mixed 12 % toward ink. text-selection = 20 % toward ink, so it stays neutral. selection-line = halfway from row-selection to accent. Precompute these in the generator, since USS has no color-mix.</div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Lint it</div>Fail CI when a widget rule reads a raw theme var (--button-bg …) or a hex. Fail CI when error, warning or info is set on .palette-input or the terminal input text.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rows = [
+      ['surface', '#0D1117', '#F4F1EA', '#07110B', '--terminal-bg'],
+      ['surface-raised', '#161C25', '#FAF8F3', '#0C1A11', '--button-bg'],
+      ['hover', '#1D2530', '#EFEBE1', '#12251A', '--button-hover-bg'],
+      ['input', '#0A0E13', '#FFFFFF', '#050C08', '--input-field-bg'],
+      ['line', '#232C38', '#E4DFD1', '#1A3324', 'derived · surface→ink 12%'],
+      ['ink', '#E6EDF3', '#1B1813', '#C8F7D9', '--input-text-color'],
+      ['ink-body', '#C9D2DC', '#46423A', '#8FE3B0', '--text-message'],
+      ['ink-muted', '#9AA3AF', '#5F5A4F', '#5FB383', '--text-shell'],
+      ['accent', '#5CD68F', '#19683D', '#5CD68F', '--caret-color'],
+      ['on-accent', '#0D1117', '#FFFFFF', '#07110B', 'derived · ink or surface'],
+      ['row-selection', '#12301F', '#DCEFE3', '#143D26', '--button-selected-bg'],
+      ['selection-line', '#347E52', '#4F9068', '#2F7A4F', 'derived · selection→accent 50%'],
+      ['text-selection  NEW', '#2A3441', '#D9D4C6', '#1F3A2A', 'derived · surface→ink 20%'],
+      ['match  NEW', '#5CD68F', '#19683D', '#C8F7D9', '= accent'],
+      ['warning', '#F4A836', '#9A5B00', '#F4B04A', '--text-warning'],
+      ['error', '#FF7A8E', '#C42847', '#FF7A8E', '--text-error'],
+      ['info', '#6CB6FF', '#1F5FA8', '#8FE3B0', 'syn-number · else ink-body'],
+    ].map(([name, d, p, g, legacy]) => ({ name, d, p, g, legacy, nameColor: name.indexOf('NEW') > 0 ? '#5CD68F' : '#E6EDF3' }));
+    return { rows };
+  }
+}
+</script>
+</body>
+</html>
