@@ -100,6 +100,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix a command name you are still typing showing in the error color with a wavy underline; a name no command starts with keeps the error
+  ([#473](https://github.com/Ambiguous-Interactive/DxTerminal/issues/473)).
 - Fix the Quick launch input collapsing to zero height ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243),
   [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix compilation when importing the Typed Command Builder Examples sample ([#420](https://github.com/Ambiguous-Interactive/DxTerminal/pull/420)).

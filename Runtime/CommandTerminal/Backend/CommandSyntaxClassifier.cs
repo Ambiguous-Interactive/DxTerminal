@@ -114,6 +114,13 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             AddSpan(results, start, token.End, CommandSyntaxRole.Number);
         }
 
+        private static bool IsOpenLineTail(in CommandToken token, string line)
+        {
+            bool openQuote = token.StartQuote != null && token.EndQuote == null;
+            int end = token.EndQuote != null ? token.End + 1 : token.End;
+            return !openQuote && end == line.Length;
+        }
+
         private static bool UpdateSettings<T>(HashSet<T> settings, List<T> snapshot, IEqualityComparer<T> comparer)
         {
             /*
@@ -146,8 +153,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         /// <summary>Writes syntax spans for the current line without invoking a command handler.</summary>
-        /// <remarks>Reuse one classifier and result list per input. Custom parsers and validators run on each call.</remarks>
-        public void Classify(string line, CommandShell shell, List<CommandSyntaxSpan> results)
+        /// <remarks>
+        /// Reuse one classifier and result list per input. Custom parsers and validators run on each call.
+        /// With <paramref name="editing"/>, a command name that ends the line and still starts a registered
+        /// command is <see cref="CommandSyntaxRole.PendingCommand"/>; echo rows and examples keep the strict rule.
+        /// </remarks>
+        public void Classify(string line, CommandShell shell, List<CommandSyntaxSpan> results, bool editing = false)
         {
             results.Clear();
             UpdateTokens(line);
@@ -191,7 +202,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     }
                     else
                     {
-                        role = CommandSyntaxRole.UnknownCommand;
+                        bool pending = editing && IsOpenLineTail(token, line) && shell.HasCommandPrefix(normalizedName);
+                        role = pending ? CommandSyntaxRole.PendingCommand : CommandSyntaxRole.UnknownCommand;
                     }
                 }
                 else if (route is { IsRouter: true })
@@ -397,6 +409,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             Variable = 6,
             Punctuation = 7,
             Invalid = 8,
+            PendingCommand = 9,
         }
 
         /// <summary>A half-open range of UTF-16 indices in the original command line.</summary>
