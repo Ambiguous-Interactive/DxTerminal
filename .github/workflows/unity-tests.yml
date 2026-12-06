@@ -77,6 +77,13 @@ jobs:
       }}
     runs-on: [self-hosted, Windows, RAM-64GB]
     timeout-minutes: 660
+    env:
+      # Reuse the single licensed PR job when the compatibility tooling changes.
+      FULL_MATRIX: >-
+        ${{
+          github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && needs.t13-scope.outputs.matches == 'true')
+        }}
     strategy:
       fail-fast: false
       matrix:
@@ -132,7 +139,7 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_PATH -Value $work
 
       - name: Set up Node for compatibility fixtures
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ env.FULL_MATRIX == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         timeout-minutes: 5
         with:
@@ -204,12 +211,6 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          # Reuse the single licensed PR job when the compatibility tooling changes.
-          FULL_MATRIX: >-
-            ${{
-              github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-              (github.event_name == 'pull_request' && needs.t13-scope.outputs.matches == 'true')
-            }}
           CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
