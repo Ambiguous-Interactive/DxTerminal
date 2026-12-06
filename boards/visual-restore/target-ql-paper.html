@@ -1,0 +1,60 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+button{font:inherit;cursor:pointer}
+.ql-input::selection{background:var(--tsel);color:var(--ink)}
+</style></head><body style="margin:0"><div id="root">
+
+<div style="width: 1280px; height: 780px; box-sizing: border-box; padding: 40px 48px; background: #05070A; color: #9AA3AF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; align-items: baseline; gap: 16px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; color: #E6EDF3">Quick launch: three states, one colour story</h1>
+    <span style="font-size: 14px">Try the left panel: type, use ↑ ↓, and press Enter on a word with no match.</span>
+  </div>
+
+  <div style="display: flex; gap: 32px; flex-grow: 1; font-family: 'JetBrains Mono', monospace">
+    <div style="width: 660px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">Typing · live</div>
+      <div style="--tsel: #D9D4C6; --ink: #1B1813; background: #F4F1EA; border: 1px solid #E4DFD1; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+        <label style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #4F9068; border-radius: 8px">
+          <span aria-hidden="true" style="color: #19683D; font-size: 15px">›</span>
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Command</span>
+          <input class="ql-input" type="text" value="capture" autocomplete="off" spellcheck="false" style="flex-grow: 1; min-width: 0px; background: none; border: 0px; outline: none; color: rgb(27, 24, 19); caret-color: rgb(25, 104, 61); font: 15px &quot;JetBrains Mono&quot;, monospace;">
+        </label>
+        <div style="height: 1px; background: #E4DFD1"></div>
+        
+          <button type="button" style="height: 40px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 8px; border: 1px solid #4F9068; background: #DCEFE3; font-size: 14px">
+            <span style="width: 170px; flex-shrink: 0; color: #1B1813"><span style="color: #23704A; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">capture</span>-alpha</span>
+            <span style="flex-grow: 1; color: #5F5A4F; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">Capture fixture command capture-alpha</span>
+          </button>
+        
+          <button type="button" style="height: 40px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 8px; border: 1px solid transparent; background: transparent; font-size: 14px">
+            <span style="width: 170px; flex-shrink: 0; color: #46423A"><span style="color: #23704A; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">capture</span>-bravo</span>
+            <span style="flex-grow: 1; color: #5F5A4F; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">Capture fixture command capture-bravo</span>
+          </button>
+        
+        
+        <div style="font-size: 11px; color: #5F5A4F; padding: 2px 2px 0">↑↓ select · Tab accept · → accept word · Enter run · Esc close</div>
+      </div>
+    </div>
+
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">Text selected · neutral tint</div>
+        <div style="background: #F4F1EA; border: 1px solid #E4DFD1; border-radius: 12px; padding: 12px">
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #4F9068; border-radius: 8px; font-size: 15px"><span style="color: #19683D">›</span><span style="background: #D9D4C6; color: #1B1813; padding: 2px 1px">capture</span></div>
+        </div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The text keeps the ink colour. The highlight is the neutral text-selection token, not the row-selection green, so the field never looks like a list row.</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · error, once</div>
+        <div style="background: #F4F1EA; border: 1px solid #E4DFD1; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #C4677A; border-radius: 8px; font-size: 15px"><span style="color: #19683D">›</span><span style="color: #1B1813">captur3</span></div>
+          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid #C4677A; background: #FAF8F3; color: #46423A; font-size: 13px; display: flex; gap: 8px"><span style="color: #C42847">■</span><span>No command named <span style="color: #1B1813">captur3</span>.</span></div>
+        </div>
+        <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The error shows up as one border, one glyph and one sentence. The typed text stays ink, with no squiggle. It clears as soon as the user types again.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div></body></html>

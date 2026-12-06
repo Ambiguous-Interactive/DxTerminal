@@ -1,0 +1,175 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+</style></head><body style="margin:0"><div id="root">
+
+<div style="width: 1280px; height: 1200px; box-sizing: border-box; padding: 48px 56px; background: #0D1117; color: #C9D2DC; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA3AF">Proposal · Styles/Themes/DxThemes.uss + LegacyColors.uss</div>
+    <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; color: #E6EDF3">One token ladder, filled by every theme</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; max-width: 900px">Widgets read only <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">--dxt-*</span>. Dx themes set them by hand. Legacy themes get them from one shared block that maps their nine colours, so the 126 Classic themes all get the same structure without being edited one by one. One role is new: <span style="color: #E6EDF3">text-selection</span>. Values not shown here are unchanged from DESIGN.md 3.2.</p>
+  </div>
+
+  <div style="border: 1px solid #232C38; border-radius: 12px; overflow: hidden">
+    <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; background: #161C25; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA3AF; text-transform: uppercase; letter-spacing: 0.06em">
+      <div style="padding: 10px 16px">Token</div>
+      <div style="padding: 10px 16px">Dx Dark</div>
+      <div style="padding: 10px 16px">Dx Paper</div>
+      <div style="padding: 10px 16px">Phosphor</div>
+      <div style="padding: 10px 16px">Legacy source</div>
+    </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">surface</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #0D1117"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#0D1117</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #F4F1EA"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#F4F1EA</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #07110B"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#07110B</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--terminal-bg</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">surface-raised</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #161C25"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#161C25</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FAF8F3"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FAF8F3</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #0C1A11"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#0C1A11</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--button-bg</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">hover</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #1D2530"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#1D2530</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #EFEBE1"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#EFEBE1</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #12251A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#12251A</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--button-hover-bg</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">input</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #0A0E13"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#0A0E13</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FFFFFF"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FFFFFF</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #050C08"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#050C08</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--input-field-bg</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">line</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #232C38"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#232C38</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #E4DFD1"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#E4DFD1</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #1A3324"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#1A3324</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">derived · surface→ink 12%</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">ink</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #E6EDF3"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#E6EDF3</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #1B1813"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#1B1813</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #C8F7D9"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#C8F7D9</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--input-text-color</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">ink-body</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #C9D2DC"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#C9D2DC</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #46423A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#46423A</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #8FE3B0"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#8FE3B0</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--text-message</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">ink-muted</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #9AA3AF"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#9AA3AF</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #5F5A4F"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#5F5A4F</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #5FB383"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#5FB383</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--text-shell</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">accent</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #5CD68F"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#5CD68F</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #19683D"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#19683D</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #5CD68F"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#5CD68F</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--caret-color</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">on-accent</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #0D1117"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#0D1117</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FFFFFF"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FFFFFF</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #07110B"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#07110B</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">derived · ink or surface</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">selection</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #12301F"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#12301F</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #DCEFE3"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#DCEFE3</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #143D26"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#143D26</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--button-selected-bg</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">selection-line</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #347E52"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#347E52</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #4F9068"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#4F9068</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #2F7A4F"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#2F7A4F</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">derived · selection→accent 50%</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #5CD68F">text-selection  NEW</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #2A3441"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#2A3441</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #D9D4C6"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#D9D4C6</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #1F3A2A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#1F3A2A</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">derived · surface→ink 15%</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">accent-soft</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #B8F2CF"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#B8F2CF</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #23704A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#23704A</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #B8F2CF"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#B8F2CF</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">matched chars, plus underline</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">warning</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #F4A836"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#F4A836</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #9A5B00"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#9A5B00</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #F4B04A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#F4B04A</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--text-warning</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">error</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #EC4661"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#EC4661</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #C42847"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#C42847</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FF5C74"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FF5C74</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">glyph ■ and chip glyph only</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">error-text</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FF7A8E"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FF7A8E</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #C42847"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#C42847</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #FF7A8E"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#FF7A8E</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">--text-error</div>
+      </div>
+    
+      <div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)) 290px; border-top: 1px solid #1D2530; font-size: 13px; align-items: center; min-height: 34px">
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; color: #E6EDF3">error-line</div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #B4445A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#B4445A</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #C4677A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#C4677A</span></div>
+        <div style="padding: 0 16px; display: flex; align-items: center; gap: 10px"><span style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #39465A; background: #B4445A"></span><span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AF">#B4445A</span></div>
+        <div style="padding: 0 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9D2DC">derived · error block border</div>
+      </div>
+    
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Contrast floor</div>Text roles ≥ 4.5 : 1 on surface, raised, hover and selection. Checked: ink on text-selection 10.7 (Dark) and 11.9 (Paper); accent on selection 7.8 (Dark). Paper's accent moves #1F7A47 → #19683D because 4.45 : 1 fails.</div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Derived, not picked</div>Dx values are tuned by hand. Classic themes derive them: line = surface 12 % toward ink, text-selection = 15 % toward ink (it stays neutral), selection-line = halfway from selection to accent. Precompute in the converter, since USS has no color-mix.</div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Lint it</div>Fail CI when a widget rule reads a raw theme var (--button-bg …) or a hex. Fail CI when error, warning or info is set on .palette-input or the terminal input text.</div>
+  </div>
+</div>
+</div></body></html>

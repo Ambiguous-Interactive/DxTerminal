@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:inherit;opacity:.8}
+</style></head><body style="margin:0"><div id="root">
+
+<div style="width: 1280px; height: 780px; box-sizing: border-box; background: #05070A; font-family: 'JetBrains Mono', monospace; display: flex; flex-direction: column">
+  <div style="height: 520px; box-sizing: border-box; background: #F4F1EA; border-bottom: 1px solid #E4DFD1; display: flex; flex-direction: column; color: #46423A; font-size: 13px">
+
+    <div style="height: 44px; box-sizing: border-box; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 20px; border-bottom: 1px solid #E4DFD1">
+      <span style="color: #5F5A4F; font-size: 13px">DxTerminal</span>
+      <nav aria-label="Views" style="display: flex; gap: 4px; align-self: stretch">
+        
+          <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid #19683D; padding: 0 12px; color: #1B1813; font-size: 13px">Log</button>
+        
+          <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: #5F5A4F; font-size: 13px">Actions</button>
+        
+          <button type="button" style="background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: #5F5A4F; font-size: 13px">Watches</button>
+        
+      </nav>
+      <div style="flex-grow: 1"></div>
+      <button type="button" aria-label="Full screen" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #5F5A4F; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9"></path></svg></button>
+      <button type="button" aria-label="Close" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #5F5A4F; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"></path></svg></button>
+    </div>
+
+    <div style="padding: 8px 12px 8px 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #E4DFD1">
+      <label style="display: flex; align-items: center; gap: 8px; height: 30px; width: 260px; box-sizing: border-box; padding: 0 10px; background: #FFFFFF; border: 1px solid #E4DFD1; border-radius: 6px; color: #5F5A4F">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="6" r="4.5"></circle><path d="M9.5 9.5L13 13"></path></svg>
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter log</span>
+        <input type="text" placeholder="Filter log" style="flex-grow: 1; min-width: 0px; background: none; border: 0px; outline: none; color: rgb(27, 24, 19); font: 13px &quot;JetBrains Mono&quot;, monospace;">
+      </label>
+      <button type="button" aria-label="Previous match" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #5F5A4F">‹</button>
+      <button type="button" aria-label="Next match" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #5F5A4F">›</button>
+      <span style="width: 1px; height: 18px; background: #E4DFD1; margin: 0 6px"></span>
+      
+        <button type="button" aria-pressed="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #E4DFD1; background: #FAF8F3; color: #1B1813; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: none"><span style="color: #C42847">■</span>3 Errors</button>
+      
+        <button type="button" aria-pressed="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #E4DFD1; background: #FAF8F3; color: #1B1813; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: none"><span style="color: #9A5B00">▲</span>12 Warnings</button>
+      
+        <button type="button" aria-pressed="true" style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #E4DFD1; background: #FAF8F3; color: #1B1813; font-size: 12px; display: flex; align-items: center; gap: 6px; text-decoration: none"><span style="color: #5F5A4F">·</span>248 Messages</button>
+      
+      <div style="flex-grow: 1"></div>
+      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #46423A; font-size: 12px">Collapse</button>
+      <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #46423A; font-size: 12px">Clear</button>
+    </div>
+
+    <div role="log" style="flex-grow: 1; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; line-height: 20px">
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:01</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Scene "Arena_02" loaded in 412 ms</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:01</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Input system: 2 devices bound</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:03</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0"></span><span style="color: #23704A">› spawn enemy 3</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:03</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Spawned 3 × Grunt at (14.0, 0.0, -6.5)</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:07</span><span style="color: #9A5B00; width: 10px; flex-shrink: 0">▲</span><span style="color: #9A5B00">NavMesh agent "Grunt (2)" is off the mesh; snapping to the nearest point</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:09</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0"></span><span style="color: #23704A">› set timescale 0.5</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:09</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">timeScale = 0.5</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:12</span><span style="color: #C42847; width: 10px; flex-shrink: 0">■</span><span style="color: #C42847">NullReferenceException: Weapon.Fire () at Assets/Scripts/Weapon.cs:88</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:12</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Retrying with the fallback projectile pool</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:15</span><span style="color: #9A5B00; width: 10px; flex-shrink: 0">▲</span><span style="color: #9A5B00">Audio voice limit reached (32); culling the quietest source</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:18</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0"></span><span style="color: #23704A">› watch player.health</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:18</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Watching player.health</span></div>
+      
+        <div style="display: flex; gap: 14px; white-space: nowrap"><span style="color: #5F5A4F; width: 64px; flex-shrink: 0">12:04:20</span><span style="color: #5F5A4F; width: 10px; flex-shrink: 0">·</span><span style="color: #46423A">Checkpoint saved</span></div>
+      
+    </div>
+
+    <div style="height: 44px; box-sizing: border-box; margin: 0 12px 12px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #4F9068; border-radius: 8px; font-size: 14px">
+      <span style="color: #19683D">›</span>
+      <span style="color: #1B1813">spawn enemy</span><span style="width: 2px; height: 18px; background: #19683D"></span><span style="color: #5F5A4F">&lt;count:int&gt; [elite:bool]</span>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; padding: 28px 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #9AA3AF">
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Three button weights only</div>Ghost buttons for actions, bordered chips for toggles, and an accent underline for the current tab. Nothing in the bar is filled with the accent.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Chips say what they filter</div>Each chip shows a glyph, a count and a word. A chip that is off is struck through and muted, so its state still reads in greyscale. Click one to try it.</div>
+    <div><div style="color: #E6EDF3; font-weight: 600; margin-bottom: 4px">Input belongs to the accent</div>The focused field has an accent-tinted border, an accent caret and an accent prompt. The argument hint is ink-muted. No status colours on typed text.</div>
+  </div>
+</div>
+</div></body></html>

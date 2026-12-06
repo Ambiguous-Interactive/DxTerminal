@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+a{color:#5CD68F}a:hover{color:#B8F2CF}
+</style></head><body style="margin:0"><div id="root">
+
+<div style="width: 1280px; height: 980px; box-sizing: border-box; padding: 48px 56px; background: #0D1117; color: #C9D2DC; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA3AF">Audit · captures from PR #471, legacy dark and Dx dark</div>
+    <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; color: #E6EDF3">What drifted from the spec</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; max-width: 860px">The layout fix in #471 works. The colours around it don't: a valid prefix is painted as an error, two different "selected" colours stack in one field, and the legacy themes fall back to defaults that the Dx tokens never reach.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; flex-grow: 1">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+        <img src="../../captures/visual-restore/current-ql-classic-dark.png" alt="Quick launch in a legacy dark theme, before and after PR 471" style="width: 100%; height: auto; border: 1px solid #232C38; border-radius: 8px; display: block">
+        <figcaption style="font-size: 13px; color: #9AA3AF">Legacy dark (Classic pack). Typed text <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">#FF453A</span> on selection <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">#3662A1</span>: <strong style="color: #FF7A8E">1.8 : 1</strong></figcaption>
+      </figure>
+      <figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+        <img src="../../captures/visual-restore/current-ql-dx-dark.png" alt="Quick launch in the Dx dark theme, before and after PR 471" style="width: 100%; height: auto; border: 1px solid #232C38; border-radius: 8px; display: block">
+        <figcaption style="font-size: 13px; color: #9AA3AF">Dx dark. Error text <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">#FF7A8E</span> on selection green <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">#12301F</span>: 5.7 : 1. The contrast passes, but red on green clashes and the field says "wrong" and "selected" at once.</figcaption>
+      </figure>
+    </div>
+
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px">
+      <li style="display: flex; gap: 14px">
+        <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #3A1820; color: #FF7A8E; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">1</span>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">A valid prefix is drawn as an error</div><div style="font-size: 14px; line-height: 1.45">"capture" matches two commands but gets error red plus a squiggle. Error colour should only appear after Enter on input with no match, and in the feedback row, never on text the user is still typing.</div></div>
+      </li>
+      <li style="display: flex; gap: 14px">
+        <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #3A1820; color: #FF7A8E; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">2</span>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">Two meanings share one selection colour</div><div style="font-size: 14px; line-height: 1.45">The input's text-selection colour (<span style="font-family: 'JetBrains Mono', monospace">--unity-selection-color</span>) reuses the row-selection green, so the field looks like a list row. Text selection should be a neutral tint.</div></div>
+      </li>
+      <li style="display: flex; gap: 14px">
+        <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #3A1820; color: #FF7A8E; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">3</span>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">Legacy themes skip the --dxt-* tokens</div><div style="font-size: 14px; line-height: 1.45">The palette CSS reads <span style="font-family: 'JetBrains Mono', monospace">--dxt-*</span>, which only the Dx themes define. Legacy themes fall back to defaults, so they lose the prompt glyph, the input border and the panel structure, and show a grey slab pushed 40 px in from the edge.</div></div>
+      </li>
+      <li style="display: flex; gap: 14px">
+        <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #2E2410; color: #F4A836; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">4</span>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">Four button styles in one toolbar</div><div style="font-size: 14px; line-height: 1.45">Filled blue (· ▲ ■, Collapse), grey (Prev, Next, Clear), outlined (Full, ×) and an outlined-on-blue tab. When the accent marks five things, it stops marking anything.</div></div>
+      </li>
+      <li style="display: flex; gap: 14px">
+        <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: #2E2410; color: #F4A836; font: 600 13px/28px 'JetBrains Mono', monospace; text-align: center">5</span>
+        <div><div style="font-weight: 600; color: #E6EDF3; font-size: 15px">Severity filters lost their words</div><div style="font-size: 14px; line-height: 1.45">The spec (severity chips, direction 1a) gives each chip a count and a word, so it still reads in greyscale. The legacy bar shows bare glyphs in saturated squares.</div></div>
+      </li>
+    </ol>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 1</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">One accent per theme. It marks focus, the caret and the current row, and nothing else.</div></div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 2</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">Status colours (error, warning, info) describe output, never what the user is typing.</div></div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25"><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CD68F">RULE 3</div><div style="font-size: 14px; line-height: 1.45; color: #E6EDF3; margin-top: 4px">Every theme, legacy included, fills the same ~18 semantic tokens. Widgets never read raw theme vars.</div></div>
+  </div>
+</div>
+</div></body></html>

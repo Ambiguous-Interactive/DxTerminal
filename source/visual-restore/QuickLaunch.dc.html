@@ -35,12 +35,12 @@ button{font:inherit;cursor:pointer}
         <div style="height: 1px; background: {{t.line}}"></div>
         <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
           <button type="button" onClick="{{r.pick}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 8px; border: 1px solid {{r.border}}; background: {{r.bg}}; font-size: 14px">
-            <span style="width: 170px; flex-shrink: 0; color: {{r.nameColor}}"><span style="color: {{t.accent}}; font-weight: 500">{{r.hit}}</span>{{r.rest}}</span>
+            <span style="width: 170px; flex-shrink: 0; color: {{r.nameColor}}"><span style="color: {{t.accentSoft}}; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">{{r.hit}}</span>{{r.rest}}</span>
             <span style="flex-grow: 1; color: {{t.inkMuted}}; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{r.help}}</span>
           </button>
         </sc-for>
         <sc-if value="{{showFeedback}}" hint-placeholder-val="{{ false }}">
-          <div role="status" style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.error}}">●</span><span>No command named <span style="color: {{t.ink}}">{{q}}</span>. Esc clears it.</span></div>
+          <div role="status" style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command named <span style="color: {{t.ink}}">{{q}}</span>. Esc clears it.</span></div>
         </sc-if>
         <div style="font-size: 11px; color: {{t.inkMuted}}; padding: 2px 2px 0">↑↓ select · Tab accept · → accept word · Enter run · Esc close</div>
       </div>
@@ -58,7 +58,7 @@ button{font:inherit;cursor:pointer}
         <div style="font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase">No match after Enter · error, once</div>
         <div style="background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
           <div style="height: 44px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: {{t.input}}; border: 1px solid {{t.errorLine}}; border-radius: 8px; font-size: 15px"><span style="color: {{t.accent}}">›</span><span style="color: {{t.ink}}">captur3</span></div>
-          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.error}}">●</span><span>No command named <span style="color: {{t.ink}}">captur3</span>.</span></div>
+          <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid {{t.errorLine}}; background: {{t.raised}}; color: {{t.inkBody}}; font-size: 13px; display: flex; gap: 8px"><span style="color: {{t.errorGlyph}}">■</span><span>No command named <span style="color: {{t.ink}}">captur3</span>.</span></div>
         </div>
         <div style="font-size: 13px; line-height: 1.5; font-family: Inter, sans-serif">The error shows up as one border, one glyph and one sentence. The typed text stays ink, with no squiggle. It clears as soon as the user types again.</div>
       </div>
@@ -71,9 +71,9 @@ class Component extends DCLogic {
   constructor(props) { super(props); this.state = { q: 'capture', sel: 0, failed: false }; }
   renderVals() {
     const T = {
-      'Dx Dark': { surface: '#0D1117', raised: '#161C25', hover: '#1D2530', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accent: '#5CD68F', accentLine: '#347E52', rowSel: '#12301F', textSel: '#2A3441', error: '#FF7A8E', errorLine: '#B4445A' },
-      'Dx Paper': { surface: '#F4F1EA', raised: '#FAF8F3', hover: '#EFEBE1', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accent: '#19683D', accentLine: '#4F9068', rowSel: '#DCEFE3', textSel: '#D9D4C6', error: '#C42847', errorLine: '#C4677A' },
-      'Phosphor': { surface: '#07110B', raised: '#0C1A11', hover: '#12251A', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accent: '#5CD68F', accentLine: '#2F7A4F', rowSel: '#143D26', textSel: '#1F3A2A', error: '#FF7A8E', errorLine: '#B4445A' },
+      'Dx Dark': { errorGlyph: '#EC4661', surface: '#0D1117', raised: '#161C25', hover: '#1D2530', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accentSoft: '#B8F2CF', accent: '#5CD68F', accentLine: '#347E52', rowSel: '#12301F', textSel: '#2A3441', error: '#FF7A8E', errorLine: '#B4445A' },
+      'Dx Paper': { errorGlyph: '#C42847', surface: '#F4F1EA', raised: '#FAF8F3', hover: '#EFEBE1', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accentSoft: '#23704A', accent: '#19683D', accentLine: '#4F9068', rowSel: '#DCEFE3', textSel: '#D9D4C6', error: '#C42847', errorLine: '#C4677A' },
+      'Phosphor': { errorGlyph: '#FF5C74', surface: '#07110B', raised: '#0C1A11', hover: '#12251A', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accentSoft: '#B8F2CF', accent: '#5CD68F', accentLine: '#2F7A4F', rowSel: '#143D26', textSel: '#1F3A2A', error: '#FF7A8E', errorLine: '#B4445A' },
     };
     const t = T[this.props.theme ?? 'Dx Dark'] || T['Dx Dark'];
     const all = [

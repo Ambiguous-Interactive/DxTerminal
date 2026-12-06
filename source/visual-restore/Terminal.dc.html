@@ -73,9 +73,9 @@ class Component extends DCLogic {
   constructor(props) { super(props); this.state = { tab: 'Log', off: {} }; }
   renderVals() {
     const T = {
-      'Dx Dark': { surface: '#0D1117', raised: '#161C25', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accent: '#5CD68F', accentLine: '#347E52', echo: '#B8F2CF', warning: '#F4A836', error: '#FF7A8E', info: '#6CB6FF' },
-      'Dx Paper': { surface: '#F4F1EA', raised: '#FAF8F3', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accent: '#19683D', accentLine: '#4F9068', echo: '#23704A', warning: '#9A5B00', error: '#C42847', info: '#1F5FA8' },
-      'Phosphor': { surface: '#07110B', raised: '#0C1A11', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accent: '#5CD68F', accentLine: '#2F7A4F', echo: '#B8F2CF', warning: '#F4B04A', error: '#FF7A8E', info: '#8FE3B0' },
+      'Dx Dark': { errorGlyph: '#EC4661', surface: '#0D1117', raised: '#161C25', input: '#0A0E13', line: '#232C38', ink: '#E6EDF3', inkBody: '#C9D2DC', inkMuted: '#9AA3AF', accent: '#5CD68F', accentLine: '#347E52', echo: '#B8F2CF', warning: '#F4A836', error: '#FF7A8E', info: '#6CB6FF' },
+      'Dx Paper': { errorGlyph: '#C42847', surface: '#F4F1EA', raised: '#FAF8F3', input: '#FFFFFF', line: '#E4DFD1', ink: '#1B1813', inkBody: '#46423A', inkMuted: '#5F5A4F', accent: '#19683D', accentLine: '#4F9068', echo: '#23704A', warning: '#9A5B00', error: '#C42847', info: '#1F5FA8' },
+      'Phosphor': { errorGlyph: '#FF5C74', surface: '#07110B', raised: '#0C1A11', input: '#050C08', line: '#1A3324', ink: '#C8F7D9', inkBody: '#8FE3B0', inkMuted: '#5FB383', accent: '#5CD68F', accentLine: '#2F7A4F', echo: '#B8F2CF', warning: '#F4B04A', error: '#FF7A8E', info: '#8FE3B0' },
     };
     const t = T[this.props.theme ?? 'Dx Dark'] || T['Dx Dark'];
     const tabs = ['Log', 'Actions', 'Watches'].map((label) => {
@@ -83,9 +83,9 @@ class Component extends DCLogic {
       return { label, color: on ? t.ink : t.inkMuted, bar: on ? t.accent : 'transparent', pick: () => this.setState({ tab: label }) };
     });
     const sev = [
-      { key: 'error', glyph: '●', count: 3, word: 'Errors', c: t.error },
+      { key: 'error', glyph: '■', count: 3, word: 'Errors', c: t.errorGlyph },
       { key: 'warning', glyph: '▲', count: 12, word: 'Warnings', c: t.warning },
-      { key: 'message', glyph: '■', count: 248, word: 'Messages', c: t.inkMuted },
+      { key: 'message', glyph: '·', count: 248, word: 'Messages', c: t.inkMuted },
     ];
     const off = this.state.off;
     const chips = sev.map((s) => {
@@ -110,8 +110,8 @@ class Component extends DCLogic {
     ];
     const lines = raw.filter(([, k]) => k === 'echo' || !off[k]).map(([time, k, text]) => ({
       time, text,
-      glyph: k === 'error' ? '●' : k === 'warning' ? '▲' : '',
-      glyphColor: k === 'error' ? t.error : t.warning,
+      glyph: k === 'error' ? '■' : k === 'warning' ? '▲' : k === 'echo' ? '' : '·',
+      glyphColor: k === 'error' ? t.errorGlyph : k === 'warning' ? t.warning : t.inkMuted,
       color: k === 'error' ? t.error : k === 'warning' ? t.warning : k === 'echo' ? t.echo : t.inkBody,
     }));
     return { t, tabs, chips, lines };
