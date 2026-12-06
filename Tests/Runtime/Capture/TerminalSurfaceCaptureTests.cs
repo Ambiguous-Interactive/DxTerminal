@@ -1837,7 +1837,7 @@
             Terminal.Log(TerminalLogType.Warning, "capture-classic warning line");
             Terminal.Log(TerminalLogType.Error, "capture-classic error line");
             _terminal.SetCursorBlinkPaused(true);
-            yield return CaptureSurface(scenario + "-header", CaptureBounds.Default(), TerminalBandRegion());
+            yield return CaptureSurface(scenario + "Header", CaptureBounds.Default(), TerminalBandRegion());
             AssertAcceptable(_lastOutcome);
             Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.True);
 
@@ -1846,7 +1846,7 @@
             yield return null;
             _palette._input.value = PaletteQuery;
             yield return WaitForPaletteRows(PaletteQuery);
-            yield return CapturePaletteSurface(scenario + "-quick-launch");
+            yield return CapturePaletteSurface(scenario + "QuickLaunch");
             AssertAcceptable(_lastOutcome);
             Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
             Assert.That(_palette._rows[0].ClassListContains("palette-row-selected"), Is.True);
@@ -1856,7 +1856,7 @@
             Assert.That(_palette.Submit(), Is.False, "An unknown command fails and shows the error block");
             yield return SettleRenders();
             Assert.That(_palette._feedback.ClassListContains("palette-feedback--error"), Is.True);
-            yield return CapturePaletteSurface(scenario + "-error");
+            yield return CapturePaletteSurface(scenario + "Error");
             AssertAcceptable(_lastOutcome);
         }
 
