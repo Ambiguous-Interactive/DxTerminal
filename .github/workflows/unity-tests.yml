@@ -30,6 +30,8 @@ jobs:
     with:
       paths: |
         .github/workflows/unity-tests.yml
+        tooling~/compat/matrix.json
+        tooling~/compat/fixtures/**
         tooling~/scripts/t13/**
         tooling~/scripts/release/export_unitypackage.py
         tooling~/scripts/release/import_drill.py
