@@ -10,13 +10,16 @@ regression fails here before a container build does.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -36,6 +39,7 @@ POST_START = REPO_ROOT / ".devcontainer" / "post-start.sh"
 POST_START_PY = REPO_ROOT / ".devcontainer" / "post_start.py"
 DEVCONTAINER_SCRIPTS = DEVCONTAINER.parent
 CACHE_CONTRACT = DEVCONTAINER_SCRIPTS / "cache_contract.py"
+NATIVE_TOOLS = DEVCONTAINER_SCRIPTS / "install_native_tools.py"
 VERIFY_SCRIPT = DEVCONTAINER_SCRIPTS / "verify_opencode.py"
 
 # The checkout's credentials and the loader's own control variables must not
@@ -121,6 +125,7 @@ def repair_cache_permissions(checkout: Path) -> bool:
 
 STUB_INSTALLER = """import os
 import sys
+import tarfile
 from pathlib import Path
 
 with Path("installer-calls.txt").open("a", encoding="utf-8") as calls:
@@ -131,6 +136,7 @@ sys.exit(int(os.environ.get("DXT_FAKE_INSTALLER_RESULT", "0")))
 STUB_AI_BACKENDS = """#!/usr/bin/env python3
 import os
 import sys
+import tarfile
 from pathlib import Path
 
 with Path("ai-backends-calls.txt").open("a", encoding="utf-8") as log:
@@ -391,16 +397,11 @@ class BakedConfigurationContract(unittest.TestCase):
 
     def test_dockerfile_bakes_the_antigravity_cli_for_the_target_arch(self) -> None:
         text = DOCKERFILE.read_text(encoding="utf-8")
-        # The vendor manifest is the artifact channel its installer uses; the
-        # image selects the target architecture itself so a cross-build never
-        # ships the build host's binary.
-        self.assertIn("antigravity-cli-auto-updater-974169037036.us-central1.run.app", text)
-        self.assertIn("sha512sum -c -", text, "the native binary is installed without checksum verification")
-        self.assertIn(
-            "/home/vscode/.local/bin/agy",
-            text,
-            "agy must live in the user-owned prefix so `agy update` can replace it",
-        )
+        self.assertIn("source=.devcontainer/install_native_tools.py", text)
+        self.assertIn('install_native_tools.py antigravity --arch "$TARGETARCH"', text)
+        self.assertIn('install_native_tools.py powershell --arch "$TARGETARCH"', text)
+        self.assertIn("agy --version", text)
+        self.assertIn("pwsh --version", text)
         lines = text.splitlines()
         stage_start = next(index for index, line in enumerate(lines) if line.startswith("FROM "))
         self.assertIn(
@@ -408,6 +409,93 @@ class BakedConfigurationContract(unittest.TestCase):
             [line.strip() for line in lines[stage_start:]],
             "a platform ARG must be re-declared inside the stage before use",
         )
+
+
+@SKIP_ON_WINDOWS
+class NativeArchiveContract(unittest.TestCase):
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.installer = import_devcontainer_script(NATIVE_TOOLS)
+
+    @staticmethod
+    def archive(member: str, content: bytes, *, symlink: bool = False) -> bytes:
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w:gz") as package:
+            entry = tarfile.TarInfo(member)
+            if symlink:
+                entry.type = tarfile.SYMTYPE
+                entry.linkname = "../external"
+                package.addfile(entry)
+            else:
+                entry.size = len(content)
+                package.addfile(entry, io.BytesIO(content))
+        return stream.getvalue()
+
+    def agy_replies(self, archive: bytes, digest: str | None = None) -> tuple[io.BytesIO, io.BytesIO]:
+        url = "https://fixtures.example.test/antigravity.tar.gz"
+        manifest = json.dumps({
+            "version": "fixture-version", "url": url,
+            "sha512": digest if digest is not None else hashlib.sha512(archive).hexdigest(),
+        }).encode()
+        return ArchiveResponse(manifest, url), ArchiveResponse(archive, url)
+
+    def test_antigravity_archive_uses_target_arch_digest_and_executable_path(self) -> None:
+        installer = self.installer
+        destination = self.root / ".local/bin/agy"
+        archive = self.archive("antigravity", b"fixture-antigravity")
+        with mock.patch.object(installer, "urlopen", side_effect=self.agy_replies(archive)) as request:
+            installer.install_antigravity("arm64", destination, None)
+        self.assertIn("linux_arm64.json", request.call_args_list[0].args[0])
+        self.assertEqual(destination.read_bytes(), b"fixture-antigravity")
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(list(destination.parent.iterdir()), [destination])
+        self.assertEqual(str(installer.AGY), "/home/vscode/.local/bin/agy")
+
+    def test_invalid_checksum_and_archive_member_leave_installed_binary_intact(self) -> None:
+        installer = self.installer
+        destination = self.root / "agy"
+        destination.write_bytes(b"existing binary")
+        bad_digest = self.agy_replies(self.archive("antigravity", b"new binary"), "0" * 128)
+        bad_member = self.agy_replies(self.archive("antigravity", b"", symlink=True))
+        for replies, error in ((bad_digest, "sha512 checksum mismatch"), (bad_member, "regular file")):
+            with self.subTest(error=error), mock.patch.object(installer, "urlopen", side_effect=replies):
+                with self.assertRaisesRegex(ValueError, error):
+                    installer.install_antigravity("amd64", destination, None)
+                self.assertEqual(destination.read_bytes(), b"existing binary")
+        self.assertEqual(list(self.root.iterdir()), [destination])
+
+    def test_powershell_extracts_only_after_its_digest_passes(self) -> None:
+        installer = self.installer
+        archive = self.archive("pwsh", b"fixture-powershell")
+        destination = self.root / "opt/powershell"
+        url = "https://github.com/PowerShell/PowerShell/releases/download/fixture"
+        digest = hashlib.sha256(archive).hexdigest()
+        with mock.patch.dict(installer.POWERSHELL_ARCHIVES, {"amd64": ("x64", digest)}):
+            with mock.patch.object(installer, "urlopen", return_value=ArchiveResponse(archive, url)) as request:
+                installer.install_powershell("amd64", destination)
+        self.assertTrue(request.call_args.args[0].endswith(f"powershell-{installer.POWERSHELL_VERSION}-linux-x64.tar.gz"))
+        self.assertEqual((destination / "pwsh").read_bytes(), b"fixture-powershell")
+        self.assertTrue(os.access(destination / "pwsh", os.X_OK))
+        with mock.patch.object(installer, "urlopen", return_value=ArchiveResponse(archive, url)):
+            with self.assertRaisesRegex(ValueError, "sha256 checksum mismatch"):
+                installer.install_powershell("amd64", self.root / "unverified")
+        self.assertFalse((self.root / "unverified").exists())
+
+    def test_architecture_table_rejects_unverified_targets(self) -> None:
+        self.assertEqual(self.installer.architecture("arm64"), "arm64")
+        with self.assertRaisesRegex(ValueError, "unsupported target architecture"):
+            self.installer.architecture("i386")
+
+
+class ArchiveResponse(io.BytesIO):
+    def __init__(self, data: bytes, url: str) -> None:
+        super().__init__(data)
+        self.url = url
+
+    def geturl(self) -> str:
+        return self.url
 
 
 @SKIP_ON_WINDOWS
