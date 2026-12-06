@@ -8,7 +8,7 @@ a{color:#5CD68F}a:hover{color:#B8F2CF}
   <div style="display: flex; flex-direction: column; gap: 8px">
     <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA3AF">Proposal · Styles/Themes/DxThemes.uss + LegacyColors.uss</div>
     <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; color: #E6EDF3">One token ladder, filled by every theme</h1>
-    <p style="margin: 0; font-size: 16px; line-height: 1.5; max-width: 900px">Widgets read only <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">--dxt-*</span>. Dx themes set them by hand. Classic themes reach the same widgets through one shared stylesheet, LegacyColors.uss, that maps their old variables, so none of the 126 Classic sheets is edited. One role is new: <span style="color: #E6EDF3">text-selection</span>. Values not shown here are unchanged from DESIGN.md 3.2.</p>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; max-width: 900px">Widgets read only <span style="font-family: 'JetBrains Mono', monospace; color: #E6EDF3">--dxt-*</span>. Dx themes set them by hand. Classic themes reach the same widgets through one shared stylesheet, LegacyColors.uss, that maps their old variables, so the 124 legacy-only Classic sheets are not edited. One role is new: <span style="color: #E6EDF3">text-selection</span>. Values not shown here are unchanged from DESIGN.md 3.2.</p>
   </div>
 
   <div style="border: 1px solid #232C38; border-radius: 12px; overflow: hidden">
@@ -168,7 +168,7 @@ a{color:#5CD68F}a:hover{color:#B8F2CF}
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
     <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Contrast floor</div>ThemeContrast.Pairs is the gate. New pairs: every input text color (ink, ink-body, ink-muted, accent-soft, warning, error-text, syn-*) on text-selection. Worst case: Dark 4.94, Paper 4.57, Phosphor 4.87, High Contrast 7.22 (#262626).</div>
-    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Classic mapping</div>USS cannot mix colors, so each role maps to one old variable (right column). Classic sheets keep their own colors and their picker ratio; they are not gated.</div>
+    <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Classic mapping</div>USS cannot mix colors, so each role maps to one old variable (right column). Legacy-only sheets keep their colors and picker ratio and are not gated. Dimmed and Eldritch Horror define roles and are gated: text-selection #3B3B40 and #2D3C37.</div>
     <div style="border: 1px solid #232C38; border-radius: 10px; padding: 14px 16px; background: #161C25; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #E6EDF3; margin-bottom: 4px">Lint it</div>Fail CI when a BaseStyles rule that reads a --dxt-* color has no .dxt-legacy counterpart, when a text field's selection color is not text-selection, or when a border is set on fewer than four sides.</div>
   </div>
 </div>
