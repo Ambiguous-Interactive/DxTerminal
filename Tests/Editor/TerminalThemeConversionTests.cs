@@ -22,6 +22,7 @@
                 ["input"] = input,
                 ["selection"] = surface,
                 ["hover"] = surface,
+                ["text-selection"] = surface,
                 ["surface-raised"] = surface,
                 ["on-accent"] = onAccent,
             };
@@ -33,7 +34,74 @@
             return colors;
         }
 
+        private static TerminalThemeRoles CreatePaperRoles(Color textSelection)
+        {
+            return new TerminalThemeRoles(
+                surface: new Color(244f / 255f, 241f / 255f, 234f / 255f, 0.97f),
+                surfaceRaised: new Color(250f / 255f, 248f / 255f, 243f / 255f),
+                hover: new Color(239f / 255f, 235f / 255f, 225f / 255f),
+                input: Color.white,
+                ink: new Color(27f / 255f, 24f / 255f, 19f / 255f),
+                inkBody: new Color(70f / 255f, 66f / 255f, 58f / 255f),
+                inkMuted: new Color(95f / 255f, 90f / 255f, 79f / 255f),
+                accent: new Color(31f / 255f, 122f / 255f, 71f / 255f),
+                accentSoft: new Color(35f / 255f, 112f / 255f, 74f / 255f),
+                selection: new Color(220f / 255f, 239f / 255f, 227f / 255f),
+                textSelection: textSelection,
+                warning: new Color(154f / 255f, 91f / 255f, 0f),
+                errorText: new Color(196f / 255f, 40f / 255f, 71f / 255f)
+            );
+        }
+
 #if UNITY_EDITOR
+        private static string WithoutTextSelection(string uss)
+        {
+            return Regex.Replace(uss, "    --dxt-text-selection: [^\n]*\n", string.Empty);
+        }
+
+        [Test]
+        public void AssetSavedBeforeTextSelectionLoadsItsOwnHover()
+        {
+            TerminalThemeAsset saved = TerminalThemeAsset.CreateSemantic();
+            TerminalThemeAsset loaded = ScriptableObject.CreateInstance<TerminalThemeAsset>();
+            try
+            {
+                saved.name = "paper";
+                loaded.name = "paper";
+                Color paperHover = new(239f / 255f, 235f / 255f, 225f / 255f);
+                using (SerializedObject serialized = new(saved))
+                {
+                    serialized.FindProperty("_roles._hover").colorValue = paperHover;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                string current = JsonUtility.ToJson(saved);
+                string beforeTextSelection = Regex.Replace(current, "\"_textSelection\":\\{[^}]*\\},|,\"_version\":[0-9]+", string.Empty);
+                Assert.That(beforeTextSelection, Does.Not.Contain("_textSelection").And.Not.Contain("_version"));
+                JsonUtility.FromJsonOverwrite(beforeTextSelection, loaded);
+
+                Assert.That(loaded.UsesSemanticRoles, Is.True);
+                Assert.That(loaded.ReadRoleColors()["text-selection"], Is.EqualTo(paperHover));
+                Assert.That(saved.ReadRoleColors()["text-selection"], Is.EqualTo(new TerminalThemeRoles().ReadColors()["text-selection"]));
+                Assert.That(WithoutTextSelection(loaded.BuildUss()), Is.EqualTo(WithoutTextSelection(saved.BuildUss())));
+                Assert.That(loaded.BuildUss(), Does.Contain("--dxt-text-selection: rgba(239, 235, 225, 1);"));
+
+                Color edited = new(230f / 255f, 236f / 255f, 245f / 255f);
+                using (SerializedObject serialized = new(loaded))
+                {
+                    serialized.FindProperty("_roles._textSelection").colorValue = edited;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                Assert.That(loaded.ReadRoleColors()["text-selection"], Is.EqualTo(edited));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(loaded);
+                UnityEngine.Object.DestroyImmediate(saved);
+            }
+        }
+
         [Test]
         public void LegacyThemeConversionRepairsLowContrastText()
         {
@@ -207,6 +275,38 @@
         }
 
         [Test]
+        public void RolesReadWithoutAVersionTakeTheirOwnHoverForTextSelection()
+        {
+            TerminalThemeRoles roles = CreatePaperRoles(Color.red);
+            IReadOnlyDictionary<string, Color> before = roles.ReadColors();
+
+            roles.OnAfterDeserialize();
+
+            IReadOnlyDictionary<string, Color> after = roles.ReadColors();
+            Assert.That(after["text-selection"], Is.EqualTo(before["hover"]));
+            foreach (KeyValuePair<string, Color> role in before)
+            {
+                if (!string.Equals(role.Key, "text-selection", StringComparison.Ordinal))
+                {
+                    Assert.That(after[role.Key], Is.EqualTo(role.Value), role.Key);
+                }
+            }
+        }
+
+        [Test]
+        public void SavedRolesKeepTheirTextSelection()
+        {
+            Color textSelection = new(230f / 255f, 236f / 255f, 245f / 255f);
+            TerminalThemeRoles roles = CreatePaperRoles(textSelection);
+
+            roles.OnBeforeSerialize();
+            roles.OnAfterDeserialize();
+            roles.OnAfterDeserialize();
+
+            Assert.That(roles.ReadColors()["text-selection"], Is.EqualTo(textSelection));
+        }
+
+        [Test]
         public void LegacyColorsFeedSemanticRolesAndNewRolesKeepTheirDefaults()
         {
             TerminalThemeAsset source = ScriptableObject.CreateInstance<TerminalThemeAsset>();
@@ -223,6 +323,7 @@
                     ["input"] = "input-field-bg",
                     ["selection"] = "button-selected-bg",
                     ["hover"] = "button-hover-bg",
+                    ["text-selection"] = "button-hover-bg",
                     ["ink"] = "input-text-color",
                     ["ink-body"] = "text-message",
                     ["ink-muted"] = "text-shell",

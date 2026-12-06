@@ -390,6 +390,20 @@ namespace UnityEngine
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class SerializeField : Attribute { }
 
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class HideInInspector : Attribute { }
+
+    /*
+        Unity calls these around its own serializer. The host has no
+        serializer, so a fixture calls them in the order Unity would.
+     */
+    public interface ISerializationCallbackReceiver
+    {
+        void OnBeforeSerialize();
+
+        void OnAfterDeserialize();
+    }
+
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class DisallowMultipleComponentAttribute : Attribute { }
 

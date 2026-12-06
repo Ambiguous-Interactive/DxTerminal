@@ -76,6 +76,15 @@
          */
         private const int MaxInvarianceChannelDelta = 8;
 
+        /*
+            A Gamma host writes a role color exactly; a Linear host converts
+            it on the way into the target and can move a dark channel by a
+            level or two. The selection fill under a short query covers far
+            more pixels than the minimum.
+         */
+        private const int SelectionChannelDelta = 8;
+        private const int MinimumSelectionPixels = 100;
+
         private const float InspectorWidth = 520f;
         private const float InspectorHeight = 780f;
         private const int InspectorRepaintFloor = 3;
@@ -231,6 +240,24 @@
             Assert.That(outcome.Violations, Is.Empty, "Capture met the pixel bounds: " + string.Join("; ", outcome.Violations));
             Assert.That(outcome.Manifest != null, "Every capture records a manifest next to its PNG");
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
+        }
+
+        private static int CountPixelsNear(Color32[] pixels, Color32 color)
+        {
+            int count = 0;
+            foreach (Color32 pixel in pixels)
+            {
+                if (
+                    Math.Abs(pixel.r - color.r) <= SelectionChannelDelta
+                    && Math.Abs(pixel.g - color.g) <= SelectionChannelDelta
+                    && Math.Abs(pixel.b - color.b) <= SelectionChannelDelta
+                )
+                {
+                    ++count;
+                }
+            }
+
+            return count;
         }
 
         private static void RegisterFixtureCommands(string[] names)
@@ -1093,7 +1120,33 @@
             }
         }
 
+        /*
+            Selected input text draws on the neutral text-selection color
+            (#474), not on the row-selection fill or Unity's default blue. A
+            legacy Classic sheet reaches it through its own button hover.
+         */
+        [UnityTest]
+        public IEnumerator CapturesClassicPaletteTextSelection()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, withPalette: true);
+            _terminal.SetTheme(DarkThemeName);
+            yield return WaitForTheme(DarkThemeName);
+            Assert.AreEqual("dark-theme", _terminal.CurrentTheme);
+            yield return CapturePaletteTextSelection(nameof(CapturesClassicPaletteTextSelection), new Color32(72, 72, 74, 255));
+            Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
+        }
+
 #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CapturesDxDarkPaletteTextSelection()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
+            yield return CapturePaletteTextSelection(nameof(CapturesDxDarkPaletteTextSelection), new Color32(42, 52, 65, 255));
+            Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.False);
+        }
+
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteSelection()
         {
@@ -1725,7 +1778,7 @@
             yield return CapturePaletteSurface(scenario, Screen.width, Screen.height);
         }
 
-        private IEnumerator CapturePaletteSurface(string scenario, int width, int height)
+        private IEnumerator CapturePaletteSurface(string scenario, int width, int height, bool keepFrame = false)
         {
             RenderTexture target = AttachRenderTarget(scenario, width, height);
             TerminalSurfaceCapture.CursorFreezeScope cursorFreeze = TerminalSurfaceCapture.FreezeCursor(_palette._input);
@@ -1734,7 +1787,7 @@
                 _terminal.SetCursorBlinkPaused(true);
                 _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
                 yield return SettleRenders();
-                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement);
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: keepFrame);
             }
             finally
             {
@@ -1747,6 +1800,66 @@
                     DetachRenderTarget(target);
                 }
             }
+        }
+
+        /*
+            The same query captured with the caret collapsed, then with the
+            whole query selected: only the selection fill adds pixels of the
+            expected color, so a fill that resolves to any other color, or
+            draws nothing, fails.
+         */
+        private IEnumerator CapturePaletteTextSelection(string scenario, Color32 textSelection)
+        {
+            RegisterFixtureCommands(CaptureCommandNames);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = PaletteQuery;
+            yield return WaitForPaletteRows(PaletteQuery);
+            VisualElement textInput = _palette._input.Q("unity-text-input");
+            Assert.That(textInput.customStyle.TryGetValue(new CustomStyleProperty<Color>("--unity-selection-color"), out Color resolved), Is.True);
+            Assert.That((Color32)resolved, Is.EqualTo(textSelection));
+
+            yield return SelectPaletteQuery(PaletteQuery.Length);
+            yield return CapturePaletteSurface(scenario + "-collapsed", Screen.width, Screen.height, keepFrame: true);
+            CaptureOutcome collapsed = _lastOutcome;
+            AssertAcceptable(collapsed);
+            Assert.That(_palette._input.selectIndex, Is.EqualTo(PaletteQuery.Length), "The caret stayed collapsed through the capture");
+
+            yield return SelectPaletteQuery(0);
+            yield return CapturePaletteSurface(scenario + "-selected", Screen.width, Screen.height, keepFrame: true);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(_palette._input.selectIndex, Is.Zero, "The query stayed selected through the capture");
+
+            int collapsedPixels = CountPixelsNear(collapsed.Frame.Value.Pixels, textSelection);
+            int selectedPixels = CountPixelsNear(_lastOutcome.Frame.Value.Pixels, textSelection);
+            Assert.That(
+                selectedPixels - collapsedPixels,
+                Is.GreaterThanOrEqualTo(MinimumSelectionPixels),
+                $"{scenario}: {collapsedPixels} -> {selectedPixels} pixels of {textSelection}"
+            );
+        }
+
+        private IEnumerator SelectPaletteQuery(int selectIndex)
+        {
+            TextField field = _palette._input;
+            int cursorIndex = PaletteQuery.Length;
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && _palette._pendingCaretIndex.HasValue)
+            {
+                yield return null;
+            }
+
+            Assert.That(_palette._pendingCaretIndex.HasValue, Is.False, "The palette finished its own caret pass");
+            TextSelectionFixture.PrepareCaret(field);
+            frameBudget = FrameBudget;
+            do
+            {
+                field.SelectRange(cursorIndex, selectIndex);
+                yield return null;
+            } while (0 < --frameBudget && (field.cursorIndex != cursorIndex || field.selectIndex != selectIndex));
+
+            Assert.That(field.cursorIndex, Is.EqualTo(cursorIndex));
+            Assert.That(field.selectIndex, Is.EqualTo(selectIndex));
         }
 
         /*

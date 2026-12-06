@@ -329,6 +329,7 @@ namespace WallstopStudios.DxCommandTerminal.Themes
                 accent: _caretColor,
                 accentSoft: _textInputEcho,
                 selection: _buttonSelectedBg,
+                textSelection: _buttonHoverBg,
                 warning: _textWarning,
                 errorText: _textError
             );

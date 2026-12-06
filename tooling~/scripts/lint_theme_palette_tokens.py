@@ -24,7 +24,8 @@ SEMANTIC_TOKENS = frozenset(
     f"--dxt-{role}" for role in (
         "surface", "surface-raised", "hover", "input", "line", "ink", "ink-body",
         "ink-muted", "accent", "accent-soft", "on-accent", "selection", "selection-line",
-        "warning", "error", "error-text", "error-line", "syn-number", "syn-string", "syn-choice",
+        "text-selection", "warning", "error", "error-text", "error-line", "syn-number",
+        "syn-string", "syn-choice",
     )
 )
 
