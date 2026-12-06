@@ -182,24 +182,35 @@ def run_process(command: list[str], timeout: int, console: Path) -> int:
                     process.wait(timeout=30)
 
 
-def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> None:
+def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
     # Let each supported Editor serialize its own PlayerSettings schema.
-    log = raw / "create-project.log"
-    console = raw / "create-console.log"
-    try:
-        code = run_process([str(unity), "-batchmode", "-nographics", "-quit", "-createProject",
-                            str(project), "-logFile", str(log)], 300, console)
-        if code:
-            raise ValueError(f"Creating the consumer project failed (exit {code})")
-    finally:
-        copy_text(console, out / console.name)
-        copy_text(log, out / log.name)
+    for suffix in ("", "-retry"):
+        log = raw / f"create-project{suffix}.log"
+        console = raw / f"create-console{suffix}.log"
+        retained_log = out / log.name
+        try:
+            code = run_process([str(unity), "-batchmode", "-nographics", "-quit", "-createProject",
+                                str(project), "-logFile", str(log)], 300, console)
+        finally:
+            copy_text(console, out / console.name)
+            copy_text(log, retained_log)
+        if code == 0:
+            break
+        diagnostic = read_editor_text(retained_log) if not suffix and code == 1 else None
+        if not (diagnostic
+                and re.search(r"(?m)^IPCStream \(Upm-\d+\): IPC stream failed to read \(Not connected\)$", diagnostic)
+                and "[Package Manager] Failed to resolve packages: operation cancelled." in diagnostic.splitlines()):
+            evidence = f" See {retained_log.name} in the package evidence." if retained_log.is_file() else ""
+            raise ValueError(f"Creating the consumer project failed (exit {code}).{evidence}")
+        print("Unity Package Manager disconnected during project creation. Retrying in a fresh project.", flush=True)
+        project = project.with_name(project.name + "-retry")
     settings = project / "ProjectSettings/ProjectSettings.asset"
     yaml = settings.read_text(encoding="utf-8-sig")
     replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", r"\g<1>2\2", yaml)
     if count != 1:
         raise ValueError("The generated PlayerSettings must contain one supported activeInputHandler field")
     settings.write_text(replacement, encoding="utf-8")
+    return project
 
 
 def retain_captures(captures: Path, out: Path, version: str) -> None:
@@ -344,8 +355,7 @@ def main() -> int:
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
         report["commit"] = revision
         with temporary_workspace(prefix="dxt-", directory=os.getenv("RUNNER_TEMP")) as raw:
-            project = raw / "p"
-            prepare_profile(unity, project, raw, out)
+            project = prepare_profile(unity, raw / "p", raw, out)
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
