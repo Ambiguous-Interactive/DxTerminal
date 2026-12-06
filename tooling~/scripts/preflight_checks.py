@@ -13,10 +13,6 @@ NODE_TOOLING_TESTS = (
     'tooling~/scripts/mcp/__tests__/env-and-capture.test.mjs',
     'tooling~/scripts/mcp/__tests__/ports.test.mjs',
     'tooling~/scripts/mcp/__tests__/tests-command.test.mjs',
-    'tooling~/scripts/tests/docs-pages.test.mjs',
-    'tooling~/scripts/tests/generator-workflow.test.mjs',
-    'tooling~/scripts/tests/publish-release.test.mjs',
-    'tooling~/scripts/tests/python-entries.test.mjs',
     'tooling~/scripts/tests/t4-capture.test.mjs',
 )
 
@@ -84,12 +80,14 @@ def build_checks() -> tuple[Check, ...]:
                 ' test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns'
                 ' test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness'
                 ' test_webgl_player test_package_unity test_release_policy test_validate_package_contents'
+                ' test_workflow_contracts'
             ),
             cwd='tooling~/scripts/tests',
             runtime_environment=True,
             paths=(
                 '.devcontainer',
                 '.github/workflows',
+                '.llm',
                 'tooling~/scripts/t13',
                 'tooling~/scripts/unity',
                 'tooling~/scripts/tests',
@@ -99,6 +97,12 @@ def build_checks() -> tuple[Check, ...]:
                 'tooling~/scripts/ci_merge_gate.py',
                 'tooling~/scripts/ci_pr_scope.py',
                 'tooling~/scripts/grammar_inputs.py',
+                'tooling~/scripts/generator_ci.py',
+                'tooling~/scripts/generate_skills_index.py',
+                'tooling~/scripts/lint_llm_instructions.py',
+                'tooling~/scripts/lint_skill_sizes.py',
+                'tooling~/scripts/lint_unity_meta.py',
+                'tooling~/scripts/verify_analyzer_payload.py',
                 'tooling~/scripts/npm_cache_directory.py',
                 'tooling~/scripts/csharp_production_scan.py',
                 'tooling~/scripts/lint_blocking_waits.py',
@@ -134,7 +138,7 @@ def build_checks() -> tuple[Check, ...]:
                 'tooling~/scripts/t7',
                 'tooling~/scripts/t11/capture_evidence.py',
             ),
-            runtimes=('npm', 'python', 'git'),
+            runtimes=('npm', 'python', 'git', 'bash', 'uv'),
             inputs=('npm_config', 'git_config'),
         ),
         Check(

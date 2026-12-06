@@ -7,7 +7,7 @@
   },
   "scripts": {
     "pretest": "uv run --project . python scripts/check_analyzer_placement.py",
-    "test": "node --test \"scripts/mcp/__tests__/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
+    "test": "node --test \"scripts/mcp/__tests__/*.test.mjs\" \"scripts/tests/*.test.mjs\" && uv run --project . python -m unittest discover -s scripts/tests -p test_workflow_contracts.py",
     "test:logic": "dotnet run --project compat/testhost -c Release -- --noresult",
     "test:editor": "dotnet build compat/tests/tests-2021.3.csproj -c Release --nologo && dotnet build compat/testhost/testhost.csproj -c Release --nologo && dotnet run --project compat/testhost -c Release --no-build --",
     "preflight": "uv run --project . python scripts/preflight.py",
