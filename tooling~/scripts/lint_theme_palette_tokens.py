@@ -54,7 +54,10 @@ PROPERTY = re.compile(rf"(?:^|;){WHITESPACE}*(-{{0,2}}[A-Za-z][\w-]*){WHITESPACE
 CLASS_NAME = re.compile(r"\.([\w-]+)")
 ID_NAME = re.compile(r"#([\w-]+)")
 SIDES = ("top", "right", "bottom", "left")
-# Buttons, toggles, tabs, rows and fields draw a border on all four sides or on none (#371).
+# CSS order: one, two, three or four values cover top, right, bottom, left.
+SHORTHAND_SIDES = ((0, 0, 0, 0), (0, 1, 0, 1), (0, 1, 2, 1), (0, 1, 2, 3))
+VALUE_BREAK = re.compile(rf"[()]|{WHITESPACE}+")
+# Buttons, toggles, tabs, rows and fields draw one border on all four sides or none (#371).
 CONTROL_CLASS = re.compile(
     r"(?:terminal-button|palette-input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
     r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
@@ -136,6 +139,37 @@ def compounds(selector: str) -> list[str]:
     return [compound for compound in selector.split(" ") if compound != ">"]
 
 
+def split_values(value: str) -> list[str]:
+    values: list[str] = []
+    depth = 0
+    start = 0
+    for match in VALUE_BREAK.finditer(value):
+        if match[0] == "(":
+            depth += 1
+        elif match[0] == ")":
+            depth -= 1
+        elif depth == 0:
+            values.append(value[start:match.start()])
+            start = match.end()
+    values.append(value[start:])
+    return [INNER_SPACE.sub("", item) for item in values if item]
+
+
+def border_sides(declarations: tuple[tuple[str, str], ...], kind: str) -> dict[str, str]:
+    sides: dict[str, str] = {}
+    for name, value in declarations:
+        if name == f"border-{kind}":
+            values = split_values(value)
+            if values:
+                indexes = SHORTHAND_SIDES[min(len(values), len(SIDES)) - 1]
+                sides.update((side, values[index]) for side, index in zip(SIDES, indexes))
+            continue
+        side = name.removeprefix("border-").removesuffix(f"-{kind}")
+        if side in SIDES and name == f"border-{side}-{kind}":
+            sides[side] = INNER_SPACE.sub("", value)
+    return sides
+
+
 def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation]:
     legacy = {
         part
@@ -166,13 +200,19 @@ def control_border_violations(raw_text: str, file_name: str = "") -> list[Violat
     used: set[str] = set()
     violations: list[Violation] = []
     for rule in parse_rules(raw_text):
-        names = {name for name, _ in rule.declarations}
-        one_sided: list[str] = []
+        partial: list[str] = []
+        problems: list[str] = []
         for kind in ("width", "color"):
-            sides = [f"border-{side}-{kind}" for side in SIDES if f"border-{side}-{kind}" in names]
-            if sides and len(sides) < len(SIDES) and f"border-{kind}" not in names:
-                one_sided.extend(sides)
-        if not one_sided:
+            sides = border_sides(rule.declarations, kind)
+            if not sides:
+                continue
+            if len(sides) < len(SIDES):
+                partial.extend(f"border-{side}-{kind}" for side in SIDES if side in sides)
+            elif len(set(sides.values())) != 1:
+                problems.append(f"control border-{kind} differs by side ({' '.join(sides[side] for side in SIDES)})")
+        if partial:
+            problems.insert(0, f"control border sets {', '.join(partial)} without the other sides")
+        if not problems:
             continue
         for selector in rule.selectors:
             if not any(CONTROL_CLASS.fullmatch(name) for name in CLASS_NAME.findall(selector)):
@@ -180,8 +220,7 @@ def control_border_violations(raw_text: str, file_name: str = "") -> list[Violat
             if selector in allowed:
                 used.add(selector)
                 continue
-            message = f"control border sets {', '.join(one_sided)} without the other sides"
-            violations.append(Violation(rule.line, selector, message))
+            violations.extend(Violation(rule.line, selector, problem) for problem in problems)
     violations.extend(
         Violation(1, selector, f"allow-list entry matches no one-sided border ({reason}); delete it")
         for selector, reason in allowed.items()

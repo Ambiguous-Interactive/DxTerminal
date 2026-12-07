@@ -167,7 +167,10 @@ class ThemePaletteTests(unittest.TestCase):
 .terminal-validation, .terminal-log-row--current-match, .terminal-actions-sidebar { border-left-width: 3px; }
 .terminal-buttons, .palette-results .unity-base-slider--vertical { border-top-width: 4px; }
 /* .terminal-button { border-top-width: 1px; } */
-.terminal-button { border-top-left-radius: 4px; }"""
+.terminal-button { border-top-left-radius: 4px; }
+.terminal-type-chip { border-width: 0 0 1px 0; border-color: var(--dxt-line); }
+.terminal-header-tab { border-width: 1px 1px; border-color: rgb(1, 2, 3) rgb(1,2,3); }
+.palette-row { border-width: 1px; border-color: var(--dxt-line, var(--x)) transparent; }"""
         self.assertEqual(
             control_border_violations(source),
             [
@@ -180,6 +183,13 @@ class ThemePaletteTests(unittest.TestCase):
                     ONE_SIDED.format("border-top-width, border-bottom-width"),
                 ),
                 Violation(5, ".dxt-legacy .terminal-severities .terminal-type-chip__glyph", ONE_SIDED.format("border-right-color")),
+                Violation(7, ".terminal-button:hover", "control border-color differs by side (blue red red red)"),
+                Violation(12, ".terminal-type-chip", "control border-width differs by side (0 0 1px 0)"),
+                Violation(
+                    14,
+                    ".palette-row",
+                    "control border-color differs by side (var(--dxt-line,var(--x)) transparent var(--dxt-line,var(--x)) transparent)",
+                ),
             ],
         )
 
