@@ -4223,7 +4223,7 @@
             {
                 TerminalLogType.Error => "Toggle errors, assertions, and exceptions. Count includes all retained entries.",
                 TerminalLogType.Warning => "Toggle warnings. Count includes all retained entries.",
-                _ => "Toggle messages, command echoes, and output. Count includes all retained entries.",
+                _ => "Toggle messages and output. Command echoes stay visible. Count includes all retained entries.",
             };
             Label glyph = new(TerminalLogRowFormat.GlyphOf(severity)) { name = "TerminalChipGlyph", pickingMode = PickingMode.Ignore };
             glyph.AddToClassList("terminal-type-chip__glyph");
