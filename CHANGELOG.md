@@ -108,6 +108,8 @@ lines. Details live in the docs and the linked issue.
   ([#474](https://github.com/Ambiguous-Interactive/DxTerminal/issues/474)).
 - Fix Classic themes losing the Quick launch prompt, input border, and error-block border, and drawing severity chip glyphs without their colors on a selected fill
   ([#475](https://github.com/Ambiguous-Interactive/DxTerminal/issues/475)).
+- Fix the terminal header mixing button styles: actions are ghost buttons, Collapse and the severity chips have a border on all four sides, the current tab has an accent bar, and a
+  focused chip keeps its fill ([#371](https://github.com/Ambiguous-Interactive/DxTerminal/issues/371), [#477](https://github.com/Ambiguous-Interactive/DxTerminal/issues/477)).
 - Fix the Quick launch input collapsing to zero height ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243),
   [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix compilation when importing the Typed Command Builder Examples sample ([#420](https://github.com/Ambiguous-Interactive/DxTerminal/pull/420)).

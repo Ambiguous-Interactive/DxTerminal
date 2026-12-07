@@ -60,8 +60,8 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - `npm --prefix tooling~ run lint:theme-palette-tokens` checks BaseStyles role names, legacy palette defaults, and shipped theme variables. It also requires a `.dxt-legacy` rule
   for each role-colored palette, header, search, chip and input selector in `BaseStyles.uss`.
 - The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Text fields select with
-  `var(--dxt-text-selection)` (`var(--button-hover-bg)` under `.dxt-legacy`). Input text never takes an error or warning color. A one-sided border allow-list entry names the
-  milestone that deletes it and fails once it matches nothing.
+  `var(--dxt-text-selection)` (`var(--button-hover-bg)` under `.dxt-legacy`). Input text never takes an error or warning color. There is no border allow-list: draw an indicator
+  (the current tab's accent bar) as a child element.
 
 ## Responsive layout settings
 

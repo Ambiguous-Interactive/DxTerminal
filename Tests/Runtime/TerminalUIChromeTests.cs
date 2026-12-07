@@ -31,7 +31,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 600;
 
+        /* A navigation submit holds :active for 100 ms (Clickable.SimulateSingleClick); the resting state is read after it clears. */
+        private const float SimulatedClickSeconds = 0.3f;
+
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
+        private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
+        private static readonly HeaderRoles DxRoles = new("--dxt-ink", "--dxt-ink-body", "--dxt-ink-muted", "--dxt-surface-raised", "--dxt-line", "--dxt-accent");
+
+        /* Classic chips keep the F3 hover-colored border: their raised fill is the --button-bg line color. */
+        private static readonly HeaderRoles LegacyRoles = new("--input-text-color", "--text-message", "--text-shell", "--button-bg", "--button-hover-bg", "--caret-color");
 
         private TerminalUI _terminal;
         private GameObject _terminalObject;
@@ -132,6 +140,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             /* Pick validates styles in batch mode; the legacy class toggles in a style callback, so validate twice. */
             element.panel.Pick(Vector2.zero);
             element.panel.Pick(Vector2.zero);
+        }
+
+        private static void AssertUniformBorder(VisualElement control, float width, Color32 color, string because)
+        {
+            IResolvedStyle style = control.resolvedStyle;
+            float[] widths = { style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth };
+            Color[] colors = { style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor };
+            foreach (float side in widths)
+            {
+                Assert.AreEqual(width, side, $"{because}: every border side has the same width");
+            }
+
+            foreach (Color side in colors)
+            {
+                Assert.AreEqual(color, (Color32)side, $"{because}: every border side has the same color");
+            }
+        }
+
+        private static void AssertToggle(Button toggle, Color32 fill, Color32 text, Color32 line, string because)
+        {
+            Assert.AreEqual(fill, (Color32)toggle.resolvedStyle.backgroundColor, $"{because}: fill");
+            Assert.AreEqual(text, (Color32)toggle.Q<Label>("TerminalChipText").resolvedStyle.color, $"{because}: text");
+            AssertUniformBorder(toggle, 1f, line, because);
         }
 
         [SetUp]
@@ -319,6 +350,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        /*
+            F5 (#477): actions are ghost buttons, toggles are chips with one
+            border on all four sides, and the current tab is ink over a 2 px
+            accent indicator drawn as a child, not a one-sided border (#371).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertHeaderChrome("dx-dark-theme", DxRoles);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertHeaderChrome("dark-theme", LegacyRoles);
+        }
+
         [UnityTest]
         public IEnumerator LogRowsShowTimeGlyphAndRepeatBadge()
         {
@@ -437,7 +487,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(search.panel?.focusController?.focusedElement == search, "Slash moves focus from the log to the header search");
         }
 
-        private IEnumerator SpawnOpenTerminal()
+        private IEnumerator SpawnOpenTerminal(string themePackPath = "Packs/Themes/Medium.asset")
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -449,7 +499,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal = _terminalObject.AddComponent<TerminalUI>();
             _terminal._uiDocument = document;
             _terminal.resetStateOnInit = true;
-            _terminal._themePack = LoadAsset<TerminalThemePack>("Packs/Themes/Medium.asset");
+            _terminal._themePack = LoadAsset<TerminalThemePack>(themePackPath);
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             StartTracker tracker = _terminalObject.AddComponent<StartTracker>();
             _terminalObject.SetActive(true);
@@ -497,6 +547,99 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Assert.Fail($"The log view never drew {expected} rows; it held {log.contentContainer.childCount}");
+        }
+
+        private IEnumerator AssertHeaderChrome(string theme, HeaderRoles roles)
+        {
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log("chrome message");
+            Terminal.Log(TerminalLogType.Warning, "chrome warning");
+            Terminal.Log(TerminalLogType.Error, "chrome error");
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q<TextField>("LogSearchInput").value = "chrome";
+            yield return WaitForRows(3);
+            yield return WaitForRefresh();
+
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
+            Color32 inkBody = ReadThemeColor(terminalRoot, roles.InkBody);
+            Color32 inkMuted = ReadThemeColor(terminalRoot, roles.InkMuted);
+            Color32 raised = ReadThemeColor(terminalRoot, roles.Raised);
+            Color32 line = ReadThemeColor(terminalRoot, roles.Line);
+            Color32 accent = ReadThemeColor(terminalRoot, roles.Accent);
+            Color32 clear = new(0, 0, 0, 0);
+
+            foreach (string name in HeaderActions)
+            {
+                Button action = header.Q<Button>(name);
+                Assert.That(action.enabledInHierarchy, Is.True, $"{theme}: {name} is enabled for the read");
+                Assert.AreEqual(clear, (Color32)action.resolvedStyle.backgroundColor, $"{theme}: {name} is a ghost button");
+                Assert.AreEqual(inkBody, (Color32)action.resolvedStyle.color, $"{theme}: {name} text is ink-body");
+                AssertUniformBorder(action, 1f, clear, $"{theme}: {name}");
+            }
+
+            Button warnings = header.Q<Button>("LogWarnings");
+            Button errors = header.Q<Button>("LogErrors");
+            Button collapse = header.Q<Button>("LogCollapse");
+            AssertToggle(errors, raised, ink, line, $"{theme}: an on chip");
+            AssertToggle(collapse, clear, inkBody, line, $"{theme}: Collapse off");
+            VisualElement collapseStrike = collapse.Q("TerminalChipStrike");
+            Assert.That(collapseStrike == null || collapseStrike.resolvedStyle.display == DisplayStyle.None, $"{theme}: Collapse off is not struck through");
+
+            Submit(warnings);
+            Submit(collapse);
+            yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            AssertToggle(warnings, clear, inkMuted, line, $"{theme}: an off chip");
+            Assert.AreEqual(inkMuted, (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, $"{theme}: an off chip has a muted glyph");
+            Assert.AreEqual(DisplayStyle.Flex, warnings.Q("TerminalChipStrike").resolvedStyle.display, $"{theme}: an off chip is struck through");
+            AssertToggle(collapse, raised, ink, line, $"{theme}: Collapse on");
+
+            Button logTab = header.Q<Button>("TerminalLogTab");
+            Button actionsTab = header.Q<Button>("TerminalActionsTab");
+            Assert.AreEqual(clear, (Color32)logTab.resolvedStyle.backgroundColor, $"{theme}: the current tab has no fill");
+            Assert.AreEqual(ink, (Color32)logTab.Q<Label>("TerminalLogTabText").resolvedStyle.color, $"{theme}: the current tab is ink");
+            Assert.AreEqual(inkMuted, (Color32)actionsTab.resolvedStyle.color, $"{theme}: other tabs are ink-muted");
+            AssertUniformBorder(logTab, 1f, clear, $"{theme}: the current tab");
+            VisualElement indicator = logTab.Q("TerminalTabIndicator");
+            Assert.That(indicator != null, $"{theme}: the current tab draws its indicator as a child element");
+            Assert.AreEqual(DisplayStyle.Flex, indicator.resolvedStyle.display, $"{theme}: the current tab shows its indicator");
+            Assert.AreEqual(2f, indicator.layout.height, $"{theme}: the indicator is 2 px");
+            Assert.AreEqual(accent, (Color32)indicator.resolvedStyle.backgroundColor, $"{theme}: the indicator is the accent");
+            Assert.That(indicator.worldBound.yMax, Is.LessThanOrEqualTo(logTab.worldBound.yMax + 0.5f), $"{theme}: the indicator sits inside the tab");
+            Assert.AreEqual(DisplayStyle.None, actionsTab.Q("TerminalTabIndicator").resolvedStyle.display, $"{theme}: other tabs show no indicator");
+
+            errors.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(errors.panel.focusController.focusedElement == errors, $"{theme}: the Errors chip takes focus");
+            Assert.AreEqual(raised, (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: a focused chip keeps its fill, so status glyphs never sit on the selection fill");
+            AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
+        }
+
+        private readonly struct HeaderRoles
+        {
+            public readonly string Ink;
+            public readonly string InkBody;
+            public readonly string InkMuted;
+            public readonly string Raised;
+            public readonly string Line;
+            public readonly string Accent;
+
+            public HeaderRoles(string ink, string inkBody, string inkMuted, string raised, string line, string accent)
+            {
+                Ink = ink;
+                InkBody = inkBody;
+                InkMuted = inkMuted;
+                Raised = raised;
+                Line = line;
+                Accent = accent;
+            }
         }
     }
 }

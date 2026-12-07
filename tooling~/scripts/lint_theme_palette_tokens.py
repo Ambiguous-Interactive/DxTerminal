@@ -62,10 +62,6 @@ CONTROL_CLASS = re.compile(
     r"(?:terminal-button|palette-input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
     r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
 )
-# Each entry names the milestone that deletes it; an entry that matches nothing fails.
-CONTROL_BORDER_ALLOW_LIST = {
-    ("LegacyColors.uss", ".dxt-legacy .terminal-severities .terminal-type-chip--excluded"): "removed by F5 (#477)",
-}
 TEXT_FIELDS = (
     ".terminal-search-field > #unity-text-input",
     ".terminal-input-field > #unity-text-input",
@@ -191,13 +187,7 @@ def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation
     return violations
 
 
-def control_border_violations(raw_text: str, file_name: str = "") -> list[Violation]:
-    allowed = {
-        selector: reason
-        for (name, selector), reason in CONTROL_BORDER_ALLOW_LIST.items()
-        if name == file_name
-    }
-    used: set[str] = set()
+def control_border_violations(raw_text: str) -> list[Violation]:
     violations: list[Violation] = []
     for rule in parse_rules(raw_text):
         partial: list[str] = []
@@ -217,15 +207,7 @@ def control_border_violations(raw_text: str, file_name: str = "") -> list[Violat
         for selector in rule.selectors:
             if not any(CONTROL_CLASS.fullmatch(name) for name in CLASS_NAME.findall(selector)):
                 continue
-            if selector in allowed:
-                used.add(selector)
-                continue
             violations.extend(Violation(rule.line, selector, problem) for problem in problems)
-    violations.extend(
-        Violation(1, selector, f"allow-list entry matches no one-sided border ({reason}); delete it")
-        for selector, reason in allowed.items()
-        if selector not in used
-    )
     return violations
 
 
@@ -401,7 +383,7 @@ def main() -> int:
                 violations.extend(legacy_parity_violations(text, legacy_text))
             else:
                 violations.append(Violation(1, legacy.name, "parity check cannot read the sibling"))
-        violations.extend(control_border_violations(text, path.name))
+        violations.extend(control_border_violations(text))
         violations.extend(selection_color_violations(text))
         violations.extend(input_color_violations(text))
         if not violations:

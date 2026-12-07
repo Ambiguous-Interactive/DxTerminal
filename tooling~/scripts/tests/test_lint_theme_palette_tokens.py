@@ -13,7 +13,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lint_theme_palette_tokens import (
-    CONTROL_BORDER_ALLOW_LIST,
     REPO_ROOT,
     REQUIRED_TOKENS,
     Violation,
@@ -193,23 +192,12 @@ class ThemePaletteTests(unittest.TestCase):
             ],
         )
 
-    def test_border_allow_list_holds_only_the_f5_entry_and_fails_when_stale(self) -> None:
-        self.assertEqual(CONTROL_BORDER_ALLOW_LIST, {("LegacyColors.uss", EXCLUDED_CHIP): "removed by F5 (#477)"})
-        allowed = f"{EXCLUDED_CHIP} {{ border-bottom-color: var(--text-shell); }}"
-        other = ".dxt-legacy .terminal-button { border-left-color: red; }"
-        self.assertEqual(control_border_violations(allowed, "LegacyColors.uss"), [])
+    def test_classic_off_chip_border_has_no_exception(self) -> None:
         self.assertEqual(
-            control_border_violations(f"{allowed}\n{other}", "LegacyColors.uss"),
-            [Violation(2, ".dxt-legacy .terminal-button", ONE_SIDED.format("border-left-color"))],
-        )
-        self.assertEqual(
-            control_border_violations(allowed, "BaseStyles.uss"),
+            control_border_violations(f"{EXCLUDED_CHIP} {{ border-bottom-color: var(--text-shell); }}"),
             [Violation(1, EXCLUDED_CHIP, ONE_SIDED.format("border-bottom-color"))],
         )
-        self.assertEqual(
-            control_border_violations(f"{EXCLUDED_CHIP} {{ border-color: var(--text-shell); }}", "LegacyColors.uss"),
-            [Violation(1, EXCLUDED_CHIP, "allow-list entry matches no one-sided border (removed by F5 (#477)); delete it")],
-        )
+        self.assertEqual(control_border_violations(f"{EXCLUDED_CHIP} {{ border-color: var(--text-shell); }}"), [])
 
     def test_selection_color_reads_the_text_selection_role(self) -> None:
         source = """.palette-input > #unity-text-input { --unity-selection-color: var(--dxt-text-selection); }
@@ -362,7 +350,6 @@ class ThemePaletteCliTests(unittest.TestCase):
                 "BaseStyles.uss:1: --unity-selection-color must be var(--dxt-text-selection) '.palette-input > #unity-text-input'",
                 "BaseStyles.uss:1: input text uses status color --dxt-error-text '.palette-input > #unity-text-input'",
                 f"BaseStyles.uss:2: {ONE_SIDED.format('border-left-width')} '.terminal-button'",
-                f"LegacyColors.uss:1: allow-list entry matches no one-sided border (removed by F5 (#477)); delete it '{EXCLUDED_CHIP}'",
             ],
         )
 
