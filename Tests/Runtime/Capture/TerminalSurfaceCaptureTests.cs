@@ -1150,6 +1150,16 @@
             yield return CaptureClassicQuickLaunchAndHeader(DraculaThemeName, nameof(CapturesClassicDraculaQuickLaunchAndHeader));
         }
 
+        [UnityTest]
+        public IEnumerator CapturesClassicDarkHeaderChips()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, themePackPath: ClassicThemePackPath);
+            _terminal.SetTheme(DarkThemeName);
+            yield return WaitForTheme(DarkThemeName);
+            yield return CaptureHeaderChips(nameof(CapturesClassicDarkHeaderChips));
+            Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.True);
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteTextSelection()
@@ -1179,6 +1189,16 @@
             Assert.That(selected.ClassListContains("palette-row-selected"));
             Assert.AreEqual(1f, selected.resolvedStyle.borderTopWidth);
             Assert.AreEqual((Color)new Color32(52, 126, 82, 255), selected.resolvedStyle.borderTopColor);
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesDxDarkHeaderChips()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            yield return CaptureHeaderChips(nameof(CapturesDxDarkHeaderChips));
         }
 
         [UnityTest]
@@ -1857,6 +1877,40 @@
             yield return SettleRenders();
             Assert.That(_palette._feedback.ClassListContains("palette-feedback--error"), Is.True);
             yield return CapturePaletteSurface(scenario + "Error");
+            AssertAcceptable(_lastOutcome);
+        }
+
+        /*
+            The full-width header (F5, #477): ghost actions, bordered chips and
+            the tab indicator with every chip on, then with Warnings and
+            Messages off and Collapse on.
+         */
+        private IEnumerator CaptureHeaderChips(string scenario)
+        {
+            const int width720p = 1280;
+            const int height720p = 720;
+            Terminal.Log("capture-chips message");
+            Terminal.Log(TerminalLogType.Warning, "capture-chips warning");
+            Terminal.Log(TerminalLogType.Error, "capture-chips error");
+            _terminal.SetCursorBlinkPaused(true);
+            yield return CaptureSurface(scenario + "On", CaptureBounds.Default(), width720p, height720p);
+            AssertAcceptable(_lastOutcome);
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            foreach (string name in new[] { "LogWarnings", "LogMessages", "LogCollapse" })
+            {
+                using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+                {
+                    Button toggle = root.Q<Button>(name);
+                    submit.target = toggle;
+                    toggle.SendEvent(submit);
+                }
+            }
+
+            yield return SettleRenders();
+            Assert.That(root.Q<Button>("LogWarnings").ClassListContains("terminal-type-chip--excluded"), Is.True);
+            Assert.That(root.Q<Button>("LogMessages").ClassListContains("terminal-type-chip--excluded"), Is.True);
+            yield return CaptureSurface(scenario + "Off", CaptureBounds.Default(), width720p, height720p);
             AssertAcceptable(_lastOutcome);
         }
 
