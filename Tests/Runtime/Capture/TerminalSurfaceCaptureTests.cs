@@ -122,6 +122,11 @@
         private const string TargetInputLine = "spawn goblin ";
         private const int TargetCaptureWidth = 1280;
         private const int TargetCaptureHeight = 720;
+        private const string BaselineEcho = "heal 30";
+        private const string BaselineMessage = "Scene loaded in 412 ms";
+        private const int BaselineTolerancePixels = 1;
+        private const int InkChannelFloor = 32;
+        private const int InkCoveragePercent = 40;
         private const string LongHelpCommandName = "capture-described";
         private const string PaletteLongHelpQuery = LongHelpCommandName;
         private const int ScrollLineCount = 40;
@@ -270,6 +275,87 @@
             }
 
             return count;
+        }
+
+        /*
+            The ink of one box in a kept frame, in top-down pixel rows: the
+            pixels that differ from the box's most common color by at least
+            InkCoveragePercent of the strongest difference, so a dim and a
+            bright text cut their anti-aliased edges at the same coverage.
+         */
+        private static bool TryReadInk(TerminalSurfaceCapture.CapturedFrame frame, Rect pixels, out RectInt ink)
+        {
+            int xMin = Mathf.Clamp(Mathf.FloorToInt(pixels.xMin), 0, frame.Width);
+            int xMax = Mathf.Clamp(Mathf.CeilToInt(pixels.xMax), 0, frame.Width);
+            int yMin = Mathf.Clamp(Mathf.FloorToInt(pixels.yMin), 0, frame.Height);
+            int yMax = Mathf.Clamp(Mathf.CeilToInt(pixels.yMax), 0, frame.Height);
+            Dictionary<int, int> histogram = new();
+            int background = 0;
+            int backgroundCount = 0;
+            for (int y = yMin; y < yMax; ++y)
+            {
+                for (int x = xMin; x < xMax; ++x)
+                {
+                    Color32 pixel = frame.Pixels[(frame.Height - 1 - y) * frame.Width + x];
+                    int key = (pixel.r << 16) | (pixel.g << 8) | pixel.b;
+                    histogram.TryGetValue(key, out int count);
+                    histogram[key] = ++count;
+                    if (backgroundCount < count)
+                    {
+                        background = key;
+                        backgroundCount = count;
+                    }
+                }
+            }
+
+            int strongest = 0;
+            for (int y = yMin; y < yMax; ++y)
+            {
+                for (int x = xMin; x < xMax; ++x)
+                {
+                    strongest = Math.Max(strongest, InkDelta(frame.Pixels[(frame.Height - 1 - y) * frame.Width + x], background));
+                }
+            }
+
+            int left = int.MaxValue;
+            int right = int.MinValue;
+            int top = int.MaxValue;
+            int bottom = int.MinValue;
+            for (int y = yMin; y < yMax && InkChannelFloor <= strongest; ++y)
+            {
+                for (int x = xMin; x < xMax; ++x)
+                {
+                    if (strongest * InkCoveragePercent <= InkDelta(frame.Pixels[(frame.Height - 1 - y) * frame.Width + x], background) * 100)
+                    {
+                        left = Math.Min(left, x);
+                        right = Math.Max(right, x);
+                        top = Math.Min(top, y);
+                        bottom = Math.Max(bottom, y);
+                    }
+                }
+            }
+
+            if (right < left)
+            {
+                ink = default;
+                return false;
+            }
+
+            ink = new RectInt(left, top, right - left + 1, bottom - top + 1);
+            return true;
+        }
+
+        private static int InkDelta(Color32 pixel, int background)
+        {
+            int red = Math.Abs(pixel.r - ((background >> 16) & 0xFF));
+            int green = Math.Abs(pixel.g - ((background >> 8) & 0xFF));
+            int blue = Math.Abs(pixel.b - (background & 0xFF));
+            return Math.Max(red, Math.Max(green, blue));
+        }
+
+        private static string FormatInk(bool found, RectInt ink)
+        {
+            return found ? $"x {ink.xMin}-{ink.xMax - 1} y {ink.yMin}-{ink.yMax - 1}" : "none";
         }
 
         private static void RegisterFixtureCommands(string[] names)
@@ -1245,6 +1331,24 @@
             yield return CaptureRestoreTargets(ClassicThemePackPath, DarkThemeName, nameof(CapturesRestoreTargetsClassicDark));
         }
 
+        /*
+            F7 (#489): read from the pixels, the echo row draws its command,
+            and the time and the text of each row sit on one baseline
+            (DESIGN.md 4.6, 5). The lines have no descenders, so the lowest
+            ink of each glyph run is its baseline.
+         */
+        [UnityTest]
+        public IEnumerator CapturesDxDarkLogRowBaselines()
+        {
+            yield return CaptureLogRowBaselines(DxThemePackPath, "dx-dark", nameof(CapturesDxDarkLogRowBaselines));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesClassicDarkLogRowBaselines()
+        {
+            yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteTextSelection()
@@ -1394,6 +1498,18 @@
             Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
         }
 #endif
+
+        private static Rect InkRegion(VisualElement row, VisualElement box, float pixelsPerPoint)
+        {
+            Rect rowBound = row.worldBound;
+            Rect boxBound = box.worldBound;
+            return Rect.MinMaxRect(boxBound.xMin * pixelsPerPoint, rowBound.yMin * pixelsPerPoint, boxBound.xMax * pixelsPerPoint, rowBound.yMax * pixelsPerPoint);
+        }
+
+        private static float NativeEchoFontSize(VisualElement row)
+        {
+            return TerminalUIChromeTests.NativeLogText(row).resolvedStyle.fontSize;
+        }
 
         /*
             Light/dark scenario coverage: one run per theme from the shipped
@@ -1898,13 +2014,13 @@
             yield return CaptureSurface(scenario, bounds, Screen.width, Screen.height, metricsRegion);
         }
 
-        private IEnumerator CaptureSurface(string scenario, CaptureBounds bounds, int width, int height, Rect? metricsRegion = null)
+        private IEnumerator CaptureSurface(string scenario, CaptureBounds bounds, int width, int height, Rect? metricsRegion = null, bool keepFrame = false)
         {
             RenderTexture target = AttachRenderTarget(scenario, width, height);
             try
             {
                 yield return SettleRenders();
-                _lastOutcome = FinishCapture(scenario, target, bounds, _terminal._uiDocument.rootVisualElement, metricsRegion);
+                _lastOutcome = FinishCapture(scenario, target, bounds, _terminal._uiDocument.rootVisualElement, metricsRegion, keepFrame);
             }
             finally
             {
@@ -2103,6 +2219,61 @@
             Assert.That(_palette._feedback.ClassListContains("palette-feedback--error"), Is.True);
             yield return CapturePaletteSurface(scenario + "-ql-no-match", TargetCaptureWidth, TargetCaptureHeight);
             AssertAcceptable(_lastOutcome);
+        }
+
+        private IEnumerator CaptureLogRowBaselines(string themePackPath, string friendlyTheme, string scenario)
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: themePackPath);
+            _terminal.SetFont(_terminal._fontPack._fonts[0]);
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForTerminalInputVisible();
+            yield return SettleRenders();
+            _terminal.SetTheme(friendlyTheme);
+            yield return WaitForTheme(friendlyTheme);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Assert.That(root.Q("TerminalRoot").ClassListContains(_terminal.CurrentTheme), Is.True, $"The terminal draws {_terminal.CurrentTheme}");
+
+            Terminal.Buffer.Clear();
+            CommandBuilder heal = CommandBuilder
+                .Create("heal", "Restores health")
+                .Arg<int>("amount", spec =>
+                {
+                    return spec.Range(1, 99).Default(1);
+                })
+                .Handler((_, _) => { });
+            Assert.That(Terminal.Shell.AddCommand(heal, out _), Is.True);
+            RunTerminalLine(_terminal, BaselineEcho);
+            Terminal.Log(BaselineMessage);
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            VisualElement content = root.Q<ScrollView>("LogScrollView").contentContainer;
+            Assert.That(content.childCount, Is.EqualTo(2), "The log holds the echo and the message");
+
+            yield return CaptureSurface(scenario, CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight, keepFrame: true);
+            AssertAcceptable(_lastOutcome);
+            TerminalSurfaceCapture.CapturedFrame frame = _lastOutcome.Frame.Value;
+            float pixelsPerPoint = frame.Width / root.panel.visualTree.worldBound.width;
+            VisualElement echoRow = content[0];
+            VisualElement messageRow = content[1];
+            string boxes = TerminalUIChromeTests.DescribeLogRow(echoRow) + TerminalUIChromeTests.DescribeLogRow(messageRow);
+            bool echoTimeFound = TryReadInk(frame, InkRegion(echoRow, echoRow.Q("TerminalLogTime"), pixelsPerPoint), out RectInt echoTime);
+            bool echoTextFound = TryReadInk(frame, InkRegion(echoRow, echoRow.Q<TextField>(), pixelsPerPoint), out RectInt echoText);
+            bool messageTimeFound = TryReadInk(frame, InkRegion(messageRow, messageRow.Q("TerminalLogTime"), pixelsPerPoint), out RectInt messageTime);
+            bool messageTextFound = TryReadInk(frame, InkRegion(messageRow, messageRow.Q<TextField>(), pixelsPerPoint), out RectInt messageText);
+            string report =
+                $"{_terminal.CurrentTheme} at {pixelsPerPoint:0.###} px/pt: echo time {FormatInk(echoTimeFound, echoTime)}, echo text {FormatInk(echoTextFound, echoText)}, "
+                + $"message time {FormatInk(messageTimeFound, messageTime)}, message text {FormatInk(messageTextFound, messageText)}{boxes}";
+            TestContext.WriteLine(report);
+
+            float fontSize = NativeEchoFontSize(echoRow);
+            float minimumEchoWidth = (BaselineEcho.Length - 1) * fontSize * pixelsPerPoint / 2f;
+            Assert.That(echoTimeFound && messageTimeFound && messageTextFound, Is.True, $"Every row draws its time and the message draws its text: {report}");
+            Assert.That(echoTextFound, Is.True, $"The echo row draws '{BaselineEcho}': {report}");
+            Assert.That(echoText.width, Is.GreaterThanOrEqualTo(minimumEchoWidth), $"The echo row draws all of '{BaselineEcho}': {report}");
+            Assert.That(Math.Abs(echoText.yMax - echoTime.yMax), Is.LessThanOrEqualTo(BaselineTolerancePixels), $"The echo sits on the time's baseline: {report}");
+            Assert.That(Math.Abs(messageText.yMax - messageTime.yMax), Is.LessThanOrEqualTo(BaselineTolerancePixels), $"The message sits on the time's baseline: {report}");
         }
 
         /*

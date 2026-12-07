@@ -64,6 +64,19 @@
             Assert.That(_cache.Read(_buffer, out _), Is.EqualTo(2));
         }
 
+        /* An echo is its own row kind (DESIGN.md 5, #489): the Messages chip hides output, not the commands that made it. */
+        [Test]
+        public void MessagesChipKeepsCommandEchoes()
+        {
+            _buffer.HandleLog("spawn goblin 3", string.Empty, TerminalLogType.Input);
+            _buffer.HandleLog("Spawned 3 x goblin", string.Empty, TerminalLogType.Message);
+            _buffer.HandleLog("routine reply", string.Empty, TerminalLogType.ShellMessage);
+            _filter.ToggleSeverity(TerminalLogType.Message);
+            Assert.That(_filter.IsSeverityEnabled(TerminalLogType.Input), Is.True);
+            Assert.That(_cache.Read(_buffer, out LogItem[] rendered), Is.EqualTo(1));
+            Assert.That(rendered[0].type, Is.EqualTo(TerminalLogType.Input));
+        }
+
         [Test]
         public void SeverityChangesInvalidateTheCacheAndComposeWithSearch()
         {
