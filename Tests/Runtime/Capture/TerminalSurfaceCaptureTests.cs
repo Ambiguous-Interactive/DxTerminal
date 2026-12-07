@@ -67,6 +67,9 @@
          */
         private const float BlinkSettleSeconds = 0.7f;
 
+        /* A navigation submit holds :active for 100 ms (Clickable.SimulateSingleClick); capture the resting state after it clears. */
+        private const float SimulatedClickSeconds = 0.3f;
+
         /*
             Rasterization-noise budget for the invariance compares: two forced
             renders of one frozen surface measured at most a 2/255 per-channel
@@ -1907,6 +1910,7 @@
                 }
             }
 
+            yield return WaitSeconds(SimulatedClickSeconds);
             yield return SettleRenders();
             Assert.That(root.Q<Button>("LogWarnings").ClassListContains("terminal-type-chip--excluded"), Is.True);
             Assert.That(root.Q<Button>("LogMessages").ClassListContains("terminal-type-chip--excluded"), Is.True);

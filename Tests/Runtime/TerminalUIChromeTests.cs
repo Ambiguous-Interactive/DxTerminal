@@ -31,6 +31,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 600;
 
+        /* A navigation submit holds :active for 100 ms (Clickable.SimulateSingleClick); the resting state is read after it clears. */
+        private const float SimulatedClickSeconds = 0.3f;
+
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
         private static readonly HeaderRoles DxRoles = new("--dxt-ink", "--dxt-ink-body", "--dxt-ink-muted", "--dxt-surface-raised", "--dxt-line", "--dxt-accent");
@@ -152,6 +155,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             foreach (Color side in colors)
             {
                 Assert.AreEqual(color, (Color32)side, $"{because}: every border side has the same color");
+            }
+        }
+
+        private static void LogHeaderBoxes(VisualElement header, string theme)
+        {
+            TestContext.WriteLine(System.FormattableString.Invariant($"{theme}: header {header.layout.width:0.#} x {header.layout.height:0.#} px"));
+            foreach (VisualElement item in header.Children())
+            {
+                TestContext.WriteLine(System.FormattableString.Invariant($"{theme}:   {item.name} x={item.layout.x:0.#} y={item.layout.y:0.#} w={item.layout.width:0.#}"));
+                foreach (VisualElement child in item.Children())
+                {
+                    TestContext.WriteLine(
+                        System.FormattableString.Invariant($"{theme}:     {child.name} x={child.layout.x:0.#} y={child.layout.y:0.#} w={child.layout.width:0.#}")
+                    );
+                }
             }
         }
 
@@ -560,6 +578,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             VisualElement terminalRoot = root.Q("TerminalRoot");
             VisualElement header = root.Q("TerminalHeader");
+            terminalRoot.style.width = 1280f;
+            yield return WaitForRefresh();
+            LogHeaderBoxes(header, theme);
+            Button close = header.Q<Button>("TerminalCloseButton");
+            foreach (string name in new[] { "TerminalLogTab", "LogSearchInput", "LogSearchCount", "LogErrors", "LogCollapse" })
+            {
+                VisualElement control = header.Q(name);
+                Assert.That(
+                    Mathf.Abs(control.worldBound.center.y - close.worldBound.center.y),
+                    Is.LessThanOrEqualTo(2f),
+                    $"{theme}: {name} shares one header row at full width while a search shows its count"
+                );
+            }
+
             ResolveStyles(terminalRoot);
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
@@ -589,6 +621,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Submit(warnings);
             Submit(collapse);
+            yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
             yield return WaitForRefresh();
             ResolveStyles(terminalRoot);
             AssertToggle(warnings, clear, inkMuted, line, $"{theme}: an off chip");
@@ -617,19 +650,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 Assert.AreEqual(raised, (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: a focused chip keeps its fill, so status glyphs never sit on the selection fill");
                 AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
-            }
-
-            terminalRoot.style.width = 1280f;
-            yield return WaitForRefresh();
-            Button close = header.Q<Button>("TerminalCloseButton");
-            TestContext.WriteLine(System.FormattableString.Invariant($"{theme}: header {header.layout.height:0.#} px tall at 1280 px"));
-            foreach (VisualElement control in new VisualElement[] { logTab, header.Q("LogSearchInput"), errors, collapse })
-            {
-                Assert.That(
-                    Mathf.Abs(control.worldBound.center.y - close.worldBound.center.y),
-                    Is.LessThanOrEqualTo(2f),
-                    $"{theme}: {control.name} shares one header row at full width"
-                );
             }
         }
 
