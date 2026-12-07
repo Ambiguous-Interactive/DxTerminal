@@ -38,11 +38,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const float FullHeaderWidth = 1280f;
         private const float HeaderRowHeight = 38f;
         private const float SearchRoomFloor = 96f;
+        private const float InputRowHeight = 44f;
+        private const float PromptInset = 12f;
+        private const float PromptGap = 8f;
+        private const string PromptGlyph = "›";
+        private const string SearchHint = "Filter log";
         private const string EchoHighlightName = "LogSyntaxHighlight";
         private const string EchoLine = "heal 30";
         private const string EchoReply = "Scene loaded in 412 ms";
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
+        private static readonly TerminalTextSize[] InputRowSizes = { TerminalTextSize.Small, TerminalTextSize.Large, TerminalTextSize.Medium };
         private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
         private static readonly string[] HeaderRowControls =
         {
@@ -512,6 +518,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         /*
+            F8 (#490): the input row is 44 px at every text size with the
+            prompt inside its border; the header search has a line border and
+            a hint while empty; the chips read Errors, Warnings, Messages
+            (DESIGN.md 5).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkInputRowAndHeaderSearchFollowTheBoard()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertInputRowAndSearch("dx-dark-theme", DxInputRoles, "--dxt-accent");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicInputRowAndHeaderSearchFollowTheBoard()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertInputRowAndSearch("dark-theme", LegacyInputRoles, "--input-text-color");
+        }
+
+        /*
             F7 (#489): an echo row draws its command after the glyph, and its
             text box measures the line like a message row (DESIGN.md 4.6, 5).
          */
@@ -961,6 +987,83 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: the input holds focus after the run");
             AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: a successful run ends the failed-run border");
             Assert.That(palette._footer.text, Is.Not.EqualTo("Edit the line to retry"), $"{theme}: a successful run ends the retry hint");
+        }
+
+        private IEnumerator AssertInputRowAndSearch(string theme, InputRoles roles, string promptRole)
+        {
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log("input row message");
+            Terminal.Log(TerminalLogType.Warning, "input row warning");
+            Terminal.Log(TerminalLogType.Error, "input row error");
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            terminalRoot.style.width = FullHeaderWidth;
+            yield return WaitForRows(3);
+
+            VisualElement container = root.Q("InputContainer");
+            Label prompt = container.Q<Label>("InputCaret");
+            VisualElement field = container.Q<TextField>("CommandInput");
+            foreach (TerminalTextSize size in InputRowSizes)
+            {
+                _terminal.SetTextSize(size);
+                yield return WaitForRefresh();
+                string row = DescribeLogRow(container);
+                TestContext.WriteLine($"{theme} {size} input row:{row}");
+                Assert.That(container.layout.height, Is.EqualTo(InputRowHeight).Within(0.5f), $"{theme}: the input row is {InputRowHeight} px at {size}\n{row}");
+                Assert.That(prompt.worldBound.center.y, Is.EqualTo(field.worldBound.center.y).Within(1f), $"{theme}: the prompt is centered on the line at {size}\n{row}");
+            }
+
+            ResolveStyles(terminalRoot);
+            string boxes = DescribeLogRow(container);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Assert.That(prompt.text, Is.EqualTo(PromptGlyph), $"{theme}: the prompt is {PromptGlyph}");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, promptRole), (Color32)prompt.resolvedStyle.color, $"{theme}: the prompt is {promptRole}");
+            Assert.That(prompt.worldBound.xMin - container.worldBound.xMin, Is.GreaterThanOrEqualTo(PromptInset), $"{theme}: the prompt sits inside the border\n{boxes}");
+            Assert.That(field.worldBound.xMin - prompt.worldBound.xMax, Is.GreaterThanOrEqualTo(PromptGap - 0.5f), $"{theme}: the line starts after the prompt\n{boxes}");
+
+            VisualElement header = root.Q("TerminalHeader");
+            TextField search = header.Q<TextField>("LogSearchInput");
+            VisualElement searchBox = search.Q("unity-text-input");
+            Label hint = search.Q<Label>("LogSearchHint");
+            string searchBoxes = DescribeLogRow(search);
+            TestContext.WriteLine($"{theme} search:{searchBoxes}");
+            Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), $"{theme}: the header is one row\n{DescribeHeader(header)}");
+            AssertUniformBorder(searchBox, 1f, ReadThemeColor(terminalRoot, roles.Line), $"{theme}: an unfocused search field");
+            Assert.That(hint != null, $"{theme}: the search field has a hint\n{searchBoxes}");
+            Assert.That(hint.text, Is.EqualTo(SearchHint), $"{theme}: the hint text");
+            Assert.AreEqual(DisplayStyle.Flex, hint.resolvedStyle.display, $"{theme}: an empty search shows its hint");
+            Assert.That(searchBox.worldBound.Contains(hint.worldBound.center), Is.True, $"{theme}: the hint sits in the field\n{searchBoxes}");
+
+            search.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.SearchOwnsFocus, Is.True, $"{theme}: the search field takes focus");
+            AssertUniformBorder(searchBox, 1f, ReadThemeColor(terminalRoot, roles.SelectionLine), $"{theme}: a focused search field");
+            search.value = "input row";
+            yield return WaitForRefresh();
+            Assert.AreEqual(DisplayStyle.None, hint.resolvedStyle.display, $"{theme}: a query hides the hint");
+            _terminal._commandInput.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            AssertUniformBorder(searchBox, 1f, ReadThemeColor(terminalRoot, roles.Line), $"{theme}: focus left the search field");
+            Submit(header.Q<Button>("LogSearchClear"));
+            yield return WaitForRefresh();
+            Assert.That(search.value, Is.Empty, $"{theme}: Clear empties the search");
+            Assert.AreEqual(DisplayStyle.Flex, hint.resolvedStyle.display, $"{theme}: a cleared search shows its hint");
+
+            VisualElement severities = header.Q("LogSeverities");
+            VisualElement errors = severities.Q<Button>("LogErrors");
+            VisualElement warnings = severities.Q<Button>("LogWarnings");
+            VisualElement messages = severities.Q<Button>("LogMessages");
+            string chips = DescribeHeader(header);
+            Assert.That(
+                severities.IndexOf(errors) < severities.IndexOf(warnings) && severities.IndexOf(warnings) < severities.IndexOf(messages),
+                Is.True,
+                $"{theme}: the chips read Errors, Warnings, Messages\n{chips}"
+            );
+            Assert.That(errors.worldBound.xMax, Is.LessThanOrEqualTo(warnings.worldBound.xMin + 0.5f), $"{theme}: Errors comes before Warnings\n{chips}");
+            Assert.That(warnings.worldBound.xMax, Is.LessThanOrEqualTo(messages.worldBound.xMin + 0.5f), $"{theme}: Warnings comes before Messages\n{chips}");
         }
 
         private readonly struct HeaderRoles
