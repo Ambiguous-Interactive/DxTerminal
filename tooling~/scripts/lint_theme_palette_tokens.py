@@ -59,7 +59,7 @@ SHORTHAND_SIDES = ((0, 0, 0, 0), (0, 1, 0, 1), (0, 1, 2, 1), (0, 1, 2, 3))
 VALUE_BREAK = re.compile(rf"[()]|{WHITESPACE}+")
 # Buttons, toggles, tabs, rows and fields draw one border on all four sides or none (#371).
 CONTROL_CLASS = re.compile(
-    r"(?:terminal-button|palette-input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
+    r"(?:terminal-button|palette-input-container|input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
     r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
 )
 TEXT_FIELDS = (

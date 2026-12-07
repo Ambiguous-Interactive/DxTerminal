@@ -61,6 +61,8 @@
         private const string SelectedRowClass = "palette-row-selected";
         private const string NarrowRootClass = "palette-root--narrow";
         private const string ErrorFeedbackClass = "palette-feedback--error";
+        private const string InputFocusedClass = "palette-input-container--focused";
+        private const string InputFailedClass = "palette-input-container--failed";
         private const int CaretStickPasses = 2;
 
         public event Action<CommandPaletteUI> Opened;
@@ -1262,6 +1264,20 @@
             _inputContainer.Add(_input);
             _panel.Add(_inputContainer);
             _input.RegisterCallback<ChangeEvent<string>>(OnInputChanged);
+            _input.RegisterCallback<FocusInEvent, CommandPaletteUI>(
+                static (_, palette) =>
+                {
+                    palette._inputContainer?.AddToClassList(InputFocusedClass);
+                },
+                this
+            );
+            _input.RegisterCallback<FocusOutEvent, CommandPaletteUI>(
+                static (evt, palette) =>
+                {
+                    palette.OnInputFocusOut(evt);
+                },
+                this
+            );
             _inputHighlight = new CommandInputHighlight(_paletteRoot, _input);
 
             _signature = new VisualElement { name = PaletteSignatureName };
@@ -1830,6 +1846,17 @@
             _input?.Focus();
         }
 
+        private void OnInputFocusOut(FocusOutEvent evt)
+        {
+            /* The field hands focus to its inner text element; the container stays marked until focus leaves the field. */
+            if (_input != null && evt.relatedTarget is VisualElement next && (next == _input || _input.Contains(next)))
+            {
+                return;
+            }
+
+            _inputContainer?.RemoveFromClassList(InputFocusedClass);
+        }
+
         private void CapturePreviousFocus()
         {
             IPanel panel = _paletteRoot.panel;
@@ -2032,6 +2059,7 @@
                 whole, so an unbounded error bar would push the bar off screen.
              */
             _failedRun = true;
+            _inputContainer.AddToClassList(InputFailedClass);
             _ghost = null;
             _validationView?.Refresh(null, string.Empty, open: false);
             _output.style.display = DisplayStyle.None;
@@ -2045,6 +2073,7 @@
         private void ClearFeedback()
         {
             _failedRun = false;
+            _inputContainer.RemoveFromClassList(InputFailedClass);
             _feedback.RemoveFromClassList(ErrorFeedbackClass);
             _feedback.text = string.Empty;
             _feedback.style.display = DisplayStyle.None;

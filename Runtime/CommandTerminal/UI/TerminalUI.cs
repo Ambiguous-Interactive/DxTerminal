@@ -20,6 +20,7 @@
         private const int MinimumVisibleLogHeight = 30;
 
         private const string TerminalRootName = "TerminalRoot";
+        private const string InputFocusedClass = "input-container--focused";
 
 #if UNITY_EDITOR
         /*
@@ -3019,6 +3020,17 @@
             ShowCopyStatus(TerminalClipboard.TryWrite($"{message}{Environment.NewLine}{trace}"));
         }
 
+        private void OnCommandInputFocusOut(FocusOutEvent evt)
+        {
+            /* The field hands focus to its inner text element; the row stays marked until focus leaves the field. */
+            if (_commandInput != null && evt.relatedTarget is VisualElement next && (next == _commandInput || _commandInput.Contains(next)))
+            {
+                return;
+            }
+
+            _inputContainer?.RemoveFromClassList(InputFocusedClass);
+        }
+
         /*
             Selecting a row expands the trace of that error and only of that
             error (#241): one expanded trace at a time, and focus anywhere
@@ -3501,6 +3513,14 @@
                 static (_, terminal) =>
                 {
                     terminal.OnLogRowFocused(null);
+                    terminal._inputContainer?.AddToClassList(InputFocusedClass);
+                },
+                this
+            );
+            _commandInput.RegisterCallback<FocusOutEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    terminal.OnCommandInputFocusOut(evt);
                 },
                 this
             );

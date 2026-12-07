@@ -168,19 +168,18 @@
     background-color: var(--terminal-bg);
 }
 
-.dxt-legacy .terminal-button-jump-latest {
+.dxt-legacy .input-container .terminal-button-jump-latest {
     background-color: var(--button-bg);
     color: var(--button-text);
 }
 
-.dxt-legacy .terminal-button-jump-latest:hover {
+.dxt-legacy .input-container .terminal-button-jump-latest:hover {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);
 }
 
 .dxt-legacy .terminal-input-field > #unity-text-input {
     --unity-selection-color: var(--button-hover-bg);
-    background-color: var(--input-field-bg);
 }
 
 .dxt-legacy .styled-cursor {
@@ -229,9 +228,17 @@
     color: var(--button-hover-text);
 }
 
+.dxt-legacy .input-container {
+    border-color: var(--button-bg);
+    background-color: var(--input-field-bg);
+}
+
+.dxt-legacy .input-container--focused {
+    border-color: var(--caret-color);
+}
+
 .dxt-legacy .terminal-input-caret {
     color: var(--input-text-color);
-    background-color: var(--input-field-bg);
 }
 
 .dxt-legacy .terminal-input-field > #unity-text-input,
@@ -277,6 +284,14 @@
 .dxt-legacy .palette-input-container {
     background-color: var(--input-field-bg);
     border-color: var(--button-bg);
+}
+
+.dxt-legacy .palette-input-container--focused {
+    border-color: var(--caret-color);
+}
+
+.dxt-legacy .palette-input-container--failed {
+    border-color: var(--text-error);
 }
 
 .dxt-legacy .palette-prompt {
@@ -370,13 +385,9 @@
 
 .dxt-legacy .terminal-header .terminal-button:focus,
 .dxt-legacy .terminal-search .terminal-button:focus,
-.dxt-legacy .terminal-severities .terminal-button:focus {
-    border-color: var(--caret-color);
-}
-
+.dxt-legacy .terminal-severities .terminal-button:focus,
 .dxt-legacy .input-container .terminal-button:focus {
-    background-color: var(--button-selected-bg);
-    color: var(--button-selected-text);
+    border-color: var(--caret-color);
 }
 
 .dxt-legacy .autocomplete-item,
