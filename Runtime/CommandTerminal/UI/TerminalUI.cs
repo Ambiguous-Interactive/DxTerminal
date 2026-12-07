@@ -5490,13 +5490,28 @@
                 if (_echoHighlight == null)
                 {
                     _echoHighlight = CreateCardLabel("LogSyntaxHighlight", "terminal-log-highlight", richText: true);
-                    _nativeText.Add(_echoHighlight);
+
+                    /*
+                        A sibling over the selectable text, never its child: a
+                        child turns off the text element's own measuring, so
+                        the echo line laid out at no size and drew nothing
+                        (#489).
+                     */
+                    (_nativeText.parent ?? this).hierarchy.Add(_echoHighlight);
+                    _nativeText.RegisterCallback<GeometryChangedEvent, LogTextField>(
+                        static (_, field) =>
+                        {
+                            field.PlaceEchoHighlight();
+                        },
+                        this
+                    );
                 }
 
                 StyleColor clearColor = new(Color.clear);
                 _nativeText.style.color = clearColor;
                 _echoHighlight.style.color = defaultColor;
                 _echoHighlight.style.display = DisplayStyle.Flex;
+                PlaceEchoHighlight();
                 // SetValueWithoutNotify avoids bubbling a Label ChangeEvent into this TextField.
                 ((INotifyValueChanged<string>)_echoHighlight).SetValueWithoutNotify(richText);
             }
@@ -5584,6 +5599,24 @@
                 }
 
                 RemoveFromClassList("terminal-output-label--help-card");
+            }
+
+            /* Absolute offsets start inside the host's border; layout positions start at its outer edge. */
+            private void PlaceEchoHighlight()
+            {
+                VisualElement host = _echoHighlight?.hierarchy.parent;
+                if (host == null || _nativeText == null)
+                {
+                    return;
+                }
+
+                Rect box = _nativeText.layout;
+                Rect content = _nativeText.contentRect;
+                IResolvedStyle hostStyle = host.resolvedStyle;
+                _echoHighlight.style.left = box.x + content.x - hostStyle.borderLeftWidth;
+                _echoHighlight.style.top = box.y + content.y - hostStyle.borderTopWidth;
+                _echoHighlight.style.width = content.width;
+                _echoHighlight.style.height = content.height;
             }
 
             private void EnsureTextInputReferences()

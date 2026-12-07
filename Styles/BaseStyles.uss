@@ -267,6 +267,10 @@
     min-height: 26px;
 }
 
+.terminal-text-size--medium .terminal-log-row__time {
+    padding-top: 2px;
+}
+
 .terminal-text-size--medium .terminal-log-row__time,
 .terminal-text-size--medium .terminal-output-label > .unity-base-field__label,
 .terminal-text-size--medium .completion-detail-title,
@@ -334,6 +338,10 @@
 
 .terminal-text-size--large .terminal-log-row {
     min-height: 32px;
+}
+
+.terminal-text-size--large .terminal-log-row__time {
+    padding-top: 3px;
 }
 
 .terminal-text-size--large .terminal-log-row__time,
@@ -804,9 +812,24 @@
     border-bottom-color: var(--dxt-line);
 }
 
+/*
+    Time, glyph and text start at the row top with no label margin or
+    padding, so the glyph (the text's size) shares the text's baseline. The
+    smaller time moves down by the size step (1 px at S, 2 px at M, 3 px at
+    L) to reach the same baseline (#489).
+ */
+.terminal-log-row__time,
+.terminal-log-row__glyph {
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
 .terminal-log-row__time {
     flex-basis: 96px;
     flex-shrink: 0;
+    padding-top: 1px;
     color: var(--dxt-ink-muted);
     font-size: 12px;
     white-space: nowrap;
@@ -816,7 +839,7 @@
     flex-basis: 12px;
     flex-shrink: 0;
     color: var(--dxt-ink-muted);
-    -unity-text-align: middle-center;
+    -unity-text-align: upper-center;
 }
 
 .terminal-log-row--input .terminal-log-row__glyph {
@@ -895,8 +918,6 @@
     position: absolute;
     left: 0;
     top: 0;
-    right: 0;
-    bottom: 0;
     white-space: normal;
     -unity-text-align: upper-left;
     margin: 0;

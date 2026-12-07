@@ -102,6 +102,9 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix command echoes in the log drawing only the `›` glyph and no command text ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
+- Fix log message text sitting above the timestamp baseline ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
+- Fix the Messages chip hiding and counting command echoes ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
 - Fix a command name you are still typing showing in the error color with a wavy underline; a name no command starts with keeps the error
   ([#473](https://github.com/Ambiguous-Interactive/DxTerminal/issues/473)).
 - Fix selected text in the terminal input, Quick launch input, and search field drawing on the row-selection green or Unity's default blue

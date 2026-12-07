@@ -126,12 +126,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             _ignoredLogTypes = new HashSet<TerminalLogType>(ignoredLogTypes ?? Array.Empty<TerminalLogType>());
         }
 
+        /* An echo is its own row kind (DESIGN.md 5): no severity chip counts or hides it. */
         internal static TerminalLogType SeverityOf(TerminalLogType type)
         {
             return type switch
             {
                 TerminalLogType.Error or TerminalLogType.Assert or TerminalLogType.Exception => TerminalLogType.Error,
                 TerminalLogType.Warning => TerminalLogType.Warning,
+                TerminalLogType.Input => TerminalLogType.Input,
                 _ => TerminalLogType.Message,
             };
         }
