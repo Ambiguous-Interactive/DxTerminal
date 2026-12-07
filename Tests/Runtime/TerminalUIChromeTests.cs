@@ -40,6 +40,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         /* Classic chips keep the F3 hover-colored border: their raised fill is the --button-bg line color. */
         private static readonly HeaderRoles LegacyRoles = new("--input-text-color", "--text-message", "--text-shell", "--button-bg", "--button-hover-bg", "--caret-color");
+        private static readonly InputRoles DxInputRoles = new("--dxt-input", "--dxt-line", "--dxt-selection-line", "--dxt-error-line", "--dxt-surface-raised", "--dxt-accent");
+        private static readonly InputRoles LegacyInputRoles = new("--input-field-bg", "--button-bg", "--caret-color", "--text-error", "--button-bg", "--caret-color");
 
         private TerminalUI _terminal;
         private GameObject _terminalObject;
@@ -339,12 +341,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 ResolveStyles(paletteRoot);
                 Assert.That(paletteRoot.ClassListContains("dxt-legacy"), Is.True, theme);
-                Color32 line = ReadThemeColor(paletteRoot, "--button-bg");
                 Assert.AreEqual(ReadThemeColor(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
                 Assert.AreEqual(ReadThemeColor(paletteRoot, "--input-field-bg"), (Color32)container.resolvedStyle.backgroundColor, theme);
-                Assert.AreEqual(line, (Color32)container.resolvedStyle.borderTopColor, $"{theme}: the input has a border");
-                Assert.AreEqual(line, (Color32)container.resolvedStyle.borderBottomColor, theme);
-                Assert.AreEqual(1f, container.resolvedStyle.borderLeftWidth, theme);
+                AssertUniformBorder(container, 1f, ReadThemeColor(paletteRoot, "--text-error"), $"{theme}: a failed run marks the input border");
                 Assert.AreEqual(0f, palette._input.Q("unity-text-input").resolvedStyle.backgroundColor.a, $"{theme}: no grey block inside the input");
                 Assert.AreEqual(ReadThemeColor(paletteRoot, "--text-error"), (Color32)palette._feedback.resolvedStyle.borderTopColor, $"{theme}: the error block has its border");
             }
@@ -367,6 +366,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal();
             yield return AssertHeaderChrome("dark-theme", LegacyRoles);
+        }
+
+        /*
+            F5 (#477): a focused input has a selection-line border; Quick
+            launch keeps an error-line border after a failed run until the line
+            changes; any other input has a line border.
+         */
+        [UnityTest]
+        public IEnumerator DxDarkInputsDrawFocusedAndFailedBorders()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertInputChrome("dx-dark-theme", DxInputRoles);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicInputsDrawFocusedAndFailedBorders()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertInputChrome("dark-theme", LegacyInputRoles);
         }
 
         [UnityTest]
@@ -622,6 +640,121 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
         }
 
+        private IEnumerator AssertInputChrome(string theme, InputRoles roles)
+        {
+            _terminal.SetTheme(theme);
+            yield return WaitForRefresh();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            VisualElement container = root.Q("InputContainer");
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Color32 input = ReadThemeColor(terminalRoot, roles.Input);
+            Color32 line = ReadThemeColor(terminalRoot, roles.Line);
+            Color32 selectionLine = ReadThemeColor(terminalRoot, roles.SelectionLine);
+            Color32 errorLine = ReadThemeColor(terminalRoot, roles.ErrorLine);
+            Color32 raised = ReadThemeColor(terminalRoot, roles.Raised);
+            Color32 accent = ReadThemeColor(terminalRoot, roles.Accent);
+
+            _terminal._commandInput.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.InputOwnsFocus, Is.True, $"{theme}: the command input takes focus");
+            Assert.AreEqual(input, (Color32)container.resolvedStyle.backgroundColor, $"{theme}: the input row has the input fill");
+            AssertUniformBorder(container, 1f, selectionLine, $"{theme}: a focused terminal input");
+
+            Button size = root.Q<Button>("TerminalSizeButton");
+            size.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(size.panel.focusController.focusedElement == size, $"{theme}: the size button takes focus");
+            AssertUniformBorder(container, 1f, line, $"{theme}: an unfocused terminal input");
+
+            /* The jump control shows only on a detached log, which batch editors cannot lay out (#325); a probe with its classes reads the same rules. */
+            Button probe = new() { name = "InputRowProbe", text = "Jump to latest" };
+            probe.AddToClassList("terminal-button");
+            probe.AddToClassList("terminal-button-jump-latest");
+            container.Add(probe);
+            probe.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(probe.panel.focusController.focusedElement == probe, $"{theme}: the input-row button takes focus");
+            Assert.AreEqual(raised, (Color32)probe.resolvedStyle.backgroundColor, $"{theme}: a focused input-row button keeps its fill, never the selection fill");
+            AssertUniformBorder(probe, 1f, accent, $"{theme}: a focused input-row button");
+            AssertUniformBorder(container, 1f, line, $"{theme}: the row border marks the field, not its button");
+            probe.RemoveFromHierarchy();
+
+            CommandPaletteUI palette = _terminalObject.AddComponent<CommandPaletteUI>();
+            palette._uiDocument = _terminal._uiDocument;
+            palette._themePack = _terminal._themePack;
+            palette.Open();
+            yield return WaitForRefresh();
+            VisualElement paletteRoot = palette._paletteRoot;
+            VisualElement paletteInput = paletteRoot.Q("PaletteInputContainer");
+            ResolveStyles(paletteRoot);
+            Assert.That(paletteRoot.ClassListContains(theme), Is.True, $"{theme}: Quick launch follows the terminal theme");
+            Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: Quick launch focuses its input");
+            AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: a focused Quick launch input");
+
+            palette._input.value = "inputchromenosuchcommand";
+            yield return null;
+            Assert.That(palette.Submit(), Is.False, $"{theme}: an unknown command fails");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: a failed run keeps focus in the input");
+            AssertUniformBorder(paletteInput, 1f, errorLine, $"{theme}: a failed run marks the input border");
+
+            /* Opening Quick launch closes the terminal, so focus leaves the input for a probe inside the palette root. */
+            Button elsewhere = new() { name = "PaletteFocusProbe", text = "elsewhere" };
+            elsewhere.style.position = Position.Absolute;
+            paletteRoot.Add(elsewhere);
+            elsewhere.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(palette.InputOwnsFocus, Is.False, $"{theme}: focus left the Quick launch input");
+            AssertUniformBorder(paletteInput, 1f, errorLine, $"{theme}: the failed-run border holds without focus");
+
+            palette._input.Focus();
+            palette._input.value = "inputchromenosuchcomman";
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: the edited input holds focus");
+            AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: an edit clears the failed-run border");
+
+            elsewhere.Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            AssertUniformBorder(paletteInput, 1f, line, $"{theme}: an unfocused Quick launch input");
+
+            string late = "inputchromelate-" + theme;
+            palette.closeOnSuccessfulExecution = false;
+            palette._input.Focus();
+            palette._input.value = late;
+            yield return null;
+            Assert.That(palette.Submit(), Is.False, $"{theme}: {late} is not registered yet");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            AssertUniformBorder(paletteInput, 1f, errorLine, $"{theme}: the unregistered line fails");
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    late,
+                    _ =>
+                    {
+                        Terminal.Log("late command ran");
+                    },
+                    minArgs: 0,
+                    maxArgs: 0
+                ),
+                Is.True
+            );
+            Assert.That(palette.Submit(), Is.True, $"{theme}: the same line runs once registered");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: the input holds focus after the run");
+            AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: a successful run ends the failed-run border");
+            Assert.That(palette._footer.text, Is.Not.EqualTo("Edit the line to retry"), $"{theme}: a successful run ends the retry hint");
+        }
+
         private readonly struct HeaderRoles
         {
             public readonly string Ink;
@@ -638,6 +771,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 InkMuted = inkMuted;
                 Raised = raised;
                 Line = line;
+                Accent = accent;
+            }
+        }
+
+        private readonly struct InputRoles
+        {
+            public readonly string Input;
+            public readonly string Line;
+            public readonly string SelectionLine;
+            public readonly string ErrorLine;
+            public readonly string Raised;
+            public readonly string Accent;
+
+            public InputRoles(string input, string line, string selectionLine, string errorLine, string raised, string accent)
+            {
+                Input = input;
+                Line = line;
+                SelectionLine = selectionLine;
+                ErrorLine = errorLine;
+                Raised = raised;
                 Accent = accent;
             }
         }

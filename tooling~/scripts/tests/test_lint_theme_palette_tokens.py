@@ -169,7 +169,8 @@ class ThemePaletteTests(unittest.TestCase):
 .terminal-button { border-top-left-radius: 4px; }
 .terminal-type-chip { border-width: 0 0 1px 0; border-color: var(--dxt-line); }
 .terminal-header-tab { border-width: 1px 1px; border-color: rgb(1, 2, 3) rgb(1,2,3); }
-.palette-row { border-width: 1px; border-color: var(--dxt-line, var(--x)) transparent; }"""
+.palette-row { border-width: 1px; border-color: var(--dxt-line, var(--x)) transparent; }
+.input-container--focused { border-top-color: var(--dxt-selection-line); }"""
         self.assertEqual(
             control_border_violations(source),
             [
@@ -189,6 +190,7 @@ class ThemePaletteTests(unittest.TestCase):
                     ".palette-row",
                     "control border-color differs by side (var(--dxt-line,var(--x)) transparent var(--dxt-line,var(--x)) transparent)",
                 ),
+                Violation(15, ".input-container--focused", ONE_SIDED.format("border-top-color")),
             ],
         )
 

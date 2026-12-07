@@ -526,6 +526,14 @@
     min-height: 44px;
 }
 
+/* The 44 px controls overlap the 1 px row border, so the row stays 44 px and the log keeps its space. */
+.terminal-root--narrow .terminal-input-caret,
+.terminal-root--narrow .terminal-input-field,
+.terminal-root--narrow .input-container .terminal-button {
+    margin-top: -1px;
+    margin-bottom: -1px;
+}
+
 .terminal-root--narrow .terminal-input-field > #unity-text-input {
     min-height: 44px;
 }
@@ -989,20 +997,18 @@
     border-width: 0;
 }
 
-.terminal-button-jump-latest {
+.input-container .terminal-button-jump-latest {
     flex-shrink: 0;
     background-color: var(--dxt-surface-raised);
     color: var(--dxt-ink-body);
 }
 
-.terminal-button-jump-latest:hover {
+.input-container .terminal-button-jump-latest:hover {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
 .terminal-input-caret {
-    border-top-left-radius: 4px;
-    border-bottom-left-radius: 4px;
     flex-grow: 0;
     flex-shrink: 0;
     height: 22px;
@@ -1026,7 +1032,7 @@
 
 .terminal-input-field > #unity-text-input {
     --unity-selection-color: var(--dxt-text-selection);
-    background-color: var(--dxt-input);
+    background-color: transparent;
     border-top-width: 0;
     border-bottom-width: 0;
     border-left-width: 0;
@@ -1093,9 +1099,19 @@
     color: var(--dxt-ink);
 }
 
+/* The row owns the input fill, so a translucent fill is not drawn twice behind the caret and field. */
+.input-container {
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    background-color: var(--dxt-input);
+}
+
+.input-container--focused {
+    border-color: var(--dxt-selection-line);
+}
+
 .terminal-input-caret {
     color: var(--dxt-accent);
-    background-color: var(--dxt-input);
 }
 
 .terminal-input-field > #unity-text-input,
@@ -1248,6 +1264,15 @@
     border-width: 1px;
     border-color: var(--dxt-line);
     border-radius: 8px;
+}
+
+.palette-input-container--focused {
+    border-color: var(--dxt-selection-line);
+}
+
+/* After the focused rule: a failed run keeps its border while the input holds focus. */
+.palette-input-container--failed {
+    border-color: var(--dxt-error-line);
 }
 
 .palette-prompt {
@@ -1474,16 +1499,17 @@
     padding: 10px;
 }
 
+.input-container .terminal-button {
+    border-width: 1px;
+    border-color: transparent;
+}
+
 /* Focus is an accent ring, never the selection fill: status glyphs sit on chips (#472 rule 2). */
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
-.terminal-severities .terminal-button:focus {
-    border-color: var(--dxt-accent);
-}
-
+.terminal-severities .terminal-button:focus,
 .input-container .terminal-button:focus {
-    background-color: var(--dxt-selection);
-    color: var(--dxt-ink);
+    border-color: var(--dxt-accent);
 }
 
 .terminal-actions {

@@ -110,6 +110,8 @@ lines. Details live in the docs and the linked issue.
   ([#475](https://github.com/Ambiguous-Interactive/DxTerminal/issues/475)).
 - Fix the terminal header mixing button styles: actions are ghost buttons, Collapse and the severity chips have a border on all four sides, the current tab has an accent bar, and a
   focused chip keeps its fill ([#371](https://github.com/Ambiguous-Interactive/DxTerminal/issues/371), [#477](https://github.com/Ambiguous-Interactive/DxTerminal/issues/477)).
+- Fix the terminal and Quick launch inputs showing no focus: a focused input has a highlighted border, Quick launch keeps an error border after a failed run until you edit the
+  line, and the Jump to latest button shows an accent ring instead of the selection fill ([#477](https://github.com/Ambiguous-Interactive/DxTerminal/issues/477)).
 - Fix the Quick launch input collapsing to zero height ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243),
   [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix compilation when importing the Typed Command Builder Examples sample ([#420](https://github.com/Ambiguous-Interactive/DxTerminal/pull/420)).

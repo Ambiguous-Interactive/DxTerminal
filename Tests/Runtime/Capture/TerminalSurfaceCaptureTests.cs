@@ -903,6 +903,7 @@
                     Assert.That(control.worldBound.yMax, Is.LessThanOrEqualTo(root.Q("TerminalContainer").worldBound.yMax + 0.5f), name);
                 }
                 Assert.That(root.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(100), "Search keeps room for a query");
+                Assert.That(root.Q("InputContainer").layout.height, Is.EqualTo(44f).Within(0.5f), "The bordered input row stays as tall as its 44 px controls");
                 Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(30), "A narrow terminal keeps space for output");
                 VisualElement terminalRoot = root.Q("TerminalRoot");
                 terminalRoot.style.width = 220;
@@ -1163,6 +1164,16 @@
             Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator CapturesClassicDarkInputStates()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, withPalette: true, themePackPath: ClassicThemePackPath);
+            _terminal.SetTheme(DarkThemeName);
+            yield return WaitForTheme(DarkThemeName);
+            yield return CaptureInputStates(nameof(CapturesClassicDarkInputStates));
+            Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteTextSelection()
@@ -1202,6 +1213,17 @@
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForTerminalInputVisible();
             yield return CaptureHeaderChips(nameof(CapturesDxDarkHeaderChips));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesDxDarkInputStates()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            yield return CaptureInputStates(nameof(CapturesDxDarkInputStates));
         }
 
         [UnityTest]
@@ -1916,6 +1938,44 @@
             Assert.That(root.Q<Button>("LogMessages").ClassListContains("terminal-type-chip--excluded"), Is.True);
             yield return CaptureSurface(scenario + "Off", CaptureBounds.Default(), width720p, height720p);
             AssertAcceptable(_lastOutcome);
+        }
+
+        /*
+            Input borders (F5, #477): the focused terminal input, then the
+            focused Quick launch input, then Quick launch after a failed run.
+            The state classes are checked after the last frame, so a build
+            without them still writes every image to compare.
+         */
+        private IEnumerator CaptureInputStates(string scenario)
+        {
+            Terminal.Log("capture-input ready");
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal._commandInput.Focus();
+            yield return CaptureSurface(scenario + "TerminalFocused", CaptureBounds.Default(), TerminalBandRegion());
+            AssertAcceptable(_lastOutcome);
+            Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input holds focus");
+            bool terminalMarked = _terminal._uiDocument.rootVisualElement.Q("InputContainer").ClassListContains("input-container--focused");
+
+            RegisterFixtureCommands(CaptureCommandNames);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = PaletteQuery;
+            yield return WaitForPaletteRows(PaletteQuery);
+            yield return CapturePaletteSurface(scenario + "QuickLaunchFocused");
+            AssertAcceptable(_lastOutcome);
+            VisualElement paletteInput = _palette._paletteRoot.Q("PaletteInputContainer");
+            Assert.That(_palette.InputOwnsFocus, Is.True, "The Quick launch input holds focus");
+            bool paletteMarked = paletteInput.ClassListContains("palette-input-container--focused");
+
+            _palette._input.value = PaletteEmptyQuery;
+            yield return SettleRenders();
+            Assert.That(_palette.Submit(), Is.False, "An unknown command fails and shows the error block");
+            yield return SettleRenders();
+            yield return CapturePaletteSurface(scenario + "QuickLaunchFailed");
+            AssertAcceptable(_lastOutcome);
+            Assert.That(terminalMarked, Is.True, "The focused terminal input is marked");
+            Assert.That(paletteMarked, Is.True, "The focused Quick launch input is marked");
+            Assert.That(paletteInput.ClassListContains("palette-input-container--failed"), Is.True, "The failed run marks the Quick launch input");
         }
 
         /*

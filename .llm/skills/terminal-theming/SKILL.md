@@ -62,6 +62,9 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Text fields select with
   `var(--dxt-text-selection)` (`var(--button-hover-bg)` under `.dxt-legacy`). Input text never takes an error or warning color. There is no border allow-list: draw an indicator
   (the current tab's accent bar) as a child element.
+- UI Toolkit has no `:focus-within`, so input state is a class on the container: `input-container--focused` and `palette-input-container--focused` select `selection-line`;
+  `palette-input-container--failed` selects `error-line` and comes after the focused rule, so it wins while the input holds focus. Focused buttons get an `accent` border and keep
+  their fill.
 
 ## Responsive layout settings
 
