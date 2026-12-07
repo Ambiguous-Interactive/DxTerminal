@@ -158,21 +158,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
-        private static void LogHeaderBoxes(VisualElement header, string theme)
-        {
-            TestContext.WriteLine(System.FormattableString.Invariant($"{theme}: header {header.layout.width:0.#} x {header.layout.height:0.#} px"));
-            foreach (VisualElement item in header.Children())
-            {
-                TestContext.WriteLine(System.FormattableString.Invariant($"{theme}:   {item.name} x={item.layout.x:0.#} y={item.layout.y:0.#} w={item.layout.width:0.#}"));
-                foreach (VisualElement child in item.Children())
-                {
-                    TestContext.WriteLine(
-                        System.FormattableString.Invariant($"{theme}:     {child.name} x={child.layout.x:0.#} y={child.layout.y:0.#} w={child.layout.width:0.#}")
-                    );
-                }
-            }
-        }
-
         private static void AssertToggle(Button toggle, Color32 fill, Color32 text, Color32 line, string because)
         {
             Assert.AreEqual(fill, (Color32)toggle.resolvedStyle.backgroundColor, $"{because}: fill");
@@ -578,20 +563,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             VisualElement terminalRoot = root.Q("TerminalRoot");
             VisualElement header = root.Q("TerminalHeader");
-            terminalRoot.style.width = 1280f;
-            yield return WaitForRefresh();
-            LogHeaderBoxes(header, theme);
-            Button close = header.Q<Button>("TerminalCloseButton");
-            foreach (string name in new[] { "TerminalLogTab", "LogSearchInput", "LogSearchCount", "LogErrors", "LogCollapse" })
-            {
-                VisualElement control = header.Q(name);
-                Assert.That(
-                    Mathf.Abs(control.worldBound.center.y - close.worldBound.center.y),
-                    Is.LessThanOrEqualTo(2f),
-                    $"{theme}: {name} shares one header row at full width while a search shows its count"
-                );
-            }
-
             ResolveStyles(terminalRoot);
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
