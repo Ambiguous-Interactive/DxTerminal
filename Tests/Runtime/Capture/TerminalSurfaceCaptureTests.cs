@@ -1165,6 +1165,16 @@
         }
 
         [UnityTest]
+        public IEnumerator CapturesClassicDarkHeaderSearch()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, themePackPath: ClassicThemePackPath);
+            _terminal.SetTheme(DarkThemeName);
+            yield return WaitForTheme(DarkThemeName);
+            yield return CaptureHeaderSearch(nameof(CapturesClassicDarkHeaderSearch));
+            Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator CapturesClassicDarkInputStates()
         {
             yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, withPalette: true, themePackPath: ClassicThemePackPath);
@@ -1213,6 +1223,16 @@
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForTerminalInputVisible();
             yield return CaptureHeaderChips(nameof(CapturesDxDarkHeaderChips));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesDxDarkHeaderSearch()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            yield return CaptureHeaderSearch(nameof(CapturesDxDarkHeaderSearch));
         }
 
         [UnityTest]
@@ -1938,6 +1958,40 @@
             Assert.That(root.Q<Button>("LogMessages").ClassListContains("terminal-type-chip--excluded"), Is.True);
             yield return CaptureSurface(scenario + "Off", CaptureBounds.Default(), width720p, height720p);
             AssertAcceptable(_lastOutcome);
+        }
+
+        /*
+            The 1280 px header while a search shows its count (F5c, #477): one
+            38 px row. The row is checked after the frame, so a build that
+            wraps still writes the image to compare.
+         */
+        private IEnumerator CaptureHeaderSearch(string scenario)
+        {
+            Terminal.Log("capture-search message");
+            Terminal.Log(TerminalLogType.Warning, "capture-search warning");
+            Terminal.Log(TerminalLogType.Error, "capture-search error");
+            _terminal.SetCursorBlinkPaused(true);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q<TextField>("LogSearchInput").value = "capture-search";
+            RenderTexture target = AttachRenderTarget(scenario, 1280, 720);
+            try
+            {
+                yield return SettleRenders();
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+                VisualElement header = root.Q("TerminalHeader");
+                string count = root.Q<Label>("LogSearchCount").text;
+                Assert.That(count, Is.Not.Empty, "The search shows its count");
+                Assert.That(
+                    header.layout.height,
+                    Is.EqualTo(38f).Within(0.5f),
+                    $"The 1280 px header is one row while the search shows '{count}'\n{TerminalUIChromeTests.DescribeHeader(header)}"
+                );
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
         }
 
         /*
