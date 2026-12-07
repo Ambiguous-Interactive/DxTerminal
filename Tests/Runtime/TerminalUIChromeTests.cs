@@ -617,11 +617,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             errors.Focus();
             yield return WaitForRefresh();
             ResolveStyles(terminalRoot);
-            if (errors.panel.focusController.focusedElement == errors)
-            {
-                Assert.AreEqual(raised, (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: a focused chip keeps its fill, so status glyphs never sit on the selection fill");
-                AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
-            }
+            Assert.That(errors.panel.focusController.focusedElement == errors, $"{theme}: the Errors chip takes focus");
+            Assert.AreEqual(raised, (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: a focused chip keeps its fill, so status glyphs never sit on the selection fill");
+            AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
         }
 
         private readonly struct HeaderRoles
