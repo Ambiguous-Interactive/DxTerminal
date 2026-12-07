@@ -39,7 +39,9 @@
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const string ThemePackPath = "Packs/Themes/Medium.asset";
         private const string ClassicThemePackPath = "Packs/Themes/ClassicThemes.asset";
+        private const string DxThemePackPath = "Packs/Themes/Dx.asset";
         private const string FontPackPath = "Packs/Fonts/Medium.asset";
+        private const string TargetFontPackPath = "Packs/Fonts/JetBrains Mono.asset";
         private const string LightThemeName = "light";
         private const string DarkThemeName = "dark";
         private const string DraculaThemeName = "dracula";
@@ -115,6 +117,11 @@
         private const string LongNameQuery = "capture-long-command";
         private const string PaletteQuery = "capture";
         private const string PaletteEmptyQuery = "zzz-matches-nothing";
+        private const string SecondRowQuery = "c";
+        private const string UnknownWordQuery = "captur3";
+        private const string TargetInputLine = "spawn goblin ";
+        private const int TargetCaptureWidth = 1280;
+        private const int TargetCaptureHeight = 720;
         private const string LongHelpCommandName = "capture-described";
         private const string PaletteLongHelpQuery = LongHelpCommandName;
         private const int ScrollLineCount = 40;
@@ -272,6 +279,25 @@
                 string commandName = names[index];
                 Terminal.Shell.AddCommand(commandName, _ => { }, help: $"Capture fixture command {commandName}");
             }
+        }
+
+        private static void SubmitButtons(VisualElement root, string[] names)
+        {
+            foreach (string name in names)
+            {
+                using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
+                {
+                    Button toggle = root.Q<Button>(name);
+                    submit.target = toggle;
+                    toggle.SendEvent(submit);
+                }
+            }
+        }
+
+        private static void RunTerminalLine(TerminalUI terminal, string line)
+        {
+            DefaultTerminalInput.Instance.CommandText = line;
+            terminal.EnterCommand();
         }
 
         private static T LoadPack<T>(string relativePath)
@@ -1184,6 +1210,41 @@
             Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.True);
         }
 
+        /*
+            F6 (#478): the target states of visual-restore-target-v3 in one
+            theme at text size M. The images are compared with the boards by
+            eye; the checks pin only that each state was reached.
+         */
+        [UnityTest]
+        public IEnumerator CapturesRestoreTargetsDxDark()
+        {
+            yield return CaptureRestoreTargets(DxThemePackPath, "dx-dark", nameof(CapturesRestoreTargetsDxDark));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesRestoreTargetsDxPaper()
+        {
+            yield return CaptureRestoreTargets(DxThemePackPath, "dx-paper", nameof(CapturesRestoreTargetsDxPaper));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesRestoreTargetsPhosphor()
+        {
+            yield return CaptureRestoreTargets(DxThemePackPath, "phosphor", nameof(CapturesRestoreTargetsPhosphor));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesRestoreTargetsClassicDracula()
+        {
+            yield return CaptureRestoreTargets(ClassicThemePackPath, DraculaThemeName, nameof(CapturesRestoreTargetsClassicDracula));
+        }
+
+        [UnityTest]
+        public IEnumerator CapturesRestoreTargetsClassicDark()
+        {
+            yield return CaptureRestoreTargets(ClassicThemePackPath, DarkThemeName, nameof(CapturesRestoreTargetsClassicDark));
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator CapturesDxDarkPaletteTextSelection()
@@ -1926,6 +1987,111 @@
         }
 
         /*
+            The terminal states first: the Log tab with the typed line focused,
+            then Warnings and Messages off. Quick launch follows with the
+            terminal closed: empty (Recent), a typed prefix, the prefix
+            selected, the second row, and an unknown word after Enter.
+         */
+        private IEnumerator CaptureRestoreTargets(string themePackPath, string friendlyTheme, string scenario)
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: themePackPath);
+            AttachPalette();
+            _terminal.SetTheme(friendlyTheme);
+            yield return WaitForTheme(friendlyTheme);
+            _terminal.SetFont(_terminal._fontPack._fonts[0]);
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForTerminalInputVisible();
+            Assert.AreEqual(TerminalTextSize.Medium, _palette.CurrentTextSize, "Quick launch follows the terminal text size");
+
+            RegisterFixtureCommands(CaptureCommandNames);
+            CommandBuilder spawn = CommandBuilder
+                .Create("spawn", "Spawns enemies at a point")
+                .Arg<string>("prefab", spec =>
+                {
+                    return spec.Required().Choices("goblin", "ghoul", "golem");
+                })
+                .Arg<int>("count", spec =>
+                {
+                    return spec.Range(1, 50).Default(1);
+                })
+                .Handler(
+                    (_, arguments) =>
+                    {
+                        Terminal.Log(TerminalLogType.Message, $"Spawned {arguments.Get<int>("count")} x {arguments.Get<string>("prefab")}");
+                    }
+                );
+            Assert.That(Terminal.Shell.AddCommand(spawn, out _), Is.True);
+            Terminal.Log("Scene \"Arena_02\" loaded in 412 ms");
+            RunTerminalLine(_terminal, "spawn goblin 3");
+            Terminal.Log(TerminalLogType.Warning, "NavMesh agent \"Grunt (2)\" is off the mesh; snapping to the nearest point");
+            Terminal.Log(TerminalLogType.Error, "NullReferenceException: Weapon.Fire () at Assets/Scripts/Weapon.cs:88");
+            RunTerminalLine(_terminal, CaptureCommandNames[0]);
+            Terminal.Log("Checkpoint saved");
+
+            TextField field = _terminal._commandInput;
+            field.value = TargetInputLine;
+            field.Focus();
+            TextSelectionFixture.PrepareCaret(field);
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && field.cursorIndex != TargetInputLine.Length)
+            {
+                field.SelectRange(TargetInputLine.Length, TargetInputLine.Length);
+                yield return null;
+            }
+
+            _terminal.SetCursorBlinkPaused(true);
+            yield return CaptureSurface(scenario + "-terminal", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
+            yield return WaitSeconds(SimulatedClickSeconds);
+            yield return SettleRenders();
+            yield return CaptureSurface(scenario + "-terminal-chips-off", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(root.Q<Button>("LogWarnings").ClassListContains("terminal-type-chip--excluded"), Is.True);
+            Assert.That(root.Q<Button>("LogMessages").ClassListContains("terminal-type-chip--excluded"), Is.True);
+
+            _terminal.SetState(TerminalState.Closed);
+            yield return WaitForTerminalClosed();
+            _palette.Open();
+            yield return SettleRenders();
+            Assert.That(_palette._recentMode, Is.True, "Empty Quick launch lists Recent");
+            yield return CapturePaletteSurface(scenario + "-ql-empty", TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+
+            _palette._input.value = PaletteQuery;
+            yield return WaitForPaletteRows(PaletteQuery);
+            yield return SettleRenders();
+            Assert.That(_palette._rows[0].ClassListContains("palette-row-selected"), Is.True);
+            yield return CapturePaletteSurface(scenario + "-ql-prefix", TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+
+            yield return SelectPaletteQuery(0);
+            yield return CapturePaletteSurface(scenario + "-ql-text-selected", TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(_palette._input.selectIndex, Is.Zero, "The query stayed selected through the capture");
+
+            _palette._input.value = SecondRowQuery;
+            yield return SettleRenders();
+            Assert.That(_palette.MoveSelection(1), Is.True, "Down moves to the second row");
+            yield return SettleRenders();
+            Assert.That(_palette._rows[1].ClassListContains("palette-row-selected"), Is.True);
+            yield return CapturePaletteSurface(scenario + "-ql-second-row", TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+
+            _palette._input.value = UnknownWordQuery;
+            yield return SettleRenders();
+            Assert.That(_palette.Submit(), Is.False, "An unknown word fails and shows the error block");
+            yield return SettleRenders();
+            Assert.That(_palette._feedback.ClassListContains("palette-feedback--error"), Is.True);
+            yield return CapturePaletteSurface(scenario + "-ql-no-match", TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+        }
+
+        /*
             The full-width header (F5, #477): ghost actions, bordered chips and
             the tab indicator with every chip on, then with Warnings and
             Messages off and Collapse on.
@@ -1942,16 +2108,7 @@
             AssertAcceptable(_lastOutcome);
 
             VisualElement root = _terminal._uiDocument.rootVisualElement;
-            foreach (string name in new[] { "LogWarnings", "LogMessages", "LogCollapse" })
-            {
-                using (NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled())
-                {
-                    Button toggle = root.Q<Button>(name);
-                    submit.target = toggle;
-                    toggle.SendEvent(submit);
-                }
-            }
-
+            SubmitButtons(root, new[] { "LogWarnings", "LogMessages", "LogCollapse" });
             yield return WaitSeconds(SimulatedClickSeconds);
             yield return SettleRenders();
             Assert.That(root.Q<Button>("LogWarnings").ClassListContains("terminal-type-chip--excluded"), Is.True);
