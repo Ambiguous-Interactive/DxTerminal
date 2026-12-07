@@ -1996,12 +1996,25 @@
         {
             yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: themePackPath);
             AttachPalette();
-            _terminal.SetTheme(friendlyTheme);
-            yield return WaitForTheme(friendlyTheme);
             _terminal.SetFont(_terminal._fontPack._fonts[0]);
             _terminal.SetTextSize(TerminalTextSize.Medium);
             _terminal.SetState(TerminalState.OpenFull);
             yield return WaitForTerminalInputVisible();
+            yield return SettleRenders();
+
+            /*
+                The first open builds the UI and resets the runtime theme to
+                the persisted one, so a theme asked for earlier is lost while
+                CurrentTheme still reports it. Ask after the open, then check
+                the class the root draws.
+             */
+            _terminal.SetTheme(friendlyTheme);
+            yield return WaitForTheme(friendlyTheme);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            string theme = _terminal.CurrentTheme;
+            Assert.That(root.Q("TerminalRoot").ClassListContains(theme), Is.True, $"The terminal draws {theme}");
             Assert.AreEqual(TerminalTextSize.Medium, _palette.CurrentTextSize, "Quick launch follows the terminal text size");
 
             RegisterFixtureCommands(CaptureCommandNames);
@@ -2045,7 +2058,6 @@
             AssertAcceptable(_lastOutcome);
             Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
 
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
             SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
             yield return WaitSeconds(SimulatedClickSeconds);
             yield return SettleRenders();
@@ -2058,16 +2070,18 @@
             yield return WaitForTerminalClosed();
             _palette.Open();
             yield return SettleRenders();
+            Assert.That(_palette._paletteRoot.ClassListContains(theme), Is.True, $"Quick launch draws {theme}");
             Assert.That(_palette._recentMode, Is.True, "Empty Quick launch lists Recent");
             yield return CapturePaletteSurface(scenario + "-ql-empty", TargetCaptureWidth, TargetCaptureHeight);
             AssertAcceptable(_lastOutcome);
 
             _palette._input.value = PaletteQuery;
             yield return WaitForPaletteRows(PaletteQuery);
-            yield return SettleRenders();
+            yield return SelectPaletteQuery(PaletteQuery.Length);
             Assert.That(_palette._rows[0].ClassListContains("palette-row-selected"), Is.True);
             yield return CapturePaletteSurface(scenario + "-ql-prefix", TargetCaptureWidth, TargetCaptureHeight);
             AssertAcceptable(_lastOutcome);
+            Assert.That(_palette._input.selectIndex, Is.EqualTo(PaletteQuery.Length), "The caret stayed collapsed through the capture");
 
             yield return SelectPaletteQuery(0);
             yield return CapturePaletteSurface(scenario + "-ql-text-selected", TargetCaptureWidth, TargetCaptureHeight);
