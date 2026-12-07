@@ -2239,7 +2239,7 @@
                 .Create("heal", "Restores health")
                 .Arg<int>("amount", spec =>
                 {
-                    return spec.Range(1, 99);
+                    return spec.Range(1, 99).Default(1);
                 })
                 .Handler((_, _) => { });
             Assert.That(Terminal.Shell.AddCommand(heal, out _), Is.True);
