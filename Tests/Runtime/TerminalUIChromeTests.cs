@@ -74,6 +74,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private CommandHistory _originalHistory;
         private CommandAutoComplete _originalAutoComplete;
 
+        internal static string DescribeHeader(VisualElement header)
+        {
+            StringBuilder boxes = new();
+            boxes.AppendFormat(CultureInfo.InvariantCulture, "header {0:0} x {1:0} px", header.layout.width, header.layout.height);
+            foreach (VisualElement group in header.Children())
+            {
+                AppendBox(boxes, group, "  ");
+                foreach (VisualElement control in group.Children())
+                {
+                    AppendBox(boxes, control, "    ");
+                }
+            }
+
+            return boxes.ToString();
+        }
+
         private static void Submit(Button button)
         {
             using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
@@ -187,22 +203,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(fill, (Color32)toggle.resolvedStyle.backgroundColor, $"{because}: fill");
             Assert.AreEqual(text, (Color32)toggle.Q<Label>("TerminalChipText").resolvedStyle.color, $"{because}: text");
             AssertUniformBorder(toggle, 1f, line, because);
-        }
-
-        private static string DescribeHeader(VisualElement header)
-        {
-            StringBuilder boxes = new();
-            boxes.AppendFormat(CultureInfo.InvariantCulture, "header {0:0} x {1:0} px", header.layout.width, header.layout.height);
-            foreach (VisualElement group in header.Children())
-            {
-                AppendBox(boxes, group, "  ");
-                foreach (VisualElement control in group.Children())
-                {
-                    AppendBox(boxes, control, "    ");
-                }
-            }
-
-            return boxes.ToString();
         }
 
         private static void AppendBox(StringBuilder boxes, VisualElement element, string indent)

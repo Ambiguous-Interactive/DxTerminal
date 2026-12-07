@@ -1982,7 +1982,11 @@
                 VisualElement header = root.Q("TerminalHeader");
                 string count = root.Q<Label>("LogSearchCount").text;
                 Assert.That(count, Is.Not.Empty, "The search shows its count");
-                Assert.That(header.layout.height, Is.EqualTo(38f).Within(0.5f), $"The 1280 px header is one row while the search shows '{count}'");
+                Assert.That(
+                    header.layout.height,
+                    Is.EqualTo(38f).Within(0.5f),
+                    $"The 1280 px header is one row while the search shows '{count}'\n{TerminalUIChromeTests.DescribeHeader(header)}"
+                );
             }
             finally
             {
