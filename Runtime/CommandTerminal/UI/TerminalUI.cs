@@ -4160,15 +4160,25 @@
             _logSearchInput = new TextField("Search") { name = "LogSearchInput", tooltip = "Search log output. Enter selects the next match. / focuses the field." };
             _logSearchInput.AddToClassList("terminal-search-field");
             _logSearchInput.SetValueWithoutNotify(_logFilter.Query ?? string.Empty);
-            /* A sibling of the text input, so the input keeps its own text measuring; position is set in code for fixtures that load no base sheet. */
+            /*
+                A sibling of the text input, so the input keeps its own text
+                measuring. It follows the input box, not the field: the narrow
+                header shows the field's label. Position is set in code for
+                fixtures that load no base sheet.
+             */
             _logSearchHint = new Label("Filter log") { name = "LogSearchHint", pickingMode = PickingMode.Ignore };
             _logSearchHint.AddToClassList("terminal-search-hint");
             _logSearchHint.style.position = Position.Absolute;
-            _logSearchHint.style.left = 0f;
-            _logSearchHint.style.right = 0f;
-            _logSearchHint.style.top = 0f;
-            _logSearchHint.style.bottom = 0f;
             _logSearchInput.hierarchy.Add(_logSearchHint);
+            _logSearchInput
+                .Q(TextField.textInputUssName)
+                ?.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                    static (evt, terminal) =>
+                    {
+                        terminal.PlaceSearchHint(evt.target as VisualElement);
+                    },
+                    this
+                );
             SyncSearchHint();
             _logSearchInput.RegisterCallback<FocusInEvent, TerminalUI>(
                 static (_, terminal) =>
@@ -4309,6 +4319,20 @@
             }
 
             _logSearchInput.RemoveFromClassList(SearchFocusedClass);
+        }
+
+        private void PlaceSearchHint(VisualElement box)
+        {
+            if (_logSearchHint == null || box == null)
+            {
+                return;
+            }
+
+            Rect bounds = box.layout;
+            _logSearchHint.style.left = bounds.x;
+            _logSearchHint.style.top = bounds.y;
+            _logSearchHint.style.width = bounds.width;
+            _logSearchHint.style.height = bounds.height;
         }
 
         private void SyncSearchHint()

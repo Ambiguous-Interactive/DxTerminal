@@ -237,6 +237,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertUniformBorder(toggle, 1f, line, because);
         }
 
+        private static void AssertCovers(VisualElement overlay, VisualElement box, string because)
+        {
+            Rect drawn = overlay.worldBound;
+            Rect target = box.worldBound;
+            Assert.That(drawn.xMin, Is.EqualTo(target.xMin).Within(0.5f), $"{because}: left");
+            Assert.That(drawn.yMin, Is.EqualTo(target.yMin).Within(0.5f), $"{because}: top");
+            Assert.That(drawn.width, Is.EqualTo(target.width).Within(0.5f), $"{because}: width");
+            Assert.That(drawn.height, Is.EqualTo(target.height).Within(0.5f), $"{because}: height");
+        }
+
         private static void AppendBox(StringBuilder boxes, VisualElement element, string indent)
         {
             Rect box = element.layout;
@@ -1033,7 +1043,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(hint != null, $"{theme}: the search field has a hint\n{searchBoxes}");
             Assert.That(hint.text, Is.EqualTo(SearchHint), $"{theme}: the hint text");
             Assert.AreEqual(DisplayStyle.Flex, hint.resolvedStyle.display, $"{theme}: an empty search shows its hint");
-            Assert.That(searchBox.worldBound.Contains(hint.worldBound.center), Is.True, $"{theme}: the hint sits in the field\n{searchBoxes}");
+            AssertCovers(hint, searchBox, $"{theme}: the hint covers the input box\n{searchBoxes}");
 
             search.Focus();
             yield return WaitForRefresh();
@@ -1064,6 +1074,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
             Assert.That(errors.worldBound.xMax, Is.LessThanOrEqualTo(warnings.worldBound.xMin + 0.5f), $"{theme}: Errors comes before Warnings\n{chips}");
             Assert.That(warnings.worldBound.xMax, Is.LessThanOrEqualTo(messages.worldBound.xMin + 0.5f), $"{theme}: Warnings comes before Messages\n{chips}");
+
+            /* The narrow header shows the field's label; the hint stays over the input box, clear of it. */
+            terminalRoot.style.width = 300f;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            string narrowBoxes = DescribeLogRow(search);
+            Label label = search.labelElement;
+            Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.True, $"{theme}: 300 px is narrow");
+            Assert.AreEqual(DisplayStyle.Flex, label.resolvedStyle.display, $"{theme}: the narrow header shows the search label\n{narrowBoxes}");
+            AssertCovers(hint, searchBox, $"{theme}: the narrow hint covers the input box\n{narrowBoxes}");
+            Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(hint.worldBound.xMin + 0.5f), $"{theme}: the hint starts after the label\n{narrowBoxes}");
         }
 
         private readonly struct HeaderRoles
