@@ -5495,8 +5495,10 @@
                         A sibling over the selectable text, never its child: a
                         child turns off the text element's own measuring, so
                         the echo line laid out at no size and drew nothing
-                        (#489).
+                        (#489). Absolute in code, not only in the sheet: in
+                        flow, its size feeds back into the layout it follows.
                      */
+                    _echoHighlight.style.position = Position.Absolute;
                     (_nativeText.parent ?? this).hierarchy.Add(_echoHighlight);
                     _nativeText.RegisterCallback<GeometryChangedEvent, LogTextField>(
                         static (_, field) =>
