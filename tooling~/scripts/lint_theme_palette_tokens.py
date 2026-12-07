@@ -1,4 +1,4 @@
-"""Check shipped theme variables and palette var() references without Unity."""
+"""Check shipped theme variables, palette var() references and control styles without Unity."""
 
 from __future__ import annotations
 
@@ -49,6 +49,29 @@ LEGACY_CLASS = ".dxt-legacy "
 LEGACY_PARITY_SCOPE = re.compile(
     r"^\.(?:palette-|terminal-header|terminal-search|terminal-severities|terminal-input|input-container)"
 )
+COMBINATOR = re.compile(rf"{WHITESPACE}*>{WHITESPACE}*")
+PROPERTY = re.compile(rf"(?:^|;){WHITESPACE}*(-{{0,2}}[A-Za-z][\w-]*){WHITESPACE}*:([^;]*)")
+CLASS_NAME = re.compile(r"\.([\w-]+)")
+ID_NAME = re.compile(r"#([\w-]+)")
+SIDES = ("top", "right", "bottom", "left")
+# Buttons, toggles, tabs, rows and fields draw a border on all four sides or on none (#371).
+CONTROL_CLASS = re.compile(
+    r"(?:terminal-button|palette-input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
+    r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
+)
+# Each entry names the milestone that deletes it; an entry that matches nothing fails.
+CONTROL_BORDER_ALLOW_LIST = {
+    ("LegacyColors.uss", ".dxt-legacy .terminal-severities .terminal-type-chip--excluded"): "removed by F5 (#477)",
+}
+TEXT_FIELDS = (
+    ".terminal-search-field > #unity-text-input",
+    ".terminal-input-field > #unity-text-input",
+    ".palette-input > #unity-text-input",
+)
+TEXT_SELECTION = "var(--dxt-text-selection)"
+LEGACY_TEXT_SELECTION = "var(--button-hover-bg)"
+INPUT_FIELD_CLASS = re.compile(r"(?:palette-input|terminal-input-field)(?:(?:--|__)[\w-]+)?")
+STATUS_TOKEN = re.compile(r"--(?:dxt-error(?:-[\w-]+)?|dxt-warning|text-error|text-warning)")
 
 
 @dataclass(frozen=True)
@@ -63,6 +86,13 @@ class Violation:
     line: int
     token: str
     reason: str
+
+
+@dataclass(frozen=True)
+class Rule:
+    line: int
+    selectors: tuple[str, ...]
+    declarations: tuple[tuple[str, str], ...]
 
 
 def strip_comments(text: str) -> str:
@@ -85,7 +115,25 @@ def extract_blocks(text: str) -> Iterator[Block]:
 
 
 def selector_parts(block: Block) -> list[str]:
-    return [INNER_SPACE.sub(" ", EDGE_SPACE.sub("", part)) for part in block.selector.split(",")]
+    return [
+        COMBINATOR.sub(" > ", INNER_SPACE.sub(" ", EDGE_SPACE.sub("", part)))
+        for part in block.selector.split(",")
+    ]
+
+
+def parse_rules(raw_text: str) -> Iterator[Rule]:
+    text = strip_comments(raw_text)
+    for block in extract_blocks(text):
+        body = block.contents[block.contents.find("{") + 1:]
+        yield Rule(
+            text.count("\n", 0, block.start) + 1,
+            tuple(selector_parts(block)),
+            tuple((match[1].lower(), EDGE_SPACE.sub("", match[2])) for match in PROPERTY.finditer(body)),
+        )
+
+
+def compounds(selector: str) -> list[str]:
+    return [compound for compound in selector.split(" ") if compound != ">"]
 
 
 def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation]:
@@ -106,6 +154,93 @@ def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation
                 continue
             reported.add(part)
             violations.append(Violation(line, part, "role-colored selector has no .dxt-legacy rule"))
+    return violations
+
+
+def control_border_violations(raw_text: str, file_name: str = "") -> list[Violation]:
+    allowed = {
+        selector: reason
+        for (name, selector), reason in CONTROL_BORDER_ALLOW_LIST.items()
+        if name == file_name
+    }
+    used: set[str] = set()
+    violations: list[Violation] = []
+    for rule in parse_rules(raw_text):
+        names = {name for name, _ in rule.declarations}
+        one_sided: list[str] = []
+        for kind in ("width", "color"):
+            sides = [f"border-{side}-{kind}" for side in SIDES if f"border-{side}-{kind}" in names]
+            if sides and len(sides) < len(SIDES) and f"border-{kind}" not in names:
+                one_sided.extend(sides)
+        if not one_sided:
+            continue
+        for selector in rule.selectors:
+            if not any(CONTROL_CLASS.fullmatch(name) for name in CLASS_NAME.findall(selector)):
+                continue
+            if selector in allowed:
+                used.add(selector)
+                continue
+            message = f"control border sets {', '.join(one_sided)} without the other sides"
+            violations.append(Violation(rule.line, selector, message))
+    violations.extend(
+        Violation(1, selector, f"allow-list entry matches no one-sided border ({reason}); delete it")
+        for selector, reason in allowed.items()
+        if selector not in used
+    )
+    return violations
+
+
+def selection_color_violations(raw_text: str) -> list[Violation]:
+    styled: dict[str, int] = {}
+    selected: set[str] = set()
+    violations: list[Violation] = []
+    for rule in parse_rules(raw_text):
+        values = [value for name, value in rule.declarations if name == "--unity-selection-color"]
+        for selector in rule.selectors:
+            styled.setdefault(selector, rule.line)
+            if not values:
+                continue
+            selected.add(selector)
+            legacy = "dxt-legacy" in CLASS_NAME.findall(selector)
+            expected = LEGACY_TEXT_SELECTION if legacy else TEXT_SELECTION
+            if any(INNER_SPACE.sub("", value) != expected for value in values):
+                violations.append(Violation(rule.line, selector, f"--unity-selection-color must be {expected}"))
+    fields = {form for field in TEXT_FIELDS for form in (field, LEGACY_CLASS + field)}
+    violations.extend(
+        Violation(line, selector, "text field has no --unity-selection-color")
+        for selector, line in styled.items()
+        if selector in fields and selector not in selected
+    )
+    return violations
+
+
+def is_input_text(selector: str) -> bool:
+    *ancestors, subject = compounds(selector)
+    if "unity-text-input" not in ID_NAME.findall(subject) and "unity-text-element" not in CLASS_NAME.findall(subject):
+        return False
+    return any(INPUT_FIELD_CLASS.fullmatch(name) for ancestor in ancestors for name in CLASS_NAME.findall(ancestor))
+
+
+def input_color_violations(raw_text: str) -> list[Violation]:
+    violations: list[Violation] = []
+    for rule in parse_rules(raw_text):
+        status = next(
+            (
+                match[1]
+                for name, value in rule.declarations
+                if name == "color"
+                for match in VAR.finditer(value)
+                if STATUS_TOKEN.fullmatch(match[1])
+            ),
+            None,
+        )
+        if status is None:
+            continue
+        violations.extend(
+            Violation(rule.line, selector, f"input text uses status color {status}")
+            for selector in rule.selectors
+            if is_input_text(selector)
+        )
     return violations
 
 
@@ -227,6 +362,9 @@ def main() -> int:
                 violations.extend(legacy_parity_violations(text, legacy_text))
             else:
                 violations.append(Violation(1, legacy.name, "parity check cannot read the sibling"))
+        violations.extend(control_border_violations(text, path.name))
+        violations.extend(selection_color_violations(text))
+        violations.extend(input_color_violations(text))
         if not violations:
             continue
         try:

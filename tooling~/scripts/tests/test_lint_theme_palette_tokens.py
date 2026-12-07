@@ -13,14 +13,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lint_theme_palette_tokens import (
+    CONTROL_BORDER_ALLOW_LIST,
     REPO_ROOT,
     REQUIRED_TOKENS,
     Violation,
+    control_border_violations,
     extract_blocks,
+    input_color_violations,
     legacy_parity_violations,
+    selection_color_violations,
     strip_comments,
     uss_violations,
 )
+
+ONE_SIDED = "control border sets {} without the other sides"
+EXCLUDED_CHIP = ".dxt-legacy .terminal-severities .terminal-type-chip--excluded"
 
 FULL_THEME = ".dark-theme {\n" + "\n".join(f"  {token}: red;" for token in REQUIRED_TOKENS) + "\n}"
 CLEAN_PALETTE = """.palette-panel { color: var(--terminal-bg, rgba(31, 31, 31, 0.96)); }
@@ -149,6 +156,109 @@ class ThemePaletteTests(unittest.TestCase):
                 found = legacy_parity_violations(f"{selector} {{ color: var(--dxt-ink); }}", "")
                 self.assertEqual([violation.token for violation in found], [selector] if checked else [])
 
+    def test_control_borders_cover_all_four_sides(self) -> None:
+        source = """.terminal-button { border-bottom-width: 1px; }
+.terminal-header-tab--active { border-width: 1px; border-bottom-color: var(--dxt-accent); }
+.palette-row-selected { border-left-width: 2px; border-left-color: red; }
+.terminal-search-field>#unity-text-input, .terminal-log-row { border-top-width: 1px; border-bottom-width: 1px; }
+.dxt-legacy .terminal-severities .terminal-type-chip__glyph { border-right-color: red; }
+.palette-input-container--focused { border-top-color: red; border-right-color: red; border-bottom-color: red; border-left-color: red; }
+.terminal-button:hover { border-width: 1px; border-color: red; border-top-color: blue; }
+.terminal-validation, .terminal-log-row--current-match, .terminal-actions-sidebar { border-left-width: 3px; }
+.terminal-buttons, .palette-results .unity-base-slider--vertical { border-top-width: 4px; }
+/* .terminal-button { border-top-width: 1px; } */
+.terminal-button { border-top-left-radius: 4px; }"""
+        self.assertEqual(
+            control_border_violations(source),
+            [
+                Violation(1, ".terminal-button", ONE_SIDED.format("border-bottom-width")),
+                Violation(2, ".terminal-header-tab--active", ONE_SIDED.format("border-bottom-color")),
+                Violation(3, ".palette-row-selected", ONE_SIDED.format("border-left-width, border-left-color")),
+                Violation(
+                    4,
+                    ".terminal-search-field > #unity-text-input",
+                    ONE_SIDED.format("border-top-width, border-bottom-width"),
+                ),
+                Violation(5, ".dxt-legacy .terminal-severities .terminal-type-chip__glyph", ONE_SIDED.format("border-right-color")),
+            ],
+        )
+
+    def test_border_allow_list_holds_only_the_f5_entry_and_fails_when_stale(self) -> None:
+        self.assertEqual(CONTROL_BORDER_ALLOW_LIST, {("LegacyColors.uss", EXCLUDED_CHIP): "removed by F5 (#477)"})
+        allowed = f"{EXCLUDED_CHIP} {{ border-bottom-color: var(--text-shell); }}"
+        other = ".dxt-legacy .terminal-button { border-left-color: red; }"
+        self.assertEqual(control_border_violations(allowed, "LegacyColors.uss"), [])
+        self.assertEqual(
+            control_border_violations(f"{allowed}\n{other}", "LegacyColors.uss"),
+            [Violation(2, ".dxt-legacy .terminal-button", ONE_SIDED.format("border-left-color"))],
+        )
+        self.assertEqual(
+            control_border_violations(allowed, "BaseStyles.uss"),
+            [Violation(1, EXCLUDED_CHIP, ONE_SIDED.format("border-bottom-color"))],
+        )
+        self.assertEqual(
+            control_border_violations(f"{EXCLUDED_CHIP} {{ border-color: var(--text-shell); }}", "LegacyColors.uss"),
+            [Violation(1, EXCLUDED_CHIP, "allow-list entry matches no one-sided border (removed by F5 (#477)); delete it")],
+        )
+
+    def test_selection_color_reads_the_text_selection_role(self) -> None:
+        source = """.palette-input > #unity-text-input { --unity-selection-color: var(--dxt-text-selection); }
+.dxt-legacy .palette-input > #unity-text-input { --unity-selection-color: var( --button-hover-bg ); }
+.terminal-search-field > #unity-text-input { --unity-selection-color: var(--dxt-selection); }
+.dxt-legacy .terminal-search-field > #unity-text-input { --unity-selection-color: var(--dxt-text-selection); }
+.terminal-output-label #unity-text-input,
+.dxt-legacy .terminal-output-label #unity-text-input { --unity-selection-color: rgb(1, 2, 3); }"""
+        self.assertEqual(
+            selection_color_violations(source),
+            [
+                Violation(3, ".terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--dxt-text-selection)"),
+                Violation(4, ".dxt-legacy .terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--button-hover-bg)"),
+                Violation(5, ".terminal-output-label #unity-text-input", "--unity-selection-color must be var(--dxt-text-selection)"),
+                Violation(5, ".dxt-legacy .terminal-output-label #unity-text-input", "--unity-selection-color must be var(--button-hover-bg)"),
+            ],
+        )
+
+    def test_each_styled_text_field_sets_its_selection_color(self) -> None:
+        source = """.terminal-input-field > #unity-text-input { color: var(--dxt-ink); }
+.terminal-input-field>#unity-text-input { padding: 0; }
+.dxt-legacy .palette-input > #unity-text-input { color: var(--input-text-color); }
+.terminal-text-size--large .palette-input > #unity-text-input { font-size: 18px; }
+.terminal-search-field > #unity-text-input > .unity-text-element { color: var(--dxt-ink); }
+.dxt-legacy .terminal-search-field > #unity-text-input { --unity-selection-color: var(--button-hover-bg); }"""
+        self.assertEqual(
+            selection_color_violations(source),
+            [
+                Violation(1, ".terminal-input-field > #unity-text-input", "text field has no --unity-selection-color"),
+                Violation(3, ".dxt-legacy .palette-input > #unity-text-input", "text field has no --unity-selection-color"),
+            ],
+        )
+        source += "\n.terminal-input-field >#unity-text-input { --unity-selection-color: var(--dxt-text-selection); }"
+        self.assertEqual(
+            selection_color_violations(source),
+            [Violation(3, ".dxt-legacy .palette-input > #unity-text-input", "text field has no --unity-selection-color")],
+        )
+
+    def test_input_text_never_uses_a_status_color(self) -> None:
+        source = """.palette-input > #unity-text-input,
+.palette-input > #unity-text-input > .unity-text-element { color: var(--dxt-error-text); }
+.terminal-input-field > #unity-text-input { color: var(--dxt-warning); }
+.dxt-legacy .terminal-input-field > #unity-text-input .unity-text-element { color: var(--text-error); }
+.palette-input--failed:focus > #unity-text-input { color: var(--input-text-color, var(--text-warning)); }
+.terminal-input-field > #unity-text-input { --unity-cursor-color: var(--dxt-error); background-color: var(--dxt-error); border-color: var(--dxt-error-line); }
+.terminal-output-label--error #unity-text-input, .palette-feedback--error { color: var(--dxt-error-text); }
+.palette-input-container .unity-text-element, .terminal-input-field { color: var(--dxt-error); }
+.palette-input > #unity-text-input { color: var(--dxt-ink); }"""
+        self.assertEqual(
+            input_color_violations(source),
+            [
+                Violation(1, ".palette-input > #unity-text-input", "input text uses status color --dxt-error-text"),
+                Violation(1, ".palette-input > #unity-text-input > .unity-text-element", "input text uses status color --dxt-error-text"),
+                Violation(3, ".terminal-input-field > #unity-text-input", "input text uses status color --dxt-warning"),
+                Violation(4, ".dxt-legacy .terminal-input-field > #unity-text-input .unity-text-element", "input text uses status color --text-error"),
+                Violation(5, ".palette-input--failed:focus > #unity-text-input", "input text uses status color --text-warning"),
+            ],
+        )
+
     def test_editor_required_variable_list_matches(self) -> None:
         helper = REPO_ROOT / "Editor/Helper/TerminalThemeStyleSheetHelper.cs"
         source = helper.read_text(encoding="utf-8-sig")
@@ -219,6 +329,32 @@ class ThemePaletteCliTests(unittest.TestCase):
             (Path(directory) / "LegacyColors.uss").write_text(".dxt-legacy .palette-prompt { color: red; }\n", encoding="utf-8")
             result = run_linter(base)
             self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_control_checks_run_on_every_scanned_sheet(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "BaseStyles.uss"
+            legacy = Path(directory) / "LegacyColors.uss"
+            base.write_text(
+                ".palette-input > #unity-text-input { --unity-selection-color: var(--dxt-selection); color: var(--dxt-error-text); }\n"
+                ".terminal-button { border-left-width: 1px; }\n",
+                encoding="utf-8",
+            )
+            legacy.write_text(
+                ":root { --button-hover-bg: black; }\n"
+                ".dxt-legacy .palette-input > #unity-text-input { --unity-selection-color: var(--button-hover-bg); }\n",
+                encoding="utf-8",
+            )
+            result = run_linter(base, legacy)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(
+            sorted(line.rpartition(os.sep)[2] for line in result.stderr.splitlines()),
+            [
+                "BaseStyles.uss:1: --unity-selection-color must be var(--dxt-text-selection) '.palette-input > #unity-text-input'",
+                "BaseStyles.uss:1: input text uses status color --dxt-error-text '.palette-input > #unity-text-input'",
+                f"BaseStyles.uss:2: {ONE_SIDED.format('border-left-width')} '.terminal-button'",
+                f"LegacyColors.uss:1: allow-list entry matches no one-sided border (removed by F5 (#477)); delete it '{EXCLUDED_CHIP}'",
+            ],
+        )
 
     def test_missing_root_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
