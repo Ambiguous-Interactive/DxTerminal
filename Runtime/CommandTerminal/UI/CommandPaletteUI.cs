@@ -36,6 +36,9 @@
         private const string PaletteRecentHeaderName = "PaletteRecentHeader";
         private const string PaletteOutputName = "PaletteOutput";
         private const string PaletteFeedbackName = "PaletteFeedback";
+        private const string PaletteFeedbackGlyphName = "PaletteFeedbackGlyph";
+        private const string PaletteFeedbackMessageName = "PaletteFeedbackMessage";
+        private const string ErrorGlyph = "■";
 
         /*
             The run result and the error bar share this panel, and it is the
@@ -236,7 +239,8 @@
         internal ScrollView _results;
         internal VisualElement _divider;
         internal Label _output;
-        internal Label _feedback;
+        internal VisualElement _feedback;
+        internal Label _feedbackMessage;
         internal Label _footer;
         internal readonly List<string> _matchNames = new();
         internal readonly List<CommandCompletion> _completions = new();
@@ -1121,6 +1125,7 @@
             _output = null;
             _input = null;
             _feedback = null;
+            _feedbackMessage = null;
             _footer = null;
             _rows.Clear();
             _rowNameLabels.Clear();
@@ -1325,9 +1330,15 @@
             _output.style.display = DisplayStyle.None;
             _panel.Add(_output);
 
-            _feedback = new Label { name = PaletteFeedbackName };
+            _feedback = new VisualElement { name = PaletteFeedbackName };
             _feedback.AddToClassList("palette-feedback");
             _feedback.style.display = DisplayStyle.None;
+            Label feedbackGlyph = new(ErrorGlyph) { name = PaletteFeedbackGlyphName, pickingMode = PickingMode.Ignore };
+            feedbackGlyph.AddToClassList("palette-feedback-glyph");
+            _feedback.Add(feedbackGlyph);
+            _feedbackMessage = new Label { name = PaletteFeedbackMessageName };
+            _feedbackMessage.AddToClassList("palette-feedback-message");
+            _feedback.Add(_feedbackMessage);
             _panel.Add(_feedback);
 
             _footer = new Label(CommandPaletteSearch.EmptyFooterText) { name = PaletteFooterName };
@@ -2073,7 +2084,7 @@
             _validationView?.Refresh(null, string.Empty, open: false);
             _output.style.display = DisplayStyle.None;
             _feedback.AddToClassList(ErrorFeedbackClass);
-            _feedback.text = ClampOutputLength(LogTextSanitizer.Sanitize(message), MaxOutputCharacters);
+            _feedbackMessage.text = ClampOutputLength(LogTextSanitizer.Sanitize(message), MaxOutputCharacters);
             _feedback.style.display = DisplayStyle.Flex;
             RefreshHighlight(_input?.value ?? string.Empty);
             UpdateFooter();
@@ -2091,7 +2102,7 @@
             _failedRun = false;
             _inputContainer.RemoveFromClassList(InputFailedClass);
             _feedback.RemoveFromClassList(ErrorFeedbackClass);
-            _feedback.text = string.Empty;
+            _feedbackMessage.text = string.Empty;
             _feedback.style.display = DisplayStyle.None;
         }
 

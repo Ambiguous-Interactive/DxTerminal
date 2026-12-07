@@ -380,6 +380,10 @@
 }
 
 .dxt-legacy .palette-feedback {
+    color: var(--input-text-color);
+}
+
+.dxt-legacy .palette-feedback-glyph {
     color: var(--text-error);
 }
 

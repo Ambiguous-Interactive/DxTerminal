@@ -1533,7 +1533,27 @@
 }
 
 .palette-feedback {
-    color: var(--dxt-error-text);
+    flex-direction: row;
+    align-items: flex-start;
+    color: var(--dxt-ink);
+}
+
+.palette-feedback-glyph,
+.palette-feedback-message {
+    margin: 0;
+    padding: 0;
+}
+
+.palette-feedback-glyph {
+    flex-shrink: 0;
+    margin-right: 8px;
+    color: var(--dxt-error);
+}
+
+.palette-feedback-message {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
 }
 
 .palette-feedback--error {

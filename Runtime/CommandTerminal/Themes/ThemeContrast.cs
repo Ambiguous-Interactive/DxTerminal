@@ -16,6 +16,7 @@
                 ("ink", "input", TextMinimum),
                 ("ink", "selection", TextMinimum),
                 ("ink", "hover", TextMinimum),
+                ("ink", "surface-raised", TextMinimum),
                 ("ink-body", "surface", TextMinimum),
                 ("ink-body", "surface-raised", TextMinimum),
                 ("ink-muted", "surface", TextMinimum),
