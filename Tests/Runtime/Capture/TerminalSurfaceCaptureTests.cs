@@ -903,6 +903,7 @@
                     Assert.That(control.worldBound.yMax, Is.LessThanOrEqualTo(root.Q("TerminalContainer").worldBound.yMax + 0.5f), name);
                 }
                 Assert.That(root.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(100), "Search keeps room for a query");
+                Assert.That(root.Q("InputContainer").layout.height, Is.EqualTo(44f).Within(0.5f), "The bordered input row stays as tall as its 44 px controls");
                 Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(30), "A narrow terminal keeps space for output");
                 VisualElement terminalRoot = root.Q("TerminalRoot");
                 terminalRoot.style.width = 220;

@@ -526,6 +526,14 @@
     min-height: 44px;
 }
 
+/* The 44 px controls overlap the 1 px row border, so the row stays 44 px and the log keeps its space. */
+.terminal-root--narrow .terminal-input-caret,
+.terminal-root--narrow .terminal-input-field,
+.terminal-root--narrow .input-container .terminal-button {
+    margin-top: -1px;
+    margin-bottom: -1px;
+}
+
 .terminal-root--narrow .terminal-input-field > #unity-text-input {
     min-height: 44px;
 }
