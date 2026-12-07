@@ -29,8 +29,7 @@
 .dxt-legacy .terminal-header .terminal-button,
 .dxt-legacy .terminal-search .terminal-button,
 .dxt-legacy .terminal-severities .terminal-button {
-    background-color: var(--button-bg);
-    color: var(--button-text);
+    color: var(--text-message);
 }
 
 .dxt-legacy .terminal-header .terminal-button:hover,
@@ -89,13 +88,19 @@
 }
 
 .dxt-legacy .terminal-header-tab {
-    color: var(--text-message);
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-header-tab:hover {
+    background-color: var(--button-hover-bg);
 }
 
 .dxt-legacy .terminal-header-tab--active {
-    background-color: var(--button-selected-bg);
-    border-color: var(--button-selected-text);
-    color: var(--button-selected-text);
+    color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-header-tab__indicator {
+    background-color: var(--caret-color);
 }
 
 .dxt-legacy .terminal-header-tab:focus {
@@ -140,6 +145,14 @@
 .dxt-legacy .terminal-severities .terminal-type-chip--excluded .terminal-type-chip__glyph,
 .dxt-legacy .terminal-severities .terminal-type-chip--excluded .terminal-type-chip__text {
     color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip--off {
+    background-color: transparent;
+}
+
+.dxt-legacy .terminal-severities .terminal-type-chip--off .terminal-type-chip__text {
+    color: var(--text-message);
 }
 
 .dxt-legacy .terminal-type-chip__strike {
@@ -252,12 +265,6 @@
     color: var(--text-error);
 }
 
-.dxt-legacy .terminal-severities .terminal-type-chip--excluded {
-    background-color: var(--button-bg);
-    color: var(--button-text);
-    border-bottom-color: var(--text-shell);
-}
-
 .dxt-legacy .palette-panel {
     background-color: var(--terminal-bg);
     border-color: var(--button-bg);
@@ -359,7 +366,10 @@
 
 .dxt-legacy .terminal-header .terminal-button:focus,
 .dxt-legacy .terminal-search .terminal-button:focus,
-.dxt-legacy .terminal-severities .terminal-button:focus,
+.dxt-legacy .terminal-severities .terminal-button:focus {
+    border-color: var(--caret-color);
+}
+
 .dxt-legacy .input-container .terminal-button:focus {
     background-color: var(--button-selected-bg);
     color: var(--button-selected-text);

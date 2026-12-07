@@ -71,9 +71,13 @@
     border-color: transparent;
     border-radius: 6px;
     background-color: transparent;
-    color: var(--dxt-ink-body);
+    color: var(--dxt-ink-muted);
     flex-direction: row;
     align-items: center;
+}
+
+.terminal-header-tab:hover {
+    background-color: var(--dxt-hover);
 }
 
 .terminal-header-tab:disabled {
@@ -81,9 +85,22 @@
 }
 
 .terminal-header-tab--active {
-    border-color: var(--dxt-selection-line);
-    background-color: var(--dxt-selection);
     color: var(--dxt-ink);
+}
+
+/* The current-tab indicator is a child, not a one-sided border (#371). */
+.terminal-header-tab__indicator {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    height: 2px;
+    background-color: var(--dxt-accent);
+    display: none;
+}
+
+.terminal-header-tab--active .terminal-header-tab__indicator {
+    display: flex;
 }
 
 .terminal-header-tab-text {
@@ -135,12 +152,15 @@
     background-color: transparent;
 }
 
+/* Actions are ghost buttons; the clear border keeps the focus ring from shifting layout. */
 .terminal-header .terminal-button,
 .terminal-search .terminal-button,
 .terminal-severities .terminal-button {
     flex-shrink: 0;
     min-height: 24px;
-    background-color: var(--dxt-surface-raised);
+    border-width: 1px;
+    border-color: transparent;
+    background-color: transparent;
     color: var(--dxt-ink-body);
 }
 
@@ -1169,6 +1189,15 @@
     color: var(--dxt-ink-muted);
 }
 
+/* An off toggle that filters nothing (Collapse) is plain, not struck through. */
+.terminal-severities .terminal-type-chip--off {
+    background-color: transparent;
+}
+
+.terminal-severities .terminal-type-chip--off .terminal-type-chip__text {
+    color: var(--dxt-ink-body);
+}
+
 .terminal-type-chip__strike {
     position: absolute;
     left: 8px;
@@ -1440,9 +1469,13 @@
     padding: 10px;
 }
 
+/* Focus is an accent ring, never the selection fill: status glyphs sit on chips (#472 rule 2). */
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
-.terminal-severities .terminal-button:focus,
+.terminal-severities .terminal-button:focus {
+    border-color: var(--dxt-accent);
+}
+
 .input-container .terminal-button:focus {
     background-color: var(--dxt-selection);
     color: var(--dxt-ink);

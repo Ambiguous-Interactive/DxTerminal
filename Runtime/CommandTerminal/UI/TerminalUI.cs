@@ -1172,6 +1172,13 @@
             chip.Add(strike);
         }
 
+        private static void AddTabIndicator(Button tab)
+        {
+            VisualElement indicator = new() { name = "TerminalTabIndicator", pickingMode = PickingMode.Ignore };
+            indicator.AddToClassList("terminal-header-tab__indicator");
+            tab.Add(indicator);
+        }
+
         private static string ChipClassOf(TerminalLogType severity)
         {
             return severity switch
@@ -3740,7 +3747,6 @@
             Label collapseText = new("Collapse") { name = "TerminalChipText", pickingMode = PickingMode.Ignore };
             collapseText.AddToClassList("terminal-type-chip__text");
             _collapseButton.Add(collapseText);
-            AddChipStrike(_collapseButton);
             VisualElement controls = new() { name = "TerminalHeaderControls" };
             controls.AddToClassList("terminal-header-controls");
             header.Add(controls);
@@ -3782,6 +3788,7 @@
             _logTabCount = new Label { name = "TerminalLogTabCount", pickingMode = PickingMode.Ignore };
             _logTabCount.AddToClassList("terminal-header-tab-count");
             _logTabButton.Add(_logTabCount);
+            AddTabIndicator(_logTabButton);
             tabs.Add(_logTabButton);
 
             _actionsTabButton = new Button(() =>
@@ -3794,7 +3801,10 @@
             };
             _actionsTabButton.AddToClassList("terminal-header-tab");
             _actionsTabButton.EnableInClassList("terminal-header-tab--active", _activeTab == TerminalTab.Actions);
-            _actionsTabButton.text = "Actions";
+            Label actionsTabText = new("Actions") { name = "TerminalActionsTabText", pickingMode = PickingMode.Ignore };
+            actionsTabText.AddToClassList("terminal-header-tab-text");
+            _actionsTabButton.Add(actionsTabText);
+            AddTabIndicator(_actionsTabButton);
             tabs.Add(_actionsTabButton);
 
             _watchesTabButton = new Button(() =>
@@ -3813,6 +3823,7 @@
             _watchesTabCount = new Label { name = "TerminalWatchesTabCount", pickingMode = PickingMode.Ignore };
             _watchesTabCount.AddToClassList("terminal-header-tab-count");
             _watchesTabButton.Add(_watchesTabCount);
+            AddTabIndicator(_watchesTabButton);
             tabs.Add(_watchesTabButton);
         }
 
@@ -4634,7 +4645,7 @@
              */
             int logCount = ReadRenderedLogWindow(buffer, out LogItem[] rendered);
             RefreshLogSearch(_logWindowCache.SourceCount);
-            _collapseButton.EnableInClassList("terminal-type-chip--excluded", !_collapseLogs);
+            _collapseButton.EnableInClassList("terminal-type-chip--off", !_collapseLogs);
             if (dirty || !_lastSeverityCounts[0].HasValue)
             {
                 RefreshLogSeverities(buffer);

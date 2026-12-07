@@ -378,7 +378,7 @@
             _terminal.EnsureUI();
             yield return Settle();
             root = _terminal._uiDocument.rootVisualElement;
-            Assert.That(root.Q<Button>("LogCollapse").ClassListContains("terminal-type-chip--excluded"), Is.False);
+            Assert.That(root.Q<Button>("LogCollapse").ClassListContains("terminal-type-chip--off"), Is.False);
             Assert.That(LogContent().childCount, Is.EqualTo(1), "Collapse survives a UI rebuild");
             Submit(root.Q<Button>("LogCollapse"));
             yield return WaitForDrawnCount(2, "Disabling collapse restores every match");
