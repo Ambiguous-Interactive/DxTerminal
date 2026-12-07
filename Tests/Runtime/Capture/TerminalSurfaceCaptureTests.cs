@@ -1943,8 +1943,8 @@
         /*
             Input borders (F5, #477): the focused terminal input, then the
             focused Quick launch input, then Quick launch after a failed run.
-            Each frame is written before its state is asserted, so a missing
-            border still leaves the image to compare.
+            The state classes are checked after the last frame, so a build
+            without them still writes every image to compare.
          */
         private IEnumerator CaptureInputStates(string scenario)
         {
@@ -1954,7 +1954,7 @@
             yield return CaptureSurface(scenario + "TerminalFocused", CaptureBounds.Default(), TerminalBandRegion());
             AssertAcceptable(_lastOutcome);
             Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input holds focus");
-            Assert.That(_terminal._uiDocument.rootVisualElement.Q("InputContainer").ClassListContains("input-container--focused"), Is.True, "The focused terminal input is marked");
+            bool terminalMarked = _terminal._uiDocument.rootVisualElement.Q("InputContainer").ClassListContains("input-container--focused");
 
             RegisterFixtureCommands(CaptureCommandNames);
             _palette.Open();
@@ -1965,7 +1965,7 @@
             AssertAcceptable(_lastOutcome);
             VisualElement paletteInput = _palette._paletteRoot.Q("PaletteInputContainer");
             Assert.That(_palette.InputOwnsFocus, Is.True, "The Quick launch input holds focus");
-            Assert.That(paletteInput.ClassListContains("palette-input-container--focused"), Is.True, "The focused Quick launch input is marked");
+            bool paletteMarked = paletteInput.ClassListContains("palette-input-container--focused");
 
             _palette._input.value = PaletteEmptyQuery;
             yield return SettleRenders();
@@ -1973,6 +1973,8 @@
             yield return SettleRenders();
             yield return CapturePaletteSurface(scenario + "QuickLaunchFailed");
             AssertAcceptable(_lastOutcome);
+            Assert.That(terminalMarked, Is.True, "The focused terminal input is marked");
+            Assert.That(paletteMarked, Is.True, "The focused Quick launch input is marked");
             Assert.That(paletteInput.ClassListContains("palette-input-container--failed"), Is.True, "The failed run marks the Quick launch input");
         }
 
