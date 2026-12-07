@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using System.Collections;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Text;
     using System.Text.RegularExpressions;
     using Backend;
     using Components;
@@ -34,8 +35,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         /* A navigation submit holds :active for 100 ms (Clickable.SimulateSingleClick); the resting state is read after it clears. */
         private const float SimulatedClickSeconds = 0.3f;
 
+        private const float FullHeaderWidth = 1280f;
+        private const float HeaderRowHeight = 38f;
+        private const float SearchRoomFloor = 96f;
+
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
+        private static readonly string[] HeaderRowControls =
+        {
+            "TerminalLogTab",
+            "TerminalActionsTab",
+            "TerminalWatchesTab",
+            "LogSearchInput",
+            "LogSearchCount",
+            "LogSearchPrevious",
+            "LogSearchNext",
+            "LogSearchClear",
+            "LogMessages",
+            "LogWarnings",
+            "LogErrors",
+            "LogCollapse",
+            "TerminalSizeButton",
+            "TerminalCloseButton",
+        };
         private static readonly HeaderRoles DxRoles = new("--dxt-ink", "--dxt-ink-body", "--dxt-ink-muted", "--dxt-surface-raised", "--dxt-line", "--dxt-accent");
 
         /* Classic chips keep the F3 hover-colored border: their raised fill is the --button-bg line color. */
@@ -165,6 +187,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(fill, (Color32)toggle.resolvedStyle.backgroundColor, $"{because}: fill");
             Assert.AreEqual(text, (Color32)toggle.Q<Label>("TerminalChipText").resolvedStyle.color, $"{because}: text");
             AssertUniformBorder(toggle, 1f, line, because);
+        }
+
+        private static string DescribeHeader(VisualElement header)
+        {
+            StringBuilder boxes = new();
+            boxes.AppendFormat(CultureInfo.InvariantCulture, "header {0:0} x {1:0} px", header.layout.width, header.layout.height);
+            foreach (VisualElement group in header.Children())
+            {
+                AppendBox(boxes, group, "  ");
+                foreach (VisualElement control in group.Children())
+                {
+                    AppendBox(boxes, control, "    ");
+                }
+            }
+
+            return boxes.ToString();
+        }
+
+        private static void AppendBox(StringBuilder boxes, VisualElement element, string indent)
+        {
+            Rect box = element.layout;
+            boxes.AppendFormat(CultureInfo.InvariantCulture, "\n{0}{1} x={2:0} y={3:0} w={4:0} h={5:0}", indent, element.name, box.x, box.y, box.width, box.height);
         }
 
         [SetUp]
@@ -385,6 +429,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal();
             yield return AssertInputChrome("dark-theme", LegacyInputRoles);
+        }
+
+        /*
+            F5c (#477): at full width the header is one 38 px row (DESIGN.md
+            5), also while a search shows its count.
+         */
+        [UnityTest]
+        public IEnumerator DxDarkFullWidthHeaderKeepsOneRowWhileSearching()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertFullWidthHeaderRow("dx-dark-theme");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicFullWidthHeaderKeepsOneRowWhileSearching()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertFullWidthHeaderRow("dark-theme");
         }
 
         [UnityTest]
@@ -638,6 +700,38 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(errors.panel.focusController.focusedElement == errors, $"{theme}: the Errors chip takes focus");
             Assert.AreEqual(raised, (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: a focused chip keeps its fill, so status glyphs never sit on the selection fill");
             AssertUniformBorder(errors, 1f, accent, $"{theme}: a focused chip");
+        }
+
+        private IEnumerator AssertFullWidthHeaderRow(string theme)
+        {
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log("header row message");
+            Terminal.Log(TerminalLogType.Warning, "header row warning");
+            Terminal.Log(TerminalLogType.Error, "header row error");
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            terminalRoot.style.width = FullHeaderWidth;
+            root.Q<TextField>("LogSearchInput").value = "header row";
+            yield return WaitForRows(3);
+            yield return WaitForRefresh();
+
+            VisualElement header = root.Q("TerminalHeader");
+            string count = header.Q<Label>("LogSearchCount").text;
+            string boxes = DescribeHeader(header);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.False, $"{theme}: {FullHeaderWidth} px is full width");
+            Assert.That(count, Is.Not.Empty, $"{theme}: the search shows its count");
+            Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), $"{theme}: the header is one row while the search shows '{count}'\n{boxes}");
+            float rowCenter = header.worldBound.center.y;
+            foreach (string name in HeaderRowControls)
+            {
+                Assert.That(header.Q(name).worldBound.center.y, Is.EqualTo(rowCenter).Within(1f), $"{theme}: {name} is centered on the header row\n{boxes}");
+            }
+
+            AssertHeaderLayoutClean(header);
+            float room = header.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width;
+            Assert.That(room, Is.GreaterThanOrEqualTo(SearchRoomFloor), $"{theme}: the search keeps room for a query\n{boxes}");
         }
 
         private IEnumerator AssertInputChrome(string theme, InputRoles roles)
