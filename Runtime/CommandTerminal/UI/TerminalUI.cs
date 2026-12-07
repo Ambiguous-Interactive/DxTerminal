@@ -21,6 +21,7 @@
 
         private const string TerminalRootName = "TerminalRoot";
         private const string InputFocusedClass = "input-container--focused";
+        private const string SearchFocusedClass = "terminal-search-field--focused";
 
 #if UNITY_EDITOR
         /*
@@ -259,7 +260,7 @@
             WallstopStudios.DxCommandTerminal.Tests.Runtime).
          */
         [SerializeField]
-        internal string _inputCaret = ">";
+        internal string _inputCaret = "›";
 
         [Header("System")]
         [SerializeField]
@@ -417,6 +418,7 @@
         private ScrollView _logScrollView;
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
+        private Label _logSearchHint;
         private Label _logSearchCount;
         private Button _logSearchPrevious;
         private Button _logSearchNext;
@@ -2443,6 +2445,7 @@
             _logScrollView = null;
             _logToolbar = null;
             _logSearchInput = null;
+            _logSearchHint = null;
             _logSearchCount = null;
             _logSearchPrevious = null;
             _logSearchNext = null;
@@ -2745,6 +2748,7 @@
             if (report)
             {
                 _logSearchInput?.SetValueWithoutNotify(_logFilter.Query);
+                SyncSearchHint();
             }
             int matches = ReadRenderedLogWindow(Terminal.Buffer, out _);
             if (matches < 1)
@@ -2841,6 +2845,7 @@
 
             _logFilter.Clear(clearSeverities);
             _logSearchInput?.SetValueWithoutNotify(string.Empty);
+            SyncSearchHint();
             DropFindScroll();
             if (report)
             {
@@ -3754,9 +3759,9 @@
             VisualElement types = new() { name = "LogSeverities" };
             types.AddToClassList("terminal-severities");
             header.Add(types);
-            AddSeverityButton(types, 0, TerminalLogType.Message, "LogMessages");
-            AddSeverityButton(types, 1, TerminalLogType.Warning, "LogWarnings");
             AddSeverityButton(types, 2, TerminalLogType.Error, "LogErrors");
+            AddSeverityButton(types, 1, TerminalLogType.Warning, "LogWarnings");
+            AddSeverityButton(types, 0, TerminalLogType.Message, "LogMessages");
             _collapseButton = AddToolbarButton(types, "LogCollapse", string.Empty, () =>
             {
                 _collapseLogs = !_collapseLogs;
@@ -4155,10 +4160,38 @@
             _logSearchInput = new TextField("Search") { name = "LogSearchInput", tooltip = "Search log output. Enter selects the next match. / focuses the field." };
             _logSearchInput.AddToClassList("terminal-search-field");
             _logSearchInput.SetValueWithoutNotify(_logFilter.Query ?? string.Empty);
+            /*
+                A sibling of the text input, so the input keeps its own text
+                measuring. It follows the input box, not the field: the narrow
+                header shows the field's label. Position is set in code for
+                fixtures that load no base sheet.
+             */
+            _logSearchHint = new Label("Filter log") { name = "LogSearchHint", pickingMode = PickingMode.Ignore };
+            _logSearchHint.AddToClassList("terminal-search-hint");
+            _logSearchHint.style.position = Position.Absolute;
+            _logSearchInput.hierarchy.Add(_logSearchHint);
+            _logSearchInput
+                .Q(TextField.textInputUssName)
+                ?.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                    static (evt, terminal) =>
+                    {
+                        terminal.PlaceSearchHint(evt.target as VisualElement);
+                    },
+                    this
+                );
+            SyncSearchHint();
             _logSearchInput.RegisterCallback<FocusInEvent, TerminalUI>(
                 static (_, terminal) =>
                 {
                     terminal.OnLogRowFocused(null);
+                    terminal._logSearchInput?.AddToClassList(SearchFocusedClass);
+                },
+                this
+            );
+            _logSearchInput.RegisterCallback<FocusOutEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    terminal.OnLogSearchFocusOut(evt);
                 },
                 this
             );
@@ -4267,6 +4300,7 @@
 
         private void OnLogSearchChanged(ChangeEvent<string> evt)
         {
+            SyncSearchHint();
             if (string.IsNullOrWhiteSpace(evt.newValue))
             {
                 ClearLogFilter(false, false);
@@ -4275,6 +4309,40 @@
             {
                 SetLogFilter(evt.newValue, false);
             }
+        }
+
+        private void OnLogSearchFocusOut(FocusOutEvent evt)
+        {
+            if (_logSearchInput == null || (evt.relatedTarget is VisualElement next && (next == _logSearchInput || _logSearchInput.Contains(next))))
+            {
+                return;
+            }
+
+            _logSearchInput.RemoveFromClassList(SearchFocusedClass);
+        }
+
+        private void PlaceSearchHint(VisualElement box)
+        {
+            if (_logSearchHint == null || box == null)
+            {
+                return;
+            }
+
+            Rect bounds = box.layout;
+            _logSearchHint.style.left = bounds.x;
+            _logSearchHint.style.top = bounds.y;
+            _logSearchHint.style.width = bounds.width;
+            _logSearchHint.style.height = bounds.height;
+        }
+
+        private void SyncSearchHint()
+        {
+            if (_logSearchHint == null || _logSearchInput == null)
+            {
+                return;
+            }
+
+            _logSearchHint.style.display = string.IsNullOrEmpty(_logSearchInput.value) ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void StepLogSearch(bool forward)

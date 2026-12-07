@@ -216,9 +216,25 @@
     min-width: 0;
     background-color: var(--dxt-input);
     color: var(--dxt-ink);
-    border-width: 0;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 4px;
     padding: 2px 4px;
     margin: 0;
+}
+
+.terminal-search-field--focused > #unity-text-input {
+    border-color: var(--dxt-selection-line);
+}
+
+/* Over the field's text box: 1 px border and 4 px padding. */
+.terminal-search-field > .terminal-search-hint {
+    padding: 0 0 0 5px;
+    margin: 0;
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    overflow: hidden;
+    color: var(--dxt-ink-muted);
 }
 
 .terminal-search-field > #unity-text-input > .unity-text-element {
@@ -316,10 +332,6 @@
     height: 28px;
 }
 
-.terminal-text-size--medium .input-container {
-    height: 34px;
-}
-
 .terminal-text-size--large .terminal-log-row,
 .terminal-text-size--large .terminal-output-label,
 .terminal-text-size--large .terminal-output-label #unity-text-input,
@@ -388,10 +400,6 @@
 
 .terminal-text-size--large .completion-row {
     height: 34px;
-}
-
-.terminal-text-size--large .input-container {
-    height: 40px;
 }
 
 .terminal-text-size--large .terminal-input-caret,
@@ -699,12 +707,13 @@
     font-size: 11px;
 }
 
+/* 44 px at every text size: the board's input row and the touch floor (F8, #490). */
 .input-container {
     flex-direction: row;
     flex-shrink: 0;
     padding: 0;
     margin: 0;
-    height: 30px;
+    height: 44px;
     align-items: center;
 }
 
@@ -1062,7 +1071,7 @@
     font-size: 13px;
     align-items: center;
     padding: 2px 0;
-    margin: 0;
+    margin: 0 8px 0 12px;
 }
 
 .terminal-input-field {

@@ -29,7 +29,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         [Header("Input")]
         [Tooltip("Caret character drawn before the input line")]
-        public string inputCaret = ">";
+        public string inputCaret = "›";
 
         [Min(0)]
         [Tooltip("Milliseconds between caret visibility toggles while the input is focused")]

@@ -89,6 +89,9 @@ lines. Details live in the docs and the linked issue.
   ([#331](https://github.com/Ambiguous-Interactive/DxTerminal/issues/331)).
 - Change Convert Legacy Theme to repair contrast when lightness alone can meet the theme gate ([#331](https://github.com/Ambiguous-Interactive/DxTerminal/issues/331)).
 - Change new terminals to use Dx Dark by default ([#238](https://github.com/Ambiguous-Interactive/DxTerminal/issues/238)).
+- Change the terminal input row to 44 px at every text size with a `›` prompt inside its border; a saved `inputCaret` is kept
+  ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
+- Change the severity chips to read Errors, Warnings, Messages ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
 - Pass the source component to terminal and palette lifecycle subscribers; palette handlers now accept a `CommandPaletteUI` argument
   ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
 - Rename the user-facing product name to DxTerminal: the Package Manager display name, the Assets > Create menus, the README and docs titles, and the `[DxTerminal]` console
@@ -102,6 +105,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix the header search field drawing no border and no hint while empty ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
 - Fix command echoes in the log drawing only the `›` glyph and no command text ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
 - Fix log message text sitting above the timestamp baseline ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
 - Fix the Messages chip hiding and counting command echoes ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).
