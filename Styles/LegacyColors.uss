@@ -45,8 +45,17 @@
 .dxt-legacy .terminal-search-field > #unity-text-input {
     --unity-cursor-color: var(--caret-color);
     --unity-selection-color: var(--button-hover-bg);
+    border-color: var(--button-bg);
     background-color: var(--input-field-bg);
     color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-search-field--focused > #unity-text-input {
+    border-color: var(--caret-color);
+}
+
+.dxt-legacy .terminal-search-field > .terminal-search-hint {
+    color: var(--text-shell);
 }
 
 .dxt-legacy .terminal-search-field > #unity-text-input > .unity-text-element {

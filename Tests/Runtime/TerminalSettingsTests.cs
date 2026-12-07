@@ -104,7 +104,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.AreEqual(256, terminal._logBufferSize, "Default log buffer preserved");
             Assert.AreEqual(512, terminal._historyBufferSize, "Default history buffer preserved");
-            Assert.AreEqual(">", terminal._inputCaret, "Default input caret preserved");
+            Assert.AreEqual("›", terminal._inputCaret, "Default input caret preserved");
             Assert.AreEqual(666, terminal._cursorBlinkRateMilliseconds, "Default blink rate preserved");
             Assert.AreEqual(HintDisplayMode.AutoCompleteOnly, terminal.hintDisplayMode, "Default hint mode preserved");
             Assert.IsTrue(terminal.skipSameCommandsInHistory, "Default history dedup preserved");
