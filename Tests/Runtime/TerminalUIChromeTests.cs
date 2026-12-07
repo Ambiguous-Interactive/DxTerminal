@@ -38,6 +38,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const float FullHeaderWidth = 1280f;
         private const float HeaderRowHeight = 38f;
         private const float SearchRoomFloor = 96f;
+        private const string EchoHighlightName = "LogSyntaxHighlight";
+        private const string EchoLine = "heal 30";
+        private const string EchoReply = "Scene loaded in 412 ms";
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
@@ -88,6 +91,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             return boxes.ToString();
+        }
+
+        /* Every box in a log row with the styles that place its text (F7, #489). */
+        internal static string DescribeLogRow(VisualElement row)
+        {
+            StringBuilder boxes = new();
+            AppendRowBox(boxes, row, string.Empty);
+            return boxes.ToString();
+        }
+
+        /* The selectable text the row's field draws: the inner text element where the editor has one, else the text input. */
+        internal static VisualElement NativeLogText(VisualElement row)
+        {
+            VisualElement input = row.Q<TextField>().Q("unity-text-input");
+            foreach (TextElement text in input.Query<TextElement>(className: "unity-text-element").ToList())
+            {
+                if (!string.Equals(text.name, EchoHighlightName, System.StringComparison.Ordinal))
+                {
+                    return text;
+                }
+            }
+
+            return input;
         }
 
         private static void Submit(Button button)
@@ -209,6 +235,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             Rect box = element.layout;
             boxes.AppendFormat(CultureInfo.InvariantCulture, "\n{0}{1} x={2:0} y={3:0} w={4:0} h={5:0}", indent, element.name, box.x, box.y, box.width, box.height);
+        }
+
+        private static void AppendRowBox(StringBuilder boxes, VisualElement element, string indent)
+        {
+            Rect box = element.layout;
+            Rect world = element.worldBound;
+            IResolvedStyle style = element.resolvedStyle;
+            boxes.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "\n{0}{1}#{2} [{3}] x={4:0.#} y={5:0.#} w={6:0.#} h={7:0.#} world=({8:0.#},{9:0.#}) font={10:0.#} padTop={11:0.#} marginTop={12:0.#} align={13} display={14}",
+                indent,
+                element.GetType().Name,
+                element.name,
+                string.Join(" ", element.GetClasses()),
+                box.x,
+                box.y,
+                box.width,
+                box.height,
+                world.x,
+                world.y,
+                style.fontSize,
+                style.paddingTop,
+                style.marginTop,
+                style.unityTextAlign,
+                style.display
+            );
+            if (element is TextElement text && !string.IsNullOrEmpty(text.text))
+            {
+                Vector2 measured = text.MeasureTextSize(text.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+                boxes.AppendFormat(CultureInfo.InvariantCulture, " measured={0:0.#}x{1:0.#} chars={2}", measured.x, measured.y, text.text.Length);
+            }
+
+            foreach (VisualElement child in element.hierarchy.Children())
+            {
+                AppendRowBox(boxes, child, indent + "  ");
+            }
         }
 
         [SetUp]
@@ -447,6 +509,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal();
             yield return AssertFullWidthHeaderRow("dark-theme");
+        }
+
+        /*
+            F7 (#489): an echo row draws its command after the glyph, and its
+            text box measures the line like a message row (DESIGN.md 4.6, 5).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkEchoRowsDrawTheCommandText()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertEchoRowDrawsCommandText("dx-dark-theme");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicEchoRowsDrawTheCommandText()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertEchoRowDrawsCommandText("dark-theme");
         }
 
         [UnityTest]
@@ -732,6 +812,40 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertHeaderLayoutClean(header);
             float room = header.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width;
             Assert.That(room, Is.GreaterThanOrEqualTo(SearchRoomFloor), $"{theme}: the search keeps room for a query\n{boxes}");
+        }
+
+        private IEnumerator AssertEchoRowDrawsCommandText(string theme)
+        {
+            _terminal.SetTheme(theme);
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            Terminal.Buffer.Clear();
+            Terminal.Log(TerminalLogType.Input, EchoLine);
+            Terminal.Log(EchoReply);
+            yield return WaitForRows(2);
+            yield return WaitForRefresh();
+
+            VisualElement content = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView").contentContainer;
+            VisualElement echoRow = content[0];
+            VisualElement messageRow = content[1];
+            string boxes = DescribeLogRow(echoRow) + DescribeLogRow(messageRow);
+            TestContext.WriteLine($"{theme} log rows:{boxes}");
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Label highlight = echoRow.Q<Label>(EchoHighlightName);
+            Assert.That(highlight != null, $"{theme}: the echo row draws its command in syntax spans\n{boxes}");
+            Assert.That(highlight.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), $"{theme}: the echo spans show\n{boxes}");
+
+            VisualElement echoNative = NativeLogText(echoRow);
+            Rect echoText = echoNative.LocalToWorld(echoNative.contentRect);
+            Rect messageText = NativeLogText(messageRow).worldBound;
+            Rect drawn = highlight.worldBound;
+            Rect glyph = echoRow.Q<Label>("TerminalLogGlyph").worldBound;
+            Assert.That(echoNative.worldBound.height, Is.EqualTo(messageText.height).Within(0.5f), $"{theme}: the echo text measures its line like a message\n{boxes}");
+            Assert.That(drawn.width, Is.GreaterThan(0f), $"{theme}: the echo label has room to draw '{EchoLine}'\n{boxes}");
+            Assert.That(drawn.width, Is.EqualTo(echoText.width).Within(0.5f), $"{theme}: the spans wrap like the selectable text\n{boxes}");
+            Assert.That(drawn.height, Is.EqualTo(echoText.height).Within(0.5f), $"{theme}: the spans cover the selectable text\n{boxes}");
+            Assert.That(drawn.xMin, Is.EqualTo(echoText.xMin).Within(0.5f), $"{theme}: the spans start where the selectable text starts\n{boxes}");
+            Assert.That(drawn.yMin, Is.EqualTo(echoText.yMin).Within(0.5f), $"{theme}: the spans sit on the selectable text's line\n{boxes}");
+            Assert.That(glyph.xMax, Is.LessThanOrEqualTo(drawn.xMin + 0.5f), $"{theme}: the command follows the glyph\n{boxes}");
         }
 
         private IEnumerator AssertInputChrome(string theme, InputRoles roles)

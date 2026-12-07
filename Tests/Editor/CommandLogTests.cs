@@ -120,6 +120,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     case TerminalLogType.Exception:
                         ++errors;
                         break;
+                    case TerminalLogType.Input:
+                        break;
                     default:
                         ++messages;
                         break;
@@ -200,6 +202,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             });
             Assert.That(log.Count, Is.Zero);
             Assert.That(log.Version, Is.Zero);
+        }
+
+        [Test]
+        public void MessagesCountLeavesOutCommandEchoes()
+        {
+            CommandLog log = new(8);
+            log.HandleLog("spawn goblin 3", string.Empty, TerminalLogType.Input);
+            log.HandleLog("Spawned 3 x goblin", string.Empty, TerminalLogType.Message);
+            log.HandleLog("routine reply", string.Empty, TerminalLogType.ShellMessage);
+            log.ReadSeverityCounts(out int messages, out int warnings, out int errors);
+            Assert.That(messages, Is.EqualTo(2), "The Messages chip counts output, not the echoed command (#489)");
+            Assert.That(warnings, Is.Zero);
+            Assert.That(errors, Is.Zero);
+            AssertSeverityCounts(log, new LogItem[8]);
         }
 
         [TestCase(0)]
