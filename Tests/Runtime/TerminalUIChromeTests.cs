@@ -725,6 +725,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return WaitForRefresh();
             ResolveStyles(paletteRoot);
             AssertUniformBorder(paletteInput, 1f, line, $"{theme}: an unfocused Quick launch input");
+
+            string late = "inputchromelate-" + theme;
+            palette.closeOnSuccessfulExecution = false;
+            palette._input.Focus();
+            palette._input.value = late;
+            yield return null;
+            Assert.That(palette.Submit(), Is.False, $"{theme}: {late} is not registered yet");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            AssertUniformBorder(paletteInput, 1f, errorLine, $"{theme}: the unregistered line fails");
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    late,
+                    _ =>
+                    {
+                        Terminal.Log("late command ran");
+                    },
+                    minArgs: 0,
+                    maxArgs: 0
+                ),
+                Is.True
+            );
+            Assert.That(palette.Submit(), Is.True, $"{theme}: the same line runs once registered");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: the input holds focus after the run");
+            AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: a successful run ends the failed-run border");
+            Assert.That(palette._footer.text, Is.Not.EqualTo("Edit the line to retry"), $"{theme}: a successful run ends the retry hint");
         }
 
         private readonly struct HeaderRoles

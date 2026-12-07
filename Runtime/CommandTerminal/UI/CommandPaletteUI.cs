@@ -1830,6 +1830,13 @@
          */
         private void SetInputValue(string value)
         {
+            /* A line the bar writes ends a failed run as an edit does; ClearFeedback would also drop a run's output. */
+            if (_failedRun && !string.Equals(_input.value, value, StringComparison.Ordinal))
+            {
+                ClearFailure();
+                UpdateFooter();
+            }
+
             _input.SetValueWithoutNotify(value);
             QueueCaret(value.Length);
             _inputUndo.Observe(value, value.Length);
@@ -1896,6 +1903,8 @@
             CommandLog buffer = Terminal.Buffer;
             long versionBefore = buffer != null ? buffer.Version : 0;
             _lastRunProducedOutput = false;
+            ClearFailure();
+            UpdateFooter();
 
             Terminal.Log(TerminalLogType.Input, commandText);
             bool success = shell.RunCommand(commandText);
@@ -2072,13 +2081,18 @@
 
         private void ClearFeedback()
         {
+            ClearFailure();
+            _output.text = string.Empty;
+            _output.style.display = DisplayStyle.None;
+        }
+
+        private void ClearFailure()
+        {
             _failedRun = false;
             _inputContainer.RemoveFromClassList(InputFailedClass);
             _feedback.RemoveFromClassList(ErrorFeedbackClass);
             _feedback.text = string.Empty;
             _feedback.style.display = DisplayStyle.None;
-            _output.text = string.Empty;
-            _output.style.display = DisplayStyle.None;
         }
 
         private void RefreshRecent()
