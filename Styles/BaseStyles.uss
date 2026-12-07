@@ -76,7 +76,8 @@
     align-items: center;
 }
 
-.terminal-header-tab:hover {
+.terminal-header-tab:hover,
+.terminal-header-tab:active {
     background-color: var(--dxt-hover);
 }
 
@@ -164,9 +165,13 @@
     color: var(--dxt-ink-body);
 }
 
+/* A keyboard or gamepad submit holds :active for a moment; without this rule it shows Unity's default grey. */
 .terminal-header .terminal-button:hover,
 .terminal-search .terminal-button:hover,
-.terminal-severities .terminal-button:hover {
+.terminal-severities .terminal-button:hover,
+.terminal-header .terminal-button:active,
+.terminal-search .terminal-button:active,
+.terminal-severities .terminal-button:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
