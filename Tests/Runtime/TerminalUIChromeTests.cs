@@ -1389,6 +1389,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             ResolveStyles(terminalRoot);
             Assert.That(field.cursorIndex, Is.Not.EqualTo(field.selectIndex), $"{theme}: the field holds a selection");
             Assert.AreEqual(Visibility.Hidden, caret.resolvedStyle.visibility, $"{theme}: a selection hides the caret");
+
+            yield return PlaceCaret(field, CaretLine.Length);
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the caret shows again at End");
+            TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
+            search.Focus();
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.SearchOwnsFocus, Is.True, $"{theme}: the search field takes focus");
+            Assert.AreEqual(Visibility.Hidden, caret.resolvedStyle.visibility, $"{theme}: focus that leaves the input hides the caret at once");
             probe.RemoveFromHierarchy();
         }
 

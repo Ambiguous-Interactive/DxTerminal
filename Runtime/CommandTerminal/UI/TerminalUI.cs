@@ -3047,6 +3047,8 @@
             }
 
             _inputContainer?.RemoveFromClassList(InputFocusedClass);
+            /* RefreshUI skips the caret while the palette owns the surface, so hide it here. */
+            _commandInputCaret?.Refresh(inputOwnsFocus: false);
         }
 
         /*
