@@ -409,7 +409,21 @@
     padding: 0 4px;
 }
 
+.dxt-legacy .completion-signature-name,
+.dxt-legacy .completion-signature-part {
+    color: var(--input-text-color);
+}
+
+.dxt-legacy .completion-signature-description {
+    color: var(--text-shell);
+}
+
 .dxt-legacy .completion-argument-active {
     background-color: var(--button-selected-bg);
-    border-color: var(--button-selected-text);
+    border-color: var(--caret-color);
+}
+
+/* Classic sheets pair the selection fill with --button-selected-text; ink on it is often below 3:1. */
+.dxt-legacy .completion-argument-active .completion-signature-part {
+    color: var(--button-selected-text);
 }
