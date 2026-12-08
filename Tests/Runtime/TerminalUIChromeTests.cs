@@ -1341,7 +1341,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             ResolveStyles(terminalRoot);
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             Assert.That(_terminal.InputOwnsFocus, Is.True, $"{theme}: the input has focus");
-            Assert.That(field.cursorColor.a, Is.Zero, $"{theme}: Unity's 1 px caret is transparent");
+            Assert.That(ReadThemeColor(field.Q("unity-text-input"), "--unity-cursor-color").a, Is.Zero, $"{theme}: Unity's 1 px caret is transparent");
             Assert.AreEqual(ReadThemeColor(terminalRoot, caretRole), (Color32)caret.resolvedStyle.backgroundColor, $"{theme}: the caret is {caretRole}");
             Assert.That(caret.resolvedStyle.width, Is.EqualTo(CaretWidth), $"{theme}: the caret is {CaretWidth} px wide");
             Assert.That(caret.resolvedStyle.height, Is.EqualTo(CaretHeight), $"{theme}: the caret is {CaretHeight} px tall at Medium");
