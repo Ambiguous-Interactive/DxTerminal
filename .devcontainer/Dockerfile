@@ -159,14 +159,14 @@ ENV NPM_CONFIG_FUND=false \
     NPM_CONFIG_FETCH_TIMEOUT=300000
 
 # ------------------------------------------------------------------------------
-# Python tooling: pre-commit (repo hooks), yamllint, and the git/fetch MCP
+# Python tooling: prek (repo hooks), yamllint, and the git/fetch MCP
 # servers via uv. The MCP executables land in /usr/local/bin so MCP startup
 # never needs to download anything.
 # ------------------------------------------------------------------------------
 RUN python3 -m venv /opt/dxt-python-tools \
-    && /opt/dxt-python-tools/bin/pip install --no-cache-dir pre-commit==4.7.0 yamllint==1.38.0 uv==0.13.12 \
-    && ln -sf /opt/dxt-python-tools/bin/pre-commit /opt/dxt-python-tools/bin/yamllint /opt/dxt-python-tools/bin/uv /usr/local/bin/ \
-    && pre-commit --version \
+    && /opt/dxt-python-tools/bin/pip install --no-cache-dir prek==0.6.1 yamllint==1.38.0 uv==0.13.12 \
+    && ln -sf /opt/dxt-python-tools/bin/prek /opt/dxt-python-tools/bin/yamllint /opt/dxt-python-tools/bin/uv /usr/local/bin/ \
+    && prek --version \
     && yamllint --version
 RUN UV_TOOL_DIR=/opt/dxt-mcp/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install mcp-server-git==2026.11.27 \
     && UV_TOOL_DIR=/opt/dxt-mcp/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install mcp-server-fetch==2026.11.27 \
@@ -242,7 +242,7 @@ RUN echo "=== Environment Verification ===" \
     && test -d /opt/dxt-mcp/node_modules/smol-toml \
     && test -d /opt/dxt-mcp/node_modules/jsonc-parser \
     && echo "--- Repo tooling ---" \
-    && pwsh --version && pre-commit --version \
+    && pwsh --version && prek --version \
     && echo "--- Core CLIs ---" \
     && rg --version | head -n1 && jq --version && fd --version && bat --version \
     && echo "=== Verification Complete ==="

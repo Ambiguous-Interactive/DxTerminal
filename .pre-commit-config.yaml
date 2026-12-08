@@ -1,7 +1,15 @@
+# prek runs hooks that share a priority at the same time and diffs the
+# worktree once per group: csharpier rewrites files, so it runs alone
+# before the read-only lints.
+priorities:
+  restore: 0
+  format: 10
+  checks: 20
 repos:
   - repo: local
     hooks:
       - id: dotnet-tool-restore
+        priority: restore
         name: Install .NET tools
         entry: dotnet tool restore
         language: system
@@ -14,6 +22,7 @@ repos:
           - post-rewrite
         description: Install the .NET tools listed at .config/dotnet-tools.json.
       - id: csharpier
+        priority: format
         name: Run CSharpier on C# files
         entry: dotnet tool run Csharpier format
         language: system
@@ -26,6 +35,7 @@ repos:
       # pre-push). CI (tooling-tests) still runs every linter unconditionally
       # on every push and PR, which keeps the full-repo scan as the backstop.
       - id: braced-bodies-lint
+        priority: checks
         name: Lint braced C# bodies (no expression-bodied members or lambdas; rule 3, issue #325)
         entry: uv run --project tooling~ python tooling~/scripts/lint_braced_bodies.py
         language: system
@@ -40,6 +50,7 @@ repos:
           '=>' (context.md rule 3, issue #325). The scan covers C# sources and templates.
           No --fix by design; the body shape is a per-site edit.
       - id: comparison-direction-lint
+        priority: checks
         name: Lint C# comparison direction (only '<' and '<='; issue #51)
         entry: uv run --project tooling~ python tooling~/scripts/lint_comparison_direction.py
         language: system
@@ -53,6 +64,7 @@ repos:
           that is a comparison (not a generic closer, shift, lambda arrow, or relational
           pattern) fails the hook; use `--fix` to swap operands.
       - id: member-ordering-lint
+        priority: checks
         name: Lint C# member ordering and nested-type placement (issue #50)
         entry: uv run --project tooling~ python tooling~/scripts/lint_member_ordering.py
         language: system
@@ -67,6 +79,7 @@ repos:
           protected > internal > private) and nested types at the end of their containing type.
           Use `--fix` for a permutation-only reorder.
       - id: multiline-comments-lint
+        priority: checks
         name: Lint C# multi-line comments (block comments, not stacked '//'; PR #57 review)
         entry: uv run --project tooling~ python tooling~/scripts/lint_multiline_comments.py
         language: system
@@ -80,6 +93,7 @@ repos:
           comment instead. Single '//' lines and '///' doc comments stay legal. Use
           `--fix` to convert runs to block comments.
       - id: minimal-comments-lint
+        priority: checks
         name: Lint minimal comments (why, never what; issue #255)
         entry: uv run --project tooling~ python tooling~/scripts/lint_minimal_comments.py
         language: system
@@ -95,6 +109,7 @@ repos:
           line) says nothing. Both fail lint; no --fix by design. A reason-carrying
           '// minimal-comments:allow: <reason>' marker is the one exemption.
       - id: linq-production-lint
+        priority: checks
         name: Lint LINQ ban in production code (Runtime/, Editor/; PR #60 review)
         entry: uv run --project tooling~ python tooling~/scripts/lint_linq_production.py
         language: system
@@ -109,6 +124,7 @@ repos:
           'Enumerable.' calls all fail under Runtime/ and Editor/. No --fix by design;
           rewrite call sites as loops with caller-owned buffers.
       - id: blocking-waits-lint
+        priority: checks
         name: Lint blocking waits in production code (Runtime/, Editor/; PR #254 review)
         entry: uv run --project tooling~ python tooling~/scripts/lint_blocking_waits.py
         language: system
@@ -125,6 +141,7 @@ repos:
           marker is the one exemption (a guarded completed-task read). No --fix by
           design; replacing a wait is a per-site design decision.
       - id: string-equality-lint
+        priority: checks
         name: Lint explicit string comparisons (Runtime/, Editor/; PR #73 review)
         entry: uv run --project tooling~ python tooling~/scripts/lint_string_equality.py
         language: system
@@ -139,6 +156,7 @@ repos:
           string.Empty. No --fix by design; Ordinal vs OrdinalIgnoreCase is a semantic
           choice per site, and name-shaped comparisons are OrdinalIgnoreCase by convention.
       - id: out-param-discipline-lint
+        priority: checks
         name: Lint out-parameter discipline (assign per path, before return; rule 13, issue #119)
         entry: uv run --project tooling~ python tooling~/scripts/lint_out_param_discipline.py
         language: system
@@ -153,6 +171,7 @@ repos:
           definite-assignment bugcheck (context.md rule 13, PR #118 review). No
           --fix by design; restoring one-assignment-per-path is a code change.
       - id: exception-tostring-lint
+        priority: checks
         name: Lint exception logging (Debug.Log-family logs the exception, not .Message)
         entry: uv run --project tooling~ python tooling~/scripts/lint_exception_tostring.py
         language: system
@@ -168,6 +187,7 @@ repos:
           split-channel failure record are out of the rule's subject. No --fix by
           design; where the full exception reads well is a per-call decision.
       - id: theme-palette-tokens-lint
+        priority: checks
         name: Lint palette theme tokens (Themes/ coverage, .palette-* var() fallbacks)
         entry: uv run --project tooling~ python tooling~/scripts/lint_theme_palette_tokens.py
         language: system
@@ -181,6 +201,7 @@ repos:
           block defines the required variables. BaseStyles uses bare semantic roles.
           LegacyColors supplies the root defaults for its palette rules.
       - id: unity-null-patterns-lint
+        priority: checks
         name: Lint Unity-object null assertions (rule 25, issue #98/#100)
         entry: uv run --project tooling~ python tooling~/scripts/lint_unity_null_patterns.py
         language: system
@@ -194,6 +215,7 @@ repos:
           Assert.IsNotNull bypass it, so tests assert Assert.That(x == null /
           x != null). Use --fix for the mechanical conversion.
       - id: md-format-lint
+        priority: checks
         name: Lint markdown format (prettier at the 180-char measure, issue #215)
         entry: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
         language: system
@@ -208,6 +230,7 @@ repos:
           left byte-identical and the generated skills index excluded. Use --fix
           (npm --prefix tooling~ run lint:md:fix) for the rewrite.
       - id: llm-instructions-lint
+        priority: checks
         name: Lint .llm instructions (SKILL.md spec, index freshness, pointer delegation)
         entry: uv run --project tooling~ python tooling~/scripts/lint_llm_instructions.py
         language: system
@@ -221,6 +244,7 @@ repos:
           generated index freshness and byte-determinism, UTF-8 no BOM / LF encoding, context.md
           structure, and front-end pointer-file delegation to .llm/context.md.
       - id: llm-skill-sizes
+        priority: checks
         name: Enforce .llm line limits (300 hard, 270 critical)
         entry: uv run --project tooling~ python tooling~/scripts/lint_skill_sizes.py
         language: system
@@ -234,6 +258,7 @@ repos:
           below 300 lines (270+ is a critical warning); the generated skills index is exempt.
           Implemented by lint_skill_sizes.py (typed python under uv, issue #220).
       - id: unity-meta-lint
+        priority: checks
         name: Lint Unity .meta hygiene (orphans, missing metas, guid uniqueness)
         entry: uv run --project tooling~ python tooling~/scripts/lint_unity_meta.py
         language: system

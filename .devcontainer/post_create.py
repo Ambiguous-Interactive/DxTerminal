@@ -4,7 +4,7 @@ Owns the once-per-container order: repair the cache mounts, point the npm
 global prefix at ~/.local so installs never need sudo, hold the OpenCode
 readiness gate, then bootstrap the workspace - .NET tools, npm dependencies,
 offline MCP configuration under the shared bounded lock, the agent launchers,
-the .env.local autoload block, git safe.directory, and pre-commit - and print
+the .env.local autoload block, git safe.directory, and the prek hooks - and print
 the welcome panel.
 
 The shared contracts stay in their single implementations and are invoked
@@ -256,7 +256,7 @@ def print_summary(workspace: Path) -> None:
     print(f"    {CYAN}npm run unity:mcp:configure{NC}      # Re-sync MCP config after .env.local edits")
     print(f"    {CYAN}dotnet tool run csharpier format .{NC}  # Format C# sources")
     print(f"    {CYAN}npm test{NC}                          # Node tooling tests")
-    print(f"    {CYAN}pre-commit run --all-files{NC}        # Repo hooks")
+    print(f"    {CYAN}prek run --all-files{NC}              # Repo hooks")
     print()
     log_success("Environment setup complete!")
     print()
@@ -308,7 +308,7 @@ def main() -> int:
     lifecycle_target = os.environ.get("containerWorkspaceFolder") or str(workspace)
     run_optional("Installing .env.local shell autoload", step=lambda: install_autoload_block(devcontainer, lifecycle_target))
     run_optional("Configuring git safe.directory", ["git", "config", "--global", "--add", "safe.directory", lifecycle_target])
-    run_optional("Installing pre-commit hooks", ["pre-commit", "install"])
+    run_optional("Installing prek hooks", ["prek", "install"])
 
     # Step 4: validate environment (warn-only).
     validate_workspace(workspace)

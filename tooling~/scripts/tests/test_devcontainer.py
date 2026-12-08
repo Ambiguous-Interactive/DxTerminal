@@ -151,8 +151,8 @@ printf '%s\\n' "$*" >> dotnet-calls.txt
 printf '%s\\n' '9.0.100'
 """
 
-STUB_PRE_COMMIT = """#!/usr/bin/env bash
-printf '%s\\n' "$*" >> precommit-calls.txt
+STUB_PREK = """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> prek-calls.txt
 """
 
 # Answers the summary's `node --version` probe and records the MCP configure
@@ -1107,7 +1107,7 @@ class PostCreateContract(unittest.TestCase):
         write_script(self.bin / "node", STUB_NODE_CONFIGURE)
         write_script(self.bin / "npm", STUB_NPM_PREFIX)
         write_script(self.bin / "dotnet", STUB_DOTNET)
-        write_script(self.bin / "pre-commit", STUB_PRE_COMMIT)
+        write_script(self.bin / "prek", STUB_PREK)
         write_script(self.bin / "opencode", FAKE_OPENCODE_V2)
         write_script(self.bin / "opencode2", FAKE_OPENCODE2_V2)
         (self.home / ".bashrc").touch()
@@ -1159,12 +1159,12 @@ class PostCreateContract(unittest.TestCase):
                 f"{rc} did not gain exactly one PATH line",
             )
         # The optional bootstrap steps all ran: MCP configure, launchers,
-        # .NET tools, pre-commit, and the autoload block in both rc files.
+        # .NET tools, the prek hooks, and the autoload block in both rc files.
         self.assertEqual(len(self.calls("node-calls.txt")), 1, "the MCP configure run was not recorded")
         self.assertIn("configure --offline", self.calls("node-calls.txt")[0])
         self.assertEqual(self.calls("ai-backends-calls.txt"), ["install"])
         self.assertIn("tool restore", self.calls("dotnet-calls.txt"))
-        self.assertIn("install", self.calls("precommit-calls.txt"))
+        self.assertIn("install", self.calls("prek-calls.txt"))
         self.assertIn("# >>> dxcommandterminal .env.local autoload >>>", self.rc_text(".bashrc"))
         gitconfig = (self.home / ".gitconfig").read_text(encoding="utf-8")
         self.assertIn("[safe]", gitconfig)
