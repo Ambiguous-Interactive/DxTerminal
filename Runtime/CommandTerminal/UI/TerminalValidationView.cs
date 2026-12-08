@@ -285,7 +285,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             StringBuilder builder = scope.Builder;
             if (!string.IsNullOrEmpty(_validation.UnknownCommand))
             {
-                builder.Append("No command ");
+                builder.Append(CommandShell.UnknownCommandLead);
                 AppendColored(builder, _errorTag, _validation.UnknownCommand, bold: false);
                 bool hasSuggestion = !string.IsNullOrEmpty(_validation.Suggestion);
                 builder.Append(hasSuggestion ? ". Did you mean" : ".");

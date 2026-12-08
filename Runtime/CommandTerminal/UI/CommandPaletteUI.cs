@@ -66,6 +66,8 @@
         private const string ErrorFeedbackClass = "palette-feedback--error";
         private const string InputFocusedClass = "palette-input-container--focused";
         private const string InputFailedClass = "palette-input-container--failed";
+        private const string ErrorLead = "Error: ";
+        private const string UnknownCommandFeedbackLead = ErrorLead + CommandShell.UnknownCommandLead;
         private const int CaretStickPasses = 2;
 
         public event Action<CommandPaletteUI> Opened;
@@ -82,6 +84,8 @@
         internal static bool _logCaretPasses;
 
         private static readonly CustomStyleProperty<Color> AccentSoftProperty = new("--dxt-accent-soft");
+        private static readonly CustomStyleProperty<Color> InkProperty = new("--dxt-ink");
+        private static readonly CustomStyleProperty<Color> LegacyInkProperty = new("--input-text-color");
         private static readonly List<CommandPaletteUI> _livePalettes = new();
 
         public bool IsOpen
@@ -290,6 +294,10 @@
         private string _matchTag = "<u>";
         private string _matchEnd = "</u>";
         private Color? _matchColor;
+        private Color? _inkColor;
+        private string _inkTag;
+        private string _feedbackText;
+        private string _feedbackUnknownCommand;
 
         private int? _selectionIndex;
         private bool _isOpen;
@@ -484,6 +492,23 @@
                     palette.ApplyMotionPreset();
                 }
             }
+        }
+
+        /*
+            The shell reports an unknown command as text. The shell names the
+            unknown first word of the line, and the error must start with that
+            name to be the error this run raised.
+         */
+        private static bool TryFindUnknownCommand(CommandShell shell, string line, string error, out string unknownCommand)
+        {
+            if (!shell.TryGetUnknownCommandName(line, out string commandName) || !error.StartsWith($"{CommandShell.UnknownCommandLead}{commandName}.", StringComparison.Ordinal))
+            {
+                unknownCommand = null;
+                return false;
+            }
+
+            unknownCommand = commandName;
+            return true;
         }
 
         private static void SetRowHint(Label label, string hint)
@@ -1907,7 +1932,7 @@
             CommandShell shell = Terminal.Shell;
             if (shell == null)
             {
-                ShowFeedback("No command shell is available.");
+                ShowFeedback("No command shell is available.", null);
                 return false;
             }
 
@@ -1923,7 +1948,7 @@
             while (shell.TryConsumeErrorMessage(out string error))
             {
                 firstError ??= error;
-                Terminal.Log(TerminalLogType.Error, $"Error: {error}");
+                Terminal.Log(TerminalLogType.Error, $"{ErrorLead}{error}");
             }
 
             /*
@@ -1938,7 +1963,7 @@
              */
             if (firstError != null)
             {
-                ShowFeedback($"Error: {firstError}");
+                ShowFeedback($"{ErrorLead}{firstError}", TryFindUnknownCommand(shell, commandText, firstError, out string unknownCommand) ? unknownCommand : null);
                 return false;
             }
 
@@ -2068,7 +2093,7 @@
             UpdateFooter();
         }
 
-        private void ShowFeedback(string message)
+        private void ShowFeedback(string message, string unknownCommand)
         {
             /*
                 A shell error quotes the token the developer typed (see
@@ -2084,7 +2109,9 @@
             _validationView?.Refresh(null, string.Empty, open: false);
             _output.style.display = DisplayStyle.None;
             _feedback.AddToClassList(ErrorFeedbackClass);
-            _feedbackMessage.text = ClampOutputLength(LogTextSanitizer.Sanitize(message), MaxOutputCharacters);
+            _feedbackText = ClampOutputLength(LogTextSanitizer.Sanitize(message), MaxOutputCharacters);
+            _feedbackUnknownCommand = string.IsNullOrEmpty(unknownCommand) ? null : LogTextSanitizer.Sanitize(unknownCommand);
+            RenderFeedback();
             _feedback.style.display = DisplayStyle.Flex;
             RefreshHighlight(_input?.value ?? string.Empty);
             UpdateFooter();
@@ -2102,8 +2129,45 @@
             _failedRun = false;
             _inputContainer.RemoveFromClassList(InputFailedClass);
             _feedback.RemoveFromClassList(ErrorFeedbackClass);
+            _feedbackText = null;
+            _feedbackUnknownCommand = null;
             _feedbackMessage.text = string.Empty;
             _feedback.style.display = DisplayStyle.None;
+        }
+
+        /*
+            The block follows the restore boards (#509): the message is
+            ink-body from the stylesheet, and only the unknown command is ink.
+            The message is rich text, so user text is escaped like the input
+            line.
+         */
+        private void RenderFeedback()
+        {
+            string text = _feedbackText ?? string.Empty;
+            string word = _feedbackUnknownCommand;
+            int start = UnknownCommandFeedbackLead.Length;
+            bool marked =
+                _inkTag != null
+                && !string.IsNullOrEmpty(word)
+                && text.StartsWith(UnknownCommandFeedbackLead, StringComparison.Ordinal)
+                && start + word.Length <= text.Length
+                && string.CompareOrdinal(text, start, word, 0, word.Length) == 0;
+            using CachedStringBuilder.Scope scope = CachedStringBuilder.Rent(text.Length + 32);
+            StringBuilder builder = scope.Builder;
+            if (!marked)
+            {
+                CommandInputHighlight.AppendLiteral(builder, text, 0, text.Length);
+                _feedbackMessage.text = builder.ToString();
+                return;
+            }
+
+            int end = start + word.Length;
+            CommandInputHighlight.AppendLiteral(builder, text, 0, start);
+            builder.Append(_inkTag);
+            CommandInputHighlight.AppendLiteral(builder, text, start, end);
+            builder.Append("</color>");
+            CommandInputHighlight.AppendLiteral(builder, text, end, text.Length);
+            _feedbackMessage.text = builder.ToString();
         }
 
         private void RefreshRecent()
@@ -2295,6 +2359,20 @@
 
         private void OnCustomStyleResolved(CustomStyleResolvedEvent evt)
         {
+            Color? ink =
+                evt.customStyle.TryGetValue(InkProperty, out Color dxInk) ? dxInk
+                : evt.customStyle.TryGetValue(LegacyInkProperty, out Color legacyInk) ? legacyInk
+                : (Color?)null;
+            if (_inkColor != ink)
+            {
+                _inkColor = ink;
+                _inkTag = ink.HasValue ? $"<color=#{ColorUtility.ToHtmlStringRGBA(ink.Value)}>" : null;
+                if (_feedbackText != null)
+                {
+                    RenderFeedback();
+                }
+            }
+
             Color? color = evt.customStyle.TryGetValue(AccentSoftProperty, out Color resolved) ? resolved : (Color?)null;
             if (_matchColor == color)
             {

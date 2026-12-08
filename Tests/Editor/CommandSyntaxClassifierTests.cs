@@ -472,6 +472,46 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void UnknownCommandNameRunsNoArgumentValidator()
+        {
+            CommandShell shell = new(new CommandHistory(16));
+            int validatorCalls = 0;
+            Assert.That(
+                shell.AddCommand(
+                    CommandBuilder
+                        .Create("gate")
+                        .Contexts(CommandExecutionContextSets.All)
+                        .Arg<string>("token", spec =>
+                        {
+                            return spec.Required()
+                                .Validate(_ =>
+                                {
+                                    ++validatorCalls;
+                                    throw new InvalidOperationException("validator failed");
+                                });
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+
+            Assert.That(shell.TryGetUnknownCommandName("gate open", out string known), Is.False, "gate is registered");
+            Assert.That(known, Is.Null);
+            Assert.That(validatorCalls, Is.Zero, "Only the command name is read; no argument validator runs");
+
+            Assert.That(shell.TryGetUnknownCommandName("  gaet open", out string unknown), Is.True);
+            Assert.That(unknown, Is.EqualTo("gaet"));
+            shell.RunCommand("  gaet open");
+            Assert.That(shell.TryConsumeErrorMessage(out string error), Is.True);
+            Assert.That(error, Does.StartWith($"{CommandShell.UnknownCommandLead}{unknown}."), "The run names the same word");
+
+            Assert.That(shell.TryGetUnknownCommandName("   ", out string blank), Is.False);
+            Assert.That(blank, Is.Null);
+            Assert.That(validatorCalls, Is.Zero);
+        }
+
+        [Test]
         public void LineValidationEqualsContentTracksTokenSpanAndQuoting()
         {
             CommandShell shell = new(new CommandHistory(16));
