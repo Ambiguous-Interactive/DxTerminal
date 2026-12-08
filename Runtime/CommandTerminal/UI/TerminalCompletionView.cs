@@ -437,6 +437,13 @@
                     Panel.style.display = DisplayStyle.None;
                     Panel.style.minHeight = 0f;
                     _rows.Clear();
+
+                    /*
+                        A close lands here in the frame after the rows were
+                        built, while the list can still hold a deferred scroll
+                        to them; rebind now so that scroll sees no rows.
+                     */
+                    _list.RefreshItems();
                     _ghost = null;
                     _shell = null;
                     _requested = false;
