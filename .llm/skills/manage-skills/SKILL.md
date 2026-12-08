@@ -26,10 +26,10 @@ tooling~/scripts/
 
 1. Create `.llm/skills/<skill-name>/SKILL.md`. The directory name IS the skill name.
 2. Frontmatter rules (enforced by `lint_llm_instructions.py`):
-    - `name`: required, `a-z0-9-` only, 1-64 chars, no leading/trailing/double hyphens, and must equal the parent directory name.
-    - `description`: required, SINGLE LINE, ASCII-only, 1-1024 chars. Describe what the skill does AND when to use it, with concrete keywords. Non-ASCII (em-dash, smart quotes)
-      fails the lint: it is the known cross-OS index-drift vector.
-    - `metadata.category`: `Core`, `Performance`, or `Feature` (default `Feature`).
+   - `name`: required, `a-z0-9-` only, 1-64 chars, no leading/trailing/double hyphens, and must equal the parent directory name.
+   - `description`: required, SINGLE LINE, ASCII-only, 1-1024 chars. Describe what the skill does AND when to use it, with concrete keywords. Non-ASCII (em-dash, smart quotes)
+     fails the lint: it is the known cross-OS index-drift vector.
+   - `metadata.category`: `Core`, `Performance`, or `Feature` (default `Feature`).
 3. Body: instructions, examples, edge cases. Reference sibling files with relative paths from the skill root. Keep the file at or below 300 lines (`lint_skill_sizes.py`; 270+
    warns).
 4. Regenerate the index: `uv run --project tooling~ python tooling~/scripts/generate_skills_index.py`

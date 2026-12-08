@@ -1,5 +1,4 @@
-DxTerminal
-======================
+# DxTerminal
 
 # Disclosure
 
@@ -42,9 +41,9 @@ Check out the latest [Releases](https://github.com/wallstop/DxCommandTerminal/re
 2. (Optional) Enable Pre-release packages to get the latest, cutting-edge builds
 3. Open the Advanced Package Settings
 4. Add an entry for a new "Scoped Registry"
-    - Name: `NPM`
-    - URL: `https://registry.npmjs.org`
-    - Scope(s): `com.wallstop-studios.dxcommandterminal`
+   - Name: `NPM`
+   - URL: `https://registry.npmjs.org`
+   - Scope(s): `com.wallstop-studios.dxcommandterminal`
 5. Resolve the latest `com.wallstop-studios.dxcommandterminal`
 
 ## From Source

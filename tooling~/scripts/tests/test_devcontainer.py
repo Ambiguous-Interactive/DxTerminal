@@ -23,6 +23,7 @@ import tarfile
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from types import ModuleType
 from typing import Dict, Iterable, List, Tuple
@@ -400,7 +401,9 @@ class BakedConfigurationContract(unittest.TestCase):
         self.assertIn("source=.devcontainer/install_native_tools.py", text)
         self.assertIn('install_native_tools.py antigravity --arch "$TARGETARCH"', text)
         self.assertIn('install_native_tools.py powershell --arch "$TARGETARCH"', text)
+        self.assertIn('install_native_tools.py dprint --arch "$TARGETARCH"', text)
         self.assertIn("agy --version", text)
+        self.assertIn("dprint --version", text)
         self.assertIn("pwsh --version", text)
         lines = text.splitlines()
         stage_start = next(index for index, line in enumerate(lines) if line.startswith("FROM "))
@@ -482,6 +485,27 @@ class NativeArchiveContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "sha256 checksum mismatch"):
                 installer.install_powershell("amd64", self.root / "unverified")
         self.assertFalse((self.root / "unverified").exists())
+
+    def test_dprint_installs_only_after_its_digest_passes(self) -> None:
+        installer = self.installer
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as package:
+            package.writestr("dprint", b"fixture-dprint")
+        archive = stream.getvalue()
+        destination = self.root / "bin/dprint"
+        url = "https://github.com/dprint/dprint/releases/download/fixture"
+        digest = hashlib.sha256(archive).hexdigest()
+        with mock.patch.dict(installer.DPRINT_ARCHIVES, {"arm64": ("aarch64", digest)}):
+            with mock.patch.object(installer, "urlopen", return_value=ArchiveResponse(archive, url)) as request:
+                installer.install_dprint("arm64", destination)
+        self.assertTrue(request.call_args.args[0].endswith(f"{installer.DPRINT_VERSION}/dprint-aarch64-unknown-linux-gnu.zip"))
+        self.assertEqual(destination.read_bytes(), b"fixture-dprint")
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
+        with mock.patch.object(installer, "urlopen", return_value=ArchiveResponse(archive, url)):
+            with self.assertRaisesRegex(ValueError, "sha256 checksum mismatch"):
+                installer.install_dprint("arm64", self.root / "unverified/dprint")
+        self.assertFalse((self.root / "unverified").exists())
+        self.assertEqual(set(installer.DPRINT_ARCHIVES), set(installer.POWERSHELL_ARCHIVES))
 
     def test_architecture_table_rejects_unverified_targets(self) -> None:
         self.assertEqual(self.installer.architecture("arm64"), "arm64")

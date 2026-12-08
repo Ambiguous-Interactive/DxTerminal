@@ -329,17 +329,17 @@ def build_checks() -> tuple[Check, ...]:
             paths=(
                 'tooling~/scripts/lint_md_format.py',
                 'tooling~/pyproject.toml',
-                '.prettierrc.json',
+                '.dprint.json',
                 '.editorconfig',
             ),
             tracked_paths=(
                 '*.md',
                 ':!.llm/skills/index.md',
-                '.prettierrc.json',
+                '.dprint.json',
                 '.editorconfig',
             ),
-            runtimes=('uv', 'python', 'git'),
-            inputs=('git_config', 'dependencies'),
+            runtimes=('uv', 'python', 'git', 'dprint'),
+            inputs=('git_config',),
         ),
         Check(
             'lint-docs-catalog',

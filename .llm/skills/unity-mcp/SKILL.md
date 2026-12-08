@@ -127,7 +127,7 @@ the open scene, and the next play-mode entry raised the "save modified scene?" p
   `EditorSceneManager.NewPreviewScene()` / `ClosePreviewScene(scene)`, which touch no open scene.
 - **`new GameObject` lands in the active scene and dirties it**; destroying it does not clear the flag. In eval probes use
   `EditorUtility.CreateGameObjectWithHideFlags(name, HideFlags.HideAndDontSave, ...)`
-    - it belongs to no scene. (Its `scene.IsValid()` is false, so bodies added with it never register with a physics world.)
+  - it belongs to no scene. (Its `scene.IsValid()` is false, so bodies added with it never register with a physics world.)
 - **Restore order**: record the open scenes first; open the originals back with `OpenScene(path)` BEFORE deleting drill assets; end with zero dirty scenes, no drill asset open, not
   playing. Unity 6 has no `ClearSceneDirtiness`; once a prompt is dismissed, opening a clean scene is the reset. Verify via eval after every drill.
 - **Play mode is a one-way door over MCP** (entering it stops the bridge answering; only a human at the machine can leave). Only start play-mode runs with the human present, and

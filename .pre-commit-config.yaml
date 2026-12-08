@@ -216,17 +216,17 @@ repos:
           x != null). Use --fix for the mechanical conversion.
       - id: md-format-lint
         priority: checks
-        name: Lint markdown format (prettier at the 180-char measure, issue #215)
+        name: Lint markdown format (dprint at the 180-char measure, issue #215)
         entry: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
         language: system
-        files: \.md$
+        files: (\.md|^\.dprint\.json)$
         pass_filenames: false
         stages:
           - pre-commit
           - pre-push
         description: >
           Markdown prose wraps at the repo's 180-character measure: every tracked
-          markdown file is prettier-formatted (.prettierrc.json), with code fences
+          markdown file is dprint-formatted (.dprint.json), with code fences
           left byte-identical and the generated skills index excluded. Use --fix
           (npm --prefix tooling~ run lint:md:fix) for the rewrite.
       - id: llm-instructions-lint

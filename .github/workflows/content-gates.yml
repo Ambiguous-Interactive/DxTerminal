@@ -1,7 +1,7 @@
 name: Content Gates
 
 # The two Unity-free content checks whose inputs do not overlap the tooling
-# test suite's: lint-md-format (issue #215, prettier at the 180-character
+# test suite's: lint-md-format (issue #215, dprint at the 180-character
 # measure over every tracked markdown file) and package-validate (the npm
 # pack allowlist paired with checked-in metas). Markdown and root .meta
 # changes stopped triggering the suite (nothing in it reads them), so these
@@ -22,13 +22,11 @@ on:
       - ".gitattributes"
       - ".npmignore"
       - ".npmrc"
-      - ".prettierrc.json"
+      - ".dprint.json"
       - ".editorconfig"
-      - "tooling~/.npmrc"
-      - "tooling~/package.json"
+      - ".devcontainer/install_native_tools.py"
       - "tooling~/pyproject.toml"
       - "tooling~/scripts/lint_md_format.py"
-      - "tooling~/scripts/npm_cache_directory.py"
       - "tooling~/scripts/release/validate_package_contents.py"
       - ".github/workflows/content-gates.yml"
   pull_request:
@@ -53,13 +51,11 @@ jobs:
         .gitattributes
         .npmignore
         .npmrc
-        .prettierrc.json
+        .dprint.json
         .editorconfig
-        tooling~/.npmrc
-        tooling~/package.json
+        .devcontainer/install_native_tools.py
         tooling~/pyproject.toml
         tooling~/scripts/lint_md_format.py
-        tooling~/scripts/npm_cache_directory.py
         tooling~/scripts/release/validate_package_contents.py
         .github/workflows/content-gates.yml
 
@@ -88,35 +84,12 @@ jobs:
           version: "0.13.12"
           enable-cache: false
 
-      - name: Cache tooling node_modules
-        id: tooling-modules
-        # Pure-JS devDependencies pinned to exact versions and no lockfile, so
-        # a tree restored from package.json's hash is the tree npm install
-        # builds; the install below only runs on a miss (a manifest change).
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: tooling~/node_modules
-          key: ${{ runner.os }}-tooling-node_modules-${{ hashFiles('tooling~/package.json') }}
-
-      - name: Resolve npm cache directory
-        if: steps.tooling-modules.outputs.cache-hit != 'true'
-        id: npm-cache
-        run: uv run --project tooling~ python tooling~/scripts/npm_cache_directory.py
-
-      - name: Cache npm packages
-        if: steps.tooling-modules.outputs.cache-hit != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.npm-cache.outputs.dir }}
-          key: ${{ runner.os }}-npm-${{ hashFiles('tooling~/package.json') }}
-          restore-keys: ${{ runner.os }}-npm-
-
-      - name: Install dependencies
-        if: steps.tooling-modules.outputs.cache-hit != 'true'
-        run: npm --prefix tooling~ install --no-audit --no-fund --prefer-online
+      - name: Install dprint
+        # The devcontainer's installer: one pinned version and checksum.
+        run: sudo python3 .devcontainer/install_native_tools.py dprint
 
       - name: Lint markdown format
-        # Issue #215: prettier at the 180-character measure.
+        # Issue #215: dprint at the 180-character measure.
         run: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
 
       - name: Validate package contents
