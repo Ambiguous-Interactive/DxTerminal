@@ -1554,7 +1554,7 @@
 .palette-feedback {
     flex-direction: row;
     align-items: flex-start;
-    color: var(--dxt-ink);
+    color: var(--dxt-ink-body);
 }
 
 .palette-feedback-glyph,

@@ -384,7 +384,7 @@
 }
 
 .dxt-legacy .palette-feedback {
-    color: var(--input-text-color);
+    color: var(--text-message);
 }
 
 .dxt-legacy .palette-feedback-glyph {

@@ -22,6 +22,8 @@
 
         internal const string UnclosedQuoteMessage = "Quote not closed. The rest of the line is one argument.";
 
+        internal const string UnknownCommandLead = "No command ";
+
         internal const int MaxDidYouMeanDistance = 2;
 
         private const string CatalogCollectMethodName = "Collect";
@@ -572,10 +574,10 @@
         {
             if (!string.IsNullOrEmpty(suggestion))
             {
-                return $"No command {commandName}. Did you mean {suggestion}";
+                return $"{UnknownCommandLead}{commandName}. Did you mean {suggestion}";
             }
 
-            return $"No command {commandName}.";
+            return $"{UnknownCommandLead}{commandName}.";
         }
 
         internal static int ComputeEditDistance(string source, string target, int maxDistance)

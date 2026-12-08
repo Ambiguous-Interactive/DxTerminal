@@ -94,6 +94,8 @@ lines. Details live in the docs and the linked issue.
 - Change the severity chips to read Errors, Warnings, Messages ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
 - Change the terminal caret to a 2 px bar in the theme accent that themes style with `.terminal-input-cursor`
   ([#497](https://github.com/Ambiguous-Interactive/DxTerminal/issues/497)).
+- Change the Quick launch error block to draw its message in `ink-body` and the unknown command in `ink`; `<` and `>` in the message show as typed
+  ([#509](https://github.com/Ambiguous-Interactive/DxTerminal/issues/509)).
 - Pass the source component to terminal and palette lifecycle subscribers; palette handlers now accept a `CommandPaletteUI` argument
   ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
 - Rename the user-facing product name to DxTerminal: the Package Manager display name, the Assets > Create menus, the README and docs titles, and the `[DxTerminal]` console
