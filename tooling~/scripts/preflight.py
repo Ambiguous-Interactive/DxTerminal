@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -101,7 +101,7 @@ def run_one(
 
 
 @contextmanager
-def worker_pool(count: int) -> Iterator[tuple[ThreadPoolExecutor, Event]]:
+def worker_pool(count: int) -> Generator[tuple[ThreadPoolExecutor, Event], None, None]:
     cancelled = Event()
     with ThreadPoolExecutor(max_workers=count) as pool:
         try:

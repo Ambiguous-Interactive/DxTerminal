@@ -12,10 +12,11 @@ requires-python = ">=3.11"
 dependencies = []
 
 [dependency-groups]
-# The typing gate (issue #256): a pinned pyright in basic mode. Non-default
-# group on purpose - plain `uv run` (every hook and lint step) never
-# syncs it, so the pre-commit hooks stay dependency-free; the CI step and
-# a local `uv run --project tooling~ --group typing pyright` request it
-# explicitly, and the pip cache keyed on this manifest busts when the pin
+# The typing gate (issue #256): a pinned ty (Rust; it replaced pyright,
+# #499). Non-default group on purpose - plain `uv run` (every hook and
+# lint step) never syncs it, so the pre-commit hooks stay
+# dependency-free; the CI step and a local
+# `uv run --project tooling~ --group typing ty check` request it
+# explicitly, and the uv cache keyed on this manifest busts when the pin
 # moves.
-typing = ["pyright==1.1.414"]
+typing = ["ty==1.3.0"]

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
-from typing import Callable, Iterator, TypeVar
+from typing import Callable, Generator, TypeVar
 
 T = TypeVar("T")
 ERROR_SHARING_VIOLATION = 32
@@ -36,7 +36,7 @@ def read_editor_text(path: Path) -> str | None:
 
 
 @contextmanager
-def temporary_workspace(*, prefix: str, directory: str | None) -> Iterator[Path]:
+def temporary_workspace(*, prefix: str, directory: str | None) -> Generator[Path, None, None]:
     scratch = tempfile.TemporaryDirectory(prefix=prefix, dir=directory)
     try:
         yield Path(scratch.name)

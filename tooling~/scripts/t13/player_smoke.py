@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import tarfile
-from typing import Any, Iterator
+from typing import Any, Generator
 
 import webgl_player
 from webgl_player import run_browser
@@ -270,7 +270,7 @@ class OwnedProcessCleanupError(RuntimeError):
 
 
 @contextmanager
-def owned_process(process: subprocess.Popen[Any]) -> Iterator[subprocess.Popen[Any]]:
+def owned_process(process: subprocess.Popen[Any]) -> Generator[subprocess.Popen[Any], None, None]:
     primary: BaseException | None = None
     try:
         yield process
