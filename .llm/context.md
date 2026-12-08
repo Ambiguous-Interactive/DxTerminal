@@ -95,7 +95,7 @@ Install the SDK selected by root `global.json` before running .NET tooling. CI a
    an explicit `StringComparison` - never culture-sensitive defaults, never `==`/`!=` on string values (`== null`, enums, and Unity references stay legal). Name-shaped identifiers
    (font/theme/command names) are `OrdinalIgnoreCase`; string-keyed `Dictionary`/`HashSet` constructions state their comparer too (`StringComparer.Ordinal` when the default is
    meant). Enforced by `npm --prefix tooling~ run lint:string-equality` (pre-commit
-    - CI; identifier-vs-identifier equality and collection comparers are review conventions).
+   - CI; identifier-vs-identifier equality and collection comparers are review conventions).
 8. Use `nameof()` instead of magic strings - and the inverse: a helper that receives a member's name as a string throws with the value (`ArgumentNullException(name)`), never
    `nameof(name)`, which names the helper's own parameter and always reads `"name"`.
 9. Internal APIs over reflection on our own code; `InternalsVisibleTo` covers the Editor and Tests.Runtime assemblies (`Runtime/AssemblyInfo.cs`).

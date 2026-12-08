@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -24,7 +25,13 @@ POWERSHELL_ARCHIVES = {
     "amd64": ("x64", "c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"),
     "arm64": ("arm64", "e59c89776eaa59790d44b3edd14277435225ab08b6e7603763101b89de83d935"),
 }
+DPRINT_VERSION = "0.66.2"
+DPRINT_ARCHIVES = {
+    "amd64": ("x86_64", "3d2156e7b1efb45405257d55913d5ab640179673b9b10a4cd08dfea0c9f576d1"),
+    "arm64": ("aarch64", "72a5d3852aec6b0017f0cc67b10f397d104f312274dc26783bca501df77fb185"),
+}
 AGY = Path("/home/vscode/.local/bin/agy")
+DPRINT = Path("/usr/local/bin/dprint")
 POWERSHELL = Path("/opt/microsoft/powershell")
 
 
@@ -111,18 +118,45 @@ def install_powershell(arch: str, destination: Path = POWERSHELL) -> None:
     binary.chmod(binary.stat().st_mode | 0o111)
 
 
+def install_dprint(arch: str, destination: Path = DPRINT) -> None:
+    target, checksum = DPRINT_ARCHIVES[arch]
+    url = f"https://github.com/dprint/dprint/releases/download/{DPRINT_VERSION}/dprint-{target}-unknown-linux-gnu.zip"
+    with tempfile.TemporaryDirectory(prefix="dprint-") as work:
+        archive = Path(work) / "dprint.zip"
+        download(url, archive, checksum, "sha256")
+        with zipfile.ZipFile(archive) as package:
+            try:
+                binary = package.getinfo("dprint")
+            except KeyError as error:
+                raise ValueError("dprint archive must contain the dprint binary") from error
+            if binary.is_dir():
+                raise ValueError("dprint archive member must be a regular file")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(prefix=".dprint-", dir=destination.parent)
+            staged = Path(name)
+            try:
+                with package.open(binary) as source, os.fdopen(fd, "wb") as stream:
+                    shutil.copyfileobj(source, stream)
+                staged.chmod(0o755)
+                staged.replace(destination)
+            finally:
+                staged.unlink(missing_ok=True)
+
+
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("tool", choices=("antigravity", "powershell"))
+    parser.add_argument("tool", choices=("antigravity", "dprint", "powershell"))
     parser.add_argument("--arch", default=os.environ.get("TARGETARCH", ""))
     args = parser.parse_args(argv)
     try:
         target = architecture(args.arch)
         if args.tool == "antigravity":
             install_antigravity(target)
+        elif args.tool == "dprint":
+            install_dprint(target)
         else:
             install_powershell(target)
-    except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
         print(f"[native-tools] {error}", file=sys.stderr)
         return 1
     return 0

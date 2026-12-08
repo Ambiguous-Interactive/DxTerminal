@@ -18,10 +18,10 @@ editors; too high silently degrades behavior (or emits deprecation warnings) on 
    "Added in Version" marker confirms. This is the authority when release notes are ambiguous.
 2. Deprecation facts on the pinned host (Unity MCP `eval`): reflect over the method and read `ObsoleteAttribute` (`IsError` false = compile warning).
 3. Known entity-id timeline (verified 2026-09, PR #138 review):
-    - `Object.GetEntityId()` / `EntityId`-backed sorting: introduced **6000.4** (docs 404 for 6000.0-6000.3).
-    - `GetInstanceID()`: deprecated starting **6000.4** (non-error CS0618, "use GetEntityId"); warning-free on 2021.3-6000.3.
-    - `Object.FindObjectsByType` with `FindObjectsSortMode`: 2022.2+; the no-sort overload is documented from 6000.4. So a `GetInstanceID` fallback must live in the `#else` of a
-      `UNITY_6000_4_OR_NEWER` guard - compiled out exactly where it warns.
+   - `Object.GetEntityId()` / `EntityId`-backed sorting: introduced **6000.4** (docs 404 for 6000.0-6000.3).
+   - `GetInstanceID()`: deprecated starting **6000.4** (non-error CS0618, "use GetEntityId"); warning-free on 2021.3-6000.3.
+   - `Object.FindObjectsByType` with `FindObjectsSortMode`: 2022.2+; the no-sort overload is documented from 6000.4. So a `GetInstanceID` fallback must live in the `#else` of a
+     `UNITY_6000_4_OR_NEWER` guard - compiled out exactly where it warns.
 
 ## Sweep (same class of issue)
 

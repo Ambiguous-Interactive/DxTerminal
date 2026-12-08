@@ -101,9 +101,9 @@ first-inserted-wins for case-variant duplicates.
   and the bound, the way `BorrowedCommandArguments.ToArray` and `LogTextSanitizer.SanitizeInto` do. This is a **drift rule, not a speed one**, and it is a review rule rather than a
   lint rule: a token-level linter cannot see that three expressions name the same count.
 - **Two reasons a second read is a different number, and both leave the reads alone.** A reviewer who hoists either introduces a bug:
-    1. The loop body changes that collection's count (the rule above).
-    2. The variable is reassigned between the reads, so they are genuinely different values - `TextFieldPaste.TryApply`'s second read is the post-trim `flattened`, and the
-       `_history.Count` in `CommandHistoryTests` follows a `Push` that changed it.
+  1. The loop body changes that collection's count (the rule above).
+  2. The variable is reassigned between the reads, so they are genuinely different values - `TextFieldPaste.TryApply`'s second read is the post-trim `flattened`, and the
+     `_history.Count` in `CommandHistoryTests` follows a `Push` that changed it.
 - **A test is a third kind of "do not touch", for a different reason.** The count is what the assertions compare: either the repetition IS the assertion
   (`CountReflectsNumberOfEntries` reads `history.Count` once per push, with a different expected value each time - hoisting passes vacuously) or the bound is the subject under
   test. Either way a hoist changes what is being checked. Do not sweep tests mechanically.

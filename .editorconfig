@@ -195,7 +195,7 @@ tab_width = 4
 max_line_length = 180
 
 # Markdown prose wraps at the same 180-character measure (issue #215);
-# prettier is the formatter (.prettierrc.json), the editor config mirrors it.
+# dprint is the formatter (.dprint.json), the editor config mirrors it.
 [*.md]
 max_line_length = 180
 

@@ -23,9 +23,9 @@ What this registers:
 1. Enter Play Mode and open the terminal (`` ` ``).
 2. Type `heal 50 ally` and press Enter:
 
-    ```text
-    Healed ally for 50 HP.
-    ```
+   ```text
+   Healed ally for 50 HP.
+   ```
 
 3. Type `heal ` and press Tab - the target choices complete. Type `heal x` and the parser rejects the input instead of defaulting silently.
 

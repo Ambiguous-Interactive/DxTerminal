@@ -67,7 +67,7 @@ class Gates(unittest.TestCase):
         self.assertIn("Tests/Runtime/Capture/Baselines~", checks["t11-check"].paths)
         self.assertIn("git_tracked", checks["package-validate"].inputs)
         self.assertEqual(checks["lint-md-format"].tracked_paths, (
-            "*.md", ":!.llm/skills/index.md", ".prettierrc.json", ".editorconfig",
+            "*.md", ":!.llm/skills/index.md", ".dprint.json", ".editorconfig",
         ))
 
     def test_theme_roots_override_disables_only_theme_cache(self) -> None:

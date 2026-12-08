@@ -26,35 +26,35 @@ metadata:
 
 2. One-command entry point per suite category (through the bridge; host editor up with the bridge running; exit 1 on any failure):
 
-    | Suite category                          | Command                                      |
-    | --------------------------------------- | -------------------------------------------- |
-    | Functional (all EditMode + PlayMode)    | `npm run unity:tests`                        |
-    | Allocation                              | `npm run unity:tests -- --filter Allocation` |
-    | Performance (standard-op benchmarks)    | `npm run unity:tests -- --filter Benchmark`  |
-    | Graphics (T04 captures + T11 baselines) | `npm run t4:capture`                         |
-    | Tooling (node)                          | `npm test`                                   |
+   | Suite category                          | Command                                      |
+   | --------------------------------------- | -------------------------------------------- |
+   | Functional (all EditMode + PlayMode)    | `npm run unity:tests`                        |
+   | Allocation                              | `npm run unity:tests -- --filter Allocation` |
+   | Performance (standard-op benchmarks)    | `npm run unity:tests -- --filter Benchmark`  |
+   | Graphics (T04 captures + T11 baselines) | `npm run t4:capture`                         |
+   | Tooling (node)                          | `npm test`                                   |
 
-    `unity:tests` wraps `unity-mcp.mjs tests`: `--mode all|editmode|playmode`, `--filter` (the bridge's test-name filter; case-insensitive partial match on the pinned backend),
-    `--run-timeout MS` (minimum 30000, per leg). `all` runs the EditMode suite then the PlayMode suite and prints one result block per leg: the counters, then one indented line per
-    failed test the editor named. The list is capped, so a block that shows fewer names than failures ends with a line saying how many were not listed. Names arrive percent-encoded
-    and are escaped before printing, per [text-io-boundaries](../text-io-boundaries/SKILL.md).
+   `unity:tests` wraps `unity-mcp.mjs tests`: `--mode all|editmode|playmode`, `--filter` (the bridge's test-name filter; case-insensitive partial match on the pinned backend),
+   `--run-timeout MS` (minimum 30000, per leg). `all` runs the EditMode suite then the PlayMode suite and prints one result block per leg: the counters, then one indented line per
+   failed test the editor named. The list is capped, so a block that shows fewer names than failures ends with a line saying how many were not listed. Names arrive percent-encoded
+   and are escaped before printing, per [text-io-boundaries](../text-io-boundaries/SKILL.md).
 
-    Four rules make a result trustworthy. Two live in `awaitRunResult` (the bridge-polling fallback) and two in `runUnityTests`; `awaitRunClaim` holds the claim-file equivalents
-    used whenever the run reporter is installed:
+   Four rules make a result trustworthy. Two live in `awaitRunResult` (the bridge-polling fallback) and two in `runUnityTests`; `awaitRunClaim` holds the claim-file equivalents
+   used whenever the run reporter is installed:
 
-    - A leg is reported only when its result is finished, not in flight, and either seen in flight (from a poll, never from the `run_tests` answer itself) or carrying a run key
-      (counters plus duration) that differs from the pre-request one. The bridge answers `run_tests` with the previous run's result when it starts nothing, and that echo must never
-      read as a green gate. Duration is in the key so a legitimate identical re-run is not mistaken for the previous one.
-    - The session signal is sized for every leg (`runTimeout * legs`), or it ends the command before the per-leg deadlines can mean anything.
-    - Inspect a payload before re-testing the deadline. A loop shaped `while (now < deadline) { inspect; sleep; fetch }` drops the payload its last poll fetched, so a run that
-      finished during that poll reads as missing.
-    - A leg that matched no test is reported, and only a zero total across legs fails, so a mode-specific `--filter` is not an error.
+   - A leg is reported only when its result is finished, not in flight, and either seen in flight (from a poll, never from the `run_tests` answer itself) or carrying a run key
+     (counters plus duration) that differs from the pre-request one. The bridge answers `run_tests` with the previous run's result when it starts nothing, and that echo must never
+     read as a green gate. Duration is in the key so a legitimate identical re-run is not mistaken for the previous one.
+   - The session signal is sized for every leg (`runTimeout * legs`), or it ends the command before the per-leg deadlines can mean anything.
+   - Inspect a payload before re-testing the deadline. A loop shaped `while (now < deadline) { inspect; sleep; fetch }` drops the payload its last poll fetched, so a run that
+     finished during that poll reads as missing.
+   - A leg that matched no test is reported, and only a zero total across legs fails, so a mode-specific `--filter` is not an error.
 
-    The claim path replaces the status poll, never the `run_tests` request: the command writes an owner token to `test-run-request.txt`, the editor echoes it on every line of
-    `test-run.txt`, and only a claim carrying that token can end the wait. The request is removed once acknowledged, so a later run nobody asked for cannot adopt it. `did-not-run`
-    fails with the editor's reason and the request path. Until a claim with our token arrives the wait is bounded by a 120 s start grace, not `--run-timeout`; after it, the full
-    deadline, so a long capture leg is never cut off. A run matching no test never starts and reports nothing, so it takes the bridge's zero-total answer and the leg is reported,
-    not failed. The editor's own report is what a red leg is read from: a reporter that predates the name field, or the bridge fallback, names nothing and the leg says so.
+   The claim path replaces the status poll, never the `run_tests` request: the command writes an owner token to `test-run-request.txt`, the editor echoes it on every line of
+   `test-run.txt`, and only a claim carrying that token can end the wait. The request is removed once acknowledged, so a later run nobody asked for cannot adopt it. `did-not-run`
+   fails with the editor's reason and the request path. Until a claim with our token arrives the wait is bounded by a 120 s start grace, not `--run-timeout`; after it, the full
+   deadline, so a long capture leg is never cut off. A run matching no test never starts and reports nothing, so it takes the bridge's zero-total answer and the leg is reported,
+   not failed. The editor's own report is what a red leg is read from: a reporter that predates the name field, or the bridge fallback, names nothing and the leg says so.
 
 3. Unity Test Runner: Window > General > Test Runner -> PlayMode tab -> Run All.
 4. Unity CLI (CI-style): `Unity -batchmode -projectPath <proj> -runTests -testPlatform PlayMode -testResults results.xml` (requires a valid Unity license). Omit `-quit`: Test

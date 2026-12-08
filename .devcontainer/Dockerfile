@@ -76,6 +76,13 @@ RUN --mount=type=bind,source=.devcontainer/install_native_tools.py,target=/tmp/i
     && pwsh --version
 
 # ------------------------------------------------------------------------------
+# dprint (Rust) formats and checks tracked Markdown (lint_md_format.py).
+# ------------------------------------------------------------------------------
+RUN --mount=type=bind,source=.devcontainer/install_native_tools.py,target=/tmp/install_native_tools.py,readonly \
+    python3 /tmp/install_native_tools.py dprint --arch "$TARGETARCH" \
+    && dprint --version
+
+# ------------------------------------------------------------------------------
 # Git: Unity-friendly defaults + LFS
 # ------------------------------------------------------------------------------
 RUN git config --system core.longpaths true \
