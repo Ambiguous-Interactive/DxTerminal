@@ -67,6 +67,8 @@ lines. Details live in the docs and the linked issue.
 - Add a Log tab with the live line count to the terminal header, with disabled Actions and Watches tabs ahead of their milestones
   ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Add a `/` shortcut that focuses the header log search ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Add key hints for the bound keys at the right of the terminal input; they hide when the line reaches them
+  ([#508](https://github.com/Ambiguous-Interactive/DxTerminal/issues/508)).
 
 ### Changed
 

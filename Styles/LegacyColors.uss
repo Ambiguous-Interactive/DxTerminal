@@ -396,6 +396,7 @@
 }
 
 .dxt-legacy .completion-keys,
+.dxt-legacy .terminal-input-hints,
 .dxt-legacy .palette-footer {
     color: var(--text-shell);
 }
