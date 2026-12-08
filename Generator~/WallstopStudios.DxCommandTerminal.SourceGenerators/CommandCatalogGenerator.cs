@@ -173,25 +173,27 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         }
 
         // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types, so each use suppresses it.
-#pragma warning disable RS1035
         public void Initialize(GeneratorInitializationContext context)
         {
+#pragma warning disable RS1035
             context.RegisterForSyntaxNotifications(() =>
+#pragma warning restore RS1035
             {
                 return new CommandSyntaxReceiver();
             });
         }
-#pragma warning restore RS1035
 
         public void Execute(GeneratorExecutionContext context)
         {
 #pragma warning disable RS1035
             if (context.SyntaxReceiver is not CommandSyntaxReceiver receiver)
+#pragma warning restore RS1035
             {
                 return;
             }
 
             WatchCatalogEmitter.Emit(context, receiver.WatchCandidates);
+#pragma warning disable RS1035
             Compilation compilation = context.Compilation;
 #pragma warning restore RS1035
 
@@ -233,10 +235,12 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             {
 #pragma warning disable RS1035
                 context.CancellationToken.ThrowIfCancellationRequested();
+#pragma warning restore RS1035
                 if (semanticModel == null || semanticModel.SyntaxTree != candidate.SyntaxTree)
                 {
                     semanticModel = compilation.GetSemanticModel(candidate.SyntaxTree);
                 }
+#pragma warning disable RS1035
                 IMethodSymbol method = semanticModel.GetDeclaredSymbol(candidate, context.CancellationToken);
 #pragma warning restore RS1035
                 if (method == null)

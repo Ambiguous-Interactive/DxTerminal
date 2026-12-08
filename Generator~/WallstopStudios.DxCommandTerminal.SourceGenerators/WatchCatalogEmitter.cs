@@ -51,12 +51,12 @@
                     model = compilation.GetSemanticModel(candidate.SyntaxTree);
                 }
 
-#pragma warning disable RS1035
                 if (
+#pragma warning disable RS1035
                     model.GetSymbolInfo(candidate, context.CancellationToken).Symbol is not IMethodSymbol constructor
+#pragma warning restore RS1035
                     || !SymbolEqualityComparer.Default.Equals(constructor.ContainingType, watchAttribute)
                 )
-#pragma warning restore RS1035
                 {
                     continue;
                 }
