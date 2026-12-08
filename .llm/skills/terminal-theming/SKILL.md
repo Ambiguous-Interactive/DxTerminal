@@ -58,7 +58,7 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - `BaseStyles.uss` reads semantic `--dxt-*` roles. Use bare `var(--role)` references so older Unity can resolve defined colors.
 - `LegacyColors.uss` preserves widget colors for sheets that only supply legacy variables. Keep those variables in that stylesheet when editing a legacy rule.
 - `npm --prefix tooling~ run lint:theme-palette-tokens` checks BaseStyles role names, legacy palette defaults, and shipped theme variables. It also requires a `.dxt-legacy` rule
-  for each role-colored palette, header, search, chip and input selector in `BaseStyles.uss`.
+  for each role-colored palette, header, search, chip, input and signature-line selector in `BaseStyles.uss`.
 - The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Text fields select with
   `var(--dxt-text-selection)` (`var(--button-hover-bg)` under `.dxt-legacy`). Input text never takes an error or warning color. There is no border allow-list: draw an indicator
   (the current tab's accent bar) as a child element.
