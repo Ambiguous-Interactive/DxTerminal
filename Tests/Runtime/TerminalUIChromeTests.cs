@@ -1461,9 +1461,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             field.value = string.Empty;
             yield return WaitForRefresh();
             ResolveStyles(terminalRoot);
-            if (field.cursorIndex == 0 && field.selectIndex == 0)
+            if (field.cursorIndex == field.selectIndex)
             {
-                string emptyBoxes = $"caret {caret.worldBound}, text {text.worldBound}\n{DescribeLogRow(field)}";
+                string emptyBoxes = $"cursor {field.cursorIndex}, caret {caret.worldBound}, text {text.worldBound}\n{DescribeLogRow(field)}";
                 Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the caret shows on an empty line\n{emptyBoxes}");
                 Assert.That(IsDisplayed(caret), Is.True, $"{theme}: the caret is displayed on an empty line\n{emptyBoxes}");
                 Assert.That(

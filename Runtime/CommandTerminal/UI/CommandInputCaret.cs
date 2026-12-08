@@ -85,7 +85,8 @@
                 return false;
             }
 
-            return _highlight.TryGetColumnX(_field.cursorIndex, out x);
+            /* Unity can keep an index past a shortened line until it lays the text out again. */
+            return _highlight.TryGetColumnX(Mathf.Min(_field.cursorIndex, _field.text?.Length ?? 0), out x);
         }
     }
 }
