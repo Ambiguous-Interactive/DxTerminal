@@ -7,6 +7,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using System.Text.RegularExpressions;
     using Backend;
     using Components;
+    using Input;
     using NUnit.Framework;
     using Themes;
     using UI;
@@ -56,6 +57,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string BlinkOnClass = "styled-cursor";
         private const float CaretWidth = 2f;
         private const float CaretHeight = 18f;
+        private const string InputHintsName = "InputHints";
+        private const string InputHintsText = "Tab complete · ↑ history · Esc close";
+        private const string InputHintsWithoutClose = "Tab complete · ↑ history";
+        private const float NarrowWidth = 300f;
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly (string Move, int Index)[] CaretMoves = { ("typing", CaretLine.Length), ("Home", 0), ("a mid-line click", 6), ("End", CaretLine.Length) };
@@ -672,6 +677,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal();
             yield return AssertInputCaret("dark-theme", "--input-text-color");
+        }
+
+        /*
+            F12 (#508): the input row names its bound keys at the right in
+            ink-muted, and hides them when the line reaches them (DESIGN.md 5).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkInputRowShowsKeyHintsAtTheRight()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertInputHints("dx-dark-theme", "--dxt-ink-muted");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicInputRowShowsKeyHintsAtTheRight()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertInputHints("dark-theme", "--text-shell");
         }
 
         /*
@@ -1498,6 +1521,67 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 Assert.Ignore($"{theme}: the field did not hold a caret move: {unheld}");
             }
+        }
+
+        private IEnumerator AssertInputHints(string theme, string mutedRole)
+        {
+            _terminal.SetTheme(theme);
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            terminalRoot.style.width = FullHeaderWidth;
+            TextField field = _terminal._commandInput;
+            field.value = string.Empty;
+            yield return null;
+            field.Focus();
+            field.value = CaretLine;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+
+            VisualElement container = root.Q("InputContainer");
+            Label hints = container.Q<Label>(InputHintsName);
+            string boxes = DescribeLogRow(container);
+            TestContext.WriteLine($"{theme} input hints:{boxes}");
+            Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.False, $"{theme}: {FullHeaderWidth} px is full width");
+            Assert.That(hints != null, $"{theme}: the input row draws key hints\n{boxes}");
+            Assert.That(hints.text, Is.EqualTo(InputHintsText), $"{theme}: the hints name the bound keys");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, mutedRole), (Color32)hints.resolvedStyle.color, $"{theme}: the hints are {mutedRole}");
+            Assert.AreEqual(Visibility.Visible, hints.resolvedStyle.visibility, $"{theme}: a short line shows the hints\n{boxes}");
+            Assert.That(IsDisplayed(hints), Is.True, $"{theme}: the hints are displayed\n{boxes}");
+            Vector2 measured = hints.MeasureTextSize(hints.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+            Assert.That(hints.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measured.x), $"{theme}: the hints fit their text\n{boxes}");
+            Assert.That(container.worldBound.xMax - hints.worldBound.xMax, Is.EqualTo(PromptInset).Within(1f), $"{theme}: the hints sit at the input's right edge\n{boxes}");
+            Assert.That(hints.worldBound.center.y, Is.EqualTo(field.worldBound.center.y).Within(1f), $"{theme}: the hints are centered on the line\n{boxes}");
+
+            TextElement text = field.Q<TextElement>(className: "unity-text-element");
+            float lineEnd =
+                text.LocalToWorld(text.contentRect.position).x
+                + text.MeasureTextSize(CaretLine, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+            Assert.That(lineEnd < hints.worldBound.xMin, Is.True, $"{theme}: the line ends at {lineEnd}, before the hints\n{boxes}");
+
+            string longLine = $"{CaretLine} {new string('x', 200)}";
+            field.value = longLine;
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.AreEqual(Visibility.Hidden, hints.resolvedStyle.visibility, $"{theme}: a line that reaches the hints hides them\n{DescribeLogRow(container)}");
+            field.value = CaretLine;
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.AreEqual(Visibility.Visible, hints.resolvedStyle.visibility, $"{theme}: a shorter line shows the hints again\n{DescribeLogRow(container)}");
+
+            TerminalKeyboardController keyboard = _terminalObject.AddComponent<TerminalKeyboardController>();
+            keyboard.closeHotkey = "f2";
+            yield return WaitForRefresh();
+            Assert.That(hints.text, Is.EqualTo(InputHintsWithoutClose), $"{theme}: a key bound elsewhere leaves its hint out");
+            Object.Destroy(keyboard);
+
+            terminalRoot.style.width = NarrowWidth;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.True, $"{theme}: {NarrowWidth} px is narrow");
+            Assert.That(IsDisplayed(hints), Is.False, $"{theme}: the narrow row leaves the hints out\n{DescribeLogRow(container)}");
         }
 
         private readonly struct ErrorBlockRoles
