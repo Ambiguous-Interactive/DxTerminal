@@ -293,7 +293,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return true;
         }
 
-        /* The right edge of the line and its ghost; only a printable-ASCII line has a fixed advance to measure. */
+        /* The right edge of the line and its ghost; only printable ASCII has a fixed advance to measure. */
         internal bool TryGetLineEndX(out float x)
         {
             int lineLength = _line?.Length ?? 0;
@@ -305,7 +305,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return true;
             }
 
-            if (_hasLineBreak || _advance <= 0 || lineLength != _regularColumns)
+            if (_hasLineBreak || _advance <= 0 || lineLength != _regularColumns || (0 < ghostLength && CountRegularColumns(_ghost) != ghostLength))
             {
                 x = 0f;
                 return false;
