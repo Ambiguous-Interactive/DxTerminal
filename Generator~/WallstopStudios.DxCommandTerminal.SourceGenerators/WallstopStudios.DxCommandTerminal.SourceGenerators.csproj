@@ -50,7 +50,7 @@
             PrivateAssets="all"
         />
         <!-- Releases after 3.3.4 ban the ISourceGenerator API Unity 2021.3 needs (RS1035); the generator
-             suppresses it only around its Initialize, Execute and Emit members. -->
+             suppresses it only on the statements that use those types. -->
         <PackageReference
             Include="Microsoft.CodeAnalysis.Analyzers"
             Version="5.12.0"

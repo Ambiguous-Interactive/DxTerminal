@@ -172,7 +172,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
         }
 
-        // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types.
+        // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types, so each use suppresses it.
 #pragma warning disable RS1035
         public void Initialize(GeneratorInitializationContext context)
         {
@@ -181,9 +181,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return new CommandSyntaxReceiver();
             });
         }
+#pragma warning restore RS1035
 
         public void Execute(GeneratorExecutionContext context)
         {
+#pragma warning disable RS1035
             if (context.SyntaxReceiver is not CommandSyntaxReceiver receiver)
             {
                 return;
@@ -191,6 +193,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             WatchCatalogEmitter.Emit(context, receiver.WatchCandidates);
             Compilation compilation = context.Compilation;
+#pragma warning restore RS1035
 
             /*
                 Version-skew guard: the generated code compiles against the
@@ -228,12 +231,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             (string DeclaringTypeName, string Display, bool IsUnbound) typeMetadata = default;
             foreach (MethodDeclarationSyntax candidate in receiver.Candidates)
             {
+#pragma warning disable RS1035
                 context.CancellationToken.ThrowIfCancellationRequested();
                 if (semanticModel == null || semanticModel.SyntaxTree != candidate.SyntaxTree)
                 {
                     semanticModel = compilation.GetSemanticModel(candidate.SyntaxTree);
                 }
                 IMethodSymbol method = semanticModel.GetDeclaredSymbol(candidate, context.CancellationToken);
+#pragma warning restore RS1035
                 if (method == null)
                 {
                     /*
@@ -265,7 +270,9 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                     containingType = method.ContainingType;
                     typeMetadata = CommandModelBuilder.BuildContainingTypeMetadata(containingType);
                 }
+#pragma warning disable RS1035
                 CommandModel model = CommandModelBuilder.Build(method, attribute, commandArgumentType, candidate, typeMetadata, supportTypedCommands, context.ReportDiagnostic);
+#pragma warning restore RS1035
                 if (model != null)
                 {
                     commands.Add(model);
@@ -296,9 +303,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
 
             string source = CatalogEmitter.Emit(commands, preserveCatalog);
+#pragma warning disable RS1035
             context.AddSource(GeneratedHintName, source);
-        }
 #pragma warning restore RS1035
+        }
     }
 
     internal sealed class CommandAttributeData
