@@ -700,6 +700,75 @@
             Assert.AreEqual(string.Empty, DefaultTerminalInput.Instance.CommandText, "The close answers the console key, and the close clears the line");
         }
 
+        /*
+            A closed terminal skips its refresh pass, and Quick launch on the
+            same document blocks it, so no later pass hides what the line drew
+            (#492).
+         */
+        [UnityTest]
+        public IEnumerator ClosingHidesTheSignatureAndValidationLines()
+        {
+            yield return SpawnTerminal(open: true, withPalette: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawns enemies at a point")
+                        .Arg<string>("prefab", spec =>
+                        {
+                            return spec.Required().Choices("goblin", "ghoul", "golem");
+                        })
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Range(1, 50).Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement panel = root.Q<VisualElement>("CompletionPanel");
+            VisualElement signature = root.Q<VisualElement>("CommandSignature");
+            VisualElement validation = root.Q<VisualElement>("CommandValidation");
+
+            yield return TypeAtEnd("spawn goblin ");
+            yield return WaitForShown(panel, "Sanity: the typed command opens the completion panel");
+            Assert.AreEqual(DisplayStyle.Flex, signature.resolvedStyle.display, "Sanity: the panel draws the signature line");
+            _terminal.Close();
+            Assert.AreEqual(DisplayStyle.None, panel.style.display.value, "The close hides the completion panel");
+            yield return WaitForClosed("Sanity: the terminal closes");
+            _palette.Open();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(DisplayStyle.None, panel.resolvedStyle.display, "Quick launch opens over no signature line");
+            _palette.Close();
+
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForInputVisible("Sanity: the terminal opens again");
+
+            /*
+                The hidden field keeps the old text until the first refresh
+                after the open clears it. Typing that same text earlier is no
+                edit, so the clear would win.
+             */
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && _terminal._commandInput.value.Length != 0)
+            {
+                yield return null;
+            }
+
+            Assert.IsEmpty(_terminal._commandInput.value, "Sanity: the open clears the field");
+            yield return TypeAtEnd("spawn goblin ");
+            yield return WaitForShown(panel, "The next open shows the completion panel again");
+            Assert.AreEqual(DisplayStyle.Flex, signature.resolvedStyle.display, "The next open draws the signature line again");
+
+            yield return TypeAtEnd("spawn goblin 80");
+            yield return WaitForShown(validation, "Sanity: an out-of-range count draws the validation line");
+            _terminal.Close();
+            Assert.AreEqual(DisplayStyle.None, validation.style.display.value, "The close hides the validation line");
+            Assert.AreEqual(DisplayStyle.None, panel.style.display.value, "The close hides the completion panel");
+        }
+
         [UnityTest]
         public IEnumerator TextHotkeyReopensATerminalClosedWhileItsFieldHeldFocus()
         {
@@ -1034,6 +1103,32 @@
             }
 
             Assert.IsTrue(_terminal.IsClosed, message);
+        }
+
+        private IEnumerator TypeAtEnd(string line)
+        {
+            TextField field = _terminal._commandInput;
+            field.value = line;
+            TextSelectionFixture.PrepareCaret(field);
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && field.cursorIndex != line.Length)
+            {
+                field.SelectRange(line.Length, line.Length);
+                yield return null;
+            }
+
+            Assert.AreEqual(line.Length, field.cursorIndex, "Sanity: the caret ends the typed line");
+        }
+
+        private IEnumerator WaitForShown(VisualElement element, string message)
+        {
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && element.resolvedStyle.display != DisplayStyle.Flex)
+            {
+                yield return null;
+            }
+
+            Assert.AreEqual(DisplayStyle.Flex, element.resolvedStyle.display, message);
         }
 
         private void SetResponsiveWindowSettings(int breakpoint, int minimumHeight)
