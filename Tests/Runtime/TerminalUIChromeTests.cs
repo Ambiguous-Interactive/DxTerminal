@@ -49,8 +49,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string ErrorBlockQuery = "errorblocknosuchcommand";
         private const string SignatureLine = "spawn goblin ";
         private const string CaretLine = "spawn goblin";
+        private const string FallbackLine = "spawn \u00e9";
         private const string MonospaceSample = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
         private const string BlinkOffClass = "transparent-cursor";
+        private const string BlinkOnClass = "styled-cursor";
         private const float CaretWidth = 2f;
         private const float CaretHeight = 18f;
 
@@ -1431,6 +1433,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             else
             {
                 unheld ??= $"End after the selection held {field.cursorIndex} to {field.selectIndex}";
+            }
+
+            /* A column past the printable-ASCII run has no fixed advance, so Unity draws the caret. */
+            field.value = FallbackLine;
+            yield return PlaceCaret(field, FallbackLine.Length);
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            if (field.cursorIndex == FallbackLine.Length && field.selectIndex == FallbackLine.Length)
+            {
+                VisualElement textInput = field.Q("unity-text-input");
+                Assert.AreEqual(Visibility.Hidden, caret.resolvedStyle.visibility, $"{theme}: the drawn caret hides when Unity's caret takes over");
+                Assert.AreEqual(ReadThemeColor(terminalRoot, caretRole), ReadThemeColor(textInput, "--unity-cursor-color"), $"{theme}: Unity's fallback caret is {caretRole}");
+                field.AddToClassList(BlinkOffClass);
+                field.RemoveFromClassList(BlinkOnClass);
+                ResolveStyles(terminalRoot);
+                Assert.That(ReadThemeColor(textInput, "--unity-cursor-color").a, Is.Zero, $"{theme}: the blink hides Unity's fallback caret");
+                field.RemoveFromClassList(BlinkOffClass);
+                field.AddToClassList(BlinkOnClass);
+                ResolveStyles(terminalRoot);
+            }
+            else
+            {
+                unheld ??= $"the fallback line held {field.cursorIndex} to {field.selectIndex}";
             }
 
             field.value = string.Empty;
