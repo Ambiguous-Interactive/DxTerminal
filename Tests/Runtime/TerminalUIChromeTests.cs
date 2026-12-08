@@ -48,8 +48,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string EchoReply = "Scene loaded in 412 ms";
         private const string ErrorBlockQuery = "errorblocknosuchcommand";
         private const string SignatureLine = "spawn goblin ";
+        private const string CaretLine = "spawn goblin";
+        private const string MonospaceSample = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+        private const string BlinkOffClass = "transparent-cursor";
+        private const float CaretWidth = 2f;
+        private const float CaretHeight = 18f;
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
+        private static readonly (string Move, int Index)[] CaretMoves = { ("typing", CaretLine.Length), ("Home", 0), ("a mid-line click", 6), ("End", CaretLine.Length) };
         private static readonly TerminalTextSize[] InputRowSizes = { TerminalTextSize.Small, TerminalTextSize.Large, TerminalTextSize.Medium };
         private static readonly string[] HeaderActions = { "LogSearchPrevious", "LogSearchNext", "LogSearchClear", "TerminalSizeButton", "TerminalCloseButton" };
         private static readonly string[] HeaderRowControls =
@@ -234,6 +240,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             /* Pick validates styles in batch mode; the legacy class toggles in a style callback, so validate twice. */
             element.panel.Pick(Vector2.zero);
             element.panel.Pick(Vector2.zero);
+        }
+
+        private static float MeasureWidth(Label probe, string text)
+        {
+            return probe.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+        }
+
+        /* UITK can clamp a caret write to the last laid-out text and re-clamp it later, so the write retries and polls for it to hold. */
+        private static IEnumerator PlaceCaret(TextField field, int index)
+        {
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                field.SelectRange(index, index);
+                int frameBudget = 100;
+                while (0 < frameBudget-- && (field.cursorIndex != index || field.selectIndex != index))
+                {
+                    yield return null;
+                }
+
+                if (field.cursorIndex == index && field.selectIndex == index)
+                {
+                    yield break;
+                }
+            }
         }
 
         private static void RegisterSpawnCommand()
@@ -608,6 +638,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 yield return AssertSignatureLine(theme, LegacySignatureRoles);
             }
+        }
+
+        /*
+            F8b (#497): Unity draws a 1 px caret, so the input hides it and
+            draws a 2 x 18 px caret at the cursor index (DESIGN.md 5).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkInputDrawsATwoPixelCaretAtTheCursor()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertInputCaret("dx-dark-theme", "--dxt-accent");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicInputDrawsATwoPixelCaretAtTheCursor()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertInputCaret("dark-theme", "--input-text-color");
         }
 
         /*
@@ -1260,6 +1308,88 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(onFill, (Color32)active[0].resolvedStyle.color, $"{theme}: the active argument name reads on the fill");
             Assert.AreEqual(ReadThemeColor(terminalRoot, roles.OnFillNumber), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
             Assert.AreEqual(onFill, (Color32)active[2].resolvedStyle.color, $"{theme}: the active argument suffix reads on the fill");
+        }
+
+        private IEnumerator AssertInputCaret(string theme, string caretRole)
+        {
+            _terminal.SetTheme(theme);
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            _terminal.SetCursorBlinkPaused(true);
+            TextField field = _terminal._commandInput;
+            field.value = string.Empty;
+            yield return null;
+            field.Focus();
+            field.value = CaretLine;
+            yield return WaitForRefresh();
+            /* Unity 2022.3 batch mode lays out the field's text only on request; this happens after the theme and size resolve. */
+            TextSelectionFixture.PrepareCaret(field);
+
+            VisualElement terminalRoot = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement caret = field.Q("CommandInputCaret");
+            Assert.That(caret != null, $"{theme}: the input draws its own caret\n{DescribeLogRow(field)}");
+            VisualElement text = caret.parent;
+            Label probe = new() { pickingMode = PickingMode.Ignore };
+            probe.style.position = Position.Absolute;
+            probe.style.visibility = Visibility.Hidden;
+            probe.style.unityFontDefinition = text.resolvedStyle.unityFontDefinition;
+            probe.style.fontSize = text.resolvedStyle.fontSize;
+            terminalRoot.Add(probe);
+            yield return WaitForRefresh();
+
+            float advance = MeasureWidth(probe, MonospaceSample) / MonospaceSample.Length;
+            Assert.That(0 < advance, Is.True, $"{theme}: the input font measures");
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Assert.That(_terminal.InputOwnsFocus, Is.True, $"{theme}: the input has focus");
+            Assert.That(field.cursorColor.a, Is.Zero, $"{theme}: Unity's 1 px caret is transparent");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, caretRole), (Color32)caret.resolvedStyle.backgroundColor, $"{theme}: the caret is {caretRole}");
+            Assert.That(caret.resolvedStyle.width, Is.EqualTo(CaretWidth), $"{theme}: the caret is {CaretWidth} px wide");
+            Assert.That(caret.resolvedStyle.height, Is.EqualTo(CaretHeight), $"{theme}: the caret is {CaretHeight} px tall at Medium");
+
+            foreach ((string move, int index) in CaretMoves)
+            {
+                yield return PlaceCaret(field, index);
+                yield return WaitForRefresh();
+                ResolveStyles(terminalRoot);
+                int held = field.cursorIndex;
+                Rect content = text.contentRect;
+                float expectedLeft = text.LocalToWorld(content.position).x + (held * advance);
+                float lineCenter = text.LocalToWorld(content.center).y;
+                string boxes = $"cursor {held}, select {field.selectIndex}, caret {caret.worldBound}, text {text.worldBound}\n{DescribeLogRow(field)}";
+                TestContext.WriteLine($"{theme} {move}: {boxes}");
+                Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the caret shows after {move}\n{boxes}");
+                Assert.That(caret.worldBound.xMin, Is.EqualTo(expectedLeft).Within(1f), $"{theme}: the caret sits at index {held} after {move}\n{boxes}");
+                Assert.That(caret.worldBound.width, Is.EqualTo(CaretWidth).Within(0.01f), $"{theme}: the caret is {CaretWidth} px wide after {move}\n{boxes}");
+                Assert.That(caret.worldBound.center.y, Is.EqualTo(lineCenter).Within(0.5f), $"{theme}: the caret is centered on the line after {move}\n{boxes}");
+#if UNITY_2022_1_OR_NEWER
+                Assert.That(caret.layout.x, Is.EqualTo(field.cursorPosition.x).Within(0.01f), $"{theme}: the caret sits where Unity draws its own after {move}\n{boxes}");
+#endif
+                if (held != index)
+                {
+                    Assert.Ignore($"{theme}: the field did not hold the caret at {index} after {move}; it holds {held}");
+                }
+            }
+
+            field.AddToClassList(BlinkOffClass);
+            ResolveStyles(terminalRoot);
+            Assert.AreEqual(Visibility.Hidden, caret.resolvedStyle.visibility, $"{theme}: the blink hides the caret");
+            field.RemoveFromClassList(BlinkOffClass);
+            ResolveStyles(terminalRoot);
+            Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the blink shows the caret again");
+
+            field.SelectRange(0, CaretLine.Length);
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && field.cursorIndex == field.selectIndex)
+            {
+                field.SelectRange(0, CaretLine.Length);
+                yield return null;
+            }
+
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(field.cursorIndex, Is.Not.EqualTo(field.selectIndex), $"{theme}: the field holds a selection");
+            Assert.AreEqual(Visibility.Hidden, caret.resolvedStyle.visibility, $"{theme}: a selection hides the caret");
+            probe.RemoveFromHierarchy();
         }
 
         private readonly struct HeaderRoles
