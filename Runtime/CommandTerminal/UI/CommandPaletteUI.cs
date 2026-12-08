@@ -495,20 +495,19 @@
         }
 
         /*
-            The shell reports an unknown command as text. Validating the same
-            line names the token, and an equal message shows that it is the
-            error this run raised.
+            The shell reports an unknown command as text. The shell names the
+            unknown first word of the line, and the error must start with that
+            name to be the error this run raised.
          */
         private static bool TryFindUnknownCommand(CommandShell shell, string line, string error, out string unknownCommand)
         {
-            CommandShell.LineValidation validation = shell.ValidateLine(line, CommandExecutionContext.Current);
-            if (string.IsNullOrEmpty(validation.UnknownCommand) || !string.Equals(validation.Message, error, StringComparison.Ordinal))
+            if (!shell.TryGetUnknownCommandName(line, out string commandName) || !error.StartsWith($"{CommandShell.UnknownCommandLead}{commandName}.", StringComparison.Ordinal))
             {
                 unknownCommand = null;
                 return false;
             }
 
-            unknownCommand = validation.UnknownCommand;
+            unknownCommand = commandName;
             return true;
         }
 

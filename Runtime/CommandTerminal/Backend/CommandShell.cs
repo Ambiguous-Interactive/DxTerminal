@@ -1701,32 +1701,12 @@
                 return LineValidation.Valid();
             }
 
-            _validationTokens.Clear();
-            _validationArgs.Clear();
-            CommandTokenizer.Tokenize(line, _validationTokens);
-
+            CommandToken firstToken = ResolveValidationArgs(line);
             int tokenCount = _validationTokens.Count;
             char? unclosedQuote =
                 0 < tokenCount && _validationTokens[tokenCount - 1].StartQuote != null && _validationTokens[tokenCount - 1].EndQuote == null
                     ? _validationTokens[tokenCount - 1].StartQuote
                     : null;
-
-            CommandToken firstToken = default;
-            bool hasFirstToken = false;
-            for (int index = 0; index < tokenCount; ++index)
-            {
-                CommandToken token = _validationTokens[index];
-                if (TryResolveToken(token, token.GetVariableName(), out CommandArg argument))
-                {
-                    if (!hasFirstToken)
-                    {
-                        firstToken = token;
-                        hasFirstToken = true;
-                    }
-
-                    _validationArgs.Add(argument);
-                }
-            }
 
             if (_validationArgs.Count == 0)
             {
@@ -1782,6 +1762,39 @@
             }
 
             return unclosedQuote != null ? LineValidation.Note(UnclosedQuoteMessage, unclosedQuote, canCache) : LineValidation.Valid(canCache: canCache);
+        }
+
+        /*
+            Names an unknown command without running argument validators: on
+            a known command, ValidateLine at submit lets a throwing validator
+            escape (#510).
+         */
+        internal bool TryGetUnknownCommandName(string line, out string commandName)
+        {
+            EnsureAutoCommandsRegistered();
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                commandName = null;
+                return false;
+            }
+
+            ResolveValidationArgs(line);
+            string rawCommandName = 0 < _validationArgs.Count ? _validationArgs[0].contents : null;
+            if (string.IsNullOrWhiteSpace(rawCommandName))
+            {
+                commandName = null;
+                return false;
+            }
+
+            string normalized = NormalizeCommandName(rawCommandName);
+            if (TryGetCommand(normalized, out _))
+            {
+                commandName = null;
+                return false;
+            }
+
+            commandName = normalized;
+            return true;
         }
 
         internal bool HasCommandPrefix(string prefix)
@@ -2169,6 +2182,31 @@
             List<CommandToken> scope = _tokenScopes[depth];
             scope.Clear();
             return scope;
+        }
+
+        private CommandToken ResolveValidationArgs(string line)
+        {
+            _validationTokens.Clear();
+            _validationArgs.Clear();
+            CommandTokenizer.Tokenize(line, _validationTokens);
+            CommandToken firstToken = default;
+            bool hasFirstToken = false;
+            for (int index = 0; index < _validationTokens.Count; ++index)
+            {
+                CommandToken token = _validationTokens[index];
+                if (TryResolveToken(token, token.GetVariableName(), out CommandArg argument))
+                {
+                    if (!hasFirstToken)
+                    {
+                        firstToken = token;
+                        hasFirstToken = true;
+                    }
+
+                    _validationArgs.Add(argument);
+                }
+            }
+
+            return firstToken;
         }
 
         /*
