@@ -295,6 +295,7 @@
 .terminal-text-size--medium .completion-hint,
 .terminal-text-size--medium .completion-kind,
 .terminal-text-size--medium .completion-keys,
+.terminal-text-size--medium .terminal-input-hints,
 .terminal-text-size--medium .terminal-validation-hint,
 .terminal-text-size--medium .terminal-help-select-button {
     font-size: 13px;
@@ -368,6 +369,7 @@
 .terminal-text-size--large .completion-hint,
 .terminal-text-size--large .completion-kind,
 .terminal-text-size--large .completion-keys,
+.terminal-text-size--large .terminal-input-hints,
 .terminal-text-size--large .terminal-validation-hint,
 .terminal-text-size--large .terminal-help-select-button {
     font-size: 15px;
@@ -710,7 +712,8 @@
 .completion-description,
 .completion-hint,
 .completion-kind,
-.completion-keys {
+.completion-keys,
+.terminal-input-hints {
     color: var(--dxt-ink-muted);
     font-size: 11px;
 }
@@ -1080,6 +1083,22 @@
     align-items: center;
     padding: 2px 0;
     margin: 0 8px 0 12px;
+}
+
+/* Key hints sit over the right of the line (DESIGN.md 5); TerminalInputHints hides them when the line reaches them. */
+.terminal-input-hints {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 12px;
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-right;
+    white-space: nowrap;
+}
+
+.terminal-root--narrow .terminal-input-hints {
+    display: none;
 }
 
 .terminal-input-field {

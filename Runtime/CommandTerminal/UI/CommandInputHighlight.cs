@@ -293,6 +293,28 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return true;
         }
 
+        /* The right edge of the line and its ghost; only printable ASCII has a fixed advance to measure. */
+        internal bool TryGetLineEndX(out float x)
+        {
+            int lineLength = _line?.Length ?? 0;
+            int ghostLength = _ghost?.Length ?? 0;
+            Rect content = _nativeText.contentRect;
+            if (lineLength == 0 && ghostLength == 0)
+            {
+                x = content.x;
+                return true;
+            }
+
+            if (_hasLineBreak || _advance <= 0 || lineLength != _regularColumns || (0 < ghostLength && CountRegularColumns(_ghost) != ghostLength))
+            {
+                x = 0f;
+                return false;
+            }
+
+            x = content.x + ((lineLength + ghostLength) * _advance);
+            return true;
+        }
+
         private bool IsComposing(bool inputOwnsFocus)
         {
 #if ENABLE_LEGACY_INPUT_MANAGER

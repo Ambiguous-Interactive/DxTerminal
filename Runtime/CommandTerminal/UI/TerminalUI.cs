@@ -462,6 +462,7 @@
         private Label _inputCaretLabel;
         private IVisualElementScheduledItem _cursorBlinkSchedule;
         private CommandInputCaret _commandInputCaret;
+        private TerminalInputHints _inputHints;
         private readonly List<string> _lastCompletionBufferTempCache = new();
         private readonly HashSet<string> _lastCompletionBufferTempSet = new(StringComparer.OrdinalIgnoreCase);
 
@@ -2529,6 +2530,7 @@
             _commandInput = null;
             _commandInputHighlight = null;
             _commandInputCaret = null;
+            _inputHints = null;
             _textInput = null;
             _lastCodeSyncedValue = null;
 
@@ -2666,6 +2668,7 @@
                 _validationView?.UnclosedQuote
             );
             _commandInputCaret?.Refresh(inputOwnsFocus);
+            RefreshInputHints();
             RefreshHeaderState();
         }
 
@@ -3726,6 +3729,7 @@
             _textInput = _commandInput.Q<VisualElement>("unity-text-input");
             _commandInputHighlight = new CommandInputHighlight(root, _textInput);
             _commandInputCaret = new CommandInputCaret(_commandInput, _commandInputHighlight);
+            _inputHints = new TerminalInputHints(_inputContainer, _commandInputHighlight);
             _validationView = new TerminalValidationView(root, _terminalContainer, ApplyValidationFix);
 
             /*
@@ -5221,6 +5225,17 @@
 
             SetCommandTextFromCode(text, caret);
             return true;
+        }
+
+        private void RefreshInputHints()
+        {
+            if (_inputHints == null)
+            {
+                return;
+            }
+
+            TryGetComponent(out TerminalKeyboardController keyboard);
+            _inputHints.Refresh(keyboard, _jumpLatestButton == null || _jumpLatestButton.resolvedStyle.display == DisplayStyle.None);
         }
 
         private void RefreshValidation()

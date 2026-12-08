@@ -418,13 +418,21 @@
                 is broken. A layout that survives several consecutive frames is
                 one this environment can actually answer; one that does not is
                 a host limit, and the honest report is the same either way.
+
+                Held means a range of more than one viewport. The fill overflows
+                the view many times over once its rows are laid out, and the
+                paging cases move a whole viewport. A half-built panel held a
+                1 px range for five frames, and Page Up had nowhere to go.
              */
             int stableFrames = 0;
             int frameBudget = FrameBudget;
+            float range = 0f;
+            float viewport = 0f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
-                ScrollView view = LogView();
-                bool laidOut = 0f < LogScroller().highValue && 0f < view.contentViewport.layout.height;
+                range = LogScroller().highValue;
+                viewport = LogView().contentViewport.layout.height;
+                bool laidOut = 0f < viewport && viewport < range;
                 stableFrames = laidOut ? stableFrames + 1 : 0;
                 yield return null;
             }
@@ -434,7 +442,7 @@
                 Assert.Ignore(
                     "The log view did not hold a layout in this environment, so its scroller "
                         + "has nothing to scroll. A headless editor with no rendered view cannot "
-                        + "answer this suite; run it where the Game view renders."
+                        + $"answer this suite; run it where the Game view renders. Last range {range}, viewport {viewport}."
                 );
             }
         }
