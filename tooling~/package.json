@@ -52,9 +52,9 @@
     "ai:backends": "uv run --project . python -I ../.devcontainer/ai_backends.py"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/node": "2.1.2",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "jsonc-parser": "3.3.1",
     "smol-toml": "1.9.1"
   }
