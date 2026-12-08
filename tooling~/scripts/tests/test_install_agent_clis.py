@@ -11,7 +11,7 @@ import tempfile
 import unittest
 import contextlib
 from contextlib import redirect_stderr, redirect_stdout
-from typing import Iterator
+from typing import Generator
 from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location(
@@ -161,7 +161,7 @@ class RefreshFlowTests(unittest.TestCase):
     @contextlib.contextmanager
     def refresh(self, env: dict[str, str], packages: tuple[str, ...] = FOCUSED_PACKAGE,
                 commands: tuple[str, ...] = FOCUSED_COMMAND, *,
-                codex_only: bool = False) -> Iterator[tuple[int, str, str, mock.Mock]]:
+                codex_only: bool = False) -> Generator[tuple[int, str, str, mock.Mock], None, None]:
         stdout, stderr = io.StringIO(), io.StringIO()
         # /usr/bin:/bin keeps the stub shebangs working; neither directory
         # ships the real CLIs, so a deleted stub stays deleted.

@@ -283,7 +283,7 @@ class ReleaseWorkflow(unittest.TestCase):
             self.assertIn(".npmignore", tools)
             self.assertIn("**/*.dll", tools)
             llm = workflow_inputs(workflow("llm-instructions-lint.yml"), event)
-            for pattern in ("tooling~/**/*.py", ".devcontainer/*.py", "tooling~/pyproject.toml", "tooling~/pyrightconfig.json"):
+            for pattern in ("tooling~/**/*.py", ".devcontainer/*.py", "tooling~/pyproject.toml", "tooling~/ty.toml"):
                 self.assertIn(pattern, llm)
             self.assertEqual([item for item in llm if item.startswith("tooling~/scripts/tests/")],
                              ["tooling~/scripts/tests/fixtures/valid-skill.md"])

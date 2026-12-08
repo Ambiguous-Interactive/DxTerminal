@@ -12,7 +12,7 @@ import shutil
 import stat
 import sys
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -195,7 +195,7 @@ def stage(capture: Capture, store: Path, index: Index) -> Staged:
 
 
 @contextmanager
-def baseline_writer(store: Path) -> Iterator[Path]:
+def baseline_writer(store: Path) -> Generator[Path, None, None]:
     state = store.parent / ".artifacts" / "t11"
     state.mkdir(parents=True, exist_ok=True)
     lock_id = hashlib.sha256(os.fsencode(os.path.normcase(store.resolve()))).hexdigest()

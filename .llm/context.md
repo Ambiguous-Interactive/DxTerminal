@@ -236,8 +236,8 @@ Keep `PLAN.md` to ordered open tasks, blockers, and acceptance criteria. Follow 
 
 1. **Line limits**: every authored file under `.llm/` MUST stay at or below 300 lines; 270+ gets a critical warning. The generated `.llm/skills/index.md` is exempt
    (machine-written). Enforced by `tooling~/scripts/lint_skill_sizes.py` (typed python under uv, issue #220; pre-commit + CI + tests). The typed-python tooling is type-checked by a
-   pinned pyright in basic mode (issue #256; the pin lives in `tooling~/pyproject.toml`'s non-default `typing` group,
-   `uv run --project tooling~ --group typing pyright --project tooling~`; CI only).
+   pinned ty (issue #256, Rust since #499; the pin lives in `tooling~/pyproject.toml`'s non-default `typing` group, config in `tooling~/ty.toml`,
+   `uv run --project tooling~ --group typing ty check --config-file tooling~/ty.toml`; CI only).
 2. **SKILL.md validity + index freshness + pointer delegation**: enforced by `tooling~/scripts/lint_llm_instructions.py` (pre-commit + CI + tests).
 3. **Generated files are byte-stable**: UTF-8 without BOM, LF line endings, ordinal sorting, no timestamps. Never hand-edit `.llm/skills/index.md`.
 4. **Encoding overrides**: `.editorconfig` forces UTF-8 (no BOM) + LF for `.llm/**` and `tooling~/**`, overriding the BOM/CRLF defaults C# assets keep per repo convention.

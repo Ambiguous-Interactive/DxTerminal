@@ -6,6 +6,7 @@ import json
 import re
 import struct
 import zlib
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TypedDict
@@ -214,7 +215,7 @@ def difference_images(baseline: Image, actual: Image, result: Comparison) -> tup
     return Image(result.width, result.height, bytes(difference)), Image(result.width, result.height, bytes(overlay))
 
 
-def provenance_of(manifest: dict[str, object]) -> dict[str, object]:
+def provenance_of(manifest: Mapping[str, object]) -> dict[str, object]:
     dimensions = manifest.get("resolution")
     resolution = dimensions if isinstance(dimensions, dict) else {}
     return {
