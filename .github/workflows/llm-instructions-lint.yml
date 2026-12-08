@@ -64,22 +64,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The linters run as typed python under uv (issue #220); setup pins the
-      # interpreter both legs measure against and installs the runner. The
-      # pip cache is keyed on the manifest: the pip install itself only ever
-      # fetches the uv wheel (the linters are stdlib-only, and pyright #256
-      # rides uv, not pip), and a manifest edit busts the cache the same way
-      # it would for a real dependency.
+      # interpreter both legs measure against, and setup-uv installs the
+      # pinned runner binary (no pip install, so no pip cache).
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-          cache: pip
-          cache-dependency-path: |
-            tooling~/pyproject.toml
-            .github/workflows/llm-instructions-lint.yml
 
       - name: Install uv
-        run: python -m pip install --disable-pip-version-check uv==0.13.12
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: false
 
       # Issue #256: the typing gate. Two linters now live in python, so a
       # pinned pyright (basic mode, the pin in pyproject.toml's non-default
