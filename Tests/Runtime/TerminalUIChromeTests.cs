@@ -47,6 +47,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string EchoLine = "heal 30";
         private const string EchoReply = "Scene loaded in 412 ms";
         private const string ErrorBlockQuery = "errorblocknosuchcommand";
+        private const string ErrorBlockLead = "Error: No command ";
         private const string SignatureLine = "spawn goblin ";
         private const string CaretLine = "spawn goblin";
         private const string FallbackLine = "spawn \u00e9";
@@ -675,21 +676,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         /*
             F9 (#491): after a failed run the Quick launch error block leads
-            with an error-colored glyph and draws the message in ink; the
-            error-line border marks the block (DESIGN.md 3.2).
+            with an error-colored glyph; the error-line border marks the block
+            (DESIGN.md 3.2). F13 (#509): the message is ink-body and only the
+            unknown command is ink, as on the restore boards.
          */
         [UnityTest]
         public IEnumerator DxDarkQuickLaunchErrorBlockDrawsAGlyphAndInkText()
         {
             yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
-            yield return AssertQuickLaunchErrorBlock("dx-dark-theme", "--dxt-ink", "--dxt-error", "--dxt-error-line");
+            yield return AssertQuickLaunchErrorBlock("dx-dark-theme", new ErrorBlockRoles("--dxt-ink-body", "--dxt-ink", "--dxt-error", "--dxt-error-line"));
         }
 
         [UnityTest]
         public IEnumerator ClassicQuickLaunchErrorBlockDrawsAGlyphAndInkText()
         {
             yield return SpawnOpenTerminal();
-            yield return AssertQuickLaunchErrorBlock("dark-theme", "--input-text-color", "--text-error", "--text-error");
+            yield return AssertQuickLaunchErrorBlock("dark-theme", new ErrorBlockRoles("--text-message", "--input-text-color", "--text-error", "--text-error"));
         }
 
         /*
@@ -1144,7 +1146,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(palette._footer.text, Is.Not.EqualTo("Edit the line to retry"), $"{theme}: a successful run ends the retry hint");
         }
 
-        private IEnumerator AssertQuickLaunchErrorBlock(string theme, string inkRole, string errorRole, string errorLineRole)
+        private IEnumerator AssertQuickLaunchErrorBlock(string theme, ErrorBlockRoles roles)
         {
             _terminal.SetTheme(theme);
             yield return WaitForRefresh();
@@ -1164,15 +1166,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             VisualElement block = paletteRoot.Q("PaletteFeedback");
             Assert.That(block != null, $"{theme}: Quick launch has an error block");
             Assert.That(block.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), $"{theme}: a failed run shows the error block");
-            AssertUniformBorder(block, 1f, ReadThemeColor(paletteRoot, errorLineRole), $"{theme}: the error block keeps its error-line border");
+            AssertUniformBorder(block, 1f, ReadThemeColor(paletteRoot, roles.ErrorLine), $"{theme}: the error block keeps its error-line border");
             Label glyph = block.Q<Label>("PaletteFeedbackGlyph");
             Label message = block.Q<Label>("PaletteFeedbackMessage");
             Assert.That(glyph != null, $"{theme}: the error block starts with a glyph");
             Assert.That(message != null, $"{theme}: the error block draws its message in a label of its own");
             Assert.That(glyph.text, Is.EqualTo("■"), $"{theme}: the glyph is the error block");
-            Assert.That(message.text, Does.StartWith("Error: No command " + ErrorBlockQuery), $"{theme}: the block repeats the logged message");
-            Assert.AreEqual(ReadThemeColor(paletteRoot, errorRole), (Color32)glyph.resolvedStyle.color, $"{theme}: the glyph carries the error color");
-            Assert.AreEqual(ReadThemeColor(paletteRoot, inkRole), (Color32)message.resolvedStyle.color, $"{theme}: the message is ink, not error text");
+            string shown = Regex.Replace(message.text, "<[^>]*>", string.Empty);
+            Assert.That(shown, Does.StartWith(ErrorBlockLead + ErrorBlockQuery), $"{theme}: the block repeats the logged message\n{message.text}");
+            Assert.AreEqual(ReadThemeColor(paletteRoot, roles.Error), (Color32)glyph.resolvedStyle.color, $"{theme}: the glyph carries the error color");
+            Assert.AreEqual(ReadThemeColor(paletteRoot, roles.Body), (Color32)message.resolvedStyle.color, $"{theme}: the message is ink-body, not error text");
+            Match word = Regex.Match(message.text, "<color=#([0-9A-Fa-f]{8})>([^<]*)</color>");
+            Assert.That(word.Success, Is.True, $"{theme}: the unknown command carries its own color\n{message.text}");
+            Assert.That(word.Index, Is.EqualTo(ErrorBlockLead.Length), $"{theme}: only the unknown command is marked\n{message.text}");
+            Assert.That(word.Groups[2].Value, Is.EqualTo(ErrorBlockQuery), $"{theme}: the mark covers the whole unknown command\n{message.text}");
+            Assert.That(ColorUtility.TryParseHtmlString("#" + word.Groups[1].Value, out Color wordColor), Is.True, $"{theme}: {word.Value}");
+            Assert.AreEqual(ReadThemeColor(paletteRoot, roles.Ink), (Color32)wordColor, $"{theme}: the unknown command is ink");
 
             Rect blockBox = block.worldBound;
             Rect glyphBox = glyph.worldBound;
@@ -1488,6 +1497,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             if (unheld != null)
             {
                 Assert.Ignore($"{theme}: the field did not hold a caret move: {unheld}");
+            }
+        }
+
+        private readonly struct ErrorBlockRoles
+        {
+            public readonly string Body;
+            public readonly string Ink;
+            public readonly string Error;
+            public readonly string ErrorLine;
+
+            public ErrorBlockRoles(string body, string ink, string error, string errorLine)
+            {
+                Body = body;
+                Ink = ink;
+                Error = error;
+                ErrorLine = errorLine;
             }
         }
 
