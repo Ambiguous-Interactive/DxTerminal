@@ -745,6 +745,19 @@
 
             _terminal.SetState(TerminalState.OpenFull);
             yield return WaitForInputVisible("Sanity: the terminal opens again");
+
+            /*
+                The hidden field keeps the old text until the first refresh
+                after the open clears it. Typing that same text earlier is no
+                edit, so the clear would win.
+             */
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && _terminal._commandInput.value.Length != 0)
+            {
+                yield return null;
+            }
+
+            Assert.IsEmpty(_terminal._commandInput.value, "Sanity: the open clears the field");
             yield return TypeAtEnd("spawn goblin ");
             yield return WaitForShown(panel, "The next open shows the completion panel again");
             Assert.AreEqual(DisplayStyle.Flex, signature.resolvedStyle.display, "The next open draws the signature line again");
