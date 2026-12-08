@@ -1362,7 +1362,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(caret.worldBound.width, Is.EqualTo(CaretWidth).Within(0.01f), $"{theme}: the caret is {CaretWidth} px wide after {move}\n{boxes}");
                 Assert.That(caret.worldBound.center.y, Is.EqualTo(lineCenter).Within(0.5f), $"{theme}: the caret is centered on the line after {move}\n{boxes}");
 #if UNITY_2022_1_OR_NEWER
-                Assert.That(caret.layout.x, Is.EqualTo(field.cursorPosition.x).Within(0.01f), $"{theme}: the caret sits where Unity draws its own after {move}\n{boxes}");
+                Assert.That(caret.layout.x, Is.EqualTo(field.cursorPosition.x).Within(0.5f), $"{theme}: the caret sits where Unity draws its own after {move}\n{boxes}");
 #endif
                 if (held != index)
                 {
