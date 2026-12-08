@@ -1540,6 +1540,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             ResolveStyles(terminalRoot);
 
             VisualElement container = root.Q("InputContainer");
+            Label prompt = container.Q<Label>("InputCaret");
             Label hints = container.Q<Label>(InputHintsName);
             string boxes = DescribeLogRow(container);
             TestContext.WriteLine($"{theme} input hints:{boxes}");
@@ -1551,13 +1552,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(IsDisplayed(hints), Is.True, $"{theme}: the hints are displayed\n{boxes}");
             Vector2 measured = hints.MeasureTextSize(hints.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
             Assert.That(hints.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measured.x), $"{theme}: the hints fit their text\n{boxes}");
-            Assert.That(container.worldBound.xMax - hints.worldBound.xMax, Is.EqualTo(PromptInset).Within(1f), $"{theme}: the hints sit at the input's right edge\n{boxes}");
+            float promptInset = prompt.worldBound.xMin - container.worldBound.xMin;
+            Assert.That(
+                container.worldBound.xMax - hints.worldBound.xMax,
+                Is.EqualTo(promptInset).Within(0.5f),
+                $"{theme}: the hints sit at the input's right edge, inset like the prompt\n{boxes}"
+            );
             Assert.That(hints.worldBound.center.y, Is.EqualTo(field.worldBound.center.y).Within(1f), $"{theme}: the hints are centered on the line\n{boxes}");
 
-            TextElement text = field.Q<TextElement>(className: "unity-text-element");
-            float lineEnd =
-                text.LocalToWorld(text.contentRect.position).x
-                + text.MeasureTextSize(CaretLine, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+            /* The highlight label starts at the line's first column on every editor; 2021.3 has no inner text element. */
+            Label line = field.Q<Label>("CommandInputHighlight");
+            Assert.That(line != null, $"{theme}: the input draws its highlight label\n{boxes}");
+            float lineEnd = line.worldBound.xMin + line.MeasureTextSize(CaretLine, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
             Assert.That(lineEnd < hints.worldBound.xMin, Is.True, $"{theme}: the line ends at {lineEnd}, before the hints\n{boxes}");
 
             string longLine = $"{CaretLine} {new string('x', 200)}";
