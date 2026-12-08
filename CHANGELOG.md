@@ -105,6 +105,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix the signature and validation lines staying on screen after the terminal closes ([#492](https://github.com/Ambiguous-Interactive/DxTerminal/issues/492)).
 - Fix the Quick launch error block drawing its whole message in the error color with no `■` glyph ([#491](https://github.com/Ambiguous-Interactive/DxTerminal/issues/491)).
 - Fix the header search field drawing no border and no hint while empty ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
 - Fix command echoes in the log drawing only the `›` glyph and no command text ([#489](https://github.com/Ambiguous-Interactive/DxTerminal/issues/489)).

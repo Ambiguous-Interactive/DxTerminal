@@ -1539,6 +1539,15 @@
                 }
 
                 ResetAutoComplete();
+
+                /*
+                    The closing pass returns before the views refresh, a closed
+                    terminal skips the pass, and Quick launch blocks it, so the
+                    close hides the lines the old text drew. The next open
+                    refreshes them.
+                 */
+                RefreshCompletion();
+                RefreshValidation();
             }
 
             bool isOpen = IsOpenState(_state);
