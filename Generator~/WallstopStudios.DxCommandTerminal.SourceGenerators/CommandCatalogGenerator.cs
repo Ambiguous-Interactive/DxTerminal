@@ -172,6 +172,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
         }
 
+        // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types.
+#pragma warning disable RS1035
         public void Initialize(GeneratorInitializationContext context)
         {
             context.RegisterForSyntaxNotifications(() =>
@@ -296,6 +298,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             string source = CatalogEmitter.Emit(commands, preserveCatalog);
             context.AddSource(GeneratedHintName, source);
         }
+#pragma warning restore RS1035
     }
 
     internal sealed class CommandAttributeData

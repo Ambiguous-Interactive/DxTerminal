@@ -49,10 +49,11 @@
             Version="3.8.0"
             PrivateAssets="all"
         />
-        <!-- Newer analyzer packages ban the ISourceGenerator API Unity 2021.3 needs (RS1035). -->
+        <!-- Releases after 3.3.4 ban the ISourceGenerator API Unity 2021.3 needs (RS1035); the generator
+             suppresses it only around its Initialize, Execute and Emit members. -->
         <PackageReference
             Include="Microsoft.CodeAnalysis.Analyzers"
-            Version="3.3.4"
+            Version="5.12.0"
             PrivateAssets="all"
         />
     </ItemGroup>

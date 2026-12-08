@@ -19,6 +19,8 @@
         private const string Companion = "DxWatchCatalogBinder";
         private const string Preserve = "[global::UnityEngine.Scripting.Preserve]";
 
+        // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types.
+#pragma warning disable RS1035
         public static void Emit(GeneratorExecutionContext context, List<AttributeSyntax> candidates)
         {
             Compilation compilation = context.Compilation;
@@ -141,6 +143,7 @@
             source.Append(companions);
             context.AddSource("DxCommandTerminalWatchCatalog.g.cs", source.ToString());
         }
+#pragma warning restore RS1035
 
         private static bool TryAppendCompanion(StringBuilder output, INamedTypeSymbol holder, List<(ISymbol Member, AttributeData Watch)> members, INamedTypeSymbol obsolete)
         {
