@@ -38,6 +38,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
             get { return _inputComposing; }
         }
 
+        internal VisualElement NativeText
+        {
+            get { return _nativeText; }
+        }
+
         private readonly Label _label;
         private readonly VisualElement _nativeText;
         private readonly bool _labelFollowsNativeScroll;
@@ -269,15 +274,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
         }
 
         /*
-            Unity 2021.3 keeps the field's caret position and scroll offset
-            internal. While the whole line fits, the field does not scroll, so
-            a column in the leading monospace run sits at a fixed advance.
+            A column in the leading monospace run sits at a fixed advance from
+            the native text's left edge. Unity 2022.1 and newer scroll that
+            text element, so a child moves with it. Unity 2021.3 keeps its
+            scroll offset internal, so there the whole line must fit.
          */
-        internal bool TryGetFittedColumnX(int column, out float x)
+        internal bool TryGetColumnX(int column, out float x)
         {
             Rect content = _nativeText.contentRect;
-            bool fits = string.IsNullOrEmpty(_line) || (0 < _legacyTextWidth && _legacyTextWidth < content.width);
-            if (_labelFollowsNativeScroll || _hasLineBreak || !fits || _advance <= 0 || column < 0 || _regularColumns < column)
+            bool fits = _labelFollowsNativeScroll || string.IsNullOrEmpty(_line) || (0 < _legacyTextWidth && _legacyTextWidth < content.width);
+            if (_hasLineBreak || !fits || _advance <= 0 || column < 0 || _regularColumns < column)
             {
                 x = 0f;
                 return false;

@@ -7,9 +7,11 @@
         Unity draws a text field's caret 1 px wide and keeps the width
         internal, so no style can set the 2 px caret of DESIGN.md 5. The
         stylesheet makes the field's caret transparent, and this element
-        draws the caret at the cursor index. Where the position is not
-        public (IME composition, or a Unity 2021.3 line that scrolls), the
-        field draws its own caret again.
+        draws the caret at the cursor column. Where the column has no fixed
+        advance (IME composition, a proportional font, or a Unity 2021.3
+        line that scrolls), the field draws its own caret again. Reading
+        TextField.cursorPosition during Update left the field's own text
+        undrawn on Unity 6000.5 (#497), so this element does not read it.
      */
     internal sealed class CommandInputCaret
     {
@@ -25,12 +27,11 @@
         private float _left = float.NaN;
         private float _top = float.NaN;
 
-        internal CommandInputCaret(TextField field, VisualElement textInput, CommandInputHighlight highlight)
+        internal CommandInputCaret(TextField field, CommandInputHighlight highlight)
         {
             _field = field;
             _highlight = highlight;
-            /* The field scrolls its text element on Unity 2022.1 and newer; a child moves with it. */
-            _host = textInput.Q<TextElement>(className: "unity-text-element") ?? textInput;
+            _host = highlight.NativeText;
             _caret = new VisualElement { name = "CommandInputCaret", pickingMode = PickingMode.Ignore };
             _caret.AddToClassList(CaretClassName);
             _caret.style.position = Position.Absolute;
@@ -84,12 +85,7 @@
                 return false;
             }
 
-#if UNITY_2022_1_OR_NEWER
-            x = _field.cursorPosition.x;
-            return true;
-#else
-            return _highlight.TryGetFittedColumnX(_field.cursorIndex, out x);
-#endif
+            return _highlight.TryGetColumnX(_field.cursorIndex, out x);
         }
     }
 }

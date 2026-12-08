@@ -247,6 +247,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return probe.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
         }
 
+        private static bool IsDisplayed(VisualElement element)
+        {
+            for (VisualElement current = element; current != null; current = current.parent)
+            {
+                if (current.resolvedStyle.display == DisplayStyle.None)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         /* UITK can clamp a caret write to the last laid-out text and re-clamp it later, so the write retries and polls for it to hold. */
         private static IEnumerator PlaceCaret(TextField field, int index)
         {
@@ -1366,6 +1379,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 string boxes = $"cursor {held}, select {field.selectIndex}, caret {caret.worldBound}, text {text.worldBound}\n{DescribeLogRow(field)}";
                 TestContext.WriteLine($"{theme} {move}: {boxes}");
                 Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the caret shows after {move}\n{boxes}");
+                Assert.That(IsDisplayed(caret), Is.True, $"{theme}: the caret is displayed after {move}\n{boxes}");
                 Assert.That(caret.worldBound.xMin, Is.EqualTo(expectedLeft).Within(1f), $"{theme}: the caret sits at index {held} after {move}\n{boxes}");
                 Assert.That(caret.worldBound.width, Is.EqualTo(CaretWidth).Within(0.01f), $"{theme}: the caret is {CaretWidth} px wide after {move}\n{boxes}");
                 Assert.That(caret.worldBound.center.y, Is.EqualTo(lineCenter).Within(0.5f), $"{theme}: the caret is centered on the line after {move}\n{boxes}");
@@ -1417,6 +1431,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             else
             {
                 unheld ??= $"End after the selection held {field.cursorIndex} to {field.selectIndex}";
+            }
+
+            field.value = string.Empty;
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            if (field.cursorIndex == 0 && field.selectIndex == 0)
+            {
+                string emptyBoxes = $"caret {caret.worldBound}, text {text.worldBound}\n{DescribeLogRow(field)}";
+                Assert.AreEqual(Visibility.Visible, caret.resolvedStyle.visibility, $"{theme}: the caret shows on an empty line\n{emptyBoxes}");
+                Assert.That(IsDisplayed(caret), Is.True, $"{theme}: the caret is displayed on an empty line\n{emptyBoxes}");
+                Assert.That(
+                    caret.worldBound.xMin,
+                    Is.EqualTo(text.LocalToWorld(text.contentRect.position).x).Within(1f),
+                    $"{theme}: the caret sits at the line start on an empty line\n{emptyBoxes}"
+                );
+            }
+            else
+            {
+                unheld ??= $"the empty line held {field.cursorIndex} to {field.selectIndex}";
             }
 
             TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");

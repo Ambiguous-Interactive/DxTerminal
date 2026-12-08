@@ -3725,7 +3725,7 @@
             ResetTokenCompletion();
             _textInput = _commandInput.Q<VisualElement>("unity-text-input");
             _commandInputHighlight = new CommandInputHighlight(root, _textInput);
-            _commandInputCaret = new CommandInputCaret(_commandInput, _textInput, _commandInputHighlight);
+            _commandInputCaret = new CommandInputCaret(_commandInput, _commandInputHighlight);
             _validationView = new TerminalValidationView(root, _terminalContainer, ApplyValidationFix);
 
             /*
