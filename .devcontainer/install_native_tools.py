@@ -20,15 +20,15 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ANTIGRAVITY_MANIFEST = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests"
-POWERSHELL_VERSION = "7.7.0"
+POWERSHELL_VERSION = "7.7.1"
 POWERSHELL_ARCHIVES = {
-    "amd64": ("x64", "c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"),
-    "arm64": ("arm64", "e59c89776eaa59790d44b3edd14277435225ab08b6e7603763101b89de83d935"),
+    "amd64": ("x64", "a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb"),
+    "arm64": ("arm64", "e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1"),
 }
-DPRINT_VERSION = "0.66.2"
+DPRINT_VERSION = "0.66.3"
 DPRINT_ARCHIVES = {
-    "amd64": ("x86_64", "3d2156e7b1efb45405257d55913d5ab640179673b9b10a4cd08dfea0c9f576d1"),
-    "arm64": ("aarch64", "72a5d3852aec6b0017f0cc67b10f397d104f312274dc26783bca501df77fb185"),
+    "amd64": ("x86_64", "37f4cbae7c51762ab373f0bf9629fa24238d163423640af8fbf9be9ef1c57ae0"),
+    "arm64": ("aarch64", "434c0da674ecd9202e7cafc3058c19d31d60703eece6a25def5f57e6c6a0a4e8"),
 }
 AGY = Path("/home/vscode/.local/bin/agy")
 DPRINT = Path("/usr/local/bin/dprint")
