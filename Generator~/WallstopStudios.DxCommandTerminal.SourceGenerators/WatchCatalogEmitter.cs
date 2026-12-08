@@ -19,9 +19,12 @@
         private const string Companion = "DxWatchCatalogBinder";
         private const string Preserve = "[global::UnityEngine.Scripting.Preserve]";
 
+        // Unity 2021.3 runs only ISourceGenerator (Roslyn 3.8); RS1035 bans its context types, so each use suppresses it.
         public static void Emit(GeneratorExecutionContext context, List<AttributeSyntax> candidates)
         {
+#pragma warning disable RS1035
             Compilation compilation = context.Compilation;
+#pragma warning restore RS1035
             if (candidates.Count == 0 || compilation.GetTypeByMetadataName(CatalogEntry) == null)
             {
                 return;
@@ -40,14 +43,18 @@
             SemanticModel model = null;
             foreach (AttributeSyntax candidate in candidates)
             {
+#pragma warning disable RS1035
                 context.CancellationToken.ThrowIfCancellationRequested();
+#pragma warning restore RS1035
                 if (model == null || model.SyntaxTree != candidate.SyntaxTree)
                 {
                     model = compilation.GetSemanticModel(candidate.SyntaxTree);
                 }
 
                 if (
+#pragma warning disable RS1035
                     model.GetSymbolInfo(candidate, context.CancellationToken).Symbol is not IMethodSymbol constructor
+#pragma warning restore RS1035
                     || !SymbolEqualityComparer.Default.Equals(constructor.ContainingType, watchAttribute)
                 )
                 {
@@ -55,7 +62,9 @@
                 }
 
                 BaseTypeDeclarationSyntax declaration = candidate.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>();
+#pragma warning disable RS1035
                 if (declaration == null || model.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol holder)
+#pragma warning restore RS1035
                 {
                     continue;
                 }
@@ -139,7 +148,9 @@
             source.Append(entryCount.ToString(CultureInfo.InvariantCulture)).AppendLine("];").AppendLine("            int index = 0;");
             source.Append(entries).AppendLine("            return entries;").AppendLine("        }").AppendLine("    }").AppendLine("}");
             source.Append(companions);
+#pragma warning disable RS1035
             context.AddSource("DxCommandTerminalWatchCatalog.g.cs", source.ToString());
+#pragma warning restore RS1035
         }
 
         private static bool TryAppendCompanion(StringBuilder output, INamedTypeSymbol holder, List<(ISymbol Member, AttributeData Watch)> members, INamedTypeSymbol obsolete)
