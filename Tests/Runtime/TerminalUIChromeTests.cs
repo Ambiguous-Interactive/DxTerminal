@@ -47,6 +47,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string EchoLine = "heal 30";
         private const string EchoReply = "Scene loaded in 412 ms";
         private const string ErrorBlockQuery = "errorblocknosuchcommand";
+        private const string SignatureLine = "spawn goblin ";
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly TerminalTextSize[] InputRowSizes = { TerminalTextSize.Small, TerminalTextSize.Large, TerminalTextSize.Medium };
@@ -74,6 +75,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private static readonly HeaderRoles LegacyRoles = new("--input-text-color", "--text-message", "--text-shell", "--button-bg", "--button-hover-bg", "--caret-color");
         private static readonly InputRoles DxInputRoles = new("--dxt-input", "--dxt-line", "--dxt-selection-line", "--dxt-error-line", "--dxt-surface-raised", "--dxt-accent");
         private static readonly InputRoles LegacyInputRoles = new("--input-field-bg", "--button-bg", "--caret-color", "--text-error", "--button-bg", "--caret-color");
+        private static readonly SignatureRoles DxSignatureRoles = new(
+            "--dxt-ink",
+            "--dxt-syn-choice",
+            "--dxt-ink-muted",
+            "--dxt-selection",
+            "--dxt-selection-line",
+            "--dxt-ink",
+            "--dxt-syn-number"
+        );
+
+        /* Classic sheets have no syntax roles, and their selection fill pairs with --button-selected-text, not ink (#493). */
+        private static readonly SignatureRoles LegacySignatureRoles = new(
+            "--input-text-color",
+            "--input-text-color",
+            "--text-shell",
+            "--button-selected-bg",
+            "--caret-color",
+            "--button-selected-text",
+            "--button-selected-text"
+        );
 
         private TerminalUI _terminal;
         private GameObject _terminalObject;
@@ -213,6 +234,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             /* Pick validates styles in batch mode; the legacy class toggles in a style callback, so validate twice. */
             element.panel.Pick(Vector2.zero);
             element.panel.Pick(Vector2.zero);
+        }
+
+        private static void RegisterSpawnCommand()
+        {
+            CommandBuilder spawn = CommandBuilder
+                .Create("spawn", "Spawns enemies at a point")
+                .Arg<string>("prefab", spec =>
+                {
+                    return spec.Required().Choices("goblin", "ghoul", "golem");
+                })
+                .Arg<int>("count", spec =>
+                {
+                    return spec.Range(1, 50).Default(1);
+                })
+                .Handler((_, _) => { });
+            Assert.That(Terminal.Shell.AddCommand(spawn, out _), Is.True, "Sanity: spawn registers");
         }
 
         private static void AssertUniformBorder(VisualElement control, float width, Color32 color, string because)
@@ -546,6 +583,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal();
             yield return AssertInputRowAndSearch("dark-theme", LegacyInputRoles, "--input-text-color");
+        }
+
+        /*
+            F11 (#493): the signature line draws the command and its arguments
+            in ink, the help in ink-muted, and marks the active argument with
+            the selection fill and outline (DESIGN.md 4.4). Classic sheets
+            reach the line through LegacyColors.uss.
+         */
+        [UnityTest]
+        public IEnumerator DxDarkSignatureLineMarksTheActiveArgument()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            RegisterSpawnCommand();
+            yield return AssertSignatureLine("dx-dark-theme", DxSignatureRoles);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicSignatureLineDrawsThroughLegacyColors()
+        {
+            yield return SpawnOpenTerminal();
+            RegisterSpawnCommand();
+            foreach (string theme in ClassicThemes)
+            {
+                yield return AssertSignatureLine(theme, LegacySignatureRoles);
+            }
         }
 
         /*
@@ -1152,6 +1214,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(hint.worldBound.xMin + 0.5f), $"{theme}: the hint starts after the label\n{narrowBoxes}");
         }
 
+        private IEnumerator AssertSignatureLine(string theme, SignatureRoles roles)
+        {
+            _terminal.SetTheme(theme);
+            yield return WaitForRefresh();
+
+            /* Writing the field's current text is no edit, so clear it before each theme types the line again. */
+            TextField field = _terminal._commandInput;
+            field.value = string.Empty;
+            yield return null;
+            field.value = SignatureLine;
+            TextSelectionFixture.PrepareCaret(field);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement terminalRoot = root.Q("TerminalRoot");
+            VisualElement signature = root.Q("CommandSignature");
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && (field.cursorIndex != SignatureLine.Length || signature.Q(className: "completion-argument-active") == null))
+            {
+                field.SelectRange(SignatureLine.Length, SignatureLine.Length);
+                yield return null;
+            }
+
+            yield return WaitForRefresh();
+            ResolveStyles(terminalRoot);
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            Assert.AreEqual(DisplayStyle.Flex, signature.resolvedStyle.display, $"{theme}: '{SignatureLine}' draws the signature line");
+            List<VisualElement> arguments = signature.Query(className: "completion-signature-argument").ToList();
+            Assert.AreEqual(2, arguments.Count, $"{theme}: spawn has two arguments");
+            Assert.That(arguments[0].ClassListContains("completion-argument-active"), Is.False, $"{theme}: prefab is typed");
+            Assert.That(arguments[1].ClassListContains("completion-argument-active"), Is.True, $"{theme}: count is the active argument");
+            List<Label> typed = arguments[0].Query<Label>(className: "completion-signature-part").ToList();
+            List<Label> active = arguments[1].Query<Label>(className: "completion-signature-part").ToList();
+            Assert.AreEqual(3, typed.Count, $"{theme}: an argument draws its name, type and suffix");
+            Assert.AreEqual(3, active.Count, $"{theme}: an argument draws its name, type and suffix");
+
+            Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
+            Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);
+            Assert.AreEqual(ink, (Color32)signature.Q<Label>("SignatureCommand").resolvedStyle.color, $"{theme}: the command name is ink");
+            Assert.AreEqual(ink, (Color32)typed[0].resolvedStyle.color, $"{theme}: an argument name is ink");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Choice), (Color32)typed[1].resolvedStyle.color, $"{theme}: the choice type");
+            Assert.AreEqual(ink, (Color32)typed[2].resolvedStyle.color, $"{theme}: an argument suffix is ink");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Muted), (Color32)signature.Q<Label>("SignatureDescription").resolvedStyle.color, $"{theme}: the help is muted");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Fill), (Color32)arguments[1].resolvedStyle.backgroundColor, $"{theme}: the active argument has the selection fill");
+            AssertUniformBorder(arguments[1], 1f, ReadThemeColor(terminalRoot, roles.Line), $"{theme}: the active argument has the selection outline");
+            Assert.AreEqual(onFill, (Color32)active[0].resolvedStyle.color, $"{theme}: the active argument name reads on the fill");
+            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.OnFillNumber), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
+            Assert.AreEqual(onFill, (Color32)active[2].resolvedStyle.color, $"{theme}: the active argument suffix reads on the fill");
+        }
+
         private readonly struct HeaderRoles
         {
             public readonly string Ink;
@@ -1189,6 +1299,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 ErrorLine = errorLine;
                 Raised = raised;
                 Accent = accent;
+            }
+        }
+
+        private readonly struct SignatureRoles
+        {
+            public readonly string Ink;
+            public readonly string Choice;
+            public readonly string Muted;
+            public readonly string Fill;
+            public readonly string Line;
+            public readonly string OnFill;
+            public readonly string OnFillNumber;
+
+            public SignatureRoles(string ink, string choice, string muted, string fill, string line, string onFill, string onFillNumber)
+            {
+                Ink = ink;
+                Choice = choice;
+                Muted = muted;
+                Fill = fill;
+                Line = line;
+                OnFill = onFill;
+                OnFillNumber = onFillNumber;
             }
         }
     }
