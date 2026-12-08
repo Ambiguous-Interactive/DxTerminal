@@ -33,6 +33,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
             get { return _spans; }
         }
 
+        internal bool Composing
+        {
+            get { return _inputComposing; }
+        }
+
+        internal VisualElement NativeText
+        {
+            get { return _nativeText; }
+        }
+
         private readonly Label _label;
         private readonly VisualElement _nativeText;
         private readonly bool _labelFollowsNativeScroll;
@@ -54,6 +64,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private bool _labelDirty = true;
         private bool _geometryChanged = true;
         private bool _visible;
+        private bool _inputComposing;
         private int _regularColumns;
         private bool _hasWaves;
         private bool _hasLineBreak;
@@ -245,7 +256,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
             }
 
-            bool visible = !IsComposing(inputOwnsFocus) && !string.IsNullOrEmpty(line) && !_hasLineBreak;
+            _inputComposing = IsComposing(inputOwnsFocus);
+            bool visible = !_inputComposing && !string.IsNullOrEmpty(line) && !_hasLineBreak;
 
             if (visible && !_labelFollowsNativeScroll)
             {
@@ -259,6 +271,26 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _nativeText.style.color = visible ? new StyleColor(Color.clear) : new StyleColor(StyleKeyword.Null);
                 _label.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             }
+        }
+
+        /*
+            A column in the leading monospace run sits at a fixed advance from
+            the native text's left edge. Unity 2022.1 and newer scroll that
+            text element, so a child moves with it. Unity 2021.3 keeps its
+            scroll offset internal, so there the whole line must fit.
+         */
+        internal bool TryGetColumnX(int column, out float x)
+        {
+            Rect content = _nativeText.contentRect;
+            bool fits = _labelFollowsNativeScroll || string.IsNullOrEmpty(_line) || (0 < _legacyTextWidth && _legacyTextWidth < content.width);
+            if (_hasLineBreak || !fits || _advance <= 0 || column < 0 || _regularColumns < column)
+            {
+                x = 0f;
+                return false;
+            }
+
+            x = content.x + (column * _advance);
+            return true;
         }
 
         private bool IsComposing(bool inputOwnsFocus)

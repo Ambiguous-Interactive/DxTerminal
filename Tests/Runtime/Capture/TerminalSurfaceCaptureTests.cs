@@ -512,6 +512,16 @@
                     CaptureOutcome plain = FinishCapture(scenario + "-plain", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(plain);
                     Assert.That(TerminalSurfaceCapture.DescribeFrameMismatch(plain.Frame.Value, highlighted.Frame.Value, MaxInvarianceChannelDelta), Is.Not.Null);
+
+                    nativeText.style.color = Color.clear;
+                    yield return SettleRenders();
+                    CaptureOutcome hidden = FinishCapture(scenario + "-hidden", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
+                    AssertAcceptable(hidden);
+                    Assert.That(
+                        TerminalSurfaceCapture.DescribeFrameMismatch(plain.Frame.Value, hidden.Frame.Value, MaxInvarianceChannelDelta),
+                        Is.Not.Null,
+                        "The native text draws when the overlay hides (#497)"
+                    );
                 }
                 finally
                 {
