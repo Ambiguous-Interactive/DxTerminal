@@ -92,6 +92,8 @@ lines. Details live in the docs and the linked issue.
 - Change the terminal input row to 44 px at every text size with a `›` prompt inside its border; a saved `inputCaret` is kept
   ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
 - Change the severity chips to read Errors, Warnings, Messages ([#490](https://github.com/Ambiguous-Interactive/DxTerminal/issues/490)).
+- Change the terminal caret to a 2 px bar in the theme accent that themes style with `.terminal-input-cursor`
+  ([#497](https://github.com/Ambiguous-Interactive/DxTerminal/issues/497)).
 - Pass the source component to terminal and palette lifecycle subscribers; palette handlers now accept a `CommandPaletteUI` argument
   ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
 - Rename the user-facing product name to DxTerminal: the Package Manager display name, the Assets > Create menus, the README and docs titles, and the `[DxTerminal]` console

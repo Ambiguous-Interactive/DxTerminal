@@ -461,6 +461,7 @@
         private Label _logCopyStatus;
         private Label _inputCaretLabel;
         private IVisualElementScheduledItem _cursorBlinkSchedule;
+        private CommandInputCaret _commandInputCaret;
         private readonly List<string> _lastCompletionBufferTempCache = new();
         private readonly HashSet<string> _lastCompletionBufferTempSet = new(StringComparer.OrdinalIgnoreCase);
 
@@ -2527,6 +2528,7 @@
             _inputCaretLabel = null;
             _commandInput = null;
             _commandInputHighlight = null;
+            _commandInputCaret = null;
             _textInput = null;
             _lastCodeSyncedValue = null;
 
@@ -2655,13 +2657,15 @@
             ApplyPendingCaret();
             RefreshCompletion();
             RefreshValidation();
+            bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
                 Terminal.Shell,
-                InputOwnsFocus,
+                inputOwnsFocus,
                 _commandInput.selectIndex == _commandInput.cursorIndex ? _completionView?.Ghost : null,
                 _validationView?.UnclosedQuote
             );
+            _commandInputCaret?.Refresh(inputOwnsFocus);
             RefreshHeaderState();
         }
 
@@ -3719,6 +3723,7 @@
             ResetTokenCompletion();
             _textInput = _commandInput.Q<VisualElement>("unity-text-input");
             _commandInputHighlight = new CommandInputHighlight(root, _textInput);
+            _commandInputCaret = new CommandInputCaret(_commandInput, _textInput, _commandInputHighlight);
             _validationView = new TerminalValidationView(root, _terminalContainer, ApplyValidationFix);
 
             /*

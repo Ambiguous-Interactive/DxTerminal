@@ -191,8 +191,12 @@
     --unity-selection-color: var(--button-hover-bg);
 }
 
-.dxt-legacy .styled-cursor {
+.dxt-legacy .terminal-input-field--native-caret.styled-cursor > #unity-text-input {
     --unity-cursor-color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-input-cursor {
+    background-color: var(--input-text-color);
 }
 
 .dxt-legacy .terminal-container,
