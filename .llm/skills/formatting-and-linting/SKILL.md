@@ -1,6 +1,6 @@
 ---
 name: formatting-and-linting
-description: Run CSharpier and the repo's pre-commit enforcement for DxCommandTerminal (dotnet tools, formatting C# files, style linters, fixing format-check or lint failures). Use when formatting code, adding pre-commit hooks, or when a commit is rejected by the csharpier, dotnet-tool-restore, or any lint-* hook.
+description: Run CSharpier and the repo's prek hook enforcement for DxCommandTerminal (dotnet tools, formatting C# files, style linters, fixing format-check or lint failures). Use when formatting code, adding pre-commit hooks, or when a commit is rejected by the csharpier, dotnet-tool-restore, or any lint-* hook.
 metadata:
   category: Core
 ---
@@ -11,16 +11,16 @@ metadata:
 
 | Tool            | Source                      | Command                                                                          |
 | --------------- | --------------------------- | -------------------------------------------------------------------------------- |
-| CSharpier 1.4.1 | `.config/dotnet-tools.json` | `dotnet tool run csharpier format`                                               |
-| pre-commit      | `.pre-commit-config.yaml`   | `pre-commit run --all-files`                                                     |
+| CSharpier 1.4.2 | `.config/dotnet-tools.json` | `dotnet tool run csharpier format`                                               |
+| prek            | `.pre-commit-config.yaml`   | `prek run --all-files`                                                           |
 | uv              | `tooling~/pyproject.toml`   | `uv run --project tooling~ python ...` (the python linter hooks hard-require it) |
 
-Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-commit hook runs it on every commit and fails fast when tools are missing.
+Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` hook runs it on every commit and fails fast when tools are missing.
 
 ## Formatting
 
 1. Format only the files you touched: `dotnet tool run csharpier format -- <file1> <file2>`
-2. Whole repo check: `dotnet tool run csharpier check .` (or run pre-commit).
+2. Whole repo check: `dotnet tool run csharpier check .` (or run prek).
 3. For Markdown C# samples, use stdin with `--write-stdout --stdin-path /absolute/Example.cs`. Ignored temporary files can be skipped by the formatter.
 4. NEVER hand-adjust CSharpier output (spacing, braces, wrapping). If output looks wrong, the fix is upstream CSharpier config, not manual edits.
 
@@ -61,9 +61,9 @@ Restore tools first (`dotnet tool restore`) - the `dotnet-tool-restore` pre-comm
 - Environment inputs are per check. Key raw values, path contents, and effective config files only when the child command reads them.
 - Add a contract test for every new input category. Cover content changes, ignored files, missing paths, generated symlinks, dependencies, tools, and config.
 
-## Pre-commit hooks
+## Git hooks (prek)
 
-`.pre-commit-config.yaml` currently runs:
+prek, a Rust drop-in for pre-commit, runs `.pre-commit-config.yaml`:
 
 1. `dotnet-tool-restore` (pre-commit, pre-push, post-checkout, post-rewrite)
 2. `csharpier` on staged `*.cs` files
@@ -78,9 +78,12 @@ Hook scoping rule: repo-wide linters run on `files:` patterns that match their i
 unconditionally as the backstop. Do not add `always_run` back to a scoped hook - the whole-repo scan on every commit was ~25 s of commit tax, paid again at pre-push (PR #216).
 `unity-meta-lint` keeps `always_run` because any tracked file can orphan a `.meta`, and `dotnet-tool-restore` because it spans four stages.
 
+Priority rule: every hook names a `priority`. prek runs hooks that share one at the same time and diffs the worktree once per group; pre-commit diffed after every hook, ~1.65 s
+each on the 9p workspace mount. A hook that rewrites files gets its own group before `checks`; a read-only lint joins `checks`.
+
 Fixer rule: every `:fix` rewriter splices at offsets its own scan recorded (token `.start`/`.end`, scan-walk indices), never at offsets recomputed from token text widths. Trivia
 between tokens (spaces, comments, line breaks) is legal C# the tokenizer skips silently, so a width-derived cut lands inside a token and the rewrite emits invalid C# (Bugbot on PR
 #102; pinned by the trivia-splice contract test in `test_lint_unity_null_patterns.py`). When adding a fixer, contract-test at least one shape with trivia between every token the
 fixer consumes.
 
-Run everything manually with `pre-commit run --all-files`. If a hook rewrites files, re-stage and retry the commit.
+Run everything manually with `prek run --all-files`. If a hook rewrites files, re-stage and retry the commit.
