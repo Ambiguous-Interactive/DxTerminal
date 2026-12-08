@@ -46,6 +46,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const string EchoHighlightName = "LogSyntaxHighlight";
         private const string EchoLine = "heal 30";
         private const string EchoReply = "Scene loaded in 412 ms";
+        private const string ErrorBlockQuery = "errorblocknosuchcommand";
 
         private static readonly string[] ClassicThemes = { "dark-theme", "dracula-theme" };
         private static readonly TerminalTextSize[] InputRowSizes = { TerminalTextSize.Small, TerminalTextSize.Large, TerminalTextSize.Medium };
@@ -548,6 +549,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         /*
+            F9 (#491): after a failed run the Quick launch error block leads
+            with an error-colored glyph and draws the message in ink; the
+            error-line border marks the block (DESIGN.md 3.2).
+         */
+        [UnityTest]
+        public IEnumerator DxDarkQuickLaunchErrorBlockDrawsAGlyphAndInkText()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            yield return AssertQuickLaunchErrorBlock("dx-dark-theme", "--dxt-ink", "--dxt-error", "--dxt-error-line");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicQuickLaunchErrorBlockDrawsAGlyphAndInkText()
+        {
+            yield return SpawnOpenTerminal();
+            yield return AssertQuickLaunchErrorBlock("dark-theme", "--input-text-color", "--text-error", "--text-error");
+        }
+
+        /*
             F7 (#489): an echo row draws its command after the glyph, and its
             text box measures the line like a message row (DESIGN.md 4.6, 5).
          */
@@ -997,6 +1017,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(palette.InputOwnsFocus, Is.True, $"{theme}: the input holds focus after the run");
             AssertUniformBorder(paletteInput, 1f, selectionLine, $"{theme}: a successful run ends the failed-run border");
             Assert.That(palette._footer.text, Is.Not.EqualTo("Edit the line to retry"), $"{theme}: a successful run ends the retry hint");
+        }
+
+        private IEnumerator AssertQuickLaunchErrorBlock(string theme, string inkRole, string errorRole, string errorLineRole)
+        {
+            _terminal.SetTheme(theme);
+            yield return WaitForRefresh();
+            CommandPaletteUI palette = _terminalObject.AddComponent<CommandPaletteUI>();
+            palette._uiDocument = _terminal._uiDocument;
+            palette._themePack = _terminal._themePack;
+            palette.Open();
+            yield return WaitForRefresh();
+            VisualElement paletteRoot = palette._paletteRoot;
+            palette._input.value = ErrorBlockQuery;
+            yield return null;
+            Assert.That(palette.Submit(), Is.False, $"{theme}: an unknown command fails");
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(paletteRoot.ClassListContains(theme), Is.True, $"{theme}: Quick launch follows the terminal theme");
+
+            VisualElement block = paletteRoot.Q("PaletteFeedback");
+            Assert.That(block != null, $"{theme}: Quick launch has an error block");
+            Assert.That(block.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), $"{theme}: a failed run shows the error block");
+            AssertUniformBorder(block, 1f, ReadThemeColor(paletteRoot, errorLineRole), $"{theme}: the error block keeps its error-line border");
+            Label glyph = block.Q<Label>("PaletteFeedbackGlyph");
+            Label message = block.Q<Label>("PaletteFeedbackMessage");
+            Assert.That(glyph != null, $"{theme}: the error block starts with a glyph");
+            Assert.That(message != null, $"{theme}: the error block draws its message in a label of its own");
+            Assert.That(glyph.text, Is.EqualTo("■"), $"{theme}: the glyph is the error block");
+            Assert.That(message.text, Does.StartWith("Error: No command " + ErrorBlockQuery), $"{theme}: the block repeats the logged message");
+            Assert.AreEqual(ReadThemeColor(paletteRoot, errorRole), (Color32)glyph.resolvedStyle.color, $"{theme}: the glyph carries the error color");
+            Assert.AreEqual(ReadThemeColor(paletteRoot, inkRole), (Color32)message.resolvedStyle.color, $"{theme}: the message is ink, not error text");
+
+            Rect blockBox = block.worldBound;
+            Rect glyphBox = glyph.worldBound;
+            Rect messageBox = message.worldBound;
+            string boxes = $"block {blockBox}, glyph {glyphBox}, message {messageBox}";
+            Assert.That(0f < glyphBox.width && 0f < messageBox.width, Is.True, $"{theme}: the glyph and the message both draw\n{boxes}");
+            Assert.That(glyphBox.xMax, Is.LessThanOrEqualTo(messageBox.xMin + 0.5f), $"{theme}: the message follows the glyph\n{boxes}");
+            Assert.That(glyphBox.yMin, Is.EqualTo(messageBox.yMin).Within(0.5f), $"{theme}: the glyph sits on the message's first line\n{boxes}");
+            Assert.That(blockBox.xMin < glyphBox.xMin && messageBox.xMax < blockBox.xMax, Is.True, $"{theme}: the block holds the glyph and the message\n{boxes}");
+
+            palette._input.value = ErrorBlockQuery + "x";
+            yield return WaitForRefresh();
+            ResolveStyles(paletteRoot);
+            Assert.That(block.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), $"{theme}: an edit ends the failed run and hides the block");
         }
 
         private IEnumerator AssertInputRowAndSearch(string theme, InputRoles roles, string promptRole)

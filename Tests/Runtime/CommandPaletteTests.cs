@@ -780,7 +780,7 @@
             Assert.IsFalse(_palette.Submit(), "An unknown command fails to submit");
             Assert.IsTrue(_palette.IsOpen, "A failed submission keeps the palette open");
             AssertResultsCollapsed("No matches keep the bar collapsed");
-            StringAssert.StartsWith("Error:", _palette._feedback.text, "The failure message must be visible as feedback");
+            StringAssert.StartsWith("Error:", _palette._feedbackMessage.text, "The failure message must be visible as feedback");
         }
 
         [UnityTest]
@@ -1206,7 +1206,7 @@
             Assert.AreEqual(1, runs, "The command ran before it reported the error");
             Assert.IsTrue(_palette.IsOpen, "The error bar must survive the run");
             Assert.AreEqual(DisplayStyle.Flex, _palette._feedback.style.display.value, "The error bar is shown");
-            StringAssert.Contains("value out of range", _palette._feedback.text, "The controlled error must be visible");
+            StringAssert.Contains("value out of range", _palette._feedbackMessage.text, "The controlled error must be visible");
             Assert.AreEqual("palettevalidate 3", _palette._input.value, "The rejected line stays editable");
         }
 
@@ -1284,8 +1284,8 @@
             _palette.Submit();
             yield return null;
 
-            StringAssert.Contains("\\u202E", _palette._feedback.text, "The quoted token must render as a visible escape");
-            Assert.IsFalse(0 <= _palette._feedback.text.IndexOf("\u202E", StringComparison.Ordinal), "No raw bidi override may reach the feedback label");
+            StringAssert.Contains("\\u202E", _palette._feedbackMessage.text, "The quoted token must render as a visible escape");
+            Assert.IsFalse(0 <= _palette._feedbackMessage.text.IndexOf("\u202E", StringComparison.Ordinal), "No raw bidi override may reach the feedback label");
         }
 
         [UnityTest]
@@ -1356,7 +1356,7 @@
             Assert.IsFalse(_palette.Submit(), "The unknown command runs and fails");
 
             Assert.AreEqual(DisplayStyle.None, _palette._output.style.display.value, "A later error hides the previous run's output");
-            StringAssert.StartsWith("Error:", _palette._feedback.text, "The later error is the visible diagnostic");
+            StringAssert.StartsWith("Error:", _palette._feedbackMessage.text, "The later error is the visible diagnostic");
 
             _palette._input.value = "paletteecho";
             yield return null;
