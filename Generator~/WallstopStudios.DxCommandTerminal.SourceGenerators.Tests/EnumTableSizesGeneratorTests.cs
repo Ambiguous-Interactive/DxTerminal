@@ -80,6 +80,25 @@ namespace Fixtures
         }
 
         [Fact]
+        public void TakenSizesNameStaysUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    internal class RoleTableSizes { }
+
+    [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+    internal enum Role
+    {
+        Pending = 9,
+    }
+}"
+            );
+            Assert.True(0 == source.Length, $"expected no generated source, found: {source}");
+        }
+
+        [Fact]
         public void AddingAMemberPastTheSizedOneUpdatesSlots()
         {
             string before = Generate(

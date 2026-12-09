@@ -55,6 +55,22 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             INamedTypeSymbol host = enumType.ContainingType;
             string sizesName = enumType.Name + "TableSizes";
+
+            /*
+               A hand-written type already owning the generated name wins:
+               emitting alongside it would duplicate the type and break the
+               consuming compilation, so the attributed enum stays unsized
+               until the collision is renamed. The name scopes to the
+               namespace for a top-level enum and to the host for a nested
+               one.
+            */
+            bool collision =
+                host == null ? enumType.ContainingNamespace != null && 0 < enumType.ContainingNamespace.GetMembers(sizesName).Length : 0 < host.GetMembers(sizesName).Length;
+            if (collision)
+            {
+                return false;
+            }
+
             string accessibility = AccessibilityKeyword(enumType.DeclaredAccessibility);
             if (accessibility == null)
             {
