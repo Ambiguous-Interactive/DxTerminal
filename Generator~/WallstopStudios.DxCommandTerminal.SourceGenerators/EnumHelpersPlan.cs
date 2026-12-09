@@ -548,8 +548,19 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return;
             }
 
-            ulong doubledPattern = highestFlagPattern * 2UL;
-            flagSpan = doubledPattern <= (ulong)int.MaxValue ? unchecked((long)doubledPattern) : null;
+            /*
+                Guard before multiplying: at 2^63 and above the doubling wraps to
+                zero in ulong, and a wrapped zero would pass a post-multiply
+                bound check while emitting a bogus constant.
+            */
+            if (highestFlagPattern <= (ulong)int.MaxValue)
+            {
+                flagSpan = unchecked((long)highestFlagPattern * 2L);
+            }
+            else
+            {
+                flagSpan = null;
+            }
         }
 
         private static ulong UnderlyingMask(SpecialType underlying)

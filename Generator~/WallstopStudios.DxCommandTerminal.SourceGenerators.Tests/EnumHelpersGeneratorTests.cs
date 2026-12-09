@@ -634,6 +634,48 @@ namespace Fixtures
         }
 
         [Fact]
+        public void UlongSignBitHighestFlagLeavesFlagSpanUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [System.Flags]
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum UlongFlags : ulong
+    {
+        None = 0,
+        Low = 1UL << 10,
+        Sign = 1UL << 63,
+    }
+}"
+            );
+            Assert.DoesNotContain("FlagSpan", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("internal const int Slots", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void EmptyEnumExposesTheFullHelperSurface()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum EmptyEnum
+    {
+    }
+}"
+            );
+            Assert.Contains("internal const int SlotCount = 0;", source, StringComparison.Ordinal);
+            Assert.Contains("internal static readonly E[] Values = new E[]", source, StringComparison.Ordinal);
+            Assert.Contains("internal static readonly string[] Names = new string[]", source, StringComparison.Ordinal);
+            Assert.Contains("static bool TryFromIndex(int index, out E value)", source, StringComparison.Ordinal);
+            Assert.Contains("static string GetName(this E value)", source, StringComparison.Ordinal);
+            Assert.Contains("static bool IsDefined(this E value)", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void WideSparseEnumsFallToTheDictionaryShape()
         {
             System.Text.StringBuilder fixture = new System.Text.StringBuilder();

@@ -79,11 +79,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendDenseTables(EnumHelpersPlan plan, StringBuilder source, string indent)
         {
-            if (plan.Entries.Length == 0)
-            {
-                return;
-            }
-
+            /*
+                Always emitted, empty included: the helper surface is uniform, so
+                a call site bound to Values, Names, or TryFromIndex compiles for
+                every attributed enum.
+            */
             source.Append(indent).Append("internal static readonly E[] Values = new E[]").AppendLine();
             source.Append(indent).AppendLine("{");
             for (int index = 0; index < plan.Entries.Length; ++index)
@@ -261,14 +261,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         {
             AppendSignature(indent, source, accessibility, "static E FromIndex(int index)");
             source.Append(indent).AppendLine("{");
-            if (plan.Entries.Length == 0)
-            {
-                source.Append(indent).AppendLine("    return default;");
-                source.Append(indent).AppendLine("}");
-                source.AppendLine();
-                return;
-            }
-
             source.Append(indent).AppendLine("    E[] values = Values;");
             source.Append(indent).AppendLine("    if ((uint)index < (uint)values.Length)");
             source.Append(indent).AppendLine("    {");
