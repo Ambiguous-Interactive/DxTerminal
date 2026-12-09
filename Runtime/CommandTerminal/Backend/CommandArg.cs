@@ -292,6 +292,7 @@
         private static readonly Dictionary<Type, UntypedParser> RegisteredUntypedParsers = new();
         private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> StaticProperties = new();
         private static readonly Dictionary<Type, Dictionary<string, object>> ConstFieldValues = new();
+        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> MutableSelfTypedFields = new();
         private static readonly Dictionary<Type, object> EnumValues = new();
 
         private static readonly Dictionary<Type, Delegate> BuiltInParsers = new()
@@ -640,14 +641,15 @@
         private static Dictionary<string, object> LoadStaticFieldValuesForType(Type type)
         {
             /*
-                The values are cached as boxes once per type: const members are
-                immutable literals, so every named-constant hit can answer the
-                same cached box without a fresh FieldInfo.GetValue allocation on
-                each execution. Static readonly members of the same type are
-                equally fixed after type init outside deliberate reflection
-                mutation, which nothing in the package performs.
+                The values are cached as boxes once per type: const and readonly
+                members are fixed after type initialization, so every
+                named-constant hit can answer the same cached box without a
+                fresh FieldInfo.GetValue allocation on each execution. Plain
+                mutable static fields keep the live FieldInfo path instead,
+                because their current value can change between hits.
             */
             Dictionary<string, object> values = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, FieldInfo> mutable = new(StringComparer.OrdinalIgnoreCase);
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public))
             {
                 if (field.FieldType != type)
@@ -672,7 +674,24 @@
                     continue;
                 }
 
-                values.Add(field.Name, boxed);
+                if (field.IsLiteral || field.IsInitOnly)
+                {
+                    values.Add(field.Name, boxed);
+                }
+                else
+                {
+                    /*
+                        A plain static field can be reassigned after this build,
+                        so its name keeps the live FieldInfo and every hit reads
+                        the current value.
+                    */
+                    mutable.Add(field.Name, field);
+                }
+            }
+
+            if (mutable.Count != 0)
+            {
+                MutableSelfTypedFields[type] = mutable;
             }
 
             return values;
@@ -702,6 +721,15 @@
             {
                 value = cached;
                 return true;
+            }
+
+            if (MutableSelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> mutable))
+            {
+                if (mutable.TryGetValue(input, out FieldInfo field))
+                {
+                    value = field.GetValue(null);
+                    return true;
+                }
             }
 
             value = default;
