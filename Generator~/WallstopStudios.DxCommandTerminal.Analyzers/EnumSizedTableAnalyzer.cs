@@ -141,13 +141,16 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
         /*
            The audited contexts are exactly the table shapes: a rank specifier
            size of an array (or stackalloc buffer) creation, and the
-           initializer of a const field or local. Other declarations and plain
-           expressions never fire, so (int)role + 1 arithmetic in loop bounds
-           or locals stays allowed.
+           initializer of a const field or local. Parentheses and
+           checked/unchecked wrappers are transparent on the way up, so
+           unchecked((int)role + 1) in a const initializer still lands here.
+           Other declarations and plain expressions never fire, so
+           (int)role + 1 arithmetic in loop bounds or non-const locals stays
+           allowed.
         */
         private static bool IsTableSizingContext(BinaryExpressionSyntax expression)
         {
-            SyntaxNode parent = SkipParentheses(expression.Parent);
+            SyntaxNode parent = SkipTransparentWrappers(expression.Parent);
             if (parent is ArrayRankSpecifierSyntax)
             {
                 return true;
@@ -184,9 +187,9 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return false;
         }
 
-        private static SyntaxNode SkipParentheses(SyntaxNode node)
+        private static SyntaxNode SkipTransparentWrappers(SyntaxNode node)
         {
-            while (node is ParenthesizedExpressionSyntax)
+            while (node is ParenthesizedExpressionSyntax || node is CheckedExpressionSyntax)
             {
                 node = node.Parent;
             }
@@ -194,12 +197,17 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return node;
         }
 
-        private static ExpressionSyntax UnwrapParentheses(ExpressionSyntax expression)
+        private static ExpressionSyntax UnwrapWrappers(ExpressionSyntax expression)
         {
             ExpressionSyntax current = expression;
             while (current is ParenthesizedExpressionSyntax parenthesized)
             {
                 current = parenthesized.Expression;
+            }
+
+            if (current is CheckedExpressionSyntax checkedExpression)
+            {
+                current = UnwrapWrappers(checkedExpression.Expression);
             }
 
             return current;
@@ -209,14 +217,14 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
            The sized read must be an enum member on the left of the + 1 or
            << 1, either through an explicit int cast ((int)E.Member, the
            shape every current site uses) or as a bare member read that
-           converts implicitly. Parentheses around the cast or the member
-           read are unwrapped first, so ((int)E.Member) + 1 is the same
-           audited shape. A literal-first order or a non-int cast never
-           reaches the enum member here.
+           converts implicitly. Parentheses and checked/unchecked wrappers
+           around the cast or the member read are unwrapped first, so
+           ((int)E.Member) + 1 is the same audited shape. A literal-first
+           order or a non-int cast never reaches the enum member here.
         */
         private static IFieldSymbol GetEnumMember(SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
         {
-            ExpressionSyntax operand = UnwrapParentheses(expression);
+            ExpressionSyntax operand = UnwrapWrappers(expression);
             if (operand is CastExpressionSyntax cast)
             {
                 if (!IsIntCast(context, cast))
@@ -224,7 +232,7 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
                     return null;
                 }
 
-                operand = UnwrapParentheses(cast.Expression);
+                operand = UnwrapWrappers(cast.Expression);
             }
 
             SymbolInfo symbolInfo = context.SemanticModel.GetSymbolInfo(operand, context.CancellationToken);

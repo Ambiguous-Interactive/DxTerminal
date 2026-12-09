@@ -66,12 +66,24 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
             };
             yield return new object[] { "parenthesized cast around the sized read", Fixture("        int[] counts = new int[((int)StaleRole.Pending) + 1];", string.Empty) };
             yield return new object[] { "parenthesized member read inside the cast", Fixture("        int[] counts = new int[(int)(StaleRole.Pending) + 1];", string.Empty) };
+            yield return new object[] { "unchecked const wrapper", Fixture(string.Empty, "        private const int SlotCount = unchecked((int)StaleRole.Pending + 1);") };
+            yield return new object[] { "checked array size wrapper", Fixture("        int[] counts = new int[checked((int)StaleRole.Pending + 1)];", string.Empty) };
+            yield return new object[]
+            {
+                "unchecked wrapper around the sized read",
+                Fixture("        int[] counts = new int[unchecked((int)StaleRole.Pending) + 1];", string.Empty),
+            };
         }
 
         public static IEnumerable<object[]> CompliantCases()
         {
             yield return new object[] { "the four current Runtime sites pass", RuntimeSitesFixture() };
             yield return new object[] { "const sized from the highest member", Fixture(string.Empty, "        private const int SlotCount = (int)Role.Pending + 1;") };
+            yield return new object[]
+            {
+                "unchecked const wrapper from the highest member",
+                Fixture(string.Empty, "        private const int SlotCount = unchecked((int)Role.Pending + 1);"),
+            };
             yield return new object[] { "array size from the highest member", Fixture("        int[] counts = new int[(int)Role.Pending + 1];", string.Empty) };
             yield return new object[] { "flags shift from the highest flag", Fixture("        string[] labels = new string[(int)KeyHint.Word << 1];", string.Empty) };
             yield return new object[]
