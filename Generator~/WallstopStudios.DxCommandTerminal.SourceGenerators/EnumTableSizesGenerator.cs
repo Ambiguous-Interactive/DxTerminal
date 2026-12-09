@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Linq;
     using System.Text;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
@@ -67,7 +68,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             bool collision;
             if (host == null)
             {
-                collision = enumType.ContainingNamespace != null && !enumType.ContainingNamespace.GetMembers(sizesName).IsEmpty;
+                collision = enumType.ContainingNamespace != null && enumType.ContainingNamespace.GetMembers(sizesName).Any();
             }
             else
             {
