@@ -6,7 +6,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     using UnityEngine;
     using BigInteger = System.Numerics.BigInteger;
 
-    internal sealed class CommandSyntaxClassifier
+    internal sealed partial class CommandSyntaxClassifier
     {
         private readonly List<CommandToken> _tokens = new();
         private readonly List<char> _quotes = new();
@@ -397,6 +397,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return role;
         }
 
+        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
         internal enum CommandSyntaxRole
         {
             [Obsolete("Specify a syntax role.")]

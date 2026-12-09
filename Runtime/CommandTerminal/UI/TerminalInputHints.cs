@@ -13,7 +13,7 @@
         fixed advance (IME composition, a proportional font, a non-ASCII
         character) cannot be measured, so it hides them too.
      */
-    internal sealed class TerminalInputHints
+    internal sealed partial class TerminalInputHints
     {
         private const string ClassName = "terminal-input-hints";
         private const float LineGap = 16f;
@@ -69,7 +69,7 @@
 
         private static string[] BuildLabels()
         {
-            string[] labels = new string[(int)InputKeys.Close << 1];
+            string[] labels = new string[InputKeysTableSizes.FlagSpan];
             StringBuilder text = new(48);
             for (int index = 0; index < labels.Length; ++index)
             {
@@ -137,6 +137,7 @@
         }
 
         [Flags]
+        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
         private enum InputKeys
         {
             [Obsolete("Use default or a valid key")]
