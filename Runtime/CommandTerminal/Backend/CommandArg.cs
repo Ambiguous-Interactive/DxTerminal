@@ -720,22 +720,31 @@
                 /*
                     Generic callers receive the unboxed copy, so the cached box
                     cannot leak between parses the way a shared untyped box can.
+                    Only const and readonly members are cached: a plain mutable
+                    static field can be reassigned between parses, and its
+                    named-constant hit must answer the current value.
                 */
-                if (!NamedConstantBoxes.TryGetValue(type, out Dictionary<string, object> boxes))
+                if (field.IsLiteral || field.IsInitOnly)
                 {
-                    boxes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-                    NamedConstantBoxes[type] = boxes;
-                }
+                    if (!NamedConstantBoxes.TryGetValue(type, out Dictionary<string, object> boxes))
+                    {
+                        boxes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                        NamedConstantBoxes[type] = boxes;
+                    }
 
-                if (boxes.TryGetValue(input, out object boxed))
-                {
-                    value = (T)boxed;
+                    if (boxes.TryGetValue(input, out object boxed))
+                    {
+                        value = (T)boxed;
+                        return true;
+                    }
+
+                    object fresh = field.GetValue(null);
+                    boxes[input] = fresh;
+                    value = (T)fresh;
                     return true;
                 }
 
-                object fresh = field.GetValue(null);
-                boxes[input] = fresh;
-                value = (T)fresh;
+                value = (T)field.GetValue(null);
                 return true;
             }
 
