@@ -61,6 +61,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         */
         public readonly EnumHelpersEntry[] LookupEntries;
 
+        /*
+            Every declared member in Enum.GetNames order, alias names included:
+            the parse tables read this list so an aliased name parses to its
+            shared value, exactly like Enum.TryParse does.
+        */
+        public readonly EnumHelpersEntry[] ParseEntries;
+
         public readonly bool HasAliases;
 
         public readonly bool HasDisplayTable;
@@ -92,6 +99,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             bool isFlags,
             EnumHelpersEntry[] entries,
             EnumHelpersEntry[] lookupEntries,
+            EnumHelpersEntry[] parseEntries,
             bool hasAliases,
             bool hasDisplayTable,
             long? slots,
@@ -113,6 +121,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             IsFlags = isFlags;
             Entries = entries;
             LookupEntries = lookupEntries;
+            ParseEntries = parseEntries;
             HasAliases = hasAliases;
             HasDisplayTable = hasDisplayTable;
             Slots = slots;
@@ -150,9 +159,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             EnumHelpersEntry[] entries;
             EnumHelpersEntry[] lookupEntries;
+            EnumHelpersEntry[] parseEntries;
             bool hasAliases;
             bool hasDisplayTable;
-            if (!TryCollectEntries(enumType, isSigned, out entries, out lookupEntries, out hasAliases, out hasDisplayTable, out reason))
+            if (!TryCollectEntries(enumType, isSigned, out entries, out lookupEntries, out parseEntries, out hasAliases, out hasDisplayTable, out reason))
             {
                 return null;
             }
@@ -189,6 +199,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 isFlags,
                 entries,
                 lookupEntries,
+                parseEntries,
                 hasAliases,
                 hasDisplayTable,
                 slots,
@@ -205,6 +216,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             bool isSigned,
             out EnumHelpersEntry[] entries,
             out EnumHelpersEntry[] lookupEntries,
+            out EnumHelpersEntry[] parseEntries,
             out bool hasAliases,
             out bool hasDisplayTable,
             out string reason
@@ -231,6 +243,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 {
                     entries = null;
                     lookupEntries = null;
+                    parseEntries = null;
                     hasAliases = false;
                     hasDisplayTable = false;
                     reason = "a member constant cannot be resolved";
@@ -241,6 +254,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 {
                     entries = null;
                     lookupEntries = null;
+                    parseEntries = null;
                     hasAliases = false;
                     hasDisplayTable = false;
                     reason = "a member constant cannot be converted to its underlying width";
@@ -287,10 +301,42 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             entries = SortByOwnOrder(distinct.Values, isSigned);
             lookupEntries = SortByOwnOrder(lookups, isSigned);
+            parseEntries = SortParseEntries(declared);
             hasAliases = aliases;
             hasDisplayTable = displayTable;
             reason = null;
             return true;
+        }
+
+        /*
+            Every declared member in the order Enum.GetNames reports (unsigned
+            value ascending, declaration order on ties), because the parse
+            tables must answer every declared name - alias names included -
+            and the case-folded table keeps the name an ignore-case Enum.TryParse
+            would answer first for its fold group.
+        */
+        private static EnumHelpersEntry[] SortParseEntries(List<EnumHelpersEntry> declared)
+        {
+            EnumHelpersEntry[] parseEntries = declared.ToArray();
+            int[] order = new int[parseEntries.Length];
+            for (int index = 0; index < order.Length; ++index)
+            {
+                order[index] = index;
+            }
+
+            Array.Sort(order, (left, right) =>
+            {
+                int byKey = parseEntries[left].Key.CompareTo(parseEntries[right].Key);
+                return byKey != 0 ? byKey : left.CompareTo(right);
+            });
+
+            EnumHelpersEntry[] sorted = new EnumHelpersEntry[parseEntries.Length];
+            for (int index = 0; index < order.Length; ++index)
+            {
+                sorted[index] = parseEntries[order[index]];
+            }
+
+            return sorted;
         }
 
         /* Signed enums rank by their own ordering, so negative members sort below positive ones instead of above them. */

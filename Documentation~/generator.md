@@ -54,8 +54,9 @@ the same path as dense ones), a numeric switch for few members on a wide range, 
 but stay out of the keyed tables, which keep answering the runtime's own `ToString` for them.
 
 A nested enum flattens its owner into the helper name (`TerminalInputHints_InputKeysHelpers`); the class stays top-level, so extension syntax resolves everywhere. The helper is
-`public` only when the enum and every containing type are; private, protected, and generic-owner enums stay ungenerated (make the enum `internal` to get helpers). `TerminalLogType`
-is the one deliberately unattributed enum - its Unity serialized mapping is pinned byte-exact by CI.
+`public` only when the enum and every containing type are; private, protected, and generic-owner enums stay ungenerated. Making a private enum `internal` is enough when its only
+blocker is accessibility, but an enum inside a generic or inaccessible containing type must move to an eligible containing type - changing the enum's own accessibility does not
+lift those blockers. `TerminalLogType` is the one deliberately unattributed enum - its Unity serialized mapping is pinned byte-exact by CI.
 
 Enums the package cannot attribute - user enums parsed at runtime, Unity's own enums - share `EnumCache<T>` in `WallstopStudios.DxCommandTerminal.Backend`: one reflection read of
 names and values per enum type, then allocation-free `TryParseName`, `IsDefined`, and `Values`/`Names` access. It answers the same questions as the generated helpers with a linear

@@ -40,10 +40,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         private static void AppendMembers(EnumHelpersPlan plan, StringBuilder source, string indent)
         {
             string inner = indent + "    ";
-            /* FullyQualifiedFormat already spells the enum with the global:: prefix. */
-            source.Append(indent).Append("using E = ").Append(plan.EnumTypeName).AppendLine(";");
-            /* MemoryExtensions.AsSpan is an extension method, so its namespace must be in scope for TryFormatName. */
-            source.Append(indent).AppendLine("using System;");
+            /*
+                Nothing is imported: the enum, System, and MemoryExtensions are
+                spelled fully qualified, so a consumer namespace that declares
+                its own E or System type cannot collide with this file.
+            */
             source.AppendLine();
             source.Append(indent).AppendLine("// Generated helpers for the attributed enum; refreshed from the declaration at every compile.");
             source.Append(indent).Append("[global::System.CodeDom.Compiler.GeneratedCodeAttribute(\"").Append(GeneratorName).AppendLine("\", \"1.0.0.0\")]");
@@ -85,7 +86,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 a call site bound to Values, Names, or TryFromIndex compiles for
                 every attributed enum.
             */
-            source.Append(indent).Append("internal static readonly E[] Values = new E[]").AppendLine();
+            source.Append(indent).Append("internal static readonly ").Append(plan.EnumTypeName).Append("[] Values = new ").Append(plan.EnumTypeName).Append("[]").AppendLine();
             source.Append(indent).AppendLine("{");
             for (int index = 0; index < plan.Entries.Length; ++index)
             {
@@ -208,13 +209,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             AppendConversions(plan, accessibility, source, indent);
             AppendGetName(plan, accessibility, source, indent);
             AppendGetDisplayName(plan, accessibility, source, indent);
-            AppendTryFormatName(accessibility, source, indent);
+            AppendTryFormatName(plan, accessibility, source, indent);
             AppendTryParseName(plan, accessibility, source, indent);
         }
 
         private static void AppendToIndex(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static int ToIndex(this E value)");
+            AppendSignature(indent, source, accessibility, "static int ToIndex(this {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             if (IsIdentity(plan))
             {
@@ -260,9 +261,9 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendFromIndex(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static E FromIndex(int index)");
+            AppendSignature(indent, source, accessibility, "static {T} FromIndex(int index)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
-            source.Append(indent).AppendLine("    E[] values = Values;");
+            source.Append(indent).Append("    ").Append(plan.EnumTypeName).Append("[] values = Values;").AppendLine();
             source.Append(indent).AppendLine("    if ((uint)index < (uint)values.Length)");
             source.Append(indent).AppendLine("    {");
             source.Append(indent).AppendLine("        return values[index];");
@@ -272,9 +273,9 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.Append(indent).AppendLine("}");
             source.AppendLine();
 
-            AppendSignature(indent, source, accessibility, "static bool TryFromIndex(int index, out E value)");
+            AppendSignature(indent, source, accessibility, "static bool TryFromIndex(int index, out {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
-            source.Append(indent).AppendLine("    E[] values = Values;");
+            source.Append(indent).Append("    ").Append(plan.EnumTypeName).Append("[] values = Values;").AppendLine();
             source.Append(indent).AppendLine("    if ((uint)index < (uint)values.Length)");
             source.Append(indent).AppendLine("    {");
             source.Append(indent).AppendLine("        value = values[index];");
@@ -289,7 +290,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendIsDefined(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool IsDefined(this E value)");
+            AppendSignature(indent, source, accessibility, "static bool IsDefined(this {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             if (plan.Entries.Length == 0)
             {
@@ -337,7 +338,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendHasFlagNoAlloc(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool HasFlagNoAlloc(this E value, E flag)");
+            AppendSignature(indent, source, accessibility, "static bool HasFlagNoAlloc(this {T} value, {T} flag)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             source
                 .Append(indent)
@@ -356,14 +357,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendConversions(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool TryConvertToUInt64(this E value, out ulong result)");
+            AppendSignature(indent, source, accessibility, "static bool TryConvertToUInt64(this {T} value, out ulong result)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             source.Append(indent).AppendLine(plan.IsSigned ? "    result = unchecked((ulong)(long)value);" : "    result = unchecked((ulong)value);");
             source.Append(indent).AppendLine("    return true;");
             source.Append(indent).AppendLine("}");
             source.AppendLine();
 
-            AppendSignature(indent, source, accessibility, "static bool TryConvertToInt64(this E value, out long result)");
+            AppendSignature(indent, source, accessibility, "static bool TryConvertToInt64(this {T} value, out long result)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             source.Append(indent).AppendLine("    result = unchecked((long)value);");
             source.Append(indent).AppendLine("    return true;");
@@ -373,7 +374,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendGetName(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static string GetName(this E value)");
+            AppendSignature(indent, source, accessibility, "static string GetName(this {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             if (plan.LookupEntries.Length == 0)
             {
@@ -392,10 +393,15 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendGetDisplayName(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static string GetDisplayName(this E value)");
+            AppendSignature(indent, source, accessibility, "static string GetDisplayName(this {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
-            if (!plan.HasDisplayTable)
+            if (!plan.HasDisplayTable || plan.LookupEntries.Length == 0)
             {
+                /*
+                    An all-alias enum keeps display names out of the keyed tables
+                    with the rest of the keyed lookups; GetName falls back to the
+                    runtime for them.
+                */
                 source.Append(indent).AppendLine("    return GetName(value);");
                 source.Append(indent).AppendLine("}");
                 source.AppendLine();
@@ -454,9 +460,15 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.AppendLine();
         }
 
-        private static void AppendTryFormatName(string accessibility, StringBuilder source, string indent)
+        private static void AppendTryFormatName(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool TryFormatName(this E value, global::System.Span<char> destination, out int charsWritten)");
+            AppendSignature(
+                indent,
+                source,
+                accessibility,
+                "static bool TryFormatName(this {T} value, global::System.Span<char> destination, out int charsWritten)",
+                plan.EnumTypeName
+            );
             source.Append(indent).AppendLine("{");
             source.Append(indent).AppendLine("    string name = GetName(value);");
             source.Append(indent).AppendLine("    if (destination.Length < name.Length)");
@@ -465,7 +477,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.Append(indent).AppendLine("        return false;");
             source.Append(indent).AppendLine("    }");
             source.AppendLine();
-            source.Append(indent).AppendLine("    name.AsSpan().CopyTo(destination);");
+            source.Append(indent).AppendLine("    global::System.MemoryExtensions.AsSpan(name).CopyTo(destination);");
             source.Append(indent).AppendLine("    charsWritten = name.Length;");
             source.Append(indent).AppendLine("    return true;");
             source.Append(indent).AppendLine("}");
@@ -474,7 +486,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendTryParseName(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool TryParseName(string name, out E value)");
+            AppendSignature(indent, source, accessibility, "static bool TryParseName(string name, out {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             if (plan.Entries.Length == 0)
             {
@@ -495,7 +507,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.Append(indent).AppendLine("}");
             source.AppendLine();
 
-            AppendSignature(indent, source, accessibility, "static bool TryParseName(string name, bool ignoreCase, out E value)");
+            AppendSignature(indent, source, accessibility, "static bool TryParseName(string name, bool ignoreCase, out {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             if (plan.Entries.Length == 0)
             {
@@ -535,9 +547,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.AppendLine();
             AppendParserTable(indent + "    ", source, "IgnoreCase", "global::System.StringComparer.OrdinalIgnoreCase", plan, ignoreCase: true);
             source.AppendLine();
-            source.Append(indent).AppendLine("    internal static bool TryParse(string name, bool ignoreCase, out E value)");
+            source.Append(indent).Append("    internal static bool TryParse(string name, bool ignoreCase, out ").Append(plan.EnumTypeName).AppendLine(" value)");
             source.Append(indent).AppendLine("    {");
-            source.Append(indent).AppendLine("        global::System.Collections.Generic.Dictionary<string, E> table = ignoreCase ? IgnoreCase : Ordinal;");
+            source
+                .Append(indent)
+                .Append("        global::System.Collections.Generic.Dictionary<string, ")
+                .Append(plan.EnumTypeName)
+                .Append("> table = ignoreCase ? IgnoreCase : Ordinal;")
+                .AppendLine();
             source.Append(indent).AppendLine("        return table.TryGetValue(name, out value);");
             source.Append(indent).AppendLine("    }");
             source.Append(indent).AppendLine("}");
@@ -555,17 +572,21 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             HashSet<string> claimed = ignoreCase ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
             source
                 .Append(indent)
-                .Append("internal static readonly global::System.Collections.Generic.Dictionary<string, E> ")
+                .Append("internal static readonly global::System.Collections.Generic.Dictionary<string, ")
+                .Append(plan.EnumTypeName)
+                .Append("> ")
                 .Append(tableName)
-                .Append(" = new global::System.Collections.Generic.Dictionary<string, E>(")
-                .Append(plan.Entries.Length.ToString(CultureInfo.InvariantCulture))
+                .Append(" = new global::System.Collections.Generic.Dictionary<string, ")
+                .Append(plan.EnumTypeName)
+                .Append(">(")
+                .Append(plan.ParseEntries.Length.ToString(CultureInfo.InvariantCulture))
                 .Append(", ")
                 .Append(comparer)
                 .AppendLine(")");
             source.Append(indent).AppendLine("{");
-            for (int index = 0; index < plan.Entries.Length; ++index)
+            for (int index = 0; index < plan.ParseEntries.Length; ++index)
             {
-                if (claimed != null && !claimed.Add(plan.Entries[index].Name))
+                if (claimed != null && !claimed.Add(plan.ParseEntries[index].Name))
                 {
                     continue;
                 }
@@ -573,18 +594,18 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 source
                     .Append(indent)
                     .Append("    { ")
-                    .Append(StringLiteral(plan.Entries[index].Name))
+                    .Append(StringLiteral(plan.ParseEntries[index].Name))
                     .Append(", ")
-                    .Append(EnumLiteral(plan, plan.Entries[index].Key))
+                    .Append(EnumLiteral(plan, plan.ParseEntries[index].Key))
                     .AppendLine(" },");
             }
 
             source.Append(indent).AppendLine("};");
         }
 
-        private static void AppendSignature(string indent, StringBuilder source, string accessibility, string signature)
+        private static void AppendSignature(string indent, StringBuilder source, string accessibility, string signature, string enumName)
         {
-            source.Append(indent).Append(accessibility).Append(" ").AppendLine(signature);
+            source.Append(indent).Append(accessibility).Append(" ").AppendLine(signature.Replace("{T}", enumName));
         }
 
         private static string KeyLiteral(ulong key)
@@ -600,13 +621,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 if (value < 0L)
                 {
                     /* (E)-1 parses as a subtraction; the parenthesized constant casts. */
-                    return "(E)(" + value.ToString(CultureInfo.InvariantCulture) + ")";
+                    return "(" + plan.EnumTypeName + ")(" + value.ToString(CultureInfo.InvariantCulture) + ")";
                 }
 
-                return "(E)" + value.ToString(CultureInfo.InvariantCulture);
+                return "(" + plan.EnumTypeName + ")" + value.ToString(CultureInfo.InvariantCulture);
             }
 
-            return "(E)" + key.ToString(CultureInfo.InvariantCulture);
+            return "(" + plan.EnumTypeName + ")" + key.ToString(CultureInfo.InvariantCulture);
         }
 
         private static string StringLiteral(string text)

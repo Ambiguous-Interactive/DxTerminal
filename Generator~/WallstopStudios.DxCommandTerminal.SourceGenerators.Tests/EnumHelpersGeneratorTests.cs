@@ -126,7 +126,7 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
                 .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
                 .FirstOrDefault(candidate =>
                 {
-                    return candidate.Name == methodName && candidate.GetParameters().Length == arguments.Length;
+                    return string.Equals(candidate.Name, methodName, StringComparison.Ordinal) && candidate.GetParameters().Length == arguments.Length;
                 });
             Assert.True(method != null, $"generated method {helperTypeName}.{methodName} was not found");
             return method.Invoke(null, arguments);
@@ -533,7 +533,7 @@ namespace Fixtures
 }"
             );
             Assert.Contains("public static class OpenHelpers", source, StringComparison.Ordinal);
-            Assert.Contains("public static bool HasFlagNoAlloc(this E value, E flag)", source, StringComparison.Ordinal);
+            Assert.Contains("public static bool HasFlagNoAlloc(this global::Fixtures.Open value, global::Fixtures.Open flag)", source, StringComparison.Ordinal);
         }
 
         [Fact]
@@ -694,17 +694,119 @@ namespace Fixtures
 }"
             );
             Assert.Contains("internal const int SlotCount = 0;", source, StringComparison.Ordinal);
-            Assert.Contains("internal static readonly E[] Values = new E[]", source, StringComparison.Ordinal);
+            Assert.Contains("internal static readonly global::Fixtures.EmptyEnum[] Values = new global::Fixtures.EmptyEnum[]", source, StringComparison.Ordinal);
             Assert.Contains("internal static readonly string[] Names = new string[]", source, StringComparison.Ordinal);
-            Assert.Contains("static bool TryFromIndex(int index, out E value)", source, StringComparison.Ordinal);
-            Assert.Contains("static string GetName(this E value)", source, StringComparison.Ordinal);
-            Assert.Contains("static bool IsDefined(this E value)", source, StringComparison.Ordinal);
+            Assert.Contains("static bool TryFromIndex(int index, out global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
+            Assert.Contains("static string GetName(this global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
+            Assert.Contains("static bool IsDefined(this global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void AliasNamesParseToTheirSharedValue()
+        {
+            /*
+                The parse tables read every declared name, aliases included: an
+                Enum.TryParse-compatible answer for enum E { First = 1, Alias = 1 }
+                resolves "Alias" to the shared value 1.
+            */
+            Assembly assembly = CompileFixture(
+                @"
+namespace Fixtures
+{
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum Aliased
+    {
+        First = 1,
+        Alias = 1,
+    }
+}"
+            );
+            object[] alias = new object[] { "Alias", null };
+            Assert.True((bool)Invoke(assembly, "Fixtures.AliasedHelpers", "TryParseName", alias));
+            Assert.Equal(1, Convert.ToInt32(alias[1], System.Globalization.CultureInfo.InvariantCulture));
+            object[] first = new object[] { "First", null };
+            Assert.True((bool)Invoke(assembly, "Fixtures.AliasedHelpers", "TryParseName", first));
+            Assert.Equal(1, Convert.ToInt32(first[1], System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        [Fact]
+        public void AllAliasEnumWithDisplayNamesStillCompilesAndForwardsDisplayName()
+        {
+            /*
+                An enum whose every value is aliased keeps display names out of
+                the keyed tables with the rest of the keyed lookups, so
+                GetDisplayName must forward to GetName instead of referencing a
+                display table that was never emitted.
+            */
+            Assembly assembly = CompileFixture(
+                @"
+namespace UnityEngine
+{
+    using System;
+
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Enum, AllowMultiple = false, Inherited = false)]
+    public sealed class InspectorNameAttribute : Attribute
+    {
+        public InspectorNameAttribute(string displayName) { DisplayName = displayName; }
+
+        public string DisplayName { get; }
+    }
+}
+
+namespace Fixtures
+{
+    using UnityEngine;
+
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum Aliased
+    {
+        [InspectorName(""Shown"")]
+        A = 1,
+
+        B = 1,
+    }
+}"
+            );
+            object aliased = MakeEnumValue(assembly, "Fixtures.Aliased", 1);
+            string displayName = (string)Invoke(assembly, "Fixtures.AliasedHelpers", "GetDisplayName", aliased);
+            Assert.True(
+                string.Equals(displayName, "Shown", StringComparison.Ordinal) || string.Equals(displayName, "A", StringComparison.Ordinal),
+                $"GetDisplayName should answer the runtime's own alias text, got: {displayName}"
+            );
+        }
+
+        [Fact]
+        public void ConsumerTypesNamedSystemOrEDoNotBreakGeneration()
+        {
+            /*
+                The generated file imports nothing and spells every reference
+                fully qualified, so a consumer type named E or System cannot
+                collide with it.
+            */
+            Assembly assembly = CompileFixture(
+                @"
+namespace Fixtures
+{
+    internal class E { }
+
+    internal class System { }
+
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum Level
+    {
+        Unknown = 0,
+        High = 9,
+    }
+}"
+            );
+            object high = MakeEnumValue(assembly, "Fixtures.Level", 9);
+            Assert.Equal(9, Convert.ToInt32(Invoke(assembly, "Fixtures.LevelHelpers", "FromIndex", 1), System.Globalization.CultureInfo.InvariantCulture));
+            Assert.True((bool)Invoke(assembly, "Fixtures.LevelHelpers", "IsDefined", high));
         }
 
         [Fact]
         public void CaseOnlyNamesParseInBothCasings()
-        {
-            /*
+        { /*
                 Two names that differ only by case are distinct declared members;
                 the ignore-case parse table keeps the first and the runtime check
                 proves the tables initialize instead of throwing on a duplicate
