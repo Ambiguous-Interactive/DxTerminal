@@ -292,7 +292,7 @@
         private static readonly Dictionary<Type, UntypedParser> RegisteredUntypedParsers = new();
         private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> StaticProperties = new();
         private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> SelfTypedFields = new();
-        private static readonly Dictionary<Type, Dictionary<string, object>> ConstFieldValues = new();
+        private static readonly Dictionary<Type, Dictionary<string, object>> NamedConstantBoxes = new();
         private static readonly Dictionary<Type, object> EnumValues = new();
 
         private static readonly Dictionary<Type, Delegate> BuiltInParsers = new()
@@ -680,31 +680,12 @@
             if (fields.TryGetValue(input, out FieldInfo field))
             {
                 /*
-                    The field value is read only after the name matches, so
-                    unrelated and invalid inputs initialize nothing - matching
-                    the pre-cache behavior. Const and readonly members are fixed
-                    after that first read, so their box is cached for subsequent
-                    hits; plain mutable fields keep the live read because their
-                    current value can change between hits.
+                    Untyped callers may hold the returned box or mutate a mutable
+                    struct through it, so every hit reads a fresh box - the
+                    pre-cache behavior. The shared-box cache serves only the
+                    generic path, whose (T)resolved unbox hands callers a copy.
                 */
-                if (!ConstFieldValues.TryGetValue(type, out Dictionary<string, object> cachedByName))
-                {
-                    cachedByName = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-                    ConstFieldValues[type] = cachedByName;
-                }
-
-                if (cachedByName.TryGetValue(input, out object cached))
-                {
-                    value = cached;
-                    return true;
-                }
-
                 value = field.GetValue(null);
-                if (field.IsLiteral || field.IsInitOnly)
-                {
-                    cachedByName[input] = value;
-                }
-
                 return true;
             }
 
@@ -714,9 +695,47 @@
 
         private static bool TryGetNamedConstant<T>(string input, out T value)
         {
-            if (TryGetNamedConstantUntyped(typeof(T), input, out object resolved))
+            Type type = typeof(T);
+
+            if (!StaticProperties.TryGetValue(type, out Dictionary<string, PropertyInfo> properties))
             {
-                value = (T)resolved;
+                properties = LoadStaticPropertiesForType(type);
+                StaticProperties[type] = properties;
+            }
+
+            if (properties.TryGetValue(input, out PropertyInfo property))
+            {
+                value = (T)property.GetValue(null);
+                return true;
+            }
+
+            if (!SelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
+            {
+                fields = LoadSelfTypedFields(type);
+                SelfTypedFields[type] = fields;
+            }
+
+            if (fields.TryGetValue(input, out FieldInfo field))
+            {
+                /*
+                    Generic callers receive the unboxed copy, so the cached box
+                    cannot leak between parses the way a shared untyped box can.
+                */
+                if (!NamedConstantBoxes.TryGetValue(type, out Dictionary<string, object> boxes))
+                {
+                    boxes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    NamedConstantBoxes[type] = boxes;
+                }
+
+                if (boxes.TryGetValue(input, out object boxed))
+                {
+                    value = (T)boxed;
+                    return true;
+                }
+
+                object fresh = field.GetValue(null);
+                boxes[input] = fresh;
+                value = (T)fresh;
                 return true;
             }
 
