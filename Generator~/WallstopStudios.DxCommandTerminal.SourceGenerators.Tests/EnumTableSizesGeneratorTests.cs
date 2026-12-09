@@ -175,6 +175,26 @@ namespace Fixtures
         }
 
         [Fact]
+        public void BitThirtyHighestFlagLeavesFlagSpanUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [System.Flags]
+    [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+    internal enum WideFlags
+    {
+        None = 0,
+        High = 1 << 30,
+    }
+}"
+            );
+            Assert.Contains("internal const int Slots = 1073741825;", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("FlagSpan", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void LongSignBitHighestFlagLeavesFlagSpanUnsized()
         {
             string source = Generate(

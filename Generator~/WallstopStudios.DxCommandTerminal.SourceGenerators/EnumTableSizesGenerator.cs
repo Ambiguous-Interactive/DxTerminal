@@ -263,17 +263,18 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             /*
                The span doubles the highest flag's bit pattern, so it only
-               exists when that pattern fits int at all: a sign-bit or wide
+               exists when the doubled pattern fits int: a sign-bit or wide
                flag overflows the int cast domain either way and stays
                unsized rather than wrapping to a wrong constant.
             */
-            if ((ulong)int.MaxValue < highestFlagUnsigned)
+            ulong doubledPattern = highestFlagUnsigned * 2UL;
+            if ((ulong)int.MaxValue < doubledPattern)
             {
                 flagSpan = null;
                 return true;
             }
 
-            flagSpan = (long)(highestFlagUnsigned * 2UL);
+            flagSpan = (long)doubledPattern;
             return true;
         }
 
