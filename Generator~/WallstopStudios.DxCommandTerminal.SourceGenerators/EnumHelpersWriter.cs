@@ -494,18 +494,19 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 source.Append(indent).AppendLine("    return false;");
                 source.Append(indent).AppendLine("}");
                 source.AppendLine();
-                return;
             }
-
-            source.Append(indent).AppendLine("    if (name == null)");
-            source.Append(indent).AppendLine("    {");
-            source.Append(indent).AppendLine("        value = default;");
-            source.Append(indent).AppendLine("        return false;");
-            source.Append(indent).AppendLine("    }");
-            source.AppendLine();
-            source.Append(indent).AppendLine("    return Parsers.TryParse(name, ignoreCase: false, out value);");
-            source.Append(indent).AppendLine("}");
-            source.AppendLine();
+            else
+            {
+                source.Append(indent).AppendLine("    if (name == null)");
+                source.Append(indent).AppendLine("    {");
+                source.Append(indent).AppendLine("        value = default;");
+                source.Append(indent).AppendLine("        return false;");
+                source.Append(indent).AppendLine("    }");
+                source.AppendLine();
+                source.Append(indent).AppendLine("    return Parsers.TryParse(name, ignoreCase: false, out value);");
+                source.Append(indent).AppendLine("}");
+                source.AppendLine();
+            }
 
             AppendSignature(indent, source, accessibility, "static bool TryParseName(string name, bool ignoreCase, out {T} value)", plan.EnumTypeName);
             source.Append(indent).AppendLine("{");

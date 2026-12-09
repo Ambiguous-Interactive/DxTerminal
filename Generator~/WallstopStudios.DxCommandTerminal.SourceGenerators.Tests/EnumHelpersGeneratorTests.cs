@@ -697,6 +697,8 @@ namespace Fixtures
             Assert.Contains("internal static readonly global::Fixtures.EmptyEnum[] Values = new global::Fixtures.EmptyEnum[]", source, StringComparison.Ordinal);
             Assert.Contains("internal static readonly string[] Names = new string[]", source, StringComparison.Ordinal);
             Assert.Contains("static bool TryFromIndex(int index, out global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
+            Assert.Contains("static bool TryParseName(string name, out global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
+            Assert.Contains("static bool TryParseName(string name, bool ignoreCase, out global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
             Assert.Contains("static string GetName(this global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
             Assert.Contains("static bool IsDefined(this global::Fixtures.EmptyEnum value)", source, StringComparison.Ordinal);
         }
