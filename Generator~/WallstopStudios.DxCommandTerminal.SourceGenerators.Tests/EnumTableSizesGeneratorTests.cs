@@ -99,6 +99,25 @@ namespace Fixtures
         }
 
         [Fact]
+        public void AliasSpelledAttributeStillGenerates()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    using Sizes = WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizesAttribute;
+
+    [Sizes]
+    internal enum Role
+    {
+        Pending = 9,
+    }
+}"
+            );
+            Assert.Contains("internal const int Slots = 10;", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void AddingAMemberPastTheSizedOneUpdatesSlots()
         {
             string before = Generate(

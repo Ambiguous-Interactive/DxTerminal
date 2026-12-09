@@ -13,19 +13,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
         {
             /*
-               Cheap substring gate first: semantic resolution below settles
-               the exact attribute, so candidate cost is one string search on
-               the written name ([GenerateTableSizes],
-               [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes],
-               and the Attribute-suffixed spellings all match).
+               Every candidate on an enum declaration is collected: the
+               attribute targets enums, so this is the only cheap structural
+               gate - aliases such as [Sizes] carry none of the written name,
+               and semantic resolution in Execute settles the exact
+               attribute. Enum declarations carry few attributes, so the
+               candidate list stays small.
             */
-            if (syntaxNode is AttributeSyntax attribute)
+            if (syntaxNode is AttributeSyntax attribute && attribute.FirstAncestorOrSelf<EnumDeclarationSyntax>() != null)
             {
-                string written = attribute.Name?.ToString();
-                if (written != null && 0 <= written.IndexOf("GenerateTableSizes", StringComparison.Ordinal))
-                {
-                    Candidates.Add(attribute);
-                }
+                Candidates.Add(attribute);
             }
         }
     }
