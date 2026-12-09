@@ -3444,6 +3444,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreNotSame(first, second, "Untyped results must be independent boxes");
         }
 
+        [Test]
+        public void NamedConstantMutableFieldParsesLive()
+        {
+            /*
+                Plain mutable static self-typed fields keep the live read:
+                const and readonly members cache their box, but a mutable
+                field can be reassigned between parses and every hit must
+                answer the current value (review finding on 5dda968).
+            */
+            CommandArg argument = new("Current");
+            Assert.IsTrue(argument.TryGet(out MutableHolder parsed, parserOverride: null, out bool isNamedConstant), "Sanity: the mutable field name must parse");
+            Assert.IsTrue(isNamedConstant, "Sanity: the first hit is a named constant");
+            Assert.AreSame(MutableHolder.Current, parsed, "Sanity: the live field value is returned");
+
+            MutableHolder.Current = new MutableHolder();
+            Assert.IsTrue(argument.TryGet(out parsed, parserOverride: null, out _), "Sanity: the second parse must succeed");
+            Assert.AreSame(MutableHolder.Current, parsed, "A mutable field must answer its current value");
+        }
+
+        private sealed class MutableHolder
+        {
+            public static MutableHolder Current = new();
+        }
+
         private enum TestEnum1
         {
             [Obsolete("Use a valid value")]
