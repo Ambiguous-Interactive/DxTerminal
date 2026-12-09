@@ -51,6 +51,19 @@
     <Compile Include="../../../Runtime/**/*.cs" Exclude="../../../Runtime/Analyzers/**" />
     <Compile Include="../../../Tests/Editor/**/*.cs" />
     <Compile Include="LogAssertCompileStub.cs" />
+    <!--
+      The shipped source generators, the way Unity runs them: as Roslyn
+      analyzers over this compilation. Runtime's [GenerateTableSizes] enums
+      and the command/watch catalogs are generated, so without this the
+      compile cannot name the generated members. CopyAnalyzerPayload=false
+      keeps the build from touching the packaged DLL.
+    -->
+    <ProjectReference
+        Include="../../../Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/WallstopStudios.DxCommandTerminal.SourceGenerators.csproj"
+        OutputItemType="Analyzer"
+        ReferenceOutputAssembly="false"
+        AdditionalProperties="CopyAnalyzerPayload=false"
+    />
   </ItemGroup>
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
