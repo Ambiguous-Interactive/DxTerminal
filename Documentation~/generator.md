@@ -57,6 +57,10 @@ A nested enum flattens its owner into the helper name (`TerminalInputHints_Input
 `public` only when the enum and every containing type are; private, protected, and generic-owner enums stay ungenerated (make the enum `internal` to get helpers). `TerminalLogType`
 is the one deliberately unattributed enum - its Unity serialized mapping is pinned byte-exact by CI.
 
+Enums the package cannot attribute - user enums parsed at runtime, Unity's own enums - share `EnumCache<T>` in `WallstopStudios.DxCommandTerminal.Backend`: one reflection read of
+names and values per enum type, then allocation-free `TryParseName`, `IsDefined`, and `Values`/`Names` access. It answers the same questions as the generated helpers with a linear
+scan instead of literal tables.
+
 ## Where next
 
 - [Registering commands](commands.md) - attribute, manual, and builder forms.

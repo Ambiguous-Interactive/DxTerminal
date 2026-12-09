@@ -48,6 +48,7 @@
         <Compile Include="$(RepoRoot)/Runtime/Attributes/ArgAttribute.cs" />
         <Compile Include="$(RepoRoot)/Runtime/Attributes/EnumHelpersAttribute.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArg.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/EnumCache.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationException.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArgParsers.cs" />

@@ -33,6 +33,7 @@
                 "Runtime/Attributes/ArgAttribute.cs",
                 "Runtime/Attributes/EnumHelpersAttribute.cs",
                 "Runtime/CommandTerminal/Backend/CommandArg.cs",
+                "Runtime/CommandTerminal/Backend/EnumCache.cs",
                 "Runtime/CommandTerminal/Backend/CommandConfigurationException.cs",
                 "Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParsers.cs",

@@ -1309,7 +1309,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 TerminalLogType logType = terminal._ignoredLogTypes[i];
                 int count = 0;
-                if (Enum.IsDefined(typeof(TerminalLogType), logType) && (!_seenLogTypes.TryGetValue(logType, out count) || count <= 1))
+                if (EnumCache<TerminalLogType>.IsDefined(logType) && (!_seenLogTypes.TryGetValue(logType, out count) || count <= 1))
                 {
                     _seenLogTypes[logType] = count + 1;
                     continue;

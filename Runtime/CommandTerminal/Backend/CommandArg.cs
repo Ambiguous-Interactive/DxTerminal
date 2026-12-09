@@ -839,35 +839,23 @@
 
             if (type.IsEnum)
             {
-                bool isDefined = Enum.IsDefined(type, stringValue);
-                if (isDefined)
+                /*
+                    The EnumCache scan replaces the Enum.IsDefined + boxed
+                    Enum.TryParse pair this path paid per execution; names only,
+                    case-sensitive, exactly what that pair accepted.
+                */
+                if (EnumCache<T>.TryParseName(stringValue, out parsed))
                 {
-                    bool parseOk = Enum.TryParse(type, stringValue, out object parsedObject);
-                    if (parseOk)
-                    {
-                        parsed = (T)parsedObject;
-                        isNamedConstant = false;
-                        return true;
-                    }
+                    isNamedConstant = false;
+                    return true;
                 }
 
                 bool parsedIndex = CommandArgParsers.Int(stringValue, out int enumIntValue);
-                if (parsedIndex)
+                if (parsedIndex && (uint)enumIntValue < (uint)EnumCache<T>.Values.Length)
                 {
-                    bool foundEnumValues = EnumValues.TryGetValue(type, out object enumValues);
-                    if (!foundEnumValues)
-                    {
-                        enumValues = Enum.GetValues(type);
-                        EnumValues[type] = enumValues;
-                    }
-
-                    T[] values = (T[])enumValues;
-                    if (0 <= enumIntValue && enumIntValue < values.Length)
-                    {
-                        parsed = values[enumIntValue];
-                        isNamedConstant = false;
-                        return true;
-                    }
+                    parsed = EnumCache<T>.Values[enumIntValue];
+                    isNamedConstant = false;
+                    return true;
                 }
             }
 

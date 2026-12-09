@@ -24,6 +24,8 @@ lines. Details live in the docs and the linked issue.
 - Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers,
   and source the keyboard controller's control list and the font pack editor's font-type loop from generated literal tables
   ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+- Change the typed enum argument parse to a cached name scan (`EnumCache<T>`) instead of the per-execution `Enum.IsDefined` + boxed `Enum.TryParse` pair, and cache the Actions
+  tab's per-type enum choice names across rebuilds ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 
 - Add a generated watch catalog and player stripping protection for static `[Watch]` members ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 

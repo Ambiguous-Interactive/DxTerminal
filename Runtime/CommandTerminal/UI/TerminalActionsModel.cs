@@ -24,6 +24,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private static readonly Comparison<ActionGroup> GroupComparer = CompareGroups;
         private static readonly Comparison<ActionCard> CardComparer = CompareCards;
+        private static readonly Dictionary<Type, string[]> CachedEnumNamesByType = new Dictionary<Type, string[]>();
 
         internal static void BuildGroups(CommandShell shell, CommandExecutionContext context, CommandTier activeTier, IReadOnlyList<RecentEntry> recent, List<ActionGroup> output)
         {
@@ -371,7 +372,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
                 if (spec.DeclaredType != null && spec.DeclaredType.IsEnum)
                 {
-                    string[] names = Enum.GetNames(spec.DeclaredType);
+                    string[] names = CachedEnumNames(spec.DeclaredType);
                     if (0 < names.Length)
                     {
                         return names[0];
@@ -483,10 +484,28 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (spec.DeclaredType != null && spec.DeclaredType.IsEnum)
             {
-                return Enum.GetNames(spec.DeclaredType);
+                return CachedEnumNames(spec.DeclaredType);
             }
 
             return Array.Empty<string>();
+        }
+
+        /*
+            Enum names are immutable per type, so the Actions tab caches the
+            GetNames result against the declared type instead of allocating a
+            fresh array on every card rebuild. Rebuilds run on Unity's main
+            thread, which is the same single-threaded assumption CommandArg's
+            per-type caches make.
+        */
+        private static string[] CachedEnumNames(Type enumType)
+        {
+            if (!CachedEnumNamesByType.TryGetValue(enumType, out string[] names))
+            {
+                names = Enum.GetNames(enumType);
+                CachedEnumNamesByType[enumType] = names;
+            }
+
+            return names;
         }
 
         private static string ResolveGroupName(CommandInfo info)
