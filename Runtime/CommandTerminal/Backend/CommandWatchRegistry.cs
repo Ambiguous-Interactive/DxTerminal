@@ -838,7 +838,8 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             the typed parameters keep the changed-value commit box-free while
             Append writes digits into the reused buffer. A changed value still
             pays one ToString for the new text, which is the documented
-            per-sample cost when a displayed value actually moves.
+            per-sample cost when a displayed value actually moves - except for
+            enum members, whose names come from the cached boxed table.
          */
         private void CommitSample(WatchEntry entry, int value)
         {
@@ -886,9 +887,26 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             {
                 builder.Append("null");
             }
-            else if (!string.IsNullOrEmpty(entry.Format) && value is IFormattable formattable)
+            else if (!string.IsNullOrEmpty(entry.Format))
             {
-                builder.Append(formattable.ToString(entry.Format, CultureInfo.InvariantCulture));
+                if (value is IFormattable formattable)
+                {
+                    builder.Append(formattable.ToString(entry.Format, CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    builder.Append(value);
+                }
+            }
+            else if (value is Enum && BoxedEnumNames.TryGetName(value, out string enumName))
+            {
+                /*
+                    The cached boxed table answers the declared member's name
+                    without the per-sample boxed ToString an enum Append pays;
+                    undeclared values, composites, and aliases fall through to
+                    that ToString, which keeps the runtime's own text for them.
+                */
+                builder.Append(enumName);
             }
             else
             {

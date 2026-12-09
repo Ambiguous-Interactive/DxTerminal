@@ -624,6 +624,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return string.Format(CultureInfo.InvariantCulture, "({0:G},{1:G},{2:G},{3:G})", color.r, color.g, color.b, color.a);
             }
 
+            if (value is Enum && BoxedEnumNames.TryGetName(value, out string enumName))
+            {
+                return enumName;
+            }
+
             return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
         }
 

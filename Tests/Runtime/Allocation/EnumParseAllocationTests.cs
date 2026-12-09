@@ -67,6 +67,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             });
         }
 
+        [Test]
+        public void BoxedEnumNameLookupIsAllocationFree()
+        {
+            object boxed = SampleMode.Hard;
+            bool warmed = BoxedEnumNames.TryGetName(boxed, out string warm);
+            Assert.IsTrue(warmed, "Sanity: the warmup lookup must succeed");
+            Assert.AreEqual("Hard", warm, "Sanity: the warmup lookup must answer the member name");
+
+            AllocationAssertions.AssertZeroAllocations("boxed enum name lookup", () =>
+            {
+                BoxedEnumNames.TryGetName(boxed, out _);
+            });
+        }
+
         private enum SampleMode
         {
             [Obsolete("Use a valid sample mode")]

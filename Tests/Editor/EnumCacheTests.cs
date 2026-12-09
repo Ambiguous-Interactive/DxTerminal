@@ -5,11 +5,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using NUnit.Framework;
 
     /// <summary>
-    ///     Behavior pins for the shared per-type <see cref="EnumCache{T}"/>:
-    ///     names and values stay index-aligned, name parse answers exactly what
-    ///     the Enum.IsDefined + Enum.TryParse pair it replaced answered, and
-    ///     membership covers every declared value including non-contiguous ones
-    ///     and aliases (#480).
+    ///     Behavior pins for the shared per-type <see cref="EnumCache{T}"/> and
+    ///     the boxed <see cref="BoxedEnumNames"/> lookup: names and values stay
+    ///     index-aligned, name parse answers exactly what the Enum.IsDefined +
+    ///     Enum.TryParse pair it replaced answered, and membership covers every
+    ///     declared value including non-contiguous ones and aliases (#480).
     /// </summary>
     public sealed class EnumCacheTests
     {
@@ -65,6 +65,47 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.AreEqual((Aliased)1, parsed, "Both alias names answer the shared value");
             Assert.IsTrue(EnumCache<Aliased>.IsDefined((Aliased)1), "The aliased value is declared");
             Assert.AreEqual(4, EnumCache<Aliased>.Values.Length, "GetValues repeats aliases, and the cache mirrors it");
+        }
+
+        [Test]
+        public void BoxedLookupAnswersDeclaredMembers()
+        {
+            object boxed = (Wide)(1UL << 40);
+            Assert.IsTrue(BoxedEnumNames.TryGetName(boxed, out string name));
+            Assert.AreEqual("High", name);
+            object negative = (Narrow)(-2);
+            Assert.IsTrue(BoxedEnumNames.TryGetName(negative, out name));
+            Assert.AreEqual("BelowZero", name);
+        }
+
+        [Test]
+        public void BoxedLookupAnswersGapsCompositesAndAliasesWithFalse()
+        {
+            Assert.IsFalse(BoxedEnumNames.TryGetName((Gapped)2, out _), "The gap is not a declared member");
+            Assert.IsFalse(BoxedEnumNames.TryGetName(Wide.Low | Wide.High, out _), "Composites are not declared members");
+            Assert.IsFalse(BoxedEnumNames.TryGetName((Aliased)1, out _), "The runtime owns which alias name ToString reports");
+            Assert.IsFalse(BoxedEnumNames.TryGetName("not an enum", out _), "Non-enum values answer false");
+            Assert.IsFalse(BoxedEnumNames.TryGetName(null, out _));
+        }
+
+        private enum Wide : ulong
+        {
+            [Obsolete("Use a valid wide member")]
+            Unknown = 0,
+
+            Low = 1UL << 10,
+
+            High = 1UL << 40,
+        }
+
+        private enum Narrow : sbyte
+        {
+            [Obsolete("Use a valid narrow member")]
+            Unknown = 0,
+
+            AboveZero = 1,
+
+            BelowZero = -2,
         }
 
         private enum Gapped

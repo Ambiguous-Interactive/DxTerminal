@@ -59,7 +59,8 @@ is the one deliberately unattributed enum - its Unity serialized mapping is pinn
 
 Enums the package cannot attribute - user enums parsed at runtime, Unity's own enums - share `EnumCache<T>` in `WallstopStudios.DxCommandTerminal.Backend`: one reflection read of
 names and values per enum type, then allocation-free `TryParseName`, `IsDefined`, and `Values`/`Names` access. It answers the same questions as the generated helpers with a linear
-scan instead of literal tables.
+scan instead of literal tables. Enum values that arrive boxed - watch samples and default-value previews - resolve through `BoxedEnumNames.TryGetName`, a per-type cached table with
+the same alias contract; custom watch formats keep `IFormattable.ToString`.
 
 ## Where next
 
