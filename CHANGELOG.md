@@ -111,6 +111,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix a theme set before the terminal's first open being lost to the persisted theme when the UI builds ([#494](https://github.com/Ambiguous-Interactive/DxTerminal/issues/494)).
 - Fix the signature line drawing dark, unreadable text in Classic themes that define only legacy colors ([#493](https://github.com/Ambiguous-Interactive/DxTerminal/issues/493)).
 - Fix the signature and validation lines staying on screen after the terminal closes ([#492](https://github.com/Ambiguous-Interactive/DxTerminal/issues/492)).
 - Fix the Quick launch error block drawing its whole message in the error color with no `■` glyph ([#491](https://github.com/Ambiguous-Interactive/DxTerminal/issues/491)).

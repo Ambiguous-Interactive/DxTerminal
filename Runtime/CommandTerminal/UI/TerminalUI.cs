@@ -4472,7 +4472,17 @@
                 Debug.LogWarning("No root element assigned, theme initialization may be broken.", this);
             }
 
-            _runtimeTheme = _persistedTheme;
+            /*
+                A runtime theme set before the UI existed survives the first
+                build; the persisted name only fills the unset case (#494).
+                Names the pack does not list fall through to the defaults
+                below.
+             */
+            if (string.IsNullOrWhiteSpace(_runtimeTheme))
+            {
+                _runtimeTheme = _persistedTheme;
+            }
+
             List<string> themeNames = _themePack._themeNames;
             if (themeNames.Contains(_runtimeTheme))
             {
