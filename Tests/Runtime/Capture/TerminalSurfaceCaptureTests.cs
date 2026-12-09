@@ -1196,6 +1196,16 @@
         {
             yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, withPalette: true);
             RegisterFixtureCommands(CaptureCommandNames);
+
+            /*
+                Close the terminal and wait out its height transition before
+                the palette opens: opening the palette closes the terminal
+                itself, but the closing window keeps repainting while its
+                height converges, and those moving frames land in the target
+                between the two readbacks this scenario compares.
+            */
+            _terminal.Close();
+            yield return WaitForTerminalClosed();
             _palette.Open();
             yield return null;
             _palette._input.value = PaletteQuery;
@@ -1209,6 +1219,14 @@
             {
                 _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
                 yield return SettleRenders();
+
+                /*
+                    Clear before each readback: the panel render does not
+                    clear the target, so a second read over the first frame's
+                    pixels blends anti-aliased edges a second time and the
+                    rounded corners drift past the invariance budget.
+                */
+                ClearCaptureTarget(target);
                 _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(_lastOutcome);
                 if (!cursorFreeze.Engaged)
@@ -1217,6 +1235,7 @@
                 }
 
                 yield return WaitSeconds(BlinkSettleSeconds);
+                ClearCaptureTarget(target);
                 CaptureOutcome repeat = FinishCapture(scenario + "-repeat", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(repeat);
 
