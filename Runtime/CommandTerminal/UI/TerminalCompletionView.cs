@@ -10,7 +10,7 @@
     using UnityEngine;
     using UnityEngine.UIElements;
 
-    internal sealed class TerminalCompletionView
+    internal sealed partial class TerminalCompletionView
     {
         private const int VisibleRows = 6;
         private const int BodyPadding = 3;
@@ -343,7 +343,7 @@
 
         private static string[] BuildFooterLabels()
         {
-            string[] labels = new string[(int)KeyHints.Word << 1];
+            string[] labels = new string[KeyHintsTableSizes.FlagSpan];
             StringBuilder text = new(64);
             for (int index = 0; index < labels.Length; ++index)
             {
@@ -921,6 +921,7 @@
         }
 
         [Flags]
+        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
         private enum KeyHints
         {
             [Obsolete("Use default or a valid key hint")]
