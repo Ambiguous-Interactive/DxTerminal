@@ -9,10 +9,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         Func<object> getters and default-value previews hold object, so neither
         can name the enum type at compile time and neither EnumCache<T> nor the
         generated helper class applies. One table per enum type is built from
-        GetNames/GetValues on first sight, then a key scan answers without
-        allocating. Aliased keys stay out - the table answers false and the
-        caller falls back to ToString, matching the generated helpers' contract
-        that the runtime owns which alias name ToString reports.
+        GetNames/GetValues on first sight, then a value scan answers without
+        allocating: the table stores the members as boxes made once at build,
+        and Enum.Equals unboxes the argument without allocating on any runtime.
+        Aliased keys stay out - the table answers false and the caller falls
+        back to ToString, matching the generated helpers' contract that the
+        runtime owns which alias name ToString reports.
     */
     internal static class BoxedEnumNames
     {
@@ -40,13 +42,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         {
             string[] names = Enum.GetNames(enumType);
             Array values = Enum.GetValues(enumType);
-            TypeCode code = Type.GetTypeCode(enumType);
             List<string> tableNames = new List<string>(names.Length);
+            List<object> tableValues = new List<object>(names.Length);
             List<ulong> tableKeys = new List<ulong>(names.Length);
             Dictionary<ulong, int> keyCounts = new Dictionary<ulong, int>();
             for (int index = 0; index < names.Length; ++index)
             {
-                if (!TryConvertKey(values.GetValue(index), code, out ulong key))
+                object boxed = values.GetValue(index);
+                if (!TryConvertKey(boxed, out ulong key))
                 {
                     continue;
                 }
@@ -55,6 +58,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 if (keyCounts[key] == 1)
                 {
                     tableNames.Add(names[index]);
+                    tableValues.Add(boxed);
                     tableKeys.Add(key);
                 }
                 else
@@ -68,24 +72,23 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     if (0 <= existing)
                     {
                         tableKeys.RemoveAt(existing);
+                        tableValues.RemoveAt(existing);
                         tableNames.RemoveAt(existing);
                     }
                 }
             }
 
-            return new EnumNameTable(tableNames.ToArray(), tableKeys.ToArray(), code);
+            return new EnumNameTable(tableValues.ToArray(), tableNames.ToArray());
         }
 
-        private static bool TryConvertKey(object boxed, TypeCode code, out ulong key)
+        /*
+            Build-time alias ranking only; per-sample lookups never convert, they
+            compare against the boxes built here.
+        */
+        private static bool TryConvertKey(object boxed, out ulong key)
         {
-            /*
-                No single signed or unsigned read covers every enum underlying
-                type; the boxed value carries IConvertible, so the code selects
-                the conversion. Signed members sign-extend into the same 64-bit
-                key space the generated helpers use.
-            */
             IConvertible convertible = (IConvertible)boxed;
-            switch (code)
+            switch (Type.GetTypeCode(boxed.GetType()))
             {
                 case TypeCode.SByte:
                 case TypeCode.Int16:
@@ -107,35 +110,25 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private sealed class EnumNameTable
         {
+            private readonly object[] _values;
             private readonly string[] _names;
-            private readonly ulong[] _keys;
-            private readonly TypeCode _code;
 
-            internal EnumNameTable(string[] names, ulong[] keys, TypeCode code)
+            internal EnumNameTable(object[] values, string[] names)
             {
+                _values = values;
                 _names = names;
-                _keys = keys;
-                _code = code;
             }
 
             internal bool TryGetName(object boxed, out string name)
             {
-                if (!TryConvertKey(boxed, _code, out ulong key))
+                object[] values = _values;
+                for (int index = 0; index < values.Length; ++index)
                 {
-                    name = null;
-                    return false;
-                }
-
-                ulong[] keys = _keys;
-                for (int index = 0; index < keys.Length; ++index)
-                {
-                    if (keys[index] != key)
+                    if (values[index].Equals(boxed))
                     {
-                        continue;
+                        name = _names[index];
+                        return true;
                     }
-
-                    name = _names[index];
-                    return true;
                 }
 
                 name = null;

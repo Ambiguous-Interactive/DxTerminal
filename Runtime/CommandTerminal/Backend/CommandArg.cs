@@ -291,7 +291,7 @@
 
         private static readonly Dictionary<Type, UntypedParser> RegisteredUntypedParsers = new();
         private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> StaticProperties = new();
-        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> ConstFields = new();
+        private static readonly Dictionary<Type, Dictionary<string, object>> ConstFieldValues = new();
         private static readonly Dictionary<Type, object> EnumValues = new();
 
         private static readonly Dictionary<Type, Delegate> BuiltInParsers = new()
@@ -637,18 +637,26 @@
             return properties;
         }
 
-        private static Dictionary<string, FieldInfo> LoadStaticFieldsForType(Type type)
+        private static Dictionary<string, object> LoadStaticFieldValuesForType(Type type)
         {
-            Dictionary<string, FieldInfo> fields = new(StringComparer.OrdinalIgnoreCase);
+            /*
+                The values are cached as boxes once per type: const members are
+                immutable literals, so every named-constant hit can answer the
+                same cached box without a fresh FieldInfo.GetValue allocation on
+                each execution. Static readonly members of the same type are
+                equally fixed after type init outside deliberate reflection
+                mutation, which nothing in the package performs.
+            */
+            Dictionary<string, object> values = new(StringComparer.OrdinalIgnoreCase);
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public))
             {
                 if (field.FieldType == type)
                 {
-                    fields.Add(field.Name, field);
+                    values.Add(field.Name, field.GetValue(null));
                 }
             }
 
-            return fields;
+            return values;
         }
 
         private static bool TryGetNamedConstantUntyped(Type type, string input, out object value)
@@ -665,15 +673,15 @@
                 return true;
             }
 
-            if (!ConstFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
+            if (!ConstFieldValues.TryGetValue(type, out Dictionary<string, object> fields))
             {
-                fields = LoadStaticFieldsForType(type);
-                ConstFields[type] = fields;
+                fields = LoadStaticFieldValuesForType(type);
+                ConstFieldValues[type] = fields;
             }
 
-            if (fields.TryGetValue(input, out FieldInfo field))
+            if (fields.TryGetValue(input, out object cached))
             {
-                value = field.GetValue(null);
+                value = cached;
                 return true;
             }
 
