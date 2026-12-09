@@ -36,6 +36,13 @@ dictionary, every width) that compiles the emitted source AND invokes the full s
 emission bound BEFORE multiplying, then check the doubled value too (a uint flag at bit 30 doubles to 2^31, which does not fit the `int` constant the consumer declares). The wrap
 fix that drops the second check reintroduces the overflow one width over.
 
+## Reflection caches: metadata eagerly, values lazily
+
+A reflection cache over static fields must store FieldInfo metadata eagerly but read `GetValue` lazily - only after the requested name matches. Eager reads at cache build
+initialize every self-typed member's declaring type during an unrelated parse, and a side-effecting or throwing static initializer then surfaces from (or poisons) parses the
+pre-cache code answered cleanly. Const and readonly members are fixed after that first matched read, so their box caches for subsequent hits; plain mutable static fields keep the
+live per-hit read. Both review bots flagged the eager variant from opposite angles (failed-parse poisoning and side-effect runs), and one name-first lookup satisfies both.
+
 ## Unconstrained generic runtime caches must initialize safely for every T
 
 Unity Mono hoists the type-initializer check of a referenced static class past runtime guards: `TryGet<T>` for bool/int/string runs `EnumCache<T>`'s initializer even though the
