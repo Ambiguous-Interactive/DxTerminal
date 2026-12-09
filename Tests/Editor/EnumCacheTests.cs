@@ -14,6 +14,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     public sealed class EnumCacheTests
     {
         [Test]
+        public void NonEnumInstantiationsStayHarmless()
+        {
+            /*
+                Unity Mono hoists the type-initializer check of a referenced
+                static class past runtime guards, so TryGet<T> for any T touches
+                EnumCache<T>; the initializer must answer empty tables for a
+                non-enum T instead of throwing (CoreCLR initializes lazily and
+                never runs it here; Mono runs it eagerly and gets empty tables).
+            */
+            Assert.AreEqual(0, EnumCache<bool>.Values.Length);
+            Assert.AreEqual(0, EnumCache<bool>.Names.Length);
+            Assert.IsFalse(EnumCache<bool>.IsDefined(default));
+            Assert.IsFalse(EnumCache<bool>.TryParseName("true", out _));
+        }
+
+        [Test]
         public void NamesAndValuesStayAligned()
         {
             Assert.AreEqual(EnumCache<Gapped>.Names.Length, EnumCache<Gapped>.Values.Length, "Names and values must align by index");

@@ -12,10 +12,13 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         class cannot exist. Attributed enums bind the generated helpers instead;
         both answer the same questions.
 
-        Unconstrained on purpose: CommandArg.TryGet<T> and the spec builder see
-        every argument type and gate with Type.IsEnum before touching a member.
-        Enum.GetValues throws for a non-enum T, so an ungated touch fails loud
-        instead of answering from an empty table.
+        Unconstrained on purpose, and the initializer must be safe for every T:
+        Unity Mono hoists the type-initializer check of a referenced static
+        class past the runtime guards at its call sites (CoreCLR initializes
+        lazily per access, so only enum T ever initializes there), which makes
+        a throwing Enum.GetValues initializer poison every TryGet<T> call for
+        non-enum T. Non-enum instantiations get empty tables, and every caller
+        gates with Type.IsEnum before reading.
     */
     internal static class EnumCache<T>
     {
@@ -24,9 +27,9 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             unsigned underlying value, aliases repeated - which is exactly the
             ordering the numeric-index fallback and the name scan want.
         */
-        internal static readonly T[] Values = (T[])Enum.GetValues(typeof(T));
+        internal static readonly T[] Values = IsEnumType() ? (T[])Enum.GetValues(typeof(T)) : Array.Empty<T>();
 
-        internal static readonly string[] Names = Enum.GetNames(typeof(T));
+        internal static readonly string[] Names = IsEnumType() ? Enum.GetNames(typeof(T)) : Array.Empty<string>();
 
         internal static bool IsDefined(T value)
         {
@@ -71,6 +74,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
             value = default;
             return false;
+        }
+
+        /*
+            Declared after the fields it initializes; static field
+            initializers may call static methods declared later in the type.
+        */
+        private static bool IsEnumType()
+        {
+            return typeof(T).IsEnum;
         }
     }
 }
