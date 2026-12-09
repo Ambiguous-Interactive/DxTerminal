@@ -264,8 +264,15 @@
 
         private sealed class TestAssemblyLoadContext : AssemblyLoadContext
         {
+            /*
+                A collectible context unloads as soon as GC sees no references,
+                and that unload raced facade resolution mid-load once (#518,
+                "AssemblyLoadContext is unloading"). No test exercises
+                unloading, so the context is non-collectible: it never
+                unloads, and no load or resolution can race an unload.
+            */
             public TestAssemblyLoadContext()
-                : base(name: "DxCommandTerminalGeneratorTests", isCollectible: true) { }
+                : base(name: "DxCommandTerminalGeneratorTests", isCollectible: false) { }
 
             protected override Assembly Load(AssemblyName assemblyName)
             {
