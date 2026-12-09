@@ -561,6 +561,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         /*
+            #494: a runtime theme set on a never-opened terminal must survive
+            the first open. The built tree draws it; the persisted theme
+            InitializeTheme resolves must not reset it away.
+         */
+        [UnityTest]
+        public IEnumerator ThemeSetBeforeFirstOpenSurvivesTheOpen()
+        {
+            yield return SpawnClosedTerminal("Packs/Themes/Dx.asset");
+
+            _terminal.SetTheme("dx-paper");
+            Assert.AreEqual("dx-paper", _terminal.CurrentFriendlyTheme, "SetTheme on a closed terminal reports the new theme at once");
+
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return null;
+            yield return null;
+
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && (_terminal._commandInput == null || _terminal._commandInput.resolvedStyle.display != DisplayStyle.Flex))
+            {
+                yield return null;
+            }
+
+            Assert.That(_terminal._commandInput != null, "The terminal input field should exist after the terminal opens");
+            VisualElement terminalRoot = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            Assert.That(terminalRoot != null, "The first open builds the tree");
+            Assert.That(terminalRoot.ClassListContains("dx-paper-theme"), Is.True, "The terminal draws the theme set before the first open");
+            Assert.AreEqual("dx-paper-theme", _terminal.CurrentTheme, "CurrentTheme keeps the theme set before the first open");
+        }
+
+        /*
             F5 (#477): actions are ghost buttons, toggles are chips with one
             border on all four sides, and the current tab is ink over a 2 px
             accent indicator drawn as a child, not a one-sided border (#371).
@@ -853,7 +883,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(search.panel?.focusController?.focusedElement == search, "Slash moves focus from the log to the header search");
         }
 
-        private IEnumerator SpawnOpenTerminal(string themePackPath = "Packs/Themes/Medium.asset")
+        private IEnumerator SpawnClosedTerminal(string themePackPath)
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -877,6 +907,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.Ignore("Terminal chrome coverage runs in the editor Play Mode suite.");
             yield break;
 #endif
+        }
+
+        private IEnumerator SpawnOpenTerminal(string themePackPath = "Packs/Themes/Medium.asset")
+        {
+            yield return SpawnClosedTerminal(themePackPath);
 
             _terminal.SetState(TerminalState.OpenFull);
             yield return null;

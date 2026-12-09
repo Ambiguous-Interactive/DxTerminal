@@ -2129,10 +2129,10 @@
             yield return SettleRenders();
 
             /*
-                The first open builds the UI and resets the runtime theme to
-                the persisted one, so a theme asked for earlier is lost while
-                CurrentTheme still reports it. Ask after the open, then check
-                the class the root draws.
+                Ask after the open, then check the class the root draws: the
+                open must end on the requested theme. #494 keeps a pre-open
+                ask alive through the first build; this order pins the
+                post-open ask on top of it.
              */
             _terminal.SetTheme(friendlyTheme);
             yield return WaitForTheme(friendlyTheme);
