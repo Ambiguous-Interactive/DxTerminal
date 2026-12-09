@@ -175,6 +175,44 @@ namespace Fixtures
         }
 
         [Fact]
+        public void LongSignBitHighestFlagLeavesFlagSpanUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [System.Flags]
+    [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+    internal enum LongFlags : long
+    {
+        None = 0,
+        Low = 1,
+        Sign = long.MinValue,
+    }
+}"
+            );
+            Assert.Contains("internal const int Slots = 2;", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("FlagSpan", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void LongFlooredEnumStaysUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+    internal enum Floored : long
+    {
+        Only = long.MinValue,
+    }
+}"
+            );
+            Assert.True(0 == source.Length, $"expected no generated source, found: {source}");
+        }
+
+        [Fact]
         public void NestedEnumLandsInAPartialHostChain()
         {
             string source = Generate(
