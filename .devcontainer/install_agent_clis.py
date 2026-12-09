@@ -3,6 +3,11 @@
 The npm-managed CLIs refresh from the registry. Antigravity CLI is a native
 single binary with its own updater, so it refreshes through `agy update`
 instead; a missing copy is an old image's warning, never a failure.
+
+The baseline for "installed" is the user prefix's own copy, never a PATH
+lookup: `opencode upgrade` updates the npm prefix that owns the running
+binary, so letting the image's root-owned system copy on PATH stand in for a
+missing user copy would send every self-update at `/usr/local` and fail.
 """
 from __future__ import annotations
 
@@ -152,13 +157,19 @@ def install_codex(version: str) -> bool:
         return install_package(package, ["--offline"])
 
 
-def refresh_package(package_spec: str, command_name: str) -> int:
+def refresh_package(package_spec: str, command_name: str, prefix: Path) -> int:
     package_name = package_spec.rsplit("@", 1)[0]
-    installed = command_version(command_name)
+    # Baseline on the user prefix's own copy so the image's system copy on
+    # PATH cannot mask a missing or stale user copy. The PATH copy still
+    # answers the registry-unavailable branch: an offline launch with no user
+    # copy yet keeps the system copy instead of failing the refresh.
+    installed = command_version(command_name, prefix)
+    image_version = command_version(command_name)
     latest = resolve_latest_version(package_spec)
     if not latest:
-        if installed:
-            log(f"registry unavailable; keeping {package_name}@{installed}.")
+        kept = installed or image_version
+        if kept:
+            log(f"registry unavailable; keeping {package_name}@{kept}.")
         else:
             warn(f"registry unavailable and {package_name} is not runnable.")
             return 1
@@ -169,10 +180,11 @@ def refresh_package(package_spec: str, command_name: str) -> int:
     if not VERSION_PATTERN.fullmatch(latest):
         warn(f"Registry returned an invalid version for {package_name}.")
         return 1
-    log(f"installing {package_spec} (current: {installed or 'missing'})...")
+    current = installed or (f"image copy {image_version}" if image_version else "missing")
+    log(f"installing {package_spec} (current: {current})...")
     for attempt in (1, 2, 3):
         installed_ok = install_codex(latest) if command_name == "codex" else install_package(package_spec, [])
-        if installed_ok and command_version(command_name) == latest:
+        if installed_ok and command_version(command_name, prefix) == latest:
             log(f"{package_name}@{latest} is ready.")
             return 0
         warn(f"{package_name} install attempt {attempt}/3 failed.")
@@ -214,9 +226,9 @@ def verify_opencode() -> int:
     return 0
 
 
-def refresh_all() -> int:
+def refresh_all(prefix: Path) -> int:
     remove_legacy_package()
-    failures = sum(refresh_package(package_spec, command_name)
+    failures = sum(refresh_package(package_spec, command_name, prefix)
                    for package_spec, command_name in zip(PACKAGES, COMMANDS))
     refresh_antigravity()
     failures += verify_opencode()
@@ -240,8 +252,8 @@ def main(codex_only: bool = False) -> int:
         return 0
     try:
         if codex_only:
-            return refresh_package(CODEX_PACKAGE, "codex")
-        return refresh_all()
+            return refresh_package(CODEX_PACKAGE, "codex", prefix)
+        return refresh_all(prefix)
     finally:
         lock.close()
 

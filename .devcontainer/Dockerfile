@@ -160,6 +160,10 @@ RUN mkdir -p /opt/dxt-mcp \
 # All user installs use this prefix; image copies above are system fallbacks.
 ENV NPM_CONFIG_PREFIX="/home/vscode/.local"
 ENV NPM_CONFIG_CACHE="/home/vscode/.npm"
+# npm gates install scripts behind an allowlist and warns about uncovered
+# ones. The @opencode/cli postinstall hardlinks its platform binary into
+# bin/, so npm must keep running it when a release tightens the default.
+ENV NPM_CONFIG_ALLOW_SCRIPTS="@opencode/cli,@anthropic-ai/claude-code"
 ENV NPM_CONFIG_FUND=false \
     NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_FETCH_RETRIES=5 \
