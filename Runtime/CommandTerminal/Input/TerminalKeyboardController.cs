@@ -118,24 +118,35 @@
         private static TerminalControlTypes[] BuildControlTypes()
         {
             /*
-                Written out explicitly rather than via Enum.GetValues: no
-                runtime reflection, IL2CPP/WebGL safe. The
-                ControlTypesContainsAllNonNoneEnumValues test fails when a new
-                enum member is not added here.
+                Generated from the enum declaration: no runtime reflection, so it
+                stays IL2CPP/WebGL safe, and a new enum member lands here at the
+                next compile instead of failing the
+                ControlTypesContainsAllNonNoneEnumValues test. The obsolete zero
+                sentinel stays out, matching the hand-written list it replaces;
+                the copy keeps callers from mutating the shared generated array.
              */
-#pragma warning disable CS0612 // Type or member is obsolete
-            return new[]
+            TerminalControlTypes[] values = TerminalControlTypesHelpers.Values;
+            int count = 0;
+            foreach (TerminalControlTypes value in values)
             {
-                TerminalControlTypes.Close,
-                TerminalControlTypes.EnterCommand,
-                TerminalControlTypes.Previous,
-                TerminalControlTypes.Next,
-                TerminalControlTypes.ToggleFull,
-                TerminalControlTypes.ToggleSmall,
-                TerminalControlTypes.CompleteForward,
-                TerminalControlTypes.CompleteBackward,
-            };
-#pragma warning restore CS0612 // Type or member is obsolete
+                if (value != default)
+                {
+                    ++count;
+                }
+            }
+
+            TerminalControlTypes[] controlTypes = new TerminalControlTypes[count];
+            int index = 0;
+            foreach (TerminalControlTypes value in values)
+            {
+                if (value != default)
+                {
+                    controlTypes[index] = value;
+                    ++index;
+                }
+            }
+
+            return controlTypes;
         }
 
         protected virtual void Awake()

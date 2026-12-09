@@ -551,8 +551,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 get { return _ghostTag; }
             }
 
-            private readonly Color[] _colors = new Color[CommandSyntaxRoleExtensions.RoleSlotCount];
-            private readonly string[] _tags = new string[CommandSyntaxRoleExtensions.RoleSlotCount];
+            private readonly Color[] _colors = new Color[CommandSyntaxClassifier_CommandSyntaxRoleHelpers.Slots];
+            private readonly string[] _tags = new string[CommandSyntaxClassifier_CommandSyntaxRoleHelpers.Slots];
             private string _ghostTag;
             private long _version;
 

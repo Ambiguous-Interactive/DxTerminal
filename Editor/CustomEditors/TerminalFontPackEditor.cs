@@ -32,14 +32,14 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return false;
             }
 
-            foreach (FontType fontType in Enum.GetValues(typeof(FontType)))
+            foreach (FontType fontType in TerminalFontPackEditor_FontTypeHelpers.Values)
             {
                 if ((fontType & toCheck) == 0)
                 {
                     continue;
                 }
 
-                if (font.name.EndsWith(fontType.ToString(), StringComparison.OrdinalIgnoreCase))
+                if (font.name.EndsWith(fontType.GetName(), StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -112,7 +112,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     _fontRemovalType = (FontType)EditorGUILayout.EnumFlagsField(_fontRemovalType);
                     if (GUILayout.Button("Remove Fonts Of Type", _impactButtonStyle))
                     {
-                        foreach (FontType fontType in Enum.GetValues(typeof(FontType)))
+                        foreach (FontType fontType in TerminalFontPackEditor_FontTypeHelpers.Values)
                         {
                             int removed = fontPack._fonts.RemoveAll(font =>
                             {
@@ -228,7 +228,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         }
 
         [Flags]
-        private enum FontType
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+        internal enum FontType
         {
             [Obsolete("Use default for an empty font selection")]
             None = 0,

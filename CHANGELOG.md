@@ -13,6 +13,18 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add an `[EnumHelpers]` source generator that emits a static helper class per attributed enum - compile-time slot counts, literal `Values`/`Names` tables, dense
+  `ToIndex`/`FromIndex` conversion, cached `GetName`/`GetDisplayName`, literal `TryParseName`, `IsDefined`, allocation-free `HasFlagNoAlloc`, and span `TryFormatName` - for any
+  declared value set, gaps included ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+
+### Changed
+
+- Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the
+  full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+- Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers,
+  and source the keyboard controller's control list and the font pack editor's font-type loop from generated literal tables
+  ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+
 - Add a generated watch catalog and player stripping protection for static `[Watch]` members ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 
 - Add the Watches tab with a name/value/source grid, per-row pin toggles, and a corner HUD that keeps pinned values on screen while the terminal is closed

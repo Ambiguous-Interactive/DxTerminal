@@ -973,6 +973,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         /// <summary>How a watch's getter is stored: typed numeric paths skip the per-sample box.</summary>
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         internal enum WatchValueKind
         {
             [Obsolete("Use a valid WatchValueKind value.")]
@@ -989,6 +990,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
         /// <summary>The syntax role a watch value renders with, per the DESIGN.md § 3.2 roles.</summary>
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         public enum WatchValueRole
         {
             [Obsolete("Use a valid WatchValueRole value.")]

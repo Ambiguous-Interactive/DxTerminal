@@ -5812,7 +5812,8 @@
             }
         }
 
-        private enum ScrollBarCaptureState
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+        internal enum ScrollBarCaptureState
         {
             [Obsolete("Use a valid value")]
             None = 0,

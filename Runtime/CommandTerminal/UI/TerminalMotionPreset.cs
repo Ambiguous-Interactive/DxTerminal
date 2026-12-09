@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 {
     using System;
 
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum TerminalMotionPreset
     {
         [Obsolete("Use a valid value")]

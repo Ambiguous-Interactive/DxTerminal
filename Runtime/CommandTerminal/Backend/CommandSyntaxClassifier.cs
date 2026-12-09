@@ -397,7 +397,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return role;
         }
 
-        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         internal enum CommandSyntaxRole
         {
             [Obsolete("Specify a syntax role.")]

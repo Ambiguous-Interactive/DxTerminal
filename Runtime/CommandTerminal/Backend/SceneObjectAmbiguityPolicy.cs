@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 {
     using System;
 
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum SceneObjectAmbiguityPolicy
     {
         [Obsolete("Use a valid value")]

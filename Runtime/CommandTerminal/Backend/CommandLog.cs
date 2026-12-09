@@ -108,11 +108,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         // Indexed by canonical severity; counts share the ring lock and eviction order.
         /*
-           Sized by hand, not [GenerateTableSizes]: the TerminalLogType Unity
-           serialized mapping is pinned byte-exact by CI (member-ordering
-           lint, "Preserve the exact TerminalLogType Unity serialized
-           mapping"), so this enum cannot carry the attribute. ShellMessage
-           stays the highest member by that same pinned mapping.
+           Sized by hand, not [EnumHelpers]: the TerminalLogType Unity serialized
+           mapping is pinned byte-exact by CI (member-ordering lint, "Preserve
+           the exact TerminalLogType Unity serialized mapping"), so this enum
+           cannot carry the attribute. ShellMessage stays the highest member by
+           that same pinned mapping.
         */
         private readonly int[] _severityCounts = new int[(int)TerminalLogType.ShellMessage + 1];
 

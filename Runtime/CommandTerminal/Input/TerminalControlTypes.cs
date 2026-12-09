@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
 {
     using System;
 
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum TerminalControlTypes
     {
         [Obsolete]

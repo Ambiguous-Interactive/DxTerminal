@@ -2627,6 +2627,7 @@
             Where one assembly's auto commands came from, for the readiness
             accounting and readiness log. Internal for the discovery tests.
          */
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         internal enum AutoCommandSource
         {
             [Obsolete("Use a valid value")]
@@ -2780,6 +2781,7 @@
             }
         }
 
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         internal enum ValidationSeverity
         {
             [Obsolete("Specify a validation severity.")]

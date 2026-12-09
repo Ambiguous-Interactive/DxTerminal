@@ -357,6 +357,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
         internal enum SignaturePartKind
         {
             [Obsolete("Specify a signature part kind.")]

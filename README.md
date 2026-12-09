@@ -219,7 +219,8 @@ In this case the command name (`add`) will be inferred from the method name, you
 
 Note: a package-internal source generator emits a command catalog for every assembly that declares `[RegisterCommand]` methods, and a non-empty catalog replaces attribute
 reflection for that whole assembly. Commands emitted into the same assembly by a _different_ source generator are invisible to this catalog and would be dropped; register those
-manually or give them their own catalog-compatible surface.
+manually or give them their own catalog-compatible surface. The same generator also emits a helper class per `[EnumHelpers]` enum - compile-time table sizes, dense index
+conversion, cached names, parsing, and allocation-free flag checks; see [Source-generated registration](Documentation~/generator.md#enum-helpers).
 
 ### 2. Manually adding Commands:
 

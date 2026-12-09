@@ -2,6 +2,7 @@
 {
     using System;
 
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum HintDisplayMode
     {
         [Obsolete("Use a valid value")]
