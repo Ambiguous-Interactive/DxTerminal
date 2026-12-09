@@ -551,11 +551,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             /*
                 Guard before multiplying: at 2^63 and above the doubling wraps to
                 zero in ulong, and a wrapped zero would pass a post-multiply
-                bound check while emitting a bogus constant.
+                bound check while emitting a bogus constant. The doubled value
+                must also fit the int constant the consuming arithmetic declares,
+                so a uint flag at bit 30 doubles to 2^31 and stays unsized.
             */
             if (highestFlagPattern <= (ulong)int.MaxValue)
             {
-                flagSpan = unchecked((long)highestFlagPattern * 2L);
+                ulong doubledPattern = highestFlagPattern * 2UL;
+                flagSpan = doubledPattern <= (ulong)int.MaxValue ? unchecked((long)doubledPattern) : null;
             }
             else
             {

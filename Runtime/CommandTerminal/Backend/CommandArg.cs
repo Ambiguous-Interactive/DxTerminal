@@ -650,10 +650,29 @@
             Dictionary<string, object> values = new(StringComparer.OrdinalIgnoreCase);
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public))
             {
-                if (field.FieldType == type)
+                if (field.FieldType != type)
                 {
-                    values.Add(field.Name, field.GetValue(null));
+                    continue;
                 }
+
+                /*
+                    Reading the field runs the type's own static initializer, so a
+                    type with a throwing cctor would turn every parse of any
+                    input into a TypeInitializationException; that type keeps
+                    named constants off instead, and its own broken initializer
+                    still surfaces where the user's code touches the type.
+                */
+                object boxed;
+                try
+                {
+                    boxed = field.GetValue(null);
+                }
+                catch (Exception exception) when (exception is ArgumentException || exception is TypeInitializationException)
+                {
+                    continue;
+                }
+
+                values.Add(field.Name, boxed);
             }
 
             return values;

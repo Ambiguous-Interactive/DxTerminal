@@ -1,5 +1,6 @@
 namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 {
+    using System;
     using System.Collections.Generic;
     using System.Globalization;
     using System.Text;
@@ -530,9 +531,9 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             source.Append(indent).AppendLine("private static class Parsers");
             source.Append(indent).AppendLine("{");
-            AppendParserTable(indent + "    ", source, "Ordinal", "global::System.StringComparer.Ordinal", plan);
+            AppendParserTable(indent + "    ", source, "Ordinal", "global::System.StringComparer.Ordinal", plan, ignoreCase: false);
             source.AppendLine();
-            AppendParserTable(indent + "    ", source, "IgnoreCase", "global::System.StringComparer.OrdinalIgnoreCase", plan);
+            AppendParserTable(indent + "    ", source, "IgnoreCase", "global::System.StringComparer.OrdinalIgnoreCase", plan, ignoreCase: true);
             source.AppendLine();
             source.Append(indent).AppendLine("    internal static bool TryParse(string name, bool ignoreCase, out E value)");
             source.Append(indent).AppendLine("    {");
@@ -542,8 +543,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.Append(indent).AppendLine("}");
         }
 
-        private static void AppendParserTable(string indent, StringBuilder source, string tableName, string comparer, EnumHelpersPlan plan)
+        private static void AppendParserTable(string indent, StringBuilder source, string tableName, string comparer, EnumHelpersPlan plan, bool ignoreCase)
         {
+            /*
+                Case-folded names collide in the ignore-case dictionary even
+                though they are distinct members (Foo and foo are legal, distinct
+                names); the first keeps the slot and the other stays available
+                to the case-sensitive table only, which matches what an
+                ignore-case Enum.TryParse answers for the pair.
+            */
+            HashSet<string> claimed = ignoreCase ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
             source
                 .Append(indent)
                 .Append("internal static readonly global::System.Collections.Generic.Dictionary<string, E> ")
@@ -556,6 +565,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             source.Append(indent).AppendLine("{");
             for (int index = 0; index < plan.Entries.Length; ++index)
             {
+                if (claimed != null && !claimed.Add(plan.Entries[index].Name))
+                {
+                    continue;
+                }
+
                 source
                     .Append(indent)
                     .Append("    { ")

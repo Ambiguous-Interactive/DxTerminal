@@ -655,6 +655,32 @@ namespace Fixtures
         }
 
         [Fact]
+        public void UintBitThirtyHighestFlagLeavesFlagSpanUnsized()
+        {
+            /*
+                The unsigned span doubles in long space but the emitted constant
+                is an int: a uint flag at bit 30 doubles to 2^31, which does not
+                fit, so the span must stay unsized even though the flag itself
+                sits inside the int range.
+            */
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [System.Flags]
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum UintFlags : uint
+    {
+        None = 0,
+        High = 1u << 30,
+    }
+}"
+            );
+            Assert.DoesNotContain("FlagSpan", source, StringComparison.Ordinal);
+            Assert.Contains("internal const int Slots = 1073741825;", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void EmptyEnumExposesTheFullHelperSurface()
         {
             string source = Generate(
@@ -673,6 +699,38 @@ namespace Fixtures
             Assert.Contains("static bool TryFromIndex(int index, out E value)", source, StringComparison.Ordinal);
             Assert.Contains("static string GetName(this E value)", source, StringComparison.Ordinal);
             Assert.Contains("static bool IsDefined(this E value)", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void CaseOnlyNamesParseInBothCasings()
+        {
+            /*
+                Two names that differ only by case are distinct declared members;
+                the ignore-case parse table keeps the first and the runtime check
+                proves the tables initialize instead of throwing on a duplicate
+                folded key.
+            */
+            Assembly assembly = CompileFixture(
+                @"
+namespace Fixtures
+{
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    internal enum CaseOnly
+    {
+        Foo = 0,
+        foo = 1,
+    }
+}"
+            );
+            object[] strict = new object[] { "Foo", null };
+            Assert.True((bool)Invoke(assembly, "Fixtures.CaseOnlyHelpers", "TryParseName", strict));
+            Assert.Equal(0, Convert.ToInt32(strict[1], System.Globalization.CultureInfo.InvariantCulture));
+            object[] folded = new object[] { "FOO", true, null };
+            Assert.True((bool)Invoke(assembly, "Fixtures.CaseOnlyHelpers", "TryParseName", folded));
+            Assert.Equal(0, Convert.ToInt32(folded[2], System.Globalization.CultureInfo.InvariantCulture));
+            object[] exact = new object[] { "foo", null };
+            Assert.True((bool)Invoke(assembly, "Fixtures.CaseOnlyHelpers", "TryParseName", exact));
+            Assert.Equal(1, Convert.ToInt32(exact[1], System.Globalization.CultureInfo.InvariantCulture));
         }
 
         [Fact]
