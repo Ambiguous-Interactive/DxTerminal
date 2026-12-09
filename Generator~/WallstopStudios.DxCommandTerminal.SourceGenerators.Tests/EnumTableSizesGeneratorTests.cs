@@ -195,6 +195,27 @@ namespace Fixtures
         }
 
         [Fact]
+        public void NegativeNarrowHighestFlagLeavesFlagSpanUnsized()
+        {
+            string source = Generate(
+                @"
+namespace Fixtures
+{
+    [System.Flags]
+    [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
+    internal enum NarrowFlags : sbyte
+    {
+        None = 0,
+        Low = 1,
+        Top = -128,
+    }
+}"
+            );
+            Assert.Contains("internal const int Slots = 2;", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("FlagSpan", source, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void LongSignBitHighestFlagLeavesFlagSpanUnsized()
         {
             string source = Generate(

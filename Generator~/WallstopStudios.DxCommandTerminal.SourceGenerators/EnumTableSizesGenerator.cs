@@ -134,6 +134,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             bool unsigned = IsUnsignedUnderlying(underlying.SpecialType);
             long maxSigned = 0L;
             ulong maxUnsigned = 0UL;
+            long highestFlagSigned = 0L;
             ulong highestFlagUnsigned = 0UL;
             bool hasMember = false;
             bool hasFlag = false;
@@ -204,6 +205,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                         if (IsSingleBit(pattern) && (!hasFlag || highestFlagUnsigned < pattern))
                         {
                             highestFlagUnsigned = pattern;
+                            highestFlagSigned = value;
                             hasFlag = true;
                         }
                     }
@@ -262,26 +264,41 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
 
             /*
-               The span doubles the highest flag's bit pattern, so it only
-               exists when both the pattern and its double fit int: a
-               sign-bit or wide flag overflows the int cast domain either
-               way, and doubling wraps unsigned multiplication to zero, so
-               it stays unsized rather than emitting a wrong constant.
+               The span doubles the highest flag exactly as the consuming
+               arithmetic does - a signed read casts to int first, so a
+               negative flag doubles negative and a wide or sign-bit flag
+               leaves the int range; any of those stays unsized rather than
+               emitting a constant the runtime expression cannot produce.
             */
-            if ((ulong)int.MaxValue < highestFlagUnsigned)
+            long span;
+            if (unsigned)
             {
-                flagSpan = null;
-                return true;
+                ulong doubledPattern = highestFlagUnsigned * 2UL;
+                if ((ulong)int.MaxValue < doubledPattern)
+                {
+                    flagSpan = null;
+                    return true;
+                }
+
+                span = (long)doubledPattern;
+            }
+            else
+            {
+                if (highestFlagSigned < int.MinValue || int.MaxValue < highestFlagSigned)
+                {
+                    flagSpan = null;
+                    return true;
+                }
+
+                span = highestFlagSigned * 2L;
+                if (span < 0L || int.MaxValue < span)
+                {
+                    flagSpan = null;
+                    return true;
+                }
             }
 
-            ulong doubledPattern = highestFlagUnsigned * 2UL;
-            if ((ulong)int.MaxValue < doubledPattern)
-            {
-                flagSpan = null;
-                return true;
-            }
-
-            flagSpan = (long)doubledPattern;
+            flagSpan = span;
             return true;
         }
 
@@ -501,30 +518,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 #pragma warning disable RS1035
             context.AddSource(GeneratedHintName, source.ToString());
 #pragma warning restore RS1035
-        }
-    }
-
-    internal sealed class EnumTableSizesReceiver : ISyntaxReceiver
-    {
-        public readonly List<AttributeSyntax> Candidates = new List<AttributeSyntax>();
-
-        public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
-        {
-            /*
-               Cheap substring gate first: semantic resolution below settles
-               the exact attribute, so candidate cost is one string search on
-               the written name ([GenerateTableSizes],
-               [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes],
-               and the Attribute-suffixed spellings all match).
-            */
-            if (syntaxNode is AttributeSyntax attribute)
-            {
-                string written = attribute.Name?.ToString();
-                if (written != null && 0 <= written.IndexOf("GenerateTableSizes", StringComparison.Ordinal))
-                {
-                    Candidates.Add(attribute);
-                }
-            }
         }
     }
 }
