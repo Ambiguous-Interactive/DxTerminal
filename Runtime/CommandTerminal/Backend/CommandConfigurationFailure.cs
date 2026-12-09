@@ -8,6 +8,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     ///     <see cref="System.Exception.Message"/>. Every definition-time
     ///     misconfiguration the builder and argument specs reject has a kind.
     /// </summary>
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum CommandConfigurationFailure
     {
         /// <summary>

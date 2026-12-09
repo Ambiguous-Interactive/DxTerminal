@@ -31,13 +31,14 @@
             {
                 "Runtime/Attributes/RegisterCommandAttribute.cs",
                 "Runtime/Attributes/ArgAttribute.cs",
+                "Runtime/Attributes/EnumHelpersAttribute.cs",
                 "Runtime/CommandTerminal/Backend/CommandArg.cs",
+                "Runtime/CommandTerminal/Backend/EnumCache.cs",
                 "Runtime/CommandTerminal/Backend/CommandConfigurationException.cs",
                 "Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParsers.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContextSets.cs",
-                "Runtime/CommandTerminal/Backend/CommandExecutionContextsExtensions.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContext.cs",
                 "Runtime/CommandTerminal/Backend/CommandTier.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParser.cs",
@@ -60,8 +61,14 @@
 
         public static (SyntaxTree generated, CSharpCompilation output) RunGenerator(CSharpCompilation compilation)
         {
-            CommandCatalogGenerator generator = new CommandCatalogGenerator();
-            GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+            /*
+                Real Unity compilations run every generator the package ships
+                together, and CommandExecutionContext.cs binds the enum helper the
+                EnumHelpers generator emits, so the catalog fixtures drive both.
+            */
+            CommandCatalogGenerator catalogGenerator = new CommandCatalogGenerator();
+            EnumHelpersGenerator enumGenerator = new EnumHelpersGenerator();
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new ISourceGenerator[] { catalogGenerator, enumGenerator });
             driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> generatorDiagnostics);
 
             List<Diagnostic> errors = generatorDiagnostics
@@ -84,12 +91,15 @@
                 );
             }
 
-            foreach (GeneratedSourceResult source in driver.GetRunResult().Results.Single().GeneratedSources)
+            foreach (GeneratorRunResult result in driver.GetRunResult().Results)
             {
-                Assert.DoesNotContain(source.SyntaxTree.GetRoot().DescendantNodes(), node =>
+                foreach (GeneratedSourceResult source in result.GeneratedSources)
                 {
-                    return node is ArrowExpressionClauseSyntax or LambdaExpressionSyntax { Body: ExpressionSyntax };
-                });
+                    Assert.DoesNotContain(source.SyntaxTree.GetRoot().DescendantNodes(), node =>
+                    {
+                        return node is ArrowExpressionClauseSyntax or LambdaExpressionSyntax { Body: ExpressionSyntax };
+                    });
+                }
             }
 
             CSharpCompilation output = (CSharpCompilation)outputCompilation;

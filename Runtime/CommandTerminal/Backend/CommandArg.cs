@@ -291,7 +291,8 @@
 
         private static readonly Dictionary<Type, UntypedParser> RegisteredUntypedParsers = new();
         private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> StaticProperties = new();
-        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> ConstFields = new();
+        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> SelfTypedFields = new();
+        private static readonly Dictionary<Type, Dictionary<string, object>> NamedConstantBoxes = new();
         private static readonly Dictionary<Type, object> EnumValues = new();
 
         private static readonly Dictionary<Type, Delegate> BuiltInParsers = new()
@@ -637,8 +638,13 @@
             return properties;
         }
 
-        private static Dictionary<string, FieldInfo> LoadStaticFieldsForType(Type type)
+        private static Dictionary<string, FieldInfo> LoadSelfTypedFields(Type type)
         {
+            /*
+                Metadata only: no GetValue here, so loading the field table
+                never runs a type's own static initializer. The value is read
+                lazily, after the requested name matches.
+            */
             Dictionary<string, FieldInfo> fields = new(StringComparer.OrdinalIgnoreCase);
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public))
             {
@@ -665,14 +671,20 @@
                 return true;
             }
 
-            if (!ConstFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
+            if (!SelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
             {
-                fields = LoadStaticFieldsForType(type);
-                ConstFields[type] = fields;
+                fields = LoadSelfTypedFields(type);
+                SelfTypedFields[type] = fields;
             }
 
             if (fields.TryGetValue(input, out FieldInfo field))
             {
+                /*
+                    Untyped callers may hold the returned box or mutate a mutable
+                    struct through it, so every hit reads a fresh box - the
+                    pre-cache behavior. The shared-box cache serves only the
+                    generic path, whose (T)resolved unbox hands callers a copy.
+                */
                 value = field.GetValue(null);
                 return true;
             }
@@ -683,9 +695,47 @@
 
         private static bool TryGetNamedConstant<T>(string input, out T value)
         {
-            if (TryGetNamedConstantUntyped(typeof(T), input, out object resolved))
+            Type type = typeof(T);
+
+            if (!StaticProperties.TryGetValue(type, out Dictionary<string, PropertyInfo> properties))
             {
-                value = (T)resolved;
+                properties = LoadStaticPropertiesForType(type);
+                StaticProperties[type] = properties;
+            }
+
+            if (properties.TryGetValue(input, out PropertyInfo property))
+            {
+                value = (T)property.GetValue(null);
+                return true;
+            }
+
+            if (!SelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
+            {
+                fields = LoadSelfTypedFields(type);
+                SelfTypedFields[type] = fields;
+            }
+
+            if (fields.TryGetValue(input, out FieldInfo field))
+            {
+                /*
+                    Generic callers receive the unboxed copy, so the cached box
+                    cannot leak between parses the way a shared untyped box can.
+                */
+                if (!NamedConstantBoxes.TryGetValue(type, out Dictionary<string, object> boxes))
+                {
+                    boxes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    NamedConstantBoxes[type] = boxes;
+                }
+
+                if (boxes.TryGetValue(input, out object boxed))
+                {
+                    value = (T)boxed;
+                    return true;
+                }
+
+                object fresh = field.GetValue(null);
+                boxes[input] = fresh;
+                value = (T)fresh;
                 return true;
             }
 
@@ -839,35 +889,23 @@
 
             if (type.IsEnum)
             {
-                bool isDefined = Enum.IsDefined(type, stringValue);
-                if (isDefined)
+                /*
+                    The EnumCache scan replaces the Enum.IsDefined + boxed
+                    Enum.TryParse pair this path paid per execution; names only,
+                    case-sensitive, exactly what that pair accepted.
+                */
+                if (EnumCache<T>.TryParseName(stringValue, out parsed))
                 {
-                    bool parseOk = Enum.TryParse(type, stringValue, out object parsedObject);
-                    if (parseOk)
-                    {
-                        parsed = (T)parsedObject;
-                        isNamedConstant = false;
-                        return true;
-                    }
+                    isNamedConstant = false;
+                    return true;
                 }
 
                 bool parsedIndex = CommandArgParsers.Int(stringValue, out int enumIntValue);
-                if (parsedIndex)
+                if (parsedIndex && (uint)enumIntValue < (uint)EnumCache<T>.Values.Length)
                 {
-                    bool foundEnumValues = EnumValues.TryGetValue(type, out object enumValues);
-                    if (!foundEnumValues)
-                    {
-                        enumValues = Enum.GetValues(type);
-                        EnumValues[type] = enumValues;
-                    }
-
-                    T[] values = (T[])enumValues;
-                    if (0 <= enumIntValue && enumIntValue < values.Length)
-                    {
-                        parsed = values[enumIntValue];
-                        isNamedConstant = false;
-                        return true;
-                    }
+                    parsed = EnumCache<T>.Values[enumIntValue];
+                    isNamedConstant = false;
+                    return true;
                 }
             }
 

@@ -1384,7 +1384,8 @@ namespace Fixtures {
                 .RemoveSyntaxTrees(firstTree, secondTree)
                 .AddSyntaxTrees(secondTree, firstTree)
                 .WithAssemblyName("TreeReuseSecond");
-            GeneratorDriver driver = CSharpGeneratorDriver.Create(new CommandCatalogGenerator());
+            /* Both shipped generators: the enum helper class binds the core runtime sources. */
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new ISourceGenerator[] { new CommandCatalogGenerator(), new EnumHelpersGenerator() });
             for (int version = 0; version < 2; version++)
             {
                 driver = driver.RunGeneratorsAndUpdateCompilation(
@@ -1877,12 +1878,18 @@ namespace Fixtures
     }
 }";
             CSharpCompilation compilation = TestCompilationFactory.CreateCompilation("MultidimensionalArrays" + accessibility + rank, fixture);
-            Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+
+            /*
+                The fixture's own errors surface only after generation: the enum
+                helper class binds CommandExecutionContext.cs's HasFlagNoAlloc, so
+                the pre-generation compilation cannot compile cleanly.
+            */
+            (SyntaxTree generated, CSharpCompilation output) = TestCompilationFactory.RunGenerator(compilation);
+            Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
             {
                 return diagnostic.Severity == DiagnosticSeverity.Error;
             });
 
-            (SyntaxTree generated, CSharpCompilation output) = TestCompilationFactory.RunGenerator(compilation);
             Assert.NotNull(generated);
             Assembly assembly = TestCompilationFactory.CompileAndLoad(output);
             CatalogView catalog = CatalogView.Load(assembly);

@@ -69,32 +69,27 @@
 
         private static string[] BuildLabels()
         {
-            string[] labels = new string[InputKeysTableSizes.FlagSpan];
+            string[] labels = new string[TerminalInputHints_InputKeysHelpers.FlagSpan];
             StringBuilder text = new(48);
             for (int index = 0; index < labels.Length; ++index)
             {
                 InputKeys keys = (InputKeys)index;
                 text.Clear();
-                if (HasFlagNoAlloc(keys, InputKeys.Complete))
+                if (keys.HasFlagNoAlloc(InputKeys.Complete))
                 {
                     AppendHint(text, "Tab complete");
                 }
-                if (HasFlagNoAlloc(keys, InputKeys.History))
+                if (keys.HasFlagNoAlloc(InputKeys.History))
                 {
                     AppendHint(text, "↑ history");
                 }
-                if (HasFlagNoAlloc(keys, InputKeys.Close))
+                if (keys.HasFlagNoAlloc(InputKeys.Close))
                 {
                     AppendHint(text, "Esc close");
                 }
                 labels[index] = text.ToString();
             }
             return labels;
-        }
-
-        private static bool HasFlagNoAlloc(InputKeys value, InputKeys flag)
-        {
-            return (value & flag) == flag;
         }
 
         private static void AppendHint(StringBuilder builder, string hint)
@@ -137,8 +132,8 @@
         }
 
         [Flags]
-        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
-        private enum InputKeys
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+        internal enum InputKeys
         {
             [Obsolete("Use default or a valid key")]
             None = 0,

@@ -343,7 +343,7 @@
 
         private static string[] BuildFooterLabels()
         {
-            string[] labels = new string[KeyHintsTableSizes.FlagSpan];
+            string[] labels = new string[TerminalCompletionView_KeyHintsHelpers.FlagSpan];
             StringBuilder text = new(64);
             for (int index = 0; index < labels.Length; ++index)
             {
@@ -921,8 +921,8 @@
         }
 
         [Flags]
-        [WallstopStudios.DxCommandTerminal.Attributes.GenerateTableSizes]
-        private enum KeyHints
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+        internal enum KeyHints
         {
             [Obsolete("Use default or a valid key hint")]
             None = 0,

@@ -566,14 +566,13 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 );
             }
 
-            Array values = Enum.GetValues(typeof(T));
-            int count = values.Length;
-            T[] choices = new T[count];
-            for (int i = 0; i < count; ++i)
-            {
-                choices[i] = (T)values.GetValue(i);
-            }
-
+            /*
+                The cached table replaces the per-construction Enum.GetValues
+                boxed read; the copy keeps the spec's choices isolated from the
+                shared cache array.
+            */
+            T[] choices = new T[EnumCache<T>.Values.Length];
+            EnumCache<T>.Values.CopyTo(choices, 0);
             return Choices(choices);
         }
 

@@ -7,6 +7,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
        only values that exist are the scrolls a log can make. The ordinals are
        explicit so a member added later cannot renumber one already compiled
        against. */
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     internal enum LogScrollIntent
     {
         [Obsolete("A key the log does not answer has no intent; TryResolve returns false")]

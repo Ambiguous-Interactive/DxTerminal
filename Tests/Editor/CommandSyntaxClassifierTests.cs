@@ -157,7 +157,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 highest = Math.Max(highest, role.ToIndex());
             }
 
-            Assert.That(CommandSyntaxRoleExtensions.RoleSlotCount, Is.EqualTo(highest + 1), "Role tables need a slot for the last role");
+            Assert.That(CommandSyntaxClassifier_CommandSyntaxRoleHelpers.Slots, Is.EqualTo(highest + 1), "Role tables need a slot for the last role");
         }
 
         [Test]

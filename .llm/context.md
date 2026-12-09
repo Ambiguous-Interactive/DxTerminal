@@ -107,7 +107,8 @@ Install the SDK selected by root `global.json` before running .NET tooling. CI a
 13. Assign `out` parameters immediately before each `return`, per path; never blanket-assign at method entry - that defeats the compiler's definite-assignment bugcheck. Enforced by
     `npm --prefix tooling~ run lint:out-param-discipline` (pre-commit + CI, #119).
 14. Flags enums hold single-bit members only; named composites (`Gameplay`, `All`) live in a static presets class - never compose members inside the enum.
-15. No raw bitwise flag math at call sites; use the allocation-free `EnumExtensions.HasFlagNoAlloc` helper (unity-helpers, MIT).
+15. No raw bitwise flag math at call sites; use the generated `HasFlagNoAlloc` helper - every `[EnumHelpers]` enum gets one at compile time. Unity enums without the attribute keep
+    a one-line local helper (unity-helpers, MIT).
 16. No sentinel/magic values where the type system can express optionality: use nullable types (`int?`, nullable structs). `CommandInfo.maxArgCount`/`AddCommand` use `int?` (legacy
     negatives normalize); `RegisterCommandAttribute.MaxArgCount` stays `int` (attribute properties cannot be nullable). Optional fields take nullable types, never `-1` sentinels
     (caret markers, inspector selection/popup state, PR #76). Normalize IndexOf/FindIndex results to `null` at the field boundary; guard with `HasValue`/`is not int x` (lifted

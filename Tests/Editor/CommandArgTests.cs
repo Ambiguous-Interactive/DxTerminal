@@ -3429,6 +3429,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             CollectionAssert.AreEquivalent(new[] { "(", ")", "[", "]", "'", "`", "|", "{", "}", "<", ">" }, CommandArg.IgnoredValuesForComplexTypes);
         }
 
+        [Test]
+        public void NamedConstantUntypedResultsAreIndependentBoxes()
+        {
+            /*
+                Untyped named-constant hits hand the caller the box itself, so
+                each hit must return a fresh one: a caller that holds or
+                mutates the returned object must not change what the next
+                parse answers.
+            */
+            CommandArg argument = new("Value2");
+            Assert.IsTrue(argument.TryGet(typeof(TestEnum1), out object first), "Sanity: the named constant must parse");
+            Assert.IsTrue(argument.TryGet(typeof(TestEnum1), out object second), "Sanity: the second parse must succeed");
+            Assert.AreNotSame(first, second, "Untyped results must be independent boxes");
+        }
+
         private enum TestEnum1
         {
             [Obsolete("Use a valid value")]

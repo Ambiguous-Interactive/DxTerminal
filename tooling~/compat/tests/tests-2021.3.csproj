@@ -53,7 +53,7 @@
     <Compile Include="LogAssertCompileStub.cs" />
     <!--
       The shipped source generators, the way Unity runs them: as Roslyn
-      analyzers over this compilation. Runtime's [GenerateTableSizes] enums
+      analyzers over this compilation. Runtime's [EnumHelpers] enums
       and the command/watch catalogs are generated, so without this the
       compile cannot name the generated members. CopyAnalyzerPayload=false
       keeps the build from touching the packaged DLL.

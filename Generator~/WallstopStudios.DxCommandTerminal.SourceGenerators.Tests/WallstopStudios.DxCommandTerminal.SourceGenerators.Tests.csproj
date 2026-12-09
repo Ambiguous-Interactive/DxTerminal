@@ -46,7 +46,9 @@
          and nowhere else. -->
         <Compile Include="$(RepoRoot)/Runtime/Attributes/RegisterCommandAttribute.cs" />
         <Compile Include="$(RepoRoot)/Runtime/Attributes/ArgAttribute.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/Attributes/EnumHelpersAttribute.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArg.cs" />
+        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/EnumCache.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationException.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArgParsers.cs" />
@@ -54,7 +56,6 @@
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContext.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContextSets.cs" />
-        <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandExecutionContextsExtensions.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandTier.cs" />
         <Compile Include="$(RepoRoot)/Runtime/CommandTerminal/Backend/CommandArgParser.cs" />
         <Compile Include="*.cs" />

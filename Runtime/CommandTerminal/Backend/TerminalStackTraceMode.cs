@@ -8,6 +8,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     ///     write on Unity 6000.4.6f1), so skipping it for routine messages is the
     ///     single largest standard-operations saving available.
     /// </summary>
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
     public enum TerminalStackTraceMode
     {
         [Obsolete("Use a valid value")]
