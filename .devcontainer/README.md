@@ -56,6 +56,18 @@ Offline launches keep working: configure uses the baked dependencies, and the im
 The image and lifecycle track the latest Codex release. Each checks it in a temporary npm prefix before installing it, because npm can install the wrapper while the native package
 is still being published.
 
+## Updating the agent CLIs
+
+The refresh baseline is the user prefix (`~/.local`), never the image copy: `opencode upgrade` updates the npm prefix that owns the running binary, so `opencode`, `claude`,
+`codex`, and `nanocoder` each need their own user-owned copy before self-updates can work. Post-create and the start refresh seed or update that copy from npm `latest`; the
+root-owned `/usr/local` copies stay as an offline fallback and are masked by `PATH` once the user copy exists.
+
+- Manual refresh: `python3 .devcontainer/install_agent_clis.py` (or `.devcontainer/install-agent-clis.sh`).
+- On a fresh image the seed runs once at post-create; until then `opencode upgrade` fails with an npm `EACCES` on `/usr/local`, which the seed fixes without sudo.
+- A mid-session update needs `opencode service restart` to take effect: the background service keeps running the binary it started with.
+- npm gates install scripts behind an allowlist. The image sets `NPM_CONFIG_ALLOW_SCRIPTS` for the two CLIs with postinstalls (`@opencode/cli`, `@anthropic-ai/claude-code`); the
+  `@opencode/cli` postinstall hardlinks its platform binary into `bin/`, so an install that skips it leaves a dangling command.
+
 ## Lifecycle
 
 | Hook                   | Script                    | Work                                                                                                                                                                          |

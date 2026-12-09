@@ -52,7 +52,14 @@ case "${1:-}" in
         else
             printf 'install\\n' >> "${DXT_FAKE_BIN_DIR}/npm-calls.txt"
         fi
-        if [ -n "${DXT_FAKE_NPM_INSTALL_VERSION:-}" ]; then
+        # npm installs into the configured prefix, and the refresh only accepts
+        # an attempt when the prefix's own command reports the new version.
+        if [ -n "${DXT_FAKE_NPM_INSTALL_VERSION:-}" ] && [ -n "${DXT_FAKE_NPM_INSTALL_CMD:-}" ]; then
+            prefix="${NPM_CONFIG_PREFIX:-${HOME:-/root}/.local}"
+            mkdir -p "${prefix}/bin"
+            printf '%s\\n' '#!/bin/bash' "echo ${DXT_FAKE_NPM_INSTALL_VERSION}" \\
+                > "${prefix}/bin/${DXT_FAKE_NPM_INSTALL_CMD}"
+            chmod +x "${prefix}/bin/${DXT_FAKE_NPM_INSTALL_CMD}"
             printf '%s\\n' "${DXT_FAKE_NPM_INSTALL_VERSION}" > "${DXT_FAKE_BIN_DIR}/version-${DXT_FAKE_NPM_INSTALL_CMD}.txt"
         fi
         exit "${DXT_FAKE_NPM_INSTALL_STATUS:-0}" ;;
@@ -186,6 +193,16 @@ class RefreshFlowTests(unittest.TestCase):
         log = self.bin_dir / "npm-calls.txt"
         return log.read_text().splitlines() if log.exists() else []
 
+    def seed_prefix_copy(self, name: str, version: str = DEFAULT_VERSION) -> None:
+        """A user-prefix copy, as a prior successful refresh would have left it."""
+        prefix_bin = Path(self.work.name) / ".local" / "bin"
+        prefix_bin.mkdir(parents=True, exist_ok=True)
+        stub = prefix_bin / name
+        stub.write_text(CLI_STUB)
+        stub.chmod(0o755)
+        if version != DEFAULT_VERSION:
+            (self.bin_dir / f"version-{name}.txt").write_text(f"{version}\n")
+
     def test_missing_npm_keeps_the_image_clis(self) -> None:
         # A nonexistent entry cannot see a host npm, whatever the runner ships.
         with self.refresh({"PATH": str(Path(self.work.name) / "no-bin")}) as (status, out, err, _):
@@ -205,17 +222,31 @@ class RefreshFlowTests(unittest.TestCase):
             self.assertIn("registry unavailable and @nanocollective/nanocoder is not runnable.", err)
 
     def test_current_version_skips_the_install(self) -> None:
+        self.seed_prefix_copy("nanocoder")
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):
             self.assertEqual(status, 0)
             self.assertIn("@nanocollective/nanocoder@2.1.0 is current.", out)
             self.assertEqual(self.calls(), [])
+
+    def test_image_copy_at_latest_does_not_mask_a_missing_user_copy(self) -> None:
+        # The image's system copy on PATH being current must not skip the seed:
+        # `opencode upgrade` updates the prefix that owns the running binary, so
+        # the user prefix needs its own copy before that command can work.
+        env = {"DXT_FAKE_NPM_VIEW": '"2.1.0"', "DXT_FAKE_NPM_INSTALL_CMD": "nanocoder",
+               "DXT_FAKE_NPM_INSTALL_VERSION": "2.1.0"}
+        with self.refresh(env) as (status, out, err, _):
+            self.assertEqual(status, 0, err)
+            self.assertIn("installing @nanocollective/nanocoder@latest (current: image copy 2.1.0)...", out)
+            self.assertIn("@nanocollective/nanocoder@2.1.0 is ready.", out)
+        self.assertEqual(self.calls(), ["install"])
+        self.assertTrue((Path(self.work.name) / ".local" / "bin" / "nanocoder").exists())
 
     def test_newer_registry_version_installs_and_verifies(self) -> None:
         env = {"DXT_FAKE_NPM_VIEW": '"2.2.0"', "DXT_FAKE_NPM_INSTALL_CMD": "nanocoder",
                "DXT_FAKE_NPM_INSTALL_VERSION": "2.2.0"}
         with self.refresh(env) as (status, out, err, _):
             self.assertEqual(status, 0)
-            self.assertIn("installing @nanocollective/nanocoder@latest (current: 2.1.0)...", out)
+            self.assertIn("installing @nanocollective/nanocoder@latest (current: image copy 2.1.0)...", out)
             self.assertIn("@nanocollective/nanocoder@2.2.0 is ready.", out)
             self.assertEqual(self.calls(), ["install"])
 
@@ -299,13 +330,16 @@ class RefreshFlowTests(unittest.TestCase):
             self.assertIn("opencode2 does not match opencode 2.1.0.", err)
 
     def test_alias_absent_and_agreeing_both_pass(self) -> None:
+        # The focused package needs a successful seed install (or a current
+        # user copy) for the refresh verdict to reach the alias checks.
+        seed = {"DXT_FAKE_NPM_INSTALL_CMD": "nanocoder", "DXT_FAKE_NPM_INSTALL_VERSION": "2.1.0"}
         (self.bin_dir / "opencode2").unlink()
-        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, _, _, _):
+        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"', **seed}) as (status, _, _, _):
             self.assertEqual(status, 0)
         (self.bin_dir / "opencode2").write_text(CLI_STUB)
         (self.bin_dir / "opencode2").chmod(0o755)
         (self.bin_dir / "version-opencode2.txt").write_text("opencode v2.1.0\n")
-        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, _, _, _):
+        with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"', **seed}) as (status, _, _, _):
             self.assertEqual(status, 0)
 
     def test_lock_contention_exits_without_touching_the_registry(self) -> None:
@@ -319,6 +353,8 @@ class RefreshFlowTests(unittest.TestCase):
             fcntl.flock(held.fileno(), fcntl.LOCK_UN)
 
     def test_full_refresh_checks_latest_for_every_npm_cli(self) -> None:
+        for name in ("codex", "opencode", "opencode2", "nanocoder", "claude"):
+            self.seed_prefix_copy(name)
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"', "DXT_FAKE_NPM_RECORD_VIEWS": "1"},
                           packages=installer.PACKAGES,
                           commands=installer.COMMANDS) as (status, out, err, _):
@@ -342,12 +378,14 @@ class RefreshFlowTests(unittest.TestCase):
             self.assertEqual(status, 0, err)
 
     def test_local_antigravity_refreshes_through_its_own_updater(self) -> None:
+        self.seed_prefix_copy("nanocoder")
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):
             self.assertEqual(status, 0)
             self.assertIn("antigravity CLI 2.1.0 is current.", out)
             self.assertEqual(err, "")
 
     def test_missing_antigravity_is_a_warning_not_a_failure(self) -> None:
+        self.seed_prefix_copy("nanocoder")
         (self.bin_dir / "agy").unlink()
         with self.refresh({"DXT_FAKE_NPM_VIEW": '"2.1.0"'}) as (status, out, err, _):
             self.assertEqual(status, 0, "a missing native CLI must not fail the npm refresh")
