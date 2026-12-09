@@ -59,6 +59,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
             };
             yield return new object[] { "second rank specifier size", Fixture("        int[,] table = new int[(int)StaleRole.Pending + 1, 8];", string.Empty) };
             yield return new object[] { "parenthesized array size", Fixture("        int[] counts = new int[((int)StaleRole.Pending + 1)];", string.Empty) };
+            yield return new object[]
+            {
+                "signed high-bit flag outranks the sized one",
+                Fixture("        string[] labels = new string[(int)SignedFlagHint.Low << 1];", string.Empty),
+            };
         }
 
         public static IEnumerable<object[]> CompliantCases()
@@ -82,6 +87,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
             yield return new object[] { "non-enum operand is not audited", Fixture("        int[] counts = new int[BaseCount + 1];", "        private static int BaseCount = 2;") };
             yield return new object[] { "non-int cast is not audited", Fixture("        long[] wide = new long[(long)StaleRole.Pending + 1];", string.Empty) };
             yield return new object[] { "error-type operand does not fire", Fixture("        int[] counts = new int[(int)Missing.MEMBER + 1];", string.Empty) };
+            yield return new object[] { "flags shift from the signed high-bit flag", Fixture("        string[] labels = new string[(int)SignedFlagHint.Top << 1];", string.Empty) };
         }
 
         private static ImmutableArray<Diagnostic> Analyze(string source)
@@ -163,6 +169,14 @@ namespace Fixtures
             Previous = 1 << 0,
             Word = 1 << 4,
             All = Previous | Word,
+        }
+
+        [System.Flags]
+        private enum SignedFlagHint
+        {
+            None = 0,
+            Low = 1,
+            Top = int.MinValue,
         }
 
 "
@@ -314,6 +328,27 @@ namespace Fixtures
                 })
                 .ToList();
             Assert.True(0 == stale.Count, $"consumer assembly must not be analyzed, found: {Describe(stale.ToImmutableArray())}");
+        }
+
+        /*
+           A consumer name that shares the repository prefix without the dot
+           separator is not one of this repository's assemblies, so the gate
+           stays closed for it too.
+        */
+        [Fact]
+        public void PrefixSharingAssembliesAreNotAnalyzed()
+        {
+            ImmutableArray<Diagnostic> diagnostics = AnalyzeAs(
+                "WallstopStudios.DxCommandTerminalPlugin",
+                Fixture("        int[] counts = new int[(int)StaleRole.Pending + 1];", string.Empty)
+            );
+            List<Diagnostic> stale = diagnostics
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal);
+                })
+                .ToList();
+            Assert.True(0 == stale.Count, $"prefix-sharing consumer assembly must not be analyzed, found: {Describe(stale.ToImmutableArray())}");
         }
 
         [Fact]

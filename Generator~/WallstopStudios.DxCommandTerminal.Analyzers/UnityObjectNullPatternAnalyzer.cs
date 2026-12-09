@@ -395,10 +395,28 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
         }
 
+        /*
+           The repo gate accepts the runtime assembly's exact name and the
+           dotted names of the repo's other assemblies (Editor, Tests,
+           Samples); a consumer name that merely starts with the prefix
+           without the dot separator stays outside.
+        */
         private static bool IsRepoCompilation(Compilation compilation)
         {
             string assemblyName = compilation.Assembly?.Name;
-            return assemblyName != null && assemblyName.StartsWith(RepoAssemblyNamePrefix, StringComparison.Ordinal);
+            if (assemblyName == null)
+            {
+                return false;
+            }
+
+            if (string.Equals(assemblyName, RepoAssemblyNamePrefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return assemblyName.StartsWith(RepoAssemblyNamePrefix, StringComparison.Ordinal)
+                && RepoAssemblyNamePrefix.Length < assemblyName.Length
+                && '.' == assemblyName[RepoAssemblyNamePrefix.Length];
         }
 
         private static bool IsFakeNullType(ITypeSymbol type)

@@ -283,6 +283,24 @@ namespace Fixtures
             Assert.True(0 == banned.Count, $"consumer assembly must not be analyzed, found: {Describe(banned.ToImmutableArray())}");
         }
 
+        /*
+           A consumer name that shares the repository prefix without the dot
+           separator is not one of this repository's assemblies, so the gate
+           stays closed for it too.
+        */
+        [Fact]
+        public void PrefixSharingAssembliesAreNotAnalyzed()
+        {
+            ImmutableArray<Diagnostic> diagnostics = AnalyzeAs("WallstopStudios.DxCommandTerminalPlugin", Fixture("        _target?.ToString();\n        if (_target) { }"));
+            List<Diagnostic> banned = diagnostics
+                .Where(diagnostic =>
+                {
+                    return diagnostic.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal);
+                })
+                .ToList();
+            Assert.True(0 == banned.Count, $"prefix-sharing consumer assembly must not be analyzed, found: {Describe(banned.ToImmutableArray())}");
+        }
+
         [Fact]
         public void RepoAssembliesAreAnalyzed()
         {

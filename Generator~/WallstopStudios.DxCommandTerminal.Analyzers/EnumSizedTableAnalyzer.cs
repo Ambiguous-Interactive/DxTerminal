@@ -78,21 +78,41 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
                 return;
             }
 
-            bool unsigned = IsUnsignedUnderlying(enumType.EnumUnderlyingType);
+            ITypeSymbol underlying = enumType.EnumUnderlyingType;
+            if (underlying == null)
+            {
+                return;
+            }
 
             /*
                HighestMember walks every member and answers null when any
                constant value is unresolvable, so a null here means the sized
                read stays unjudged rather than compliant.
             */
-            IFieldSymbol highest = HighestMember(enumType, shift, unsigned);
+            IFieldSymbol highest = HighestMember(enumType, shift, underlying);
             if (highest == null)
             {
                 return;
             }
 
+            bool unsigned = IsUnsignedUnderlying(underlying.SpecialType);
             bool stale;
-            if (unsigned)
+            if (shift)
+            {
+                /* Flags tables judge bit patterns at the underlying width, so a signed high-bit flag ranks as the top flag. */
+                if (unsigned)
+                {
+                    stale = TryToUInt64(member.ConstantValue, out ulong memberBits) && TryToUInt64(highest.ConstantValue, out ulong highestBits) && memberBits != highestBits;
+                }
+                else
+                {
+                    stale =
+                        TryToBitPattern(member.ConstantValue, underlying, out ulong memberBits)
+                        && TryToBitPattern(highest.ConstantValue, underlying, out ulong highestBits)
+                        && memberBits != highestBits;
+                }
+            }
+            else if (unsigned)
             {
                 stale = TryToUInt64(member.ConstantValue, out ulong memberValue) && memberValue != ValueAsUInt64(highest.ConstantValue);
             }
@@ -225,15 +245,20 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
            table (a composite flag above the sized member really would miss
            slots), only single-bit flags when judging a flags << 1 table
            (a composite such as All sits inside the highest flag's doubled
-           span). Duplicate maxima pass on value equality: any member holding
-           the highest value covers the same span. Constants are compared in
-           the enum's own domain, signed or unsigned.
+           span). Flags scans rank bit patterns at the enum's underlying
+           width, so a signed high-bit flag such as int.MinValue counts as
+           the top flag; + 1 scans keep numeric ordering because the table
+           indexes the cast value. Duplicate maxima pass on value equality:
+           any member holding the highest value covers the same span.
+           Constants are compared in the enum's own domain, signed or
+           unsigned.
         */
-        private static IFieldSymbol HighestMember(INamedTypeSymbol enumType, bool flagsOnly, bool unsigned)
+        private static IFieldSymbol HighestMember(INamedTypeSymbol enumType, bool flagsOnly, ITypeSymbol underlying)
         {
+            bool unsigned = IsUnsignedUnderlying(underlying.SpecialType);
             IFieldSymbol highest = null;
-            ulong highestUnsigned = 0UL;
-            long highestSigned = 0L;
+            ulong highestPattern = 0UL;
+            long highestNumeric = 0L;
             foreach (IFieldSymbol field in EnumMemberFields(enumType))
             {
                 if (!field.HasConstantValue)
@@ -253,10 +278,28 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
                         continue;
                     }
 
-                    if (highest == null || highestUnsigned < value)
+                    if (highest == null || highestPattern < value)
                     {
                         highest = field;
-                        highestUnsigned = value;
+                        highestPattern = value;
+                    }
+                }
+                else if (flagsOnly)
+                {
+                    if (!TryToBitPattern(field.ConstantValue, underlying, out ulong pattern))
+                    {
+                        return null;
+                    }
+
+                    if (!IsSingleBit(pattern))
+                    {
+                        continue;
+                    }
+
+                    if (highest == null || highestPattern < pattern)
+                    {
+                        highest = field;
+                        highestPattern = pattern;
                     }
                 }
                 else
@@ -266,15 +309,10 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
                         return null;
                     }
 
-                    if (flagsOnly && !IsSingleBit((ulong)value))
-                    {
-                        continue;
-                    }
-
-                    if (highest == null || highestSigned < value)
+                    if (highest == null || highestNumeric < value)
                     {
                         highest = field;
-                        highestSigned = value;
+                        highestNumeric = value;
                     }
                 }
             }
@@ -306,14 +344,8 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return false;
         }
 
-        private static bool IsUnsignedUnderlying(ITypeSymbol underlying)
+        private static bool IsUnsignedUnderlying(SpecialType specialType)
         {
-            if (underlying == null)
-            {
-                return false;
-            }
-
-            SpecialType specialType = underlying.SpecialType;
             return SpecialType.System_Byte == specialType
                 || SpecialType.System_UInt16 == specialType
                 || SpecialType.System_UInt32 == specialType
@@ -323,6 +355,44 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
         private static bool IsSingleBit(ulong value)
         {
             return 0UL != value && 0UL == (value & (value - 1UL));
+        }
+
+        /*
+           Reinterprets a signed enum constant as the unsigned bit pattern at
+           the enum's underlying width, so high-bit flags (int.MinValue at 32
+           bits, for example) keep the rank their bits actually hold instead
+           of sign-extending to a huge or negative ulong.
+        */
+        private static bool TryToBitPattern(object constant, ITypeSymbol underlying, out ulong pattern)
+        {
+            if (!TryToInt64(constant, out long value))
+            {
+                pattern = 0UL;
+                return false;
+            }
+
+            pattern = BitPattern(value, underlying.SpecialType);
+            return true;
+        }
+
+        private static ulong BitPattern(long value, SpecialType underlying)
+        {
+            if (SpecialType.System_SByte == underlying)
+            {
+                return (byte)(sbyte)value;
+            }
+
+            if (SpecialType.System_Int16 == underlying)
+            {
+                return (ushort)(short)value;
+            }
+
+            if (SpecialType.System_Int64 == underlying)
+            {
+                return unchecked((ulong)value);
+            }
+
+            return unchecked((uint)(int)value);
         }
 
         private static bool TryToUInt64(object constant, out ulong value)
@@ -373,10 +443,28 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return Convert.ToInt64(constant);
         }
 
+        /*
+           The repo gate accepts the runtime assembly's exact name and the
+           dotted names of the repo's other assemblies (Editor, Tests,
+           Samples); a consumer name that merely starts with the prefix
+           without the dot separator stays outside.
+        */
         private static bool IsRepoCompilation(Compilation compilation)
         {
             string assemblyName = compilation.Assembly?.Name;
-            return assemblyName != null && assemblyName.StartsWith(RepoAssemblyNamePrefix, StringComparison.Ordinal);
+            if (assemblyName == null)
+            {
+                return false;
+            }
+
+            if (string.Equals(assemblyName, RepoAssemblyNamePrefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return assemblyName.StartsWith(RepoAssemblyNamePrefix, StringComparison.Ordinal)
+                && RepoAssemblyNamePrefix.Length < assemblyName.Length
+                && '.' == assemblyName[RepoAssemblyNamePrefix.Length];
         }
 
         public override void Initialize(AnalysisContext context)
