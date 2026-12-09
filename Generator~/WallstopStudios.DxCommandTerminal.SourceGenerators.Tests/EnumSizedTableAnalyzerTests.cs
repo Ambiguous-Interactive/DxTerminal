@@ -64,6 +64,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                 "signed high-bit flag outranks the sized one",
                 Fixture("        string[] labels = new string[(int)SignedFlagHint.Low << 1];", string.Empty),
             };
+            yield return new object[] { "parenthesized cast around the sized read", Fixture("        int[] counts = new int[((int)StaleRole.Pending) + 1];", string.Empty) };
+            yield return new object[] { "parenthesized member read inside the cast", Fixture("        int[] counts = new int[(int)(StaleRole.Pending) + 1];", string.Empty) };
         }
 
         public static IEnumerable<object[]> CompliantCases()

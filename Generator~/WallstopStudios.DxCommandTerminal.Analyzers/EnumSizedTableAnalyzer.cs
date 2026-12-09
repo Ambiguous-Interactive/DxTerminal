@@ -194,16 +194,29 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
             return node;
         }
 
+        private static ExpressionSyntax UnwrapParentheses(ExpressionSyntax expression)
+        {
+            ExpressionSyntax current = expression;
+            while (current is ParenthesizedExpressionSyntax parenthesized)
+            {
+                current = parenthesized.Expression;
+            }
+
+            return current;
+        }
+
         /*
            The sized read must be an enum member on the left of the + 1 or
            << 1, either through an explicit int cast ((int)E.Member, the
            shape every current site uses) or as a bare member read that
-           converts implicitly. A literal-first order or a non-int cast never
+           converts implicitly. Parentheses around the cast or the member
+           read are unwrapped first, so ((int)E.Member) + 1 is the same
+           audited shape. A literal-first order or a non-int cast never
            reaches the enum member here.
         */
         private static IFieldSymbol GetEnumMember(SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
         {
-            ExpressionSyntax operand = expression;
+            ExpressionSyntax operand = UnwrapParentheses(expression);
             if (operand is CastExpressionSyntax cast)
             {
                 if (!IsIntCast(context, cast))
@@ -211,7 +224,7 @@ namespace WallstopStudios.DxCommandTerminal.Analyzers
                     return null;
                 }
 
-                operand = cast.Expression;
+                operand = UnwrapParentheses(cast.Expression);
             }
 
             SymbolInfo symbolInfo = context.SemanticModel.GetSymbolInfo(operand, context.CancellationToken);
