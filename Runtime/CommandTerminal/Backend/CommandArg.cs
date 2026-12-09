@@ -291,8 +291,8 @@
 
         private static readonly Dictionary<Type, UntypedParser> RegisteredUntypedParsers = new();
         private static readonly Dictionary<Type, Dictionary<string, PropertyInfo>> StaticProperties = new();
+        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> SelfTypedFields = new();
         private static readonly Dictionary<Type, Dictionary<string, object>> ConstFieldValues = new();
-        private static readonly Dictionary<Type, Dictionary<string, FieldInfo>> MutableSelfTypedFields = new();
         private static readonly Dictionary<Type, object> EnumValues = new();
 
         private static readonly Dictionary<Type, Delegate> BuiltInParsers = new()
@@ -638,63 +638,23 @@
             return properties;
         }
 
-        private static Dictionary<string, object> LoadStaticFieldValuesForType(Type type)
+        private static Dictionary<string, FieldInfo> LoadSelfTypedFields(Type type)
         {
             /*
-                The values are cached as boxes once per type: const and readonly
-                members are fixed after type initialization, so every
-                named-constant hit can answer the same cached box without a
-                fresh FieldInfo.GetValue allocation on each execution. Plain
-                mutable static fields keep the live FieldInfo path instead,
-                because their current value can change between hits.
+                Metadata only: no GetValue here, so loading the field table
+                never runs a type's own static initializer. The value is read
+                lazily, after the requested name matches.
             */
-            Dictionary<string, object> values = new(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, FieldInfo> mutable = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, FieldInfo> fields = new(StringComparer.OrdinalIgnoreCase);
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public))
             {
-                if (field.FieldType != type)
+                if (field.FieldType == type)
                 {
-                    continue;
-                }
-
-                /*
-                    Reading the field runs the type's own static initializer, so a
-                    type with a throwing cctor would turn every parse of any
-                    input into a TypeInitializationException; that type keeps
-                    named constants off instead, and its own broken initializer
-                    still surfaces where the user's code touches the type.
-                */
-                object boxed;
-                try
-                {
-                    boxed = field.GetValue(null);
-                }
-                catch (Exception exception) when (exception is ArgumentException || exception is TypeInitializationException)
-                {
-                    continue;
-                }
-
-                if (field.IsLiteral || field.IsInitOnly)
-                {
-                    values.Add(field.Name, boxed);
-                }
-                else
-                {
-                    /*
-                        A plain static field can be reassigned after this build,
-                        so its name keeps the live FieldInfo and every hit reads
-                        the current value.
-                    */
-                    mutable.Add(field.Name, field);
+                    fields.Add(field.Name, field);
                 }
             }
 
-            if (mutable.Count != 0)
-            {
-                MutableSelfTypedFields[type] = mutable;
-            }
-
-            return values;
+            return fields;
         }
 
         private static bool TryGetNamedConstantUntyped(Type type, string input, out object value)
@@ -711,25 +671,41 @@
                 return true;
             }
 
-            if (!ConstFieldValues.TryGetValue(type, out Dictionary<string, object> fields))
+            if (!SelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> fields))
             {
-                fields = LoadStaticFieldValuesForType(type);
-                ConstFieldValues[type] = fields;
+                fields = LoadSelfTypedFields(type);
+                SelfTypedFields[type] = fields;
             }
 
-            if (fields.TryGetValue(input, out object cached))
+            if (fields.TryGetValue(input, out FieldInfo field))
             {
-                value = cached;
-                return true;
-            }
-
-            if (MutableSelfTypedFields.TryGetValue(type, out Dictionary<string, FieldInfo> mutable))
-            {
-                if (mutable.TryGetValue(input, out FieldInfo field))
+                /*
+                    The field value is read only after the name matches, so
+                    unrelated and invalid inputs initialize nothing - matching
+                    the pre-cache behavior. Const and readonly members are fixed
+                    after that first read, so their box is cached for subsequent
+                    hits; plain mutable fields keep the live read because their
+                    current value can change between hits.
+                */
+                if (!ConstFieldValues.TryGetValue(type, out Dictionary<string, object> cachedByName))
                 {
-                    value = field.GetValue(null);
+                    cachedByName = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    ConstFieldValues[type] = cachedByName;
+                }
+
+                if (cachedByName.TryGetValue(input, out object cached))
+                {
+                    value = cached;
                     return true;
                 }
+
+                value = field.GetValue(null);
+                if (field.IsLiteral || field.IsInitOnly)
+                {
+                    cachedByName[input] = value;
+                }
+
+                return true;
             }
 
             value = default;
