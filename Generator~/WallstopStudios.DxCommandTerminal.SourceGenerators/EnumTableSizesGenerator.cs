@@ -64,8 +64,24 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                namespace for a top-level enum and to the host for a nested
                one.
             */
-            bool collision =
-                host == null ? enumType.ContainingNamespace != null && 0 < enumType.ContainingNamespace.GetMembers(sizesName).Length : 0 < host.GetMembers(sizesName).Length;
+            bool collision;
+            if (host == null)
+            {
+                collision = enumType.ContainingNamespace != null && !enumType.ContainingNamespace.GetMembers(sizesName).IsEmpty;
+            }
+            else
+            {
+                collision = false;
+                foreach (ISymbol member in host.GetMembers())
+                {
+                    if (string.Equals(member.Name, sizesName, StringComparison.Ordinal))
+                    {
+                        collision = true;
+                        break;
+                    }
+                }
+            }
+
             if (collision)
             {
                 return false;
