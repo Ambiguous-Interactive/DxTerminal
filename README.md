@@ -177,8 +177,9 @@ stack-trace capture mode, and the palette hotkey) win over the component's seria
 UI. Leave the slot empty and behavior is unchanged. Window geometry, animation curves, terminal ids, and the player's persisted theme/font choices stay per-component.
 
 The terminal's Window settings include `narrowWindowBreakpoint` (default 480 UI Toolkit points) and `narrowWindowMinimumHeight` (default 288 points). Below the breakpoint, the
-header wraps and controls grow. The minimum height applies only to the small terminal in that layout and never exceeds the full height set by `maxHeight`. Set the breakpoint to
-zero to disable narrow layout, or the minimum to zero to use `smallTerminalRatio` alone. Negative values act as zero. Both settings can change at runtime without resizing the view.
+header wraps and controls grow. The minimum height applies only to the small terminal in that layout. When wrapped controls plus one log row need more room, the small and full
+heights rise above the `maxHeight` share, never above the viewport height. Set the breakpoint to zero to disable narrow layout, or the minimum to zero to use `smallTerminalRatio`
+alone. Negative values act as zero. Both settings can change at runtime without resizing the view.
 
 `windowAnchor` selects Top, Bottom, or Auto (default). Auto uses a bottom sheet in narrow layout and the top edge otherwise. `respectSafeArea` (default true) keeps the terminal
 inside the screen safe area. Heights use the panel scale and available safe height.

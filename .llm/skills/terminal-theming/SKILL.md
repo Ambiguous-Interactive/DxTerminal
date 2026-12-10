@@ -72,7 +72,8 @@ widget aliases for theme pack discovery. Old assets still generate their origina
   private constants. `narrowWindowBreakpoint` and `narrowWindowMinimumHeight` use UI Toolkit points; zero disables the corresponding behavior and negative runtime writes act as
   zero.
 - Recompute responsive classes and height targets together when geometry or settings change. A width-change callback alone misses a breakpoint edit at an unchanged width.
-- Keep the narrow small-window floor bounded by the configured full height. Validate the effective runtime value as well as supplying inspector attributes.
+- Keep the narrow small-window floor bounded by the configured full height, except the wrapped-controls plus log-row bound, which may raise full height up to the viewport height.
+  Validate the effective runtime value as well as supplying inspector attributes.
 - Test defaults, threshold equality, runtime edits without a resize, geometry changes, disabled/invalid values, and oversized floors through the rendered terminal tree.
 
 ## Editor inspection
