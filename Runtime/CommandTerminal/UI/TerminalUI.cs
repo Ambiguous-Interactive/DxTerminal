@@ -170,7 +170,9 @@
         [Min(0)]
         public int narrowWindowBreakpoint = 480;
 
-        [Tooltip("Minimum small-window height in UI Toolkit points for narrow layout, capped by full height. Zero disables the floor; negative values act as zero.")]
+        [Tooltip(
+            "Minimum small-window height in UI Toolkit points for narrow layout. Wrapped controls plus a log row may exceed the full height, up to the viewport. Zero disables the floor; negative values act as zero."
+        )]
         [Min(0)]
         public int narrowWindowMinimumHeight = 288;
 
@@ -2945,7 +2947,15 @@
                 float minimumHeight = Math.Max(0, narrowWindowMinimumHeight);
                 if (0 < minimumHeight && float.IsFinite(controlsHeight))
                 {
-                    minimumHeight = Math.Max(minimumHeight, controlsHeight + Math.Max(MinimumVisibleLogHeight, logRowFloor));
+                    /*
+                        The wrapped 44 px header rows can pass the maxHeight share.
+                        Capping there eats the log row this minimum exists to keep,
+                        so the controls bound raises full height instead, bounded
+                        by the viewport height.
+                    */
+                    float controlsMinimum = Math.Min(height, controlsHeight + Math.Max(MinimumVisibleLogHeight, logRowFloor));
+                    minimumHeight = Math.Max(minimumHeight, controlsMinimum);
+                    fullHeight = Math.Max(fullHeight, controlsMinimum);
                 }
                 smallHeight = Math.Min(fullHeight, Math.Max(smallHeight, minimumHeight));
             }
