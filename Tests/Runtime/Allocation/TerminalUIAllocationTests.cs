@@ -52,6 +52,38 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             return asset;
         }
 
+        private static void LogEditAttribution(string lane, List<(long Bytes, string Path)>[] windowEvents, int editCount)
+        {
+            for (int index = 0; index < windowEvents.Length; ++index)
+            {
+                List<(long Bytes, string Path)> events = windowEvents[index];
+                if (events == null || events.Count == 0)
+                {
+                    continue;
+                }
+
+                string subject = index < editCount ? $"edit {index}" : "label copy";
+                long bytes = 0;
+                for (int eventIndex = 0; eventIndex < events.Count; ++eventIndex)
+                {
+                    bytes += events[eventIndex].Bytes;
+                }
+
+                TestContext.Out.WriteLine($"T11 {lane} {subject} attribution: {events.Count} events, {bytes} B: {DescribeAllocationEvents(events)}");
+            }
+        }
+
+        private static string DescribeAllocationEvents(List<(long Bytes, string Path)> events)
+        {
+            string[] descriptions = new string[events.Count];
+            for (int index = 0; index < events.Count; ++index)
+            {
+                descriptions[index] = $"{events[index].Bytes} B via [{events[index].Path}]";
+            }
+
+            return string.Join("; ", descriptions);
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -127,7 +159,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             }
 
             int unityLabelCopies = 0;
-            IEnumerator RecordEdits((long Bytes, int Events)[] samples, bool withHighlight)
+            IEnumerator RecordEdits((long Bytes, int Events)[] samples, List<(long Bytes, string Path)>[] windowEvents, bool withHighlight)
             {
                 yield return WarmEdits();
                 // Complete hint hierarchy changes from the warm-up before starting this trace.
@@ -163,27 +195,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                 for (int index = 0; index < editCount; ++index)
                 {
                     samples[index] = trace.Samples[index];
+                    windowEvents[index] = new List<(long Bytes, string Path)>(trace.WindowEvents[index]);
                 }
 
                 if (withHighlight)
                 {
                     unityLabelCopies = trace.Samples[editCount].Events;
+                    windowEvents[editCount] = new List<(long Bytes, string Path)>(trace.WindowEvents[editCount]);
                 }
             }
 
             (long Bytes, int Events)[] baseline = new (long, int)[editCount];
             (long Bytes, int Events)[] rendered = new (long, int)[editCount];
+            List<(long Bytes, string Path)>[] baselineEvents = new List<(long Bytes, string Path)>[editCount];
+            List<(long Bytes, string Path)>[] renderedEvents = new List<(long Bytes, string Path)>[editCount + 1];
             _terminal._commandInputHighlight = null;
             try
             {
-                yield return RecordEdits(baseline, withHighlight: false);
+                yield return RecordEdits(baseline, baselineEvents, withHighlight: false);
             }
             finally
             {
                 _terminal._commandInputHighlight = highlight;
             }
 
-            yield return RecordEdits(rendered, withHighlight: true);
+            yield return RecordEdits(rendered, renderedEvents, withHighlight: true);
 
             long[] controlBytes = new long[editCount];
             long[] editBytes = new long[editCount];
@@ -199,6 +235,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             TestContext.Out.WriteLine($"T11 input edit bytes: {string.Join(",", editBytes)}");
             TestContext.Out.WriteLine($"T11 extra events: {string.Join(",", extraEvents)}");
             TestContext.Out.WriteLine($"T11 Unity label copy events: {unityLabelCopies}");
+            LogEditAttribution("control", baselineEvents, editCount);
+            LogEditAttribution("input", renderedEvents, editCount);
             Assert.That(unityLabelCopies, Is.InRange(0, 1), "The engine label may make one display copy");
 #if UNITY_6000_0_OR_NEWER
             Assert.That(unityLabelCopies, Is.Zero, "The pinned T11 baseline allows one total allocation above master");
