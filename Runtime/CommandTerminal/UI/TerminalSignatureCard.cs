@@ -29,6 +29,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly List<ArgumentGroup> _arguments = new();
         private Label _name;
         private Label _description;
+
+        /*
+            What the labels currently draw. A Reset-and-retype of the same
+            command keeps this reference, so its text writes stay skipped.
+         */
+        private CommandBuilder.SubcommandRoute _renderedRoute;
         private CommandBuilder.SubcommandRoute _cachedRoute;
         private int _cachedStage = -1;
         private bool _populated;
