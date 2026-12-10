@@ -85,6 +85,10 @@
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalWatchesView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/CommandPaletteUI.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/KeyEvents.cs" />
+    <!-- Temporary #390 attribution markers: ProfilerMarker is named only
+         by the excluded UI surfaces and the PlayMode allocation tests;
+         the live-editor suites are what compile and run it. -->
+    <Compile Remove="../../../Runtime/Helper/TerminalDiagnosticMarkers.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Themes/TerminalThemePack.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Themes/TerminalFontPack.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Themes/LegacyThemeStyles.cs" />

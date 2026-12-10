@@ -598,30 +598,45 @@
             CommandTokenizer.Tokenize(_line, _tokens);
             bool found = CommandTokenizer.TryFindActiveToken(_line, _caret, _tokens, out int active, out _start, out _length, out _);
             _shell.EnsureAutoCommandsRegistered();
-            RefreshSignature(active);
-            bool showSuggestions = _requested || _mode == HintDisplayMode.Always || _line.Length != 0;
-            if (showSuggestions && !_suppressed)
+            using (TerminalDiagnosticMarkers.RebuildSignature.Auto())
             {
-                if (found && _shell.TryComplete(CommandExecutionContext.Current, _line, _caret, _providerRows, out CommandCompletionContext context))
+                RefreshSignature(active);
+            }
+
+            bool showSuggestions = _requested || _mode == HintDisplayMode.Always || _line.Length != 0;
+            using (TerminalDiagnosticMarkers.RebuildSuggestions.Auto())
+            {
+                if (showSuggestions && !_suppressed)
                 {
-                    _query = context.Token;
-                    _quoted = context.IsQuoted;
-                    string badge = _activeArgument?.DeclaredType.IsEnum == true ? "enum" : string.Empty;
-                    foreach (CommandCompletion candidate in _providerRows)
+                    if (found && _shell.TryComplete(CommandExecutionContext.Current, _line, _caret, _providerRows, out CommandCompletionContext context))
                     {
-                        _rows.Add(new Row(candidate, badge, candidate.Hint, rank: 0, order: _rows.Count, wholeLine: false));
+                        _query = context.Token;
+                        _quoted = context.IsQuoted;
+                        string badge = _activeArgument?.DeclaredType.IsEnum == true ? "enum" : string.Empty;
+                        foreach (CommandCompletion candidate in _providerRows)
+                        {
+                            _rows.Add(new Row(candidate, badge, candidate.Hint, rank: 0, order: _rows.Count, wholeLine: false));
+                        }
                     }
-                }
-                else
-                {
-                    RefreshNames(!found || active == 0);
-                    _rows.Sort(CompareRows);
+                    else
+                    {
+                        using (TerminalDiagnosticMarkers.RebuildNames.Auto())
+                        {
+                            RefreshNames(!found || active == 0);
+                        }
+
+                        _rows.Sort(CompareRows);
+                    }
                 }
             }
 
             _commandsVersion = _shell.CommandsVersion;
             _variablesVersion = _shell.VariablesVersion;
-            RefreshSelection();
+            using (TerminalDiagnosticMarkers.RebuildSelection.Auto())
+            {
+                RefreshSelection();
+            }
+
             if (HasSelection)
             {
                 _list.ScrollToItem(0);
