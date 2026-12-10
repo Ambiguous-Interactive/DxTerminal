@@ -75,7 +75,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                     long bytes = frame.GetSampleMetadataAsLong(index, 0);
                     events.Add((bytes, DescribeAncestors(ancestors)));
                 }
-                else if (0 < children)
+
+                /*
+                    Allocation samples are leaves in practice, but a version
+                    that attaches children must not end the walk early, so
+                    every sample with children extends the stack.
+                */
+                if (0 < children)
                 {
                     ancestors.Add(frame.GetMarkerName(markerId) ?? "<unknown>");
                     pendingChildren.Add(children);
