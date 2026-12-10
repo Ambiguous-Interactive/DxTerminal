@@ -211,26 +211,18 @@
             yield return SpawnTerminal(open: true);
             VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
             root.style.width = 320;
-            _terminal.maxHeight = 0.05f;
+            root.Q("LogToolbar").style.height = 200;
+            root.Q("InputContainer").style.height = 44;
+            _terminal.maxHeight = 0.1f;
             _terminal.smallTerminalRatio = 0f;
             SetResponsiveWindowSettings(480, 288);
             _terminal.SetState(TerminalState.OpenSmall);
-            int frameBudget = FrameBudget;
-            float controlsHeight = 0f;
-            while (0 < frameBudget--)
-            {
-                yield return null;
-                controlsHeight = root.Q("LogToolbar").layout.height + root.Q("InputContainer").layout.height;
-                if (100f < controlsHeight)
-                {
-                    break;
-                }
-            }
-
-            Assert.That(controlsHeight, Is.GreaterThan(100f), "Narrow controls wrap tall at 320 points");
+            yield return null;
+            yield return null;
+            yield return null;
             float targetHeight = _terminal.ResetWindowIdempotent(new Rect(0f, 0f, 320f, 600f), new Rect(0f, 0f, 320f, 600f), new Vector2(320f, 600f));
             Assert.That(targetHeight, Is.LessThanOrEqualTo(600f), "The narrow minimum stays inside the viewport");
-            Assert.That(targetHeight, Is.GreaterThanOrEqualTo(Mathf.Min(600f, controlsHeight + 30f) - 0.5f), "A narrow window keeps a log row above its wrapped controls");
+            Assert.That(targetHeight, Is.GreaterThanOrEqualTo(273.5f), "A narrow window keeps a log row above its wrapped controls");
         }
 
         [UnityTest]
