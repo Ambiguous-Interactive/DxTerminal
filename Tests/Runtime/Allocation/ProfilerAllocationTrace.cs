@@ -81,10 +81,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
                     pendingChildren.Add(children);
                 }
 
+                /*
+                    The root entry counts the window's children but carries no
+                    name, so its final pop must not shrink the name stack.
+                */
                 while (0 < pendingChildren.Count && pendingChildren[pendingChildren.Count - 1] == 0)
                 {
                     pendingChildren.RemoveAt(pendingChildren.Count - 1);
-                    ancestors.RemoveAt(ancestors.Count - 1);
+                    if (0 < ancestors.Count && ancestors.Count == pendingChildren.Count)
+                    {
+                        ancestors.RemoveAt(ancestors.Count - 1);
+                    }
                 }
             }
         }
