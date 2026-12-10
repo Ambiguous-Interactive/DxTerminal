@@ -9,7 +9,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
     using NUnit.Framework;
     using Themes;
     using UI;
-    using Unity.Profiling;
     using UnityEngine;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
@@ -38,15 +37,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const string SelectiveToken = "bench-cmd-00";
         private const string ProviderCommandName = "bench-complete";
-
-        /*
-            Temporary #390 attribution markers: a recorded edit is two
-            managed halves, the field write and the refresh pass, and the
-            spike must name its half before the runtime markers can name
-            the method.
-         */
-        private static readonly ProfilerMarker FieldWriteMarker = new(ProfilerCategory.Scripts, "Dx390.Edit.FieldWrite");
-        private static readonly ProfilerMarker RefreshPassMarker = new(ProfilerCategory.Scripts, "Dx390.Edit.RefreshPass");
 
         private TerminalUI _terminal;
         private GameObject _terminalObject;
@@ -142,15 +132,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime.Allocation
             Action refresh = _terminal.RefreshUI;
             Action applyEdit = () =>
             {
-                using (FieldWriteMarker.Auto())
-                {
-                    field.value = nextEdit;
-                }
-
-                using (RefreshPassMarker.Auto())
-                {
-                    refresh();
-                }
+                field.value = nextEdit;
+                refresh();
             };
 
             CommandInputHighlight highlight = _terminal._commandInputHighlight;

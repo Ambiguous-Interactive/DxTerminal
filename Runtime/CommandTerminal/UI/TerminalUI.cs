@@ -2613,20 +2613,14 @@
                 return;
             }
 
-            using (TerminalDiagnosticMarkers.RefreshLogs.Auto())
-            {
-                RefreshLogs();
-            }
+            RefreshLogs();
 
             string commandInput = _input.CommandText;
             if (!string.Equals(_commandInput.value, commandInput))
             {
-                using (TerminalDiagnosticMarkers.SyncCommandInput.Auto())
-                {
-                    _isCommandFromCode = true;
-                    _lastCodeSyncedValue = commandInput;
-                    _commandInput.value = commandInput;
-                }
+                _isCommandFromCode = true;
+                _lastCodeSyncedValue = commandInput;
+                _commandInput.value = commandInput;
             }
             else if (
                 _needsFocus
@@ -2665,47 +2659,21 @@
                caret. The marker is consumed once the write sticks on a
                focused pass.
             */
-            using (TerminalDiagnosticMarkers.ApplyPendingCaret.Auto())
-            {
-                ApplyPendingCaret();
-            }
-
-            using (TerminalDiagnosticMarkers.RefreshCompletion.Auto())
-            {
-                RefreshCompletion();
-            }
-
-            using (TerminalDiagnosticMarkers.RefreshValidation.Auto())
-            {
-                RefreshValidation();
-            }
+            ApplyPendingCaret();
+            RefreshCompletion();
+            RefreshValidation();
 
             bool inputOwnsFocus = InputOwnsFocus;
-            using (TerminalDiagnosticMarkers.RefreshHighlight.Auto())
-            {
-                _commandInputHighlight?.Refresh(
-                    _commandInput.value,
-                    Terminal.Shell,
-                    inputOwnsFocus,
-                    _commandInput.selectIndex == _commandInput.cursorIndex ? _completionView?.Ghost : null,
-                    _validationView?.UnclosedQuote
-                );
-            }
-
-            using (TerminalDiagnosticMarkers.RefreshCaret.Auto())
-            {
-                _commandInputCaret?.Refresh(inputOwnsFocus);
-            }
-
-            using (TerminalDiagnosticMarkers.RefreshInputHints.Auto())
-            {
-                RefreshInputHints();
-            }
-
-            using (TerminalDiagnosticMarkers.RefreshHeaderState.Auto())
-            {
-                RefreshHeaderState();
-            }
+            _commandInputHighlight?.Refresh(
+                _commandInput.value,
+                Terminal.Shell,
+                inputOwnsFocus,
+                _commandInput.selectIndex == _commandInput.cursorIndex ? _completionView?.Ghost : null,
+                _validationView?.UnclosedQuote
+            );
+            _commandInputCaret?.Refresh(inputOwnsFocus);
+            RefreshInputHints();
+            RefreshHeaderState();
         }
 
         internal void ApplyHint(int index)
@@ -3653,10 +3621,7 @@
                         Ctrl+Z would empty a line the developer had typed
                         rather than taking one keystroke back.
                      */
-                    using (TerminalDiagnosticMarkers.FieldUndoObserve.Auto())
-                    {
-                        context._commandUndo.Observe(evt.newValue, context._commandInput.cursorIndex);
-                    }
+                    context._commandUndo.Observe(evt.newValue, context._commandInput.cursorIndex);
 
                     bool echoFromCode = context._isCommandFromCode;
                     if (!echoFromCode && string.Equals(evt.newValue, context._lastCodeSyncedValue, StringComparison.Ordinal))
@@ -3671,10 +3636,7 @@
 
                     if (!echoFromCode)
                     {
-                        using (TerminalDiagnosticMarkers.FieldResetAutoComplete.Auto())
-                        {
-                            context.ResetAutoComplete();
-                        }
+                        context.ResetAutoComplete();
                     }
 
                     context._isCommandFromCode = false;
