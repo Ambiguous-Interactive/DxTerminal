@@ -12,7 +12,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         elements in place instead of clearing and rebuilding the hierarchy:
         element creation on the typed-edit path is the #390 allocation
         spike, and children that survive an empty line turn every later
-        rebuild into text writes and class toggles. The pool grows only
+        rebuild into text writes and class toggles. The route/stage cache
+        lives here so Reset can invalidate it, and the pool grows only
         when a route needs more argument slots than every earlier route.
     */
     internal sealed class TerminalSignatureCard
@@ -28,7 +29,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly List<ArgumentGroup> _arguments = new();
         private Label _name;
         private Label _description;
-        private CommandBuilder.SubcommandRoute _renderedRoute;
+        private CommandBuilder.SubcommandRoute _cachedRoute;
+        private int _cachedStage = -1;
         private bool _populated;
 
         internal TerminalSignatureCard(VisualElement root)
@@ -53,6 +55,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         internal void Reset()
         {
+            _cachedRoute = null;
+            _cachedStage = -1;
             _populated = false;
         }
 
@@ -61,8 +65,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
             List<CommandToken> tokens,
             int active,
             int caret,
-            ref CommandBuilder.SubcommandRoute cachedRoute,
-            ref int cachedStage,
             out CommandArgument activeArgument,
             out int activeIndex,
             out int totalArguments
@@ -108,7 +110,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 stage = specs.Length - 1;
             }
 
-            if (ReferenceEquals(cachedRoute, route) && cachedStage == stage)
+            if (ReferenceEquals(_cachedRoute, route) && _cachedStage == stage)
             {
                 activeArgument = 0 <= stage && stage < specs.Length ? specs[stage] : null;
                 activeIndex = stage;
@@ -116,8 +118,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return false;
             }
 
-            cachedRoute = route;
-            cachedStage = stage;
+            _cachedRoute = route;
+            _cachedStage = stage;
             if (route == null)
             {
                 _populated = false;
@@ -149,27 +151,36 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
 
                 argument.Root.EnableInClassList(ActiveArgumentClass, shown && i == stage);
-                if (!shown || ReferenceEquals(argument.Spec, specs[i]))
+                if (!shown)
                 {
                     continue;
                 }
 
                 CommandArgument spec = specs[i];
-                argument.Spec = spec;
-                argument.Name.text = spec.IsRequired ? spec.Name + ": " : "[" + spec.Name + ": ";
-                argument.Type.text = LogTextSanitizer.Sanitize(spec.SignatureType);
-                argument.Suffix.text = LogTextSanitizer.Sanitize(spec.SignatureSuffix);
-                string typeClass = "completion-type-" + (spec.HasChoices ? CommandSyntaxClassifier.CommandSyntaxRole.Choice : spec.SyntaxRole);
-                if (!string.Equals(argument.TypeClass, typeClass, StringComparison.Ordinal))
+                if (!ReferenceEquals(argument.Spec, spec))
                 {
-                    if (argument.TypeClass != null)
+                    argument.Spec = spec;
+                    argument.Name.text = spec.IsRequired ? spec.Name + ": " : "[" + spec.Name + ": ";
+                    argument.Type.text = LogTextSanitizer.Sanitize(spec.SignatureType);
+                    string typeClass = "completion-type-" + (spec.HasChoices ? CommandSyntaxClassifier.CommandSyntaxRole.Choice : spec.SyntaxRole);
+                    if (!string.Equals(argument.TypeClass, typeClass, StringComparison.Ordinal))
                     {
-                        argument.Type.EnableInClassList(argument.TypeClass, false);
-                    }
+                        if (argument.TypeClass != null)
+                        {
+                            argument.Type.EnableInClassList(argument.TypeClass, false);
+                        }
 
-                    argument.Type.EnableInClassList(typeClass, true);
-                    argument.TypeClass = typeClass;
+                        argument.Type.EnableInClassList(typeClass, true);
+                        argument.TypeClass = typeClass;
+                    }
                 }
+
+                /*
+                    The suffix embeds a default's display text, which a
+                    mutable reference default can change between rebuilds;
+                    recompute it even when the spec instance is unchanged.
+                 */
+                argument.Suffix.text = LogTextSanitizer.Sanitize(spec.SignatureSuffix);
             }
 
             activeArgument = 0 <= stage && stage < specs.Length ? specs[stage] : null;

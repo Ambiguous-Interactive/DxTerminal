@@ -285,8 +285,6 @@
         private readonly List<string> _recentScratch = new();
         private readonly List<CommandCompletion> _completionsBuffer = new();
         private readonly List<CommandToken> _tokenBuffer = new();
-        private CommandBuilder.SubcommandRoute _signatureRoute;
-        private int _signatureStage = -1;
         private TerminalSignatureCard _signatureCard;
         private int _lastObservedCaret = -1;
         private int _lastRawCursorIndex = -1;
@@ -1158,8 +1156,6 @@
             _rowNameLabels.Clear();
             _rowHelpLabels.Clear();
             _rowHintLabels.Clear();
-            _signatureRoute = null;
-            _signatureStage = -1;
             _lastObservedCaret = -1;
             _lastRawCursorIndex = -1;
             _ghost = null;
@@ -2200,8 +2196,6 @@
             CommandShell shell = Terminal.Shell;
             if (shell == null || string.IsNullOrWhiteSpace(line))
             {
-                _signatureRoute = null;
-                _signatureStage = -1;
                 _signatureCard.Reset();
                 _signature.style.display = DisplayStyle.None;
                 return;
@@ -2210,7 +2204,7 @@
             _tokenBuffer.Clear();
             CommandTokenizer.Tokenize(line, _tokenBuffer);
             CommandTokenizer.TryFindActiveToken(line, caret, _tokenBuffer, out int active, out _, out _, out _);
-            _signatureCard.Populate(shell, _tokenBuffer, active, caret, ref _signatureRoute, ref _signatureStage, out _, out _, out _);
+            _signatureCard.Populate(shell, _tokenBuffer, active, caret, out _, out _, out _);
             _signature.style.display = _signatureCard.Populated ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

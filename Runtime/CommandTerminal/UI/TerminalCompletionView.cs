@@ -77,8 +77,6 @@
         private HintDisplayMode _mode;
         private string _ghost;
         private CommandArgument _activeArgument;
-        private CommandBuilder.SubcommandRoute _signatureRoute;
-        private int _signatureStage;
         private string _matchTag = "<u>";
         private string _matchEnd = "</u>";
         private Color? _matchColor;
@@ -704,19 +702,7 @@
 
         private void RefreshSignature(int active)
         {
-            if (
-                !_signatureCard.Populate(
-                    _shell,
-                    _tokens,
-                    active,
-                    _caret,
-                    ref _signatureRoute,
-                    ref _signatureStage,
-                    out CommandArgument activeArgument,
-                    out int activeIndex,
-                    out int totalArguments
-                )
-            )
+            if (!_signatureCard.Populate(_shell, _tokens, active, _caret, out CommandArgument activeArgument, out int activeIndex, out int totalArguments))
             {
                 return;
             }
