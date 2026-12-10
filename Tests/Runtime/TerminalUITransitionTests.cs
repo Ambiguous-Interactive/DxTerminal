@@ -223,6 +223,8 @@
             float targetHeight = _terminal.ResetWindowIdempotent(new Rect(0f, 0f, 320f, 600f), new Rect(0f, 0f, 320f, 600f), new Vector2(320f, 600f));
             Assert.That(targetHeight, Is.LessThanOrEqualTo(600f), "The narrow minimum stays inside the viewport");
             Assert.That(targetHeight, Is.GreaterThanOrEqualTo(273.5f), "A narrow window keeps a log row above its wrapped controls");
+            float cappedHeight = _terminal.ResetWindowIdempotent(new Rect(0f, 0f, 320f, 200f), new Rect(0f, 0f, 320f, 200f), new Vector2(320f, 200f));
+            Assert.That(cappedHeight, Is.LessThanOrEqualTo(200f), "The narrow minimum cannot exceed a short viewport");
         }
 
         [UnityTest]
