@@ -13,6 +13,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).

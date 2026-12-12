@@ -116,6 +116,35 @@
             get { return _state; }
         }
 
+        /*
+            Legacy scenes still deserialize their original session fields.
+            Keep local overrides effective until the scene is explicitly
+            upgraded, even if someone opens Project Settings first.
+         */
+        internal bool HasLegacySessionValues
+        {
+            get
+            {
+                return _logBufferSize != TerminalSession.Config.DefaultLogBufferSize
+                    || _historyBufferSize != TerminalSession.Config.DefaultHistoryBufferSize
+                    || !string.Equals(_inputCaret, "›", StringComparison.Ordinal)
+                    || _cursorBlinkRateMilliseconds != 666
+                    || hintDisplayMode != HintDisplayMode.AutoCompleteOnly
+                    || !makeHintsClickable
+                    || resetStateOnInit
+                    || !skipSameCommandsInHistory
+                    || ignoreDefaultCommands
+                    || _ignoredLogTypes is { Count: not 0 }
+                    || _disabledCommands is { Count: not 0 }
+                    || _logUnityMessages
+                    || _stackTraceMode != TerminalStackTraceMode.All
+                    || !watchesHudEnabled
+                    || watchesHudCorner != TerminalHudCorner.BottomRight
+                    || watchesHudMaxRows != 6
+                    || watchesSampleRate != 4f;
+            }
+        }
+
         internal long NavigationCancellationVersion { get; private set; }
 
         /*
@@ -198,24 +227,28 @@
         [Tooltip("Legacy duration for the ease-in animation in seconds; migrated to CurrentMotionPreset.")]
         public float easeInTime = TerminalMotionPresetMetrics.DefaultLegacyDurationSeconds;
 
-        [Header("Hints")]
+        [HideInInspector]
         public HintDisplayMode hintDisplayMode = HintDisplayMode.AutoCompleteOnly;
 
+        [HideInInspector]
         public bool makeHintsClickable = true;
 
-        [Header("Watches")]
         [Tooltip("Show the corner HUD with the pinned watches while the terminal is closed.")]
+        [HideInInspector]
         public bool watchesHudEnabled = true;
 
         [Tooltip("Screen corner the Watches HUD anchors to.")]
+        [HideInInspector]
         public TerminalHudCorner watchesHudCorner = TerminalHudCorner.BottomRight;
 
         [Tooltip("Maximum rows the Watches HUD shows; extra pinned watches stay in the tab.")]
         [Min(1)]
+        [HideInInspector]
         public int watchesHudMaxRows = 6;
 
         [Tooltip("Times per second watch getters run on the main thread; clamped to 0.5-30 Hz.")]
         [Min(0.5f)]
+        [HideInInspector]
         public float watchesSampleRate = 4f;
 
         public ConsoleKeyBindings keyBindings = new();
@@ -249,6 +282,7 @@
 
         [Header("System")]
         [SerializeField]
+        [HideInInspector]
         internal int _logBufferSize = TerminalSession.Config.DefaultLogBufferSize;
 
         /*
@@ -256,6 +290,7 @@
             WallstopStudios.DxCommandTerminal.Tests.Runtime).
          */
         [SerializeField]
+        [HideInInspector]
         internal int _historyBufferSize = TerminalSession.Config.DefaultHistoryBufferSize;
 
         /*
@@ -263,10 +298,12 @@
             WallstopStudios.DxCommandTerminal.Tests.Runtime).
          */
         [SerializeField]
+        [HideInInspector]
         internal string _inputCaret = "›";
 
         [Header("System")]
         [SerializeField]
+        [HideInInspector]
         internal int _cursorBlinkRateMilliseconds = 666;
 
 #if UNITY_EDITOR
@@ -277,17 +314,22 @@
 #endif
 
         [Tooltip("Will reset static command state in OnEnable and Start when set to true")]
+        [HideInInspector]
         public bool resetStateOnInit;
 
+        [HideInInspector]
         public bool skipSameCommandsInHistory = true;
 
         [SerializeField]
+        [HideInInspector]
         public bool ignoreDefaultCommands;
 
         [SerializeField]
+        [HideInInspector]
         internal List<TerminalLogType> _ignoredLogTypes = new();
 
         [SerializeField]
+        [HideInInspector]
         internal List<string> _disabledCommands = new();
 
         [SerializeField]
@@ -297,12 +339,15 @@
         internal TerminalThemePack _themePack;
 
         [SerializeField]
+        [HideInInspector]
         internal bool _logUnityMessages;
 
         [SerializeField]
         [Tooltip("Which entries capture a caller stack trace. ErrorsAndWarnings and Disabled skip the per-log extraction cost for routine messages.")]
+        [HideInInspector]
         internal TerminalStackTraceMode _stackTraceMode = TerminalStackTraceMode.All;
 
+        [Header("Session")]
         [SerializeField]
         [Tooltip("Overrides Project Settings > DxTerminal for this terminal. Leave empty to use the project default.")]
         internal TerminalSettings _settings;
@@ -454,6 +499,7 @@
         private long _lastWatchesVersion = -1;
         private CommandTier _lastWatchesTabTier;
         private readonly List<CommandWatchRegistry.WatchEntry> _watchesVisibleBuffer = new();
+        private bool _appliedSessionAsset;
         private float _watchesSampleInterval = 0.25f;
         private float _lastWatchesSampleTime;
         private string _lastHudTheme;
@@ -522,6 +568,28 @@
         private static List<T> CopyList<T>(List<T> source)
         {
             return source == null ? new List<T>() : new List<T>(source);
+        }
+
+        internal void LoadSessionValues(TerminalSettings settings)
+        {
+            _logBufferSize = settings.logBufferSize;
+            _historyBufferSize = settings.historyBufferSize;
+            _inputCaret = settings.inputCaret;
+            _cursorBlinkRateMilliseconds = settings.cursorBlinkRateMilliseconds;
+            hintDisplayMode = settings.hintDisplayMode;
+            makeHintsClickable = settings.makeHintsClickable;
+            resetStateOnInit = settings.resetStateOnInit;
+            skipSameCommandsInHistory = settings.skipSameCommandsInHistory;
+            ignoreDefaultCommands = settings.ignoreDefaultCommands;
+            _ignoredLogTypes = CopyList(settings.ignoredLogTypes);
+            _disabledCommands = CopyList(settings.disabledCommands);
+            _logUnityMessages = settings.logUnityMessages;
+            _stackTraceMode = settings.stackTraceMode;
+            watchesHudEnabled = settings.watchesHudEnabled;
+            watchesHudCorner = settings.watchesHudCorner;
+            watchesHudMaxRows = settings.watchesHudMaxRows;
+            watchesSampleRate = settings.watchesSampleRate;
+            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
         }
 
         private void Awake()
@@ -848,30 +916,16 @@
         private void ApplySharedSettings()
         {
             _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
-            TerminalSettings settings = TerminalSettings.Resolve(_settings);
-            if (settings == null)
+            if (_settings == null && !_appliedSessionAsset && HasLegacySessionValues)
             {
                 return;
             }
-
-            _logBufferSize = settings.logBufferSize;
-            _historyBufferSize = settings.historyBufferSize;
-            _inputCaret = settings.inputCaret;
-            _cursorBlinkRateMilliseconds = settings.cursorBlinkRateMilliseconds;
-            hintDisplayMode = settings.hintDisplayMode;
-            makeHintsClickable = settings.makeHintsClickable;
-            resetStateOnInit = settings.resetStateOnInit;
-            skipSameCommandsInHistory = settings.skipSameCommandsInHistory;
-            ignoreDefaultCommands = settings.ignoreDefaultCommands;
-            _ignoredLogTypes = CopyList(settings.ignoredLogTypes);
-            _disabledCommands = CopyList(settings.disabledCommands);
-            _logUnityMessages = settings.logUnityMessages;
-            _stackTraceMode = settings.stackTraceMode;
-            watchesHudEnabled = settings.watchesHudEnabled;
-            watchesHudCorner = settings.watchesHudCorner;
-            watchesHudMaxRows = settings.watchesHudMaxRows;
-            watchesSampleRate = settings.watchesSampleRate;
-            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            if (settings != null)
+            {
+                _appliedSessionAsset = true;
+                LoadSessionValues(settings);
+            }
         }
 
         private void RefreshStaticState(bool force)
