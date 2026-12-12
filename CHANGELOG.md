@@ -13,6 +13,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add **Tools > DxTerminal > Setup...** to choose an anchor, preview themes, add Quick launch and import examples
+  ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
