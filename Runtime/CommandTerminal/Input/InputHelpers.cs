@@ -391,8 +391,7 @@
                 if (!_memoControls.TryGetValue(lookupName, out KeyControl control))
                 {
                     ++ControlResolutionsForTesting;
-                    control =
-                        currentKeyboard.TryGetChildControl<KeyControl>(SpecialKeyCodeMap.GetValueOrDefault(lookupName, lookupName))
+                    control = currentKeyboard.TryGetChildControl<KeyControl>(SpecialKeyCodeMap.GetValueOrDefault(lookupName, lookupName))
                         ?? currentKeyboard.TryGetChildControl<KeyControl>(lookupName);
                     _memoControls[lookupName] = control;
                 }
@@ -469,13 +468,14 @@
                 also skip the parse on later calls.
              */
             KeyCode? legacyKeyCode = null;
-            if (Enum.TryParse(keyName, ignoreCase: true, out KeyCode parsedKeyCode))
-            {
-                legacyKeyCode = parsedKeyCode;
-            }
-            else if (KeyCodeMapping.TryGetValue(keyName, out KeyCode mappedKeyCode))
+            // Enum.TryParse accepts numeric text as an underlying value. The key named "0" must resolve to Alpha0.
+            if (KeyCodeMapping.TryGetValue(keyName, out KeyCode mappedKeyCode))
             {
                 legacyKeyCode = mappedKeyCode;
+            }
+            else if (Enum.TryParse(keyName, ignoreCase: true, out KeyCode parsedKeyCode))
+            {
+                legacyKeyCode = parsedKeyCode;
             }
 
             return new CachedKeyName(keyName, shiftRequired, ctrlRequired, legacyKeyCode);
