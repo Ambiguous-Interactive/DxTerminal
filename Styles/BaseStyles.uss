@@ -1330,12 +1330,22 @@
     border-width: 0;
 }
 
+.input-container .terminal-button-run {
+    min-width: 44px;
+    max-width: 32%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.input-container .terminal-button-run,
 .input-container .terminal-button-jump-latest {
     flex-shrink: 0;
     background-color: var(--dxt-surface-raised);
     color: var(--dxt-ink-body);
 }
 
+.input-container .terminal-button-run:hover,
 .input-container .terminal-button-jump-latest:hover {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);

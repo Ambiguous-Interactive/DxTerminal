@@ -436,21 +436,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Button run = root.Q<Button>("RunCommandButton");
             Assert.That(run, Is.Not.Null);
-            Assert.That(run.text, Is.EqualTo("Send"));
+            Assert.That(run.Q<Label>("TerminalControlText").text, Is.EqualTo("Send"));
             Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(close.text, Is.EqualTo("Hide"));
-            Assert.That(size.text, Is.EqualTo("Shrink"));
+            Assert.That(close.Q<Label>("TerminalControlText").text, Is.EqualTo("Hide"));
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Shrink"));
             Submit(run);
             yield return WaitForRefresh();
             Assert.That(_terminal._commandInput.value, Is.Empty);
             Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForRefresh();
-            Assert.That(size.text, Is.EqualTo("Grow"));
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Grow"));
             _terminal.showGUIButtons = false;
             yield return WaitForRefresh();
-            Assert.That(size.text, Is.EqualTo("Full"));
-            Assert.That(close.text, Is.EqualTo("×"));
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Full"));
+            Assert.That(close.Q<Label>("TerminalControlText").text, Is.EqualTo("×"));
             Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 

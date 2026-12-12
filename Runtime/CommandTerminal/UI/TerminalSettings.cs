@@ -42,6 +42,22 @@ namespace WallstopStudios.DxCommandTerminal.UI
         [Tooltip("Allow clicking completion hints to apply them")]
         public bool makeHintsClickable = true;
 
+        // Keep these field names for scenes and settings serialized by DxCommandTerminal 1.0.x.
+        [HideInInspector]
+        public bool showGUIButtons;
+
+        [HideInInspector]
+        public string runButtonText = "run";
+
+        [HideInInspector]
+        public string closeButtonText = "close";
+
+        [HideInInspector]
+        public string smallButtonText = "small";
+
+        [HideInInspector]
+        public string fullButtonText = "full";
+
         [Header("Watches")]
         [Tooltip("Show the corner HUD with the pinned watches while the terminal is closed")]
         public bool watchesHudEnabled = true;
