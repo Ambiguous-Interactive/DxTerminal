@@ -4,8 +4,8 @@ Runnable examples for the typed command builder. Every component registers its c
 
 ## Import
 
-Package Manager > DxTerminal > Samples > Import. Requires a scene with a `TerminalUI` component (the commands register into its shell). Component enable order is undefined: if a
-sample enables before the TerminalUI builds its shell, it logs an error and skips registration - keep the sample components in a scene with a TerminalUI.
+In Package Manager, open **DxTerminal**, select **Samples** and import **Typed Command Builder Examples**. Attach a sample component to an active GameObject. Add a `TerminalUI` to
+the scene to run the commands interactively. The shared shell is ready before the first scene's `Awake` in Play Mode.
 
 ## Components
 
