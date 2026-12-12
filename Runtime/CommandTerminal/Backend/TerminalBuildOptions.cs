@@ -68,24 +68,40 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         }
 
 #if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
+        internal static string[] RestoreDefines(string[] original, string[] current)
+        {
+            List<string> result = new(Unrestricted.WithDefines(current));
+            foreach (string symbol in original)
+            {
+                if (Owned(symbol))
+                {
+                    result.Add(symbol);
+                }
+            }
+            return result.ToArray();
+        }
+
+        private static bool Owned(string symbol)
+        {
+            return symbol
+                is "DXTERMINAL_STRIP_PLAYER"
+                    or "DXTERMINAL_STRIP_TESTER"
+                    or "DXTERMINAL_STRIP_DEVELOPER"
+                    or "DXTERMINAL_DISABLE_PLAYER"
+                    or "DXTERMINAL_DISABLE_TESTER"
+                    or "DXTERMINAL_DISABLE_DEVELOPER"
+                    or "DXTERMINAL_NO_UI"
+                    or "DXTERMINAL_NO_KEYS"
+                    or "DXTERMINAL_NO_TOUCH"
+                    or "DXTERMINAL_NO_PAD";
+        }
+
         internal string[] WithDefines(string[] previous)
         {
             List<string> result = new();
             foreach (string symbol in previous ?? Array.Empty<string>())
             {
-                if (
-                    symbol
-                    is "DXTERMINAL_STRIP_PLAYER"
-                        or "DXTERMINAL_STRIP_TESTER"
-                        or "DXTERMINAL_STRIP_DEVELOPER"
-                        or "DXTERMINAL_DISABLE_PLAYER"
-                        or "DXTERMINAL_DISABLE_TESTER"
-                        or "DXTERMINAL_DISABLE_DEVELOPER"
-                        or "DXTERMINAL_NO_UI"
-                        or "DXTERMINAL_NO_KEYS"
-                        or "DXTERMINAL_NO_TOUCH"
-                        or "DXTERMINAL_NO_PAD"
-                )
+                if (Owned(symbol))
                 {
                     continue;
                 }

@@ -16,7 +16,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
     internal sealed class TerminalBuildProcessor : BuildPlayerProcessor, IPreprocessBuildWithReport, IPostprocessBuildWithReport, IProcessSceneWithReport
     {
         private static NamedBuildTarget _target;
-        private static string _previous;
+        private static string[] _previous;
         private static string[] _applied;
         private static string[] _extra;
 
@@ -98,6 +98,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         private static void Restore()
         {
             EditorApplication.delayCall -= RestoreIfIdle;
+            AssemblyReloadEvents.beforeAssemblyReload -= Restore;
+            EditorApplication.quitting -= Restore;
             TerminalBuild.InProgress = null;
             _extra = null;
             if (_previous == null)
@@ -113,8 +115,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             else
             {
                 // Another callback edited the target. Retain its unrelated changes.
-                string[] others = TerminalBuildOptions.Unrestricted.WithDefines(symbols);
-                PlayerSettings.SetScriptingDefineSymbols(_target, others);
+                PlayerSettings.SetScriptingDefineSymbols(_target, TerminalBuildOptions.RestoreDefines(_previous, symbols));
             }
             _previous = null;
             _applied = null;
@@ -127,6 +128,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 
         public void OnPreprocessBuild(BuildReport report)
         {
+            if (_previous != null)
+            {
+                // A preceding failed build can return directly into another batch build.
+                string[] extra = _extra;
+                Restore();
+                _extra = extra;
+            }
             TerminalBuildProfile profile = TerminalBuild.Selected();
             TerminalBuild.UseProfile(null);
             TerminalBuildOptions build = TerminalBuild.Resolve(profile, report.summary.options);
@@ -163,7 +171,9 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             }
 
             // An ordinary File > Build has no extra defines. Scope the target symbols to player compilation.
-            _previous = PlayerSettings.GetScriptingDefineSymbols(_target);
+            AssemblyReloadEvents.beforeAssemblyReload += Restore;
+            EditorApplication.quitting += Restore;
+            _previous = symbols;
             _applied = desired;
             PlayerSettings.SetScriptingDefineSymbols(_target, desired);
         }

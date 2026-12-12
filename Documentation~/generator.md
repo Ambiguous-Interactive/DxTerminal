@@ -21,20 +21,51 @@ reports the state; `EnsureAutoCommandsRegistered` forces it early. See [Lifetime
 
 ## IL2CPP and WebGL stripping
 
-Players strip managed code. The generated catalogs root attributed commands with generated code, so they survive any stripping level. Handlers that can only bind by name - private
-handlers in non-`partial` classes, shapes the catalog cannot call directly, and attributed methods in catalog-less DLLs - are preserved by a player-build step
-(`CommandCompatibilityBake`) that feeds the Unity linker a surgical `link.xml` manifest: it preserves exactly those handlers, nothing else. The manifest lives under `Temp` for the
-linker run only; your `Assets` folder is never touched.
+The generator removes attributed methods without a Player context from player catalogs. It also leaves out handlers that a build profile strips. This happens before it creates
+delegates, typed factories or private binders, so those references cannot keep an excluded method alive.
 
-Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real builds; evidence is summarized on
-[issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38).
+For the remaining commands, generated code keeps direct delegates reachable. The build step `CommandCompatibilityBake` adds a temporary `link.xml` under `Temp` for handlers
+resolved by name, including private methods on non-partial classes and commands in precompiled libraries. See
+[issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38) for the original IL2CPP and WebGL registration drills.
 
-## Rules of thumb
+## Build profiles
 
-- Keep handlers in normal runtime assemblies; do not move commands into editor-only code you need at runtime (`Contexts` without `Player` prevents a command from running in
-  players; the obsolete `EditorOnly = true` maps to that set at registration).
-- Every registration path defaults to gameplay contexts; Edit Mode execution stays opt-in.
-- No runtime code may depend on `UnityEditor`.
+Open **Project Settings > DxTerminal > Build profiles** and create a profile or select an existing one. Without a profile, the terminal UI and all three tiers stay enabled. A
+settings asset assigned to one scene cannot change the build.
+
+| Preset         | Editor and Development | Release                          |
+| -------------- | ---------------------- | -------------------------------- |
+| Recommended    | All tiers, with UI     | Player tier only, no terminal UI |
+| Player console | All tiers, with UI     | Player tier only, with UI        |
+
+Choose the allowed tiers, UI and opening devices for each build. **Strip** removes the excluded command references from the generated catalog and the linker manifest. IL2CPP can
+then remove unreferenced handlers. **Disable** keeps the handlers and the shell reports an error if you run an excluded command. Handlers without a Player context are excluded from
+player discovery in both modes. `EditorOnly` removes the Player context and `DevelopmentOnly` maps to the Developer tier.
+
+Mono keeps the IL. The build cannot strip commands registered with a builder or remove a handler your own code still calls. A disabled tier still prevents shell dispatch. If a
+method must never ship, exclude both the method and its registration at compile time. A smaller `ActiveTier` changes what the UI shows. The profile still limits dispatch if code
+raises that value.
+
+For CI, select the profile before the player build. Pass a populated `BuildPlayerOptions` through `Configure` to include the symbols in that compilation. Keep this code in an
+Editor assembly.
+
+```csharp
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using WallstopStudios.DxCommandTerminal.Backend;
+
+public static class GameBuild
+{
+    public static BuildReport Build(TerminalBuildProfile profile, BuildPlayerOptions options)
+    {
+        TerminalBuild.UseProfile(profile);
+        return BuildPipeline.BuildPlayer(TerminalBuild.Configure(options));
+    }
+}
+```
+
+The override applies to the next player build. Build a release player with your intended stripping level. Run a Player command, enter an off-tier command directly, and inspect the
+player output for code that must be absent.
 
 ## Enum helpers
 

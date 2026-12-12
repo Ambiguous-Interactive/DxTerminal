@@ -413,3 +413,19 @@
     color: var(--editor-warn-ink);
     -unity-font-style: bold;
 }
+
+.dx-inspector .dx-build-kinds {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.dx-inspector .dx-build-kinds .dx-section {
+    flex-basis: 246px;
+    flex-grow: 1;
+    margin-right: 3px;
+}
+
+.dx-inspector .dx-build-kinds .unity-toggle {
+    margin-top: 4px;
+}

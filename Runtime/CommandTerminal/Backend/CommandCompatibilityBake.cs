@@ -18,7 +18,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
     /*
         Player compatibility bake (PLAN.md T05): at player build time,
-        preserves every [RegisterCommand] handler whose bind path is
+        preserves each player-eligible [RegisterCommand] handler whose bind path is
         reflection-by-name - the sites managed stripping cannot see. Three
         classes of handler bind that way:
 

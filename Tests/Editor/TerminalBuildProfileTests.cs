@@ -100,6 +100,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void CleanupKeepsUnrelatedChangesAndRestoresPreviousProfileSymbols()
+        {
+            string[] original = { "A", "DXTERMINAL_NO_TOUCH", "DXTERMINAL_OTHER" };
+            string[] current = { "B", "DXTERMINAL_NO_UI", "DXTERMINAL_STRIP_TESTER", "DXTERMINAL_OTHER" };
+            Assert.That(TerminalBuildOptions.RestoreDefines(original, current), Is.EquivalentTo(new[] { "B", "DXTERMINAL_NO_TOUCH", "DXTERMINAL_OTHER" }));
+        }
+
+        [Test]
         public void DefineSelectionPreservesUnrelatedSymbolsAndSeparatesModes()
         {
             TerminalBuildOptions options = TerminalBuildOptions.Unrestricted;
