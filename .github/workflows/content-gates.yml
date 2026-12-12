@@ -1,8 +1,8 @@
 name: Content Gates
 
 # The two Unity-free content checks whose inputs do not overlap the tooling
-# test suite's: lint-md-format (issue #215, dprint at the 180-character
-# measure over every tracked markdown file) and package-validate (the npm
+# test suite's: lint-md-format (dprint with one line per
+# release note in CHANGELOG.md and a 180-character wrap elsewhere) and package-validate (the npm
 # pack allowlist paired with checked-in metas). Markdown and root .meta
 # changes stopped triggering the suite (nothing in it reads them), so these
 # gates moved here and keep their own trigger surface; the suite's ubuntu
@@ -89,7 +89,7 @@ jobs:
         run: sudo python3 .devcontainer/install_native_tools.py dprint
 
       - name: Lint markdown format
-        # Issue #215: dprint at the 180-character measure.
+        # dprint uses a separate wrap policy for CHANGELOG.md (#535).
         run: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
 
       - name: Validate package contents

@@ -216,7 +216,7 @@ repos:
           x != null). Use --fix for the mechanical conversion.
       - id: md-format-lint
         priority: checks
-        name: Lint markdown format (dprint at the 180-char measure, issue #215)
+        name: Lint Markdown with dprint (issues #215 and #535)
         entry: uv run --project tooling~ python tooling~/scripts/lint_md_format.py
         language: system
         files: (\.md|^\.dprint\.json)$
@@ -225,9 +225,9 @@ repos:
           - pre-commit
           - pre-push
         description: >
-          Markdown prose wraps at the repo's 180-character measure: every tracked
-          markdown file is dprint-formatted (.dprint.json), with code fences
-          left byte-identical and the generated skills index excluded. Use --fix
+          Markdown wraps at 180 characters except in CHANGELOG.md, where
+          each release note occupies one line. dprint leaves code fences
+          and the generated skills index unchanged. Use --fix
           (npm --prefix tooling~ run lint:md:fix) for the rewrite.
       - id: llm-instructions-lint
         priority: checks
