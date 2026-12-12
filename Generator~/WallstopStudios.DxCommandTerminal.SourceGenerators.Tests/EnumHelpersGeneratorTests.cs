@@ -32,6 +32,12 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
 
     [AttributeUsage(AttributeTargets.Enum, AllowMultiple = false, Inherited = false)]
     public sealed class EnumHelpersAttribute : Attribute { }
+
+    [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+    public sealed class EnumHelpersForAttribute : Attribute
+    {
+        public EnumHelpersForAttribute(Type enumType) { }
+    }
 }";
 
         private static List<string> GenerateSources(string fixtureSource)
@@ -137,6 +143,78 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
             object[] arguments = new object[] { value, 0L };
             Assert.True((bool)Invoke(assembly, helperTypeName, methodName, arguments));
             return (long)arguments[1];
+        }
+
+        [Fact]
+        public void AssemblyRequestsGenerateForUnmodifiedAndReferencedEnums()
+        {
+            const string fixture =
+                @"
+using Request = WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersForAttribute;
+
+[assembly: Request(typeof(Fixtures.LogType))]
+[assembly: Request(typeof(System.DayOfWeek))]
+[assembly: Request(typeof(System.AttributeTargets))]
+namespace Fixtures
+{
+    public enum LogType { Error = 0, Warning = 2, Input = 5, ShellMessage = 6 }
+
+    internal static class Consumer
+    {
+        internal static int[] Counts = new int[LogTypeHelpers.Slots];
+    }
+}";
+            List<string> sources = GenerateSources(fixture);
+            Assert.Equal(3, sources.Count);
+            Assembly assembly = CompileFixture(fixture);
+            Type consumer = assembly.GetType("Fixtures.Consumer", throwOnError: true);
+            FieldInfo counts = consumer.GetField("Counts", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.Equal(7, ((int[])counts.GetValue(null)).Length);
+            Assert.Equal("Friday", Invoke(assembly, "System.DayOfWeekHelpers", "GetName", DayOfWeek.Friday));
+            Assert.Equal(true, Invoke(assembly, "System.AttributeTargetsHelpers", "HasFlagNoAlloc", AttributeTargets.All, AttributeTargets.Assembly));
+            Assert.False(assembly.GetType("System.DayOfWeekHelpers", throwOnError: true).IsPublic);
+        }
+
+        [Fact]
+        public void AssemblyAndDeclarationRequestsCoalesceByType()
+        {
+            const string fixture =
+                @"
+using WallstopStudios.DxCommandTerminal.Attributes;
+[assembly: EnumHelpersFor(typeof(Fixtures.Kind))]
+[assembly: EnumHelpersFor(typeof(Fixtures.Kind))]
+namespace Fixtures
+{
+    [EnumHelpers]
+    public enum Kind { First = 0 }
+}";
+            Assert.Single(GenerateSources(fixture));
+            Assembly assembly = CompileFixture(fixture);
+            Assert.True(assembly.GetType("Fixtures.KindHelpers", throwOnError: true).IsPublic);
+        }
+
+        [Fact]
+        public void AssemblyRequestCanBindAClosedGenericOwner()
+        {
+            const string fixture =
+                @"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(Fixtures.Container<Fixtures.Token>.State))]
+namespace Fixtures
+{
+    internal class Token { }
+    public class Container<T>
+    {
+        public enum State : short { Idle = -1, Running = 3 }
+    }
+
+    internal static class Consumer
+    {
+        internal static int Index = Container<Token>.State.Idle.ToIndex();
+    }
+}";
+            Assembly assembly = CompileFixture(fixture);
+            Type consumer = assembly.GetType("Fixtures.Consumer", throwOnError: true);
+            Assert.Equal(0, consumer.GetField("Index", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null));
         }
 
         [Fact]
