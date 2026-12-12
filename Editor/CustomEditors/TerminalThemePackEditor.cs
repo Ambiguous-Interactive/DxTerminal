@@ -33,6 +33,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             );
             controls.AddFolders(TerminalEditorControls.Section(root, "Add themes"));
             Foldout preview = TerminalEditorControls.Section(root, "Themes");
+            VisualElement names = new();
             preview.Add(
                 new Button(() =>
                 {
@@ -45,7 +46,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     text = "Update names",
                 }
             );
-            VisualElement names = new();
             preview.Add(names);
             ShowNames();
             names.TrackSerializedObjectValue(serializedObject, current =>

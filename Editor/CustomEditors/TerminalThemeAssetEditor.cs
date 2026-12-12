@@ -152,7 +152,8 @@
             );
             Label verdict = TerminalEditorStyles.Text(string.Empty, "dx-status");
             root.Add(verdict);
-            Button repair = new(() =>
+            Button repair = new() { name = "RepairContrast", text = "Repair failing roles" };
+            repair.clicked += () =>
             {
                 if (RepairContrast())
                 {
@@ -162,10 +163,6 @@
                 {
                     verdict.text = "No colors changed. Adjust the backgrounds, opacity or saturation and try again.";
                 }
-            })
-            {
-                name = "RepairContrast",
-                text = "Repair failing roles",
             };
             root.Add(repair);
             Refresh(serializedObject);
