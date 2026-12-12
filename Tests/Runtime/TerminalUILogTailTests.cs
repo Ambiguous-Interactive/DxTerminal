@@ -101,7 +101,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
              */
             float extentBefore = LogScroller().highValue;
             Terminal.Log(WrappingLine);
-            yield return WaitForLogAtEnd(WrapMarker, "A line taller than the one it replaced is followed");
+            yield return WaitForLogAtEnd(WrapMarker, "A line taller than the one it replaced is followed", extentBefore);
             Assert.That(LogScroller().highValue, Is.GreaterThan(extentBefore), "The wrapping line really did make the log content taller");
         }
 
@@ -277,13 +277,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
         }
 
-        private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
+        private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message, float previousExtent = 0f)
         {
+            /*
+                Rebinding updates the text before layout measures a wrapped
+                line. Require the new range and pin together.
+             */
+            int stableFrames = 0;
             int frameBudget = FrameBudget;
             while (0 < frameBudget--)
             {
                 Scroller scroller = LogScroller();
-                if (0f < scroller.highValue && scroller.highValue - scroller.value < Tolerance && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal))
+                bool followed =
+                    previousExtent < scroller.highValue
+                    && Mathf.Abs(scroller.highValue - scroller.value) < Tolerance
+                    && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal);
+                stableFrames = followed ? stableFrames + 1 : 0;
+                if (StableLayoutFrames <= stableFrames)
                 {
                     break;
                 }
@@ -292,7 +302,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Scroller settled = LogScroller();
-            Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view so the scroller engages");
+            Assert.That(settled.highValue, Is.GreaterThan(previousExtent), $"The laid-out range must grow past {previousExtent}. Viewport {LogView().contentViewport.layout}.");
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. Scroll position {settled.value} of {settled.highValue}.");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
             Assert.That(LastLogText(), Does.Contain(expectedLastLine), $"The log line '{expectedLastLine}' is the one in view at the end");
         }
