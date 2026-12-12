@@ -113,25 +113,30 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return labels;
         }
 
-        private static void HandleComponentAdded(Component addedComponent)
+        internal static void ConfigureTerminal(TerminalUI terminal)
         {
-            bool anyChange = false;
-            if (addedComponent is TerminalUI terminal && terminal != null)
+            CheckForUIDocumentProblems(terminal);
+
+            if (terminal._themePack == null)
             {
-                CheckForUIDocumentProblems(terminal);
+                terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
+                TrySetupDefaultTheme(terminal);
+            }
 
-                if (terminal._themePack == null)
-                {
-                    terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
-                    TrySetupDefaultTheme(terminal);
-                }
+            if (terminal._fontPack == null)
+            {
+                terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
+                TrySetupDefaultFont(terminal);
+            }
 
-                if (terminal._fontPack == null)
-                {
-                    terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
-                    TrySetupDefaultFont(terminal);
-                }
-
+#if ENABLE_INPUT_SYSTEM
+            if (terminal.TryGetComponent(out PlayerInput player))
+            {
+                ConfigurePlayer(player, terminal);
+            }
+            else
+#endif
+            {
                 if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard))
                 {
                     keyboard = terminal.gameObject.AddComponent<TerminalKeyboardController>();
@@ -141,78 +146,67 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     keyboard.terminal = terminal;
                     EditorUtility.SetDirty(keyboard);
                 }
+            }
 
-                if (!terminal.TryGetComponent(out TerminalThemePersister persistence))
-                {
-                    persistence = terminal.gameObject.AddComponent<TerminalThemePersister>();
-                }
-                if (persistence.terminal == null)
-                {
+            if (!terminal.TryGetComponent(out TerminalThemePersister persistence))
+            {
+                persistence = terminal.gameObject.AddComponent<TerminalThemePersister>();
+            }
+            if (persistence.terminal == null)
+            {
+                persistence.terminal = terminal;
+                EditorUtility.SetDirty(persistence);
+            }
+
+            EditorUtility.SetDirty(terminal);
+            EditorUtility.SetDirty(terminal.gameObject);
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        private static void ConfigurePlayer(PlayerInput player, TerminalUI terminal)
+        {
+            if (!player.TryGetComponent(out TerminalPlayerInputController controller))
+            {
+                controller = player.gameObject.AddComponent<TerminalPlayerInputController>();
+            }
+            if (controller.terminal == null)
+            {
+                controller.terminal = terminal;
+                EditorUtility.SetDirty(controller);
+            }
+            if (player.TryGetComponent(out TerminalKeyboardController keyboard))
+            {
+                keyboard.enabled = false;
+                EditorUtility.SetDirty(keyboard);
+            }
+        }
+#endif
+
+        private static void HandleComponentAdded(Component component)
+        {
+            if (component == null || !component.TryGetComponent(out TerminalUI terminal))
+            {
+                return;
+            }
+
+            switch (component)
+            {
+                case TerminalUI added:
+                    ConfigureTerminal(added);
+                    break;
+                case TerminalKeyboardController keyboard:
+                    keyboard.terminal = terminal;
+                    EditorUtility.SetDirty(keyboard);
+                    break;
+                case TerminalThemePersister persistence:
                     persistence.terminal = terminal;
                     EditorUtility.SetDirty(persistence);
-                }
-
-                EditorUtility.SetDirty(terminal);
-                EditorUtility.SetDirty(terminal.gameObject);
-                anyChange = true;
-            }
-            else
-            {
-                switch (addedComponent)
-                {
-                    case TerminalKeyboardController keyboardController when keyboardController != null:
-                    {
-                        if (keyboardController.TryGetComponent(out terminal))
-                        {
-                            keyboardController.terminal = terminal;
-                            EditorUtility.SetDirty(keyboardController);
-                            anyChange = true;
-                        }
-
-                        break;
-                    }
-                    case TerminalThemePersister themePersister when themePersister != null:
-                    {
-                        if (themePersister.TryGetComponent(out terminal))
-                        {
-                            themePersister.terminal = terminal;
-                            EditorUtility.SetDirty(themePersister);
-                            anyChange = true;
-                        }
-
-                        break;
-                    }
+                    break;
 #if ENABLE_INPUT_SYSTEM
-                    case PlayerInput playerInput when playerInput != null:
-                    {
-                        if (playerInput.TryGetComponent(out terminal))
-                        {
-                            if (!playerInput.TryGetComponent(out TerminalPlayerInputController playerInputController))
-                            {
-                                playerInputController = playerInput.gameObject.AddComponent<TerminalPlayerInputController>();
-                                playerInputController.terminal = terminal;
-                                EditorUtility.SetDirty(playerInputController);
-                                EditorUtility.SetDirty(playerInput.gameObject);
-                                anyChange = true;
-                            }
-
-                            if (playerInput.TryGetComponent(out TerminalKeyboardController keyboardController))
-                            {
-                                keyboardController.enabled = false;
-                                EditorUtility.SetDirty(keyboardController);
-                                anyChange = true;
-                            }
-                        }
-
-                        break;
-                    }
+                case PlayerInput player:
+                    ConfigurePlayer(player, terminal);
+                    break;
 #endif
-                }
-            }
-
-            if (anyChange)
-            {
-                AssetDatabase.SaveAssets();
             }
         }
 
