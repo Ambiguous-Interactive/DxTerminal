@@ -25,7 +25,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     public sealed class TerminalUIEditor : Editor
     {
         private const string DefaultPanelGuid = "377752b5bbad35946929e3209f026e8c";
-        private const string DefaultFontPackGuid = "6c9617ba4b0f589468d35df459554cb3";
+        private const string DefaultFontPackGuid = "63dd8088b3194ac3a9eae9e12b8d6e83";
         private const string DefaultThemePackGuid = "6dac1d93083d4776a6e29ebef180573a";
 
         private static readonly TimeSpan CycleInterval = TimeSpan.FromSeconds(0.75);
