@@ -4,6 +4,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using System;
     using Backend;
     using DxCommandTerminal.Editor;
+    using DxCommandTerminal.Editor.CustomEditors;
     using NUnit.Framework;
     using UI;
     using UnityEditor;
@@ -19,6 +20,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             "{\"_logBufferSize\":87,\"_historyBufferSize\":93,\"_inputCaret\":\">\",\"hintDisplayMode\":3,\"makeHintsClickable\":false,"
             + "\"_cursorBlinkRateMilliseconds\":721,\"resetStateOnInit\":true,\"skipSameCommandsInHistory\":false,\"ignoreDefaultCommands\":true,"
             + "\"_ignoredLogTypes\":[2,0],\"_disabledCommands\":[\"help\",\"clear\"],\"_logUnityMessages\":true,\"maxHeight\":0.625}";
+
+        [Test]
+        public void CommandPickerEditsTheSettingsAssetAndKeepsBuilderCommands()
+        {
+            TerminalSettings settings = ScriptableObject.CreateInstance<TerminalSettings>();
+            try
+            {
+                settings.disabledCommands.Add("game-command");
+                settings.disabledCommands.Add("GAME-Command");
+                settings.disabledCommands.Add(" ");
+                using SerializedObject serialized = new(settings);
+                TerminalSettingsEditor.Disable(serialized, "help");
+                TerminalSettingsEditor.Disable(serialized, "HELP");
+                Assert.That(settings.disabledCommands, Has.Count.EqualTo(4));
+                TerminalSettingsEditor.CleanUp(serialized);
+                Assert.That(settings.disabledCommands, Is.EqualTo(new[] { "game-command", "help" }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
+        }
 
         [Test]
         public void Rc25ValuesSurviveSavingAndReopeningAnUpgradedScene()
