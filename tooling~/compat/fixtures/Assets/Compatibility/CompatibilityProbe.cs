@@ -85,10 +85,7 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 TerminalThemePersister persister = firstObject.GetComponent<TerminalThemePersister>();
                 Assert.That(persister != null, Is.True);
                 persister.savePeriod = 0;
-                UIDocument document = firstObject.AddComponent<UIDocument>();
-                SerializedObject terminalObject = new SerializedObject(firstTerminal);
-                terminalObject.FindProperty("_uiDocument").objectReferenceValue = document;
-                terminalObject.ApplyModifiedPropertiesWithoutUndo();
+                SerializedObject terminalObject = AttachDocument(firstTerminal);
                 Assert.That(terminalObject.FindProperty("resetStateOnInit").boolValue, Is.False);
                 Assert.That(Terminal.Buffer.Capacity, Is.EqualTo(64));
                 Assert.That(Terminal.History.Capacity, Is.EqualTo(32));
@@ -130,10 +127,7 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 Assert.That(Terminal.Log("t13-after-scene-change"), Is.True);
                 GameObject secondObject = Object.Instantiate(prefab);
                 TerminalUI secondTerminal = secondObject.GetComponent<TerminalUI>();
-                UIDocument secondDocument = secondObject.AddComponent<UIDocument>();
-                SerializedObject secondTerminalObject = new SerializedObject(secondTerminal);
-                secondTerminalObject.FindProperty("_uiDocument").objectReferenceValue = secondDocument;
-                secondTerminalObject.ApplyModifiedPropertiesWithoutUndo();
+                SerializedObject secondTerminalObject = AttachDocument(secondTerminal);
                 Assert.That(secondTerminalObject.FindProperty("resetStateOnInit").boolValue, Is.False);
                 Assert.That(Terminal.Buffer.Capacity, Is.EqualTo(64));
                 Assert.That(Terminal.History.Capacity, Is.EqualTo(32));
@@ -150,7 +144,7 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 GameObject resetObject = Object.Instantiate(prefab);
                 resetObject.SetActive(false);
                 TerminalUI resetTerminal = resetObject.GetComponent<TerminalUI>();
-                SerializedObject resetObjectData = new SerializedObject(resetTerminal);
+                SerializedObject resetObjectData = AttachDocument(resetTerminal);
                 resetObjectData.FindProperty("resetStateOnInit").boolValue = true;
                 resetObjectData.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(resetTerminal.CurrentFont, Is.SameAs(initialFont));
@@ -196,6 +190,15 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 }
             }
             return false;
+        }
+
+        private static SerializedObject AttachDocument(TerminalUI terminal)
+        {
+            UIDocument document = terminal.gameObject.AddComponent<UIDocument>();
+            SerializedObject data = new SerializedObject(terminal);
+            data.FindProperty("_uiDocument").objectReferenceValue = document;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return data;
         }
 
         private static bool PersistenceContains(string path, string expected)
