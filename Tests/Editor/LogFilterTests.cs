@@ -328,6 +328,39 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void ApplyingTheSameQueryTracksNewExclusionsAndRestoredSeverities()
+        {
+            LogItem[] window =
+            {
+                new LogItem(TerminalLogType.Input, "find hit", string.Empty),
+                new LogItem(TerminalLogType.Exception, "hit exception", string.Empty),
+                new LogItem(TerminalLogType.Message, "hit message", string.Empty),
+                new LogItem(TerminalLogType.ShellMessage, "hit reply", string.Empty),
+                new LogItem(TerminalLogType.Warning, "miss", string.Empty),
+            };
+            LogItem[] rows = new LogItem[window.Length];
+            LogFilter filter = new();
+            Assert.That(filter.SetQuery("HIT"), Is.True);
+            Assert.That(filter.Apply(window, window.Length, rows), Is.EqualTo(3));
+            Assert.That(filter.TotalCount, Is.EqualTo(4));
+
+            filter.IgnoreOwnReply("hit reply");
+            filter.ToggleSeverity(TerminalLogType.Error);
+            Assert.That(filter.Apply(window, window.Length, rows), Is.EqualTo(1));
+            Assert.That(rows[0].Sequence, Is.EqualTo(window[2].Sequence));
+            Assert.That(filter.TotalCount, Is.EqualTo(2));
+
+            filter.ToggleSeverity(TerminalLogType.Error);
+            Assert.That(filter.Apply(window, window.Length, rows), Is.EqualTo(2));
+            Assert.That(rows[0].Sequence, Is.EqualTo(window[1].Sequence));
+            Assert.That(filter.TotalCount, Is.EqualTo(3));
+
+            filter.Clear();
+            Assert.That(filter.Apply(window, window.Length, rows), Is.EqualTo(5));
+            CollectionAssert.AreEqual(window, rows);
+        }
+
+        [Test]
         public void AnUnfilteredFilterKeepsTheWholeWindow()
         {
             /*
