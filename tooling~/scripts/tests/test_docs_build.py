@@ -244,3 +244,11 @@ class PublishedGuideTests(unittest.TestCase):
         guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", guide)
+
+    def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
+        readme = (self.root / "README.md").read_bytes()
+        self.assertLessEqual(len(readme), 8192)
+        paths = re.findall(r"\]\((Documentation~/[^)#]+)", readme.decode("utf-8"))
+        self.assertIn("Documentation~/topics.md", paths)
+        for path in paths:
+            self.assertTrue((self.root / path).is_file(), f"README link missing: {path}")
