@@ -13,6 +13,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Highlight each matching phrase in log search while keeping the original text selectable ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Add `[assembly: EnumHelpersFor(typeof(MyEnum))]` to generate helpers for enums in source or referenced assemblies
   ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
