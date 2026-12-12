@@ -172,8 +172,8 @@
             yield return null;
             yield return null;
 
-            VisualElement content = LogView().contentContainer;
-            TextField row = content[content.childCount - 1].Q<TextField>();
+            TextField row = VisibleLastRow();
+            Assert.That(row, Is.Not.Null, "Select the visible final line");
             row.Focus();
             int frameBudget = FrameBudget;
             while (0 < frameBudget-- && !_terminal.LogOwnsFocus)
@@ -435,6 +435,7 @@
             Scroller settled = LogScroller();
             Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
+            Assert.That(LastLogText(), Does.Contain(expectedLastLine), message);
         }
 
         private IEnumerator WaitForLogValue(float expected, string message)
@@ -450,13 +451,24 @@
 
         private string LastLogText()
         {
-            VisualElement content = LogView().contentContainer;
-            if (0 == content.childCount)
+            TextField field = VisibleLastRow();
+            return field?.value ?? string.Empty;
+        }
+
+        private TextField VisibleLastRow()
+        {
+            ScrollView view = LogView();
+            ListView list = view.GetFirstAncestorOfType<ListView>();
+            Assert.That(list, Is.Not.Null, "A full ring uses the virtualized view");
+            int count = list.itemsSource.Count;
+            Assert.That(count, Is.GreaterThan(0));
+            TextField field = list.GetRootElementForIndex(count - 1)?.Q<TextField>();
+            if (field == null || !field.visible || !field.worldBound.Overlaps(view.contentViewport.worldBound))
             {
-                return string.Empty;
+                return null;
             }
 
-            return content[content.childCount - 1].Q<TextField>()?.value ?? string.Empty;
+            return field;
         }
 
         private IEnumerator SendKey(KeyCode keyCode, EventModifiers modifiers = EventModifiers.None)
