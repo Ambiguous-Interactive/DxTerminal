@@ -753,7 +753,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             string baseClassName = BuildBaseClassName(enumType);
             string className = baseClassName;
             string fullClassName = namespaceName == null ? className : namespaceName + "." + className;
-            if (compilation.GetTypeByMetadataName(fullClassName) != null)
+            if (NameInUse(compilation, fullClassName))
             {
                 return null;
             }
@@ -768,7 +768,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
                 className = baseClassName + "_" + StableHash(enumType.ToDisplayString() + "#" + salt);
                 fullClassName = namespaceName == null ? className : namespaceName + "." + className;
-                if (compilation.GetTypeByMetadataName(fullClassName) != null)
+                if (NameInUse(compilation, fullClassName))
                 {
                     return null;
                 }
@@ -778,6 +778,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
             reservedClassNames.Add(fullClassName);
             return className;
+        }
+
+        private static bool NameInUse(Compilation compilation, string name)
+        {
+            // A reference can contain its own internal helper for the same shared enum.
+            INamedTypeSymbol existing = compilation.GetTypeByMetadataName(name);
+            return existing != null && compilation.IsSymbolAccessibleWithin(existing, compilation.Assembly);
         }
 
         private static string BuildBaseClassName(INamedTypeSymbol enumType)

@@ -205,6 +205,32 @@ namespace Fixtures
             Assert.Equal(0, consumer.GetField("Index", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null));
         }
 
+        [Fact]
+        public void ReferencedAssembliesCanRequestTheSameHelpersIndependently()
+        {
+            const string source =
+                @"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(System.DayOfWeek))]
+internal class Consumer { internal static int Count = System.DayOfWeekHelpers.Slots; }";
+            CSharpCompilationOptions options = new(OutputKind.DynamicallyLinkedLibrary);
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation provider = CSharpCompilation.Create("Provider", new List<SyntaxTree>(Attributes) { tree }, NetStandard21.References.All, options);
+            GeneratorDriver first = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            first.RunGeneratorsAndUpdateCompilation(provider, out Compilation generated, out _, TestContext.Current.CancellationToken);
+            using MemoryStream image = new();
+            Assert.True(generated.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
+            CSharpCompilation consumer = CSharpCompilation.Create(
+                "Consumer",
+                new[] { tree },
+                NetStandard21.References.All.Append(MetadataReference.CreateFromImage(image.ToArray())),
+                options
+            );
+            GeneratorDriver second = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            second.RunGeneratorsAndUpdateCompilation(consumer, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
+        }
+
         [Theory]
         [InlineData("sbyte", -128, "127")]
         [InlineData("byte", 0, "255")]
