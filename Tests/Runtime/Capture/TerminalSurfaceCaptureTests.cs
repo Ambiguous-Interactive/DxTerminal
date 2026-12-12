@@ -683,6 +683,45 @@
         }
 
         [UnityTest]
+        public IEnumerator CapturesEchoDescenderMatrix()
+        {
+            const string line = "a a   g   a   p   a   q   a";
+            yield return SpawnTerminal(useEditorDefaults: true);
+            Assert.That(Terminal.Shell.AddCommand("a", _ => { }), Is.True);
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForTerminalInputVisible();
+            Terminal.Buffer.Clear();
+            RunTerminalLine(_terminal, line);
+            _terminal.SetCursorBlinkPaused(true);
+
+            (string Key, string AssetPath)[] fonts =
+            {
+                ("source", "Fonts/Source_Code_Pro/static/SourceCodePro-Regular.ttf"),
+                ("jetbrains", "Fonts/JetBrains_Mono/static/JetBrainsMono-Regular.ttf"),
+            };
+            (TerminalState State, string Key)[] modes = { (TerminalState.OpenSmall, "small"), (TerminalState.OpenFull, "full") };
+            (TerminalTextSize Size, int Points, string Key)[] sizes = { (TerminalTextSize.Small, 13, "s"), (TerminalTextSize.Medium, 15, "m"), (TerminalTextSize.Large, 18, "l") };
+            foreach ((TerminalState state, string mode) in modes)
+            {
+                _terminal.SetState(state);
+                yield return WaitForTerminalInputVisible();
+                Assert.That(_terminal.State, Is.EqualTo(state));
+                foreach ((string fontKey, string path) in fonts)
+                {
+                    Font font = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/{path}");
+                    Assert.That(font != null, $"Load the regular font at {path}");
+                    _terminal.SetFont(font);
+                    foreach ((TerminalTextSize size, int points, string sizeKey) in sizes)
+                    {
+                        _terminal.SetTextSize(size);
+                        _terminal.RefreshUI();
+                        yield return CaptureDescenderPair($"EchoDescenders-{mode}-{fontKey}-{sizeKey}", line, font, points);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CapturesTextSizesAt720p()
         {
             const int width720p = 1280;
@@ -2249,6 +2288,77 @@
             yield return CapturePaletteSurface(scenario + "-ql-no-match", TargetCaptureWidth, TargetCaptureHeight);
             AssertAcceptable(_lastOutcome);
         }
+
+#if UNITY_EDITOR
+        private IEnumerator CaptureDescenderPair(string scenario, string line, Font font, int points)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, TargetCaptureWidth, TargetCaptureHeight);
+            Label witness = null;
+            Label echo = null;
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                ScrollView log = root.Q<ScrollView>("LogScrollView");
+                Assert.That(log.contentContainer.childCount, Is.EqualTo(1), "The panel renders one command echo");
+                VisualElement row = log.contentContainer[0];
+                Assert.That(row.Q<TextField>().value, Is.EqualTo(line));
+                echo = row.Q<Label>("LogSyntaxHighlight");
+                Assert.That(echo, Is.Not.Null);
+                Assert.That(echo.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+                Assert.That(echo.resolvedStyle.fontSize, Is.EqualTo(points));
+                Assert.That(echo.resolvedStyle.unityFontDefinition.font == font, Is.True);
+
+                float scale = target.width / root.panel.visualTree.worldBound.width;
+                Rect box = echo.worldBound;
+                Assert.That(0f < box.width && 0f < box.height && 0f < scale, Is.True);
+                Rect region = new((box.x - 2f) * scale, (box.y - 2f) * scale, 342f * scale, (2f * points + 2f) * scale);
+                _diagnosticsSuffix = " descenderRegion=" + FormatRegion(region);
+                CaptureOutcome actual = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(actual);
+
+                echo.style.visibility = Visibility.Hidden;
+                yield return null;
+                ClearCaptureTarget(target);
+                FinishCapture(scenario + "-blank", target, CaptureBounds.Default(), root);
+
+                Vector2 origin = root.WorldToLocal(box.position);
+                witness = new Label(echo.text) { enableRichText = true, pickingMode = PickingMode.Ignore };
+                witness.style.position = Position.Absolute;
+                witness.style.left = origin.x;
+                witness.style.top = origin.y;
+                witness.style.width = 340f;
+                witness.style.height = 2f * points;
+                witness.style.unityTextAlign = TextAnchor.UpperLeft;
+                witness.style.whiteSpace = WhiteSpace.NoWrap;
+                witness.style.marginTop = 0f;
+                witness.style.marginLeft = 0f;
+                witness.style.paddingTop = 0f;
+                witness.style.paddingLeft = 0f;
+                witness.style.unityFontDefinition = new StyleFontDefinition(font);
+                witness.style.fontSize = points;
+                witness.style.color = echo.resolvedStyle.color;
+#if UNITY_6000_0_OR_NEWER
+                witness.style.unityTextGenerator = TextGeneratorType.Standard;
+#endif
+                root.Add(witness);
+                yield return SettleRenders();
+                ClearCaptureTarget(target);
+                FinishCapture(scenario + "-reference", target, CaptureBounds.Default(), root);
+            }
+            finally
+            {
+                _diagnosticsSuffix = string.Empty;
+                if (echo != null)
+                {
+                    echo.style.visibility = StyleKeyword.Null;
+                }
+
+                witness?.RemoveFromHierarchy();
+                DetachRenderTarget(target);
+            }
+        }
+#endif
 
         private IEnumerator CaptureLogRowBaselines(string themePackPath, string friendlyTheme, string scenario)
         {
