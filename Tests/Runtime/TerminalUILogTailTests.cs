@@ -259,22 +259,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             yield return null;
 
-            /*
-                A scroller with no high value is a log view the panel never laid
-                out, which is what a headless editor with no rendered view
-                gives: the content exists, the geometry does not, and every
-                test here would fail on "The log content overflows the view so
-                the scroller engages" - a zero the environment produced, not
-                the tail. That is a host limit, not a defect, so it is reported
-                as one, the same gate the scroll suite skips on (see #193 for
-                the wider gap this host has with UI coverage).
-
-                Held, not merely seen, for the reason the scroll suite holds
-                its gate: a panel left half-built by an earlier test can report
-                a range for a frame or two and lose it again, and a layout that
-                survives several consecutive frames is one this environment can
-                actually answer.
-             */
+            // A partial layout can briefly expose a range before rows settle.
             int stableFrames = 0;
             int frameBudget = FrameBudget;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
@@ -285,14 +270,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return null;
             }
 
-            if (stableFrames < StableLayoutFrames)
-            {
-                Assert.Ignore(
-                    "The log view did not hold a layout in this environment, so its scroller "
-                        + "has nothing to follow. A headless editor with no rendered view cannot "
-                        + "answer this suite; run it where the Game view renders."
-                );
-            }
+            Assert.That(
+                stableFrames,
+                Is.EqualTo(StableLayoutFrames),
+                $"The log must hold a scrollable viewport. Range {LogScroller().highValue}, viewport {LogView().contentViewport.layout.height}."
+            );
         }
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
@@ -330,6 +312,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.themeStyleSheet = LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
             _terminalObject = new GameObject("TerminalUILogTail");
             _terminalObject.SetActive(false);
             UIDocument document = _terminalObject.AddComponent<UIDocument>();
