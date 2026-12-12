@@ -49,6 +49,12 @@
   border-bottom: 1px solid var(--dx-line);
 }
 
+/* Repository details arrive asynchronously. Keep them legible on the first frame. */
+.md-source__repository--active .md-source__facts,
+.md-source__repository--active .md-source__fact {
+  animation: none;
+}
+
 .md-typeset h1,
 .md-typeset h2,
 .md-typeset h3,
