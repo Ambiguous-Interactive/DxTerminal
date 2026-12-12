@@ -42,4 +42,4 @@ goes away. See the [DxTerminal roadmap](https://github.com/Ambiguous-Interactive
 
 - [Install](install.md) - package setup.
 - [Registering commands](commands.md) - the three registration forms.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandShell) - `CommandShell` and the `Terminal` facade.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html) - `CommandShell` and the `Terminal` facade.

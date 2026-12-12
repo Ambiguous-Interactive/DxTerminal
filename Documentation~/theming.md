@@ -60,4 +60,4 @@ Each terminal persists by its `id`, so several terminals keep separate choices.
 ## Where next
 
 - [Quick-launch bar](palette.md) - the palette follows the same theme.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.UI.TerminalUI) - `TerminalUI.SetTheme`, `SetFont`, and friends.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.UI.TerminalUI.html) - `TerminalUI.SetTheme`, `SetFont`, and friends.

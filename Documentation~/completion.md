@@ -7,7 +7,7 @@ state.
 
 Static choices complete fixed values. Dynamic choices run a provider on every completion request, so the list reflects the game right now:
 
-[!code-csharp[InventoryCommands](samples/InventoryCommands.cs)]
+[InventoryCommands.cs](../Samples~/TerminalCommands/InventoryCommands.cs)
 
 `pickup`'s item argument and `inventory remove`'s item argument both complete from the current inventory. Tab stages across arguments: with `inventory remove` typed, the next Tab
 offers what the command's own next argument can take.
@@ -43,4 +43,5 @@ Completions stay suggestions; execution validates again and reports a shell erro
 
 - [Registering commands](commands.md) - where choices are declared.
 - [Quick-launch bar](palette.md) - the same completion in the bar.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandCompletionContext) - `CommandCompletionContext`, `CommandAutoComplete`.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandCompletionContext.html) - `CommandCompletionContext`,
+  `CommandAutoComplete`.
