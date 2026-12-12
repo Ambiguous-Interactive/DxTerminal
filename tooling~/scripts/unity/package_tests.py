@@ -458,6 +458,10 @@ def main() -> int:
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
             if args.graphics:
+                if (project / "DeviceEvidence").is_dir():
+                    shutil.copytree(project / "DeviceEvidence", out / "devices")
+                else:
+                    report["errors"].append("Device evidence missing")
                 try:
                     retain_captures(package / ".artifacts/t4", out, args.version)
                 except (OSError, ValueError) as exc:
