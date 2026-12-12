@@ -25,7 +25,8 @@ static void CommandAdd(CommandArg[] args)
 Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Resets the score");
 ```
 
-Use this for non-static handlers or registrations that need runtime state. Returns `false` (without throwing) when the name is taken.
+Use this for non-static handlers or registrations that need runtime state. A duplicate name returns `false`. For a command owned by a scene object, use
+[`TerminalCommandBehaviour`](lifecycle.md) to handle shell replacement and cleanup.
 
 ## The typed builder
 

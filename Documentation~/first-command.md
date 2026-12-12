@@ -4,30 +4,26 @@ Commands are plain C#. The typed builder below registers a `heal` command with a
 
 ## The sample
 
-The typed-builder sample ships with the package (`Package Manager > DxTerminal > Samples > Import`). Its simplest component (staged at build time from
-`Samples~/TerminalCommands/SimpleCommands.cs`, so this excerpt is always the shipped code):
+1. In Package Manager, select **DxTerminal** and import **Typed Command Builder Examples** from **Samples**.
+2. [Add a terminal](install.md) and attach `SimpleCommands` to an active GameObject in the scene.
 
 [SimpleCommands.cs](../Samples~/TerminalCommands/SimpleCommands.cs)
 
-What this registers:
-
-- `heal <amount> [target]` - `amount` is a required `int` validated to 1-100 (out-of-range input is rejected, not clamped), `target` defaults to `self` and completes to `self`,
-  `ally`, `enemy`.
-- Successful registration produces a `CommandRegistrationHandle` via `Terminal.Shell.AddCommand`'s `out` parameter. Disposing it removes exactly that command, which is why the
-  sample base class (`TerminalCommandSample`) disposes every handle on disable.
-- Registration needs a live shell. If the component enables before any `TerminalUI` built its shell, it logs an error instead of throwing - keep sample components in a scene with a
-  terminal, or register from `Start`.
+The component inherits `TerminalCommandBehaviour` through `TerminalCommandSample`. Its `RegisterCommands` method runs on enable and again if the terminal replaces the shell. The
+base class unregisters the command on disable. See [Command lifetime](lifecycle.md).
 
 ## Run it
 
-1. Enter Play Mode and open the terminal (`` ` ``).
-2. Type `heal 50 ally` and press Enter:
+Enter Play Mode and open the terminal with the backtick key. Try each line and press Enter.
 
-   ```text
-   Healed ally for 50 HP.
-   ```
+| Input          | Expected result                                      |
+| -------------- | ---------------------------------------------------- |
+| `heal 50 ally` | `Healed ally for 50 HP.`                             |
+| `heal 25`      | `Healed self for 25 HP.`                             |
+| `heal 101`     | A range error. The amount must be between 1 and 100. |
+| `heal x`       | A parse error. The amount must be an integer.        |
 
-3. Type `heal ` and press Tab - the target choices complete. Type `heal x` and the parser rejects the input instead of defaulting silently.
+For completion, type `heal 50`, then press Space and Tab. The target choices are `self`, `ally` and `enemy`.
 
 ## Other registration forms
 

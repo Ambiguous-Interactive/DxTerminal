@@ -50,5 +50,5 @@ parse and completion request, without caching. They search loaded objects, exclu
 are excluded unless `includeInactive: true` is passed to the adapter constructor. Unity sorts each query; large scenes can make per-keystroke completion expensive. No parsers or
 commands are registered globally by the adapter.
 
-If `Reset State On Init` is enabled on the `TerminalUI`, the shell is rebuilt during the terminal's own startup (its OnEnable and Start); register from `Start` or after the
-terminal is ready, or the registration can be discarded. See the note in the package README.
+The components inherit `TerminalCommandBehaviour`. They register on enable and register again if **Reset State On Init** replaces the shell during startup. Disable the component to
+remove its commands. `LifecycleCommands` shows how to manage the handle yourself. Toggle it and run `ping` to check the result.
