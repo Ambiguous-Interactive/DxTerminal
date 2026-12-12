@@ -305,6 +305,64 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def first_run(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # This diagnostic measures unattended setup, never human task time or SUS.
+    source = ROOT / "tooling~/compat/first-run"
+    stages = ["imported", "configured", "playing", "submitted", "visible"]
+    results: list[dict[str, Any]] = []
+    for i in range(1, 6):
+        label = f"first-run-{i}"
+        print(f"Measuring {label} in a fresh consumer project", flush=True)
+        directory = raw / label
+        evidence = out / label
+        directory.mkdir()
+        evidence.mkdir()
+        project = prepare_profile(unity, directory / "p", directory, evidence)
+        archive = directory / "local.zip"
+        roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+        subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                        "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                       cwd=ROOT, check=True, timeout=90)
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(directory / "local")
+        dependencies = {
+            PACKAGE: "file:../../local",
+            **fixture_dependencies(version),
+            "com.unity.modules.uielements": "1.0.0",
+            "com.unity.modules.imageconversion": "1.0.0",
+            "com.unity.modules.jsonserialize": "1.0.0",
+            "com.unity.modules.imgui": "1.0.0",
+            "com.unity.modules.physics": "1.0.0",
+        }
+        manifest = project / "Packages/manifest.json"
+        if PACKAGE in manifest.read_text(encoding="utf-8-sig"):
+            raise ValueError("Fresh project already contains DxTerminal")
+        started = time.time_ns() // 1_000_000
+        manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+        for name in ("T6Command.cs", "FirstRunProbe.cs"):
+            shutil.copyfile(source / name, project / "Assets" / name)
+        log = directory / "editor.log"
+        console = directory / "console.log"
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(project),
+                            "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)],
+                           300, console)
+        for file in (log, console, manifest, project / "steps.txt", project / "Packages/packages-lock.json"):
+            copy_text(file, evidence / file.name)
+        capture = project / "result.png"
+        if capture.exists():
+            shutil.copyfile(capture, evidence / capture.name)
+        points: dict[str, int] = {}
+        if (evidence / "steps.txt").is_file():
+            for row in (evidence / "steps.txt").read_text(encoding="utf-8").splitlines():
+                stamp, step = row.split()
+                points[step] = int(stamp) - started
+        passed = code == 0 and list(points) == stages and capture.is_file()
+        results.append({"attempt": i, "exit": code, "elapsedMs": points, "passed": passed})
+        (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+        if not passed:
+            raise ValueError(f"{label} failed at {list(points)} with exit {code}")
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -369,6 +427,8 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics:
+                first_run(unity, raw, out, args.version, revision)
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
