@@ -32,7 +32,7 @@ env:
 jobs:
   verify:
     name: verify (${{ inputs.tag || inputs.candidate_ref || 'master' }})
-    if: github.repository == 'wallstop/DxCommandTerminal' && github.ref == 'refs/heads/master'
+    if: github.repository == 'Ambiguous-Interactive/DxTerminal' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: read

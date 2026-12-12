@@ -21,6 +21,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
+  ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the
   full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers,
@@ -64,21 +66,21 @@ lines. Details live in the docs and the linked issue.
 - Add gamepad control navigation, submit, cancel, and visible header focus ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241),
   [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add a current search-match row marker that preserves log text selection ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
-- Add repeat collapse with entry-based search counts ([#242](https://github.com/wallstop/DxCommandTerminal/issues/242)).
-- Add Top, Bottom, and Auto terminal anchoring with safe-area placement ([#241](https://github.com/wallstop/DxCommandTerminal/issues/241),
-  [#245](https://github.com/wallstop/DxCommandTerminal/issues/245)).
-- Add UTC capture times and severity markers beside selectable log messages ([#242](https://github.com/wallstop/DxCommandTerminal/issues/242)).
-- Add severity filters with retained-entry counts and narrow-screen controls ([#242](https://github.com/wallstop/DxCommandTerminal/issues/242)).
+- Add repeat collapse with entry-based search counts ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
+- Add Top, Bottom, and Auto terminal anchoring with safe-area placement ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241),
+  [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Add UTC capture times and severity markers beside selectable log messages ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
+- Add severity filters with retained-entry counts and narrow-screen controls ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add terminal header size and close controls ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Add header log search with shared command state, live counts, and match navigation ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add larger controls and wrapped search on narrow terminal views with configurable width breakpoint and minimum small-window height
   ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add configurable per-surface shortcuts for text editing, log navigation, and palette actions ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
-- Add read-only log text selection and copying ([#194](https://github.com/wallstop/DxCommandTerminal/issues/194)).
-- Add terminal open and close events ([#241](https://github.com/wallstop/DxCommandTerminal/issues/241)).
-- Add a Jump to latest button when log following is paused ([#242](https://github.com/wallstop/DxCommandTerminal/issues/242)).
+- Add read-only log text selection and copying ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
+- Add terminal open and close events ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Add a Jump to latest button when log following is paused ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add `CommandArg.AddQuote`, which appends one quote character to `Quotes` in place without touching the rest of the configuration
-  ([#229](https://github.com/wallstop/DxCommandTerminal/issues/229)).
+  ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
 - Add a Log tab with the live line count to the terminal header, with disabled Actions and Watches tabs ahead of their milestones
   ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Add a `/` shortcut that focuses the header log search ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
@@ -117,7 +119,7 @@ lines. Details live in the docs and the linked issue.
   ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
 - Rename the user-facing product name to DxTerminal: the Package Manager display name, the Assets > Create menus, the README and docs titles, and the `[DxTerminal]` console
   diagnostics prefix; package id, namespaces, type names, and persisted paths keep their old names so existing projects and saved settings upgrade in place
-  ([#232](https://github.com/wallstop/DxCommandTerminal/issues/232)).
+  ([#232](https://github.com/Ambiguous-Interactive/DxTerminal/issues/232)).
 
 ### Deprecated
 
@@ -158,29 +160,30 @@ lines. Details live in the docs and the linked issue.
 - Fix caret placement after completion, paste, and cut in Unity 2021.3 ([#349](https://github.com/Ambiguous-Interactive/DxTerminal/issues/349)).
 - Fix stale log rows and severity counts after a session buffer reset ([#322](https://github.com/Ambiguous-Interactive/DxTerminal/issues/322)).
 - Fix theme configuration hashes for equal Unicode names ([#317](https://github.com/Ambiguous-Interactive/DxTerminal/pull/317)).
-- Fix generated catalog compilation for signed execution context masks ([#285](https://github.com/wallstop/DxCommandTerminal/issues/285)).
-- Reduce first-use command registration time for large generated catalogs on Mono ([#282](https://github.com/wallstop/DxCommandTerminal/issues/282)).
-- Fix package compilation in Unity 2021.3 ([#264](https://github.com/wallstop/DxCommandTerminal/issues/264)).
+- Fix generated catalog compilation for signed execution context masks ([#285](https://github.com/Ambiguous-Interactive/DxTerminal/issues/285)).
+- Reduce first-use command registration time for large generated catalogs on Mono ([#282](https://github.com/Ambiguous-Interactive/DxTerminal/issues/282)).
+- Fix package compilation in Unity 2021.3 ([#264](https://github.com/Ambiguous-Interactive/DxTerminal/issues/264)).
 
 ## [1.0.2] - 2026-10-12
 
 ### Added
 
 - Add `CommandCatalogEntry.GetHandler`, which binds a catalog entry's handler at most once per entry so a registration cycle re-reads one delegate instead of re-allocating it
-  ([#223](https://github.com/wallstop/DxCommandTerminal/issues/223)).
+  ([#223](https://github.com/Ambiguous-Interactive/DxTerminal/issues/223)).
 - Add `CommandArg` parsing-configuration setters - `SetDelimiters`, `SetQuotes`, `SetIgnoredValuesForCleanedTypes`, `SetDoNotCleanTypes`, `SetIgnoredValuesForComplexTypes` - and
-  `ResetParsingConfiguration`, replacing each set's contents in place; the raw sets stay public and mutable ([#229](https://github.com/wallstop/DxCommandTerminal/issues/229)).
+  `ResetParsingConfiguration`, replacing each set's contents in place; the raw sets stay public and mutable
+  ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
 - Add Ctrl+C and Ctrl+X copy and cut of the selected text on both console surfaces' input fields; a cut updates the command text and re-ranks the palette, and a clipboard that will
-  not take the text leaves the selection in the field instead of deleting it ([#194](https://github.com/wallstop/DxCommandTerminal/issues/194)).
+  not take the text leaves the selection in the field instead of deleting it ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 
 ### Changed
 
 - Answer `CommandShell.RegisteredCommands` from generated catalogs, one exact-signature lookup per command, where a catalog exists; assemblies without a catalog keep the reflection
-  sweep with identical results ([#223](https://github.com/wallstop/DxCommandTerminal/issues/223)).
+  sweep with identical results ([#223](https://github.com/Ambiguous-Interactive/DxTerminal/issues/223)).
 - Stop the open terminal from re-reading the log every frame: the window copy and the search pass now run only when the buffer, its capacity, or the search query changed, so an
-  idle console costs no per-frame read even with a `find` query standing ([#222](https://github.com/wallstop/DxCommandTerminal/issues/222)).
+  idle console costs no per-frame read even with a `find` query standing ([#222](https://github.com/Ambiguous-Interactive/DxTerminal/issues/222)).
 - Reserve the console key: backtick and shift+backtick open and close the console on every press, even while a field has focus, instead of typing their character into it. A close
-  clears the line, and the character cannot be typed onto a bound toggle key ([#218](https://github.com/wallstop/DxCommandTerminal/issues/218)).
+  clears the line, and the character cannot be typed onto a bound toggle key ([#218](https://github.com/Ambiguous-Interactive/DxTerminal/issues/218)).
 - Deprecate `CommandLog.Logs` in favor of the safe `CopyTo`, `Count`, and `TryGetLast` reads.
 - Make `CommandHistory.GetHistory` return an allocation-free live view of the history.
 - Log the full exception in the package's Console warnings and errors: the type, message, and throw-site stack now accompany the sentence, where the message alone printed before.
@@ -188,9 +191,9 @@ lines. Details live in the docs and the linked issue.
 ### Fixed
 
 - Fix the polled hotkeys throwing a `NullReferenceException` every frame on a host with no keyboard; a gamepad-only setup, a console, or the frame an unplug lands now reads no
-  press ([#221](https://github.com/wallstop/DxCommandTerminal/issues/221)).
+  press ([#221](https://github.com/Ambiguous-Interactive/DxTerminal/issues/221)).
 - Fix parser registrations and control-set edits leaking across play sessions when domain reload is off; the session reset now clears the palette statics and restores
-  `CommandArg`'s defaults ([#224](https://github.com/wallstop/DxCommandTerminal/issues/224)).
+  `CommandArg`'s defaults ([#224](https://github.com/Ambiguous-Interactive/DxTerminal/issues/224)).
 - Fix the float and double argument parsers answering differently per runtime for literals too large for the type; the overflowed literal is now refused everywhere, and named
   spellings like `Infinity` and `NaN` still parse.
 - Fix text the package writes to Unity's Console window and the player log carrying invisible control or bidirectional characters in a font, theme, command, or file name; such text

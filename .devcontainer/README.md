@@ -15,8 +15,9 @@ The Windows **Unity Tests** workflow runs the package's EditMode and PlayMode as
 fixtures. Download the `unity-<editor>-<attempt>` artifact from the Actions run for test XML, logs, the tested revision and timings. Use the manual graphics option for UI captures.
 Use a built player for player performance measurements.
 
-The licensed 2021.3 job also uploads the complete API site as `docs-site`. Download that artifact from DxTerminal Actions. The Pages deploy is restricted to
-`wallstop/DxCommandTerminal` on `master`. In `Ambiguous-Interactive/DxTerminal`, Docs Build produces the guide preview.
+Docs Build creates a guide preview. The licensed Unity 2021.3 job also uploads the full API site as `docs-site`. Review that artifact before deployment. On
+`Ambiguous-Interactive/DxTerminal`, run Docs Build manually on `master` with the ID of a successful scheduled or manual Unity Tests run at the same commit. Leave `licensed_run_id`
+empty for a preview.
 
 Enable the licensed job by setting the repository Actions variable `DXT_UNITY_CI_ENABLED=true` after the organization enrollment is accepted and the runner subscription is verified
 for unattended testing. The hosted preflight reports a disabled job until then. Require `Unity CI Success` on the default branch after a failed test and a passing rerun both return

@@ -28,14 +28,15 @@ Registration moves to the `Terminal` static facade (`Terminal.Shell`, `Terminal.
 ## Known limitations
 
 - Completion is synchronous and local; async or network providers are out of scope by design.
-- Variable watches, persistent command buttons, and redesigned inspectors are planned for a future release. They are unavailable in the current package.
 - Byte-level allocation counters report `Unavailable` on Unity's Mono - the allocation claims rest on a validated instrument, not raw bytes (see [Performance](performance.md)).
 
-## Planned migration
+## Moving from DxCommandTerminal
 
-The [DxTerminal roadmap](https://github.com/wallstop/DxCommandTerminal/issues/228) tracks the next migration. Watches, command actions, and redesigned inspectors remain open in
-[#244](https://github.com/wallstop/DxCommandTerminal/issues/244), [#243](https://github.com/wallstop/DxCommandTerminal/issues/243), and
-[#240](https://github.com/wallstop/DxCommandTerminal/issues/240). Keep the current lifecycle registration pattern until the session bootstrap change ships.
+For new projects, [install](install.md) from `https://github.com/Ambiguous-Interactive/DxTerminal.git`. Existing Git installs follow GitHub's redirect. Keep
+`com.wallstop-studios.dxcommandterminal` in the manifest and `WallstopStudios.DxCommandTerminal` in your scripts. The repository move leaves both names unchanged.
+
+Play Mode now initializes the default session before scene objects load. Register a value with `Terminal.Watch("score", () => score)` and dispose the returned handle when its owner
+goes away. See the [DxTerminal roadmap](https://github.com/Ambiguous-Interactive/DxTerminal/issues/228) for the remaining inspector and input work.
 
 ## Where next
 

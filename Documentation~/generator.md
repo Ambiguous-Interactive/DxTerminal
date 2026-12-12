@@ -26,7 +26,8 @@ handlers in non-`partial` classes, shapes the catalog cannot call directly, and 
 (`CommandCompatibilityBake`) that feeds the Unity linker a surgical `link.xml` manifest: it preserves exactly those handlers, nothing else. The manifest lives under `Temp` for the
 linker run only; your `Assets` folder is never touched.
 
-Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real builds; evidence is summarized on [issue #38](https://github.com/wallstop/DxCommandTerminal/issues/38).
+Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real builds; evidence is summarized on
+[issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38).
 
 ## Rules of thumb
 
