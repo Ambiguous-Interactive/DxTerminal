@@ -99,12 +99,12 @@ override in a name can neither split its own line nor reorder one. The list is c
 so the cap cannot be read as a test name. A reporter that predates the field, and the bridge fallback, name nothing; the leg then says so instead of printing counters alone, which
 is the output this replaced.
 
-Until the editor acknowledges that token, the wait is bounded by `RUN_START_GRACE_MS` (120 s) instead of `--run-timeout`: an editor that never acknowledges the request failed with
-a named reason rather than a long silence. A claim that arrives after the grace never fails on it. A refused claim ends the wait with the editor's reason and the request path it
-used. `token=none` is the usual answer when something other than the MCP tooling started the run; on the first leg it means the two sides resolved different claim directories.
+Allow 25 s for Unity to acknowledge a request. A running claim keeps the full `--run-timeout` deadline. A refusal names its reason and the request path. A `token=none` claim on the
+first leg can indicate that the editor and CLI resolved different claim directories.
 
-A filter that matches no tests produces no run claim. After Pipeline acknowledges the start, the CLI checks `test_status` for the zero total while it waits for a claim. An owner
-claim takes priority. A zero-match leg fails the command only when every leg matches zero tests.
+A filter that matches no tests produces no run claim. Pipeline clears the previous status before it answers an asynchronous start. After a matching receipt, the CLI checks
+`test_status` for the exact empty discovery result while the owner request is pending. An arriving claim takes priority. A lost reply never triggers a second start. A zero-match
+leg fails the command only when every leg matches zero tests.
 
 Without the reporter compiled in the editor, the command falls back to polling the bridge (`test_status` plus a run key). The claim path replaces that poll, not the `run_tests`
 request.
