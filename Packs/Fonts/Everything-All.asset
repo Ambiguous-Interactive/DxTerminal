@@ -78,3 +78,4 @@ MonoBehaviour:
   - {fileID: 12800000, guid: 02a1b06ec513242349df435962c28544, type: 3}
   - {fileID: 12800000, guid: db57ac7a1474a437b905cb5771524a76, type: 3}
   - {fileID: 12800000, guid: 1f8353cede471f14f8e2b410e38dd338, type: 3}
+  _emojiFallback: {fileID: 12800000, guid: e8ed72a718d547a2b7915248420e181e, type: 3}

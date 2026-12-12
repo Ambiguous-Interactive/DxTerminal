@@ -329,7 +329,14 @@
             Assert.That(composite.sourceFontFile == original, Is.True);
             Assert.That(root.style.unityFontDefinition.value.font == original, Is.True);
             Assert.That(_terminal.CurrentFont == original, Is.True);
-            Assert.That(composite.fallbackFontAssetTable[0].TryAddCharacters(new uint[] { 0x1F680, 0x1F604, 0x1F44D, 0x1F9EA }), Is.True);
+            UnityEngine.TextCore.Text.FontAsset symbols = composite.fallbackFontAssetTable[0];
+            uint[] codePoints = { 0x1F680, 0x1F604, 0x1F44D, 0x1F9EA };
+            // Unity 2021 returns false when every requested character is already in the atlas.
+            symbols.TryAddCharacters(codePoints);
+            foreach (uint codePoint in codePoints)
+            {
+                Assert.That(symbols.HasCharacter((int)codePoint), Is.True, $"The fallback must contain U+{codePoint:X}");
+            }
             _terminal._commandInput.value = sample;
             yield return null;
             Assert.That(_terminal._commandInput.value, Is.EqualTo(sample));

@@ -417,6 +417,7 @@
         private bool _isAnimating;
 
         private VisualElement _terminalContainer;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private ScrollView _logScrollView;
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
@@ -2454,6 +2455,7 @@
          */
         internal void TeardownUI()
         {
+            _glyphFallback.Clear();
             _terminalContainer = null;
             _logScrollView = null;
             _logToolbar = null;
@@ -2663,6 +2665,7 @@
             RefreshCompletion();
             RefreshValidation();
 
+            _glyphFallback.ObserveInput(_terminalContainer, _commandInput.value);
             bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
@@ -3184,6 +3187,7 @@
             }
 
             root.style.unityFontDefinition = new StyleFontDefinition(font);
+            _glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null);
         }
 
         private int NormalizeCaret(int caret)
@@ -5362,6 +5366,8 @@
 
         private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag)
         {
+            _glyphFallback.ObserveText(_terminalContainer, logItem.message);
+            _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette);
