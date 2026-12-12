@@ -57,6 +57,7 @@
         private readonly VisualElement _body;
         private readonly VisualElement _suggestions;
         private readonly VisualElement _signature;
+        private readonly TerminalSignatureCard _signatureCard;
         private readonly VisualElement _details;
         private readonly Label _argument;
         private readonly Label _argumentDescription;
@@ -76,8 +77,6 @@
         private HintDisplayMode _mode;
         private string _ghost;
         private CommandArgument _activeArgument;
-        private CommandBuilder.SubcommandRoute _signatureRoute;
-        private int _signatureStage;
         private string _matchTag = "<u>";
         private string _matchEnd = "</u>";
         private Color? _matchColor;
@@ -139,6 +138,7 @@
             _signature = new VisualElement { name = "CommandSignature" };
             _signature.AddToClassList("completion-signature");
             _signature.style.height = _signatureHeight;
+            _signatureCard = new TerminalSignatureCard(_signature);
             Panel.Add(_signature);
             parent.Add(Panel);
             Panel.style.display = DisplayStyle.None;
@@ -182,116 +182,6 @@
             {
                 builder.Append(matchEnd);
             }
-        }
-
-        internal static bool PopulateSignature(
-            VisualElement signature,
-            CommandShell shell,
-            List<CommandToken> tokens,
-            int active,
-            int caret,
-            ref CommandBuilder.SubcommandRoute cachedRoute,
-            ref int cachedStage,
-            out CommandArgument activeArgument,
-            out int activeIndex,
-            out int totalArguments
-        )
-        {
-            CommandBuilder.SubcommandRoute route = null;
-            if (
-                shell != null
-                && 0 < tokens.Count
-                && shell.TryResolveToken(tokens[0], tokens[0].GetVariableName(), out CommandArg nameToken)
-                && !string.IsNullOrWhiteSpace(nameToken.contents)
-                && shell.TryGetCommand(CommandShell.NormalizeCommandName(nameToken.contents), out CommandInfo command)
-            )
-            {
-                route = command.SyntaxRoute;
-            }
-
-            int routed = 1;
-            while (route is { IsRouter: true } && routed <= active && routed < tokens.Count)
-            {
-                CommandToken selector = tokens[routed];
-                if (routed == active && caret < selector.End)
-                {
-                    break;
-                }
-
-                if (
-                    !shell.TryResolveToken(selector, selector.GetVariableName(), out CommandArg resolved)
-                    || !route.Lookup.TryGetValue(resolved.contents ?? string.Empty, out CommandBuilder.SubcommandRoute child)
-                )
-                {
-                    break;
-                }
-
-                route = child;
-                ++routed;
-            }
-
-            CommandArgument[] specs = route?.Specs ?? Array.Empty<CommandArgument>();
-            int stage = active - routed;
-            if (route?.HasRemaining == true && specs.Length <= stage)
-            {
-                stage = specs.Length - 1;
-            }
-
-            if (ReferenceEquals(cachedRoute, route) && cachedStage == stage)
-            {
-                activeArgument = 0 <= stage && stage < specs.Length ? specs[stage] : null;
-                activeIndex = stage;
-                totalArguments = specs.Length;
-                return false;
-            }
-
-            cachedRoute = route;
-            cachedStage = stage;
-            signature.Clear();
-            if (route == null)
-            {
-                activeArgument = null;
-                activeIndex = -1;
-                totalArguments = specs.Length;
-                return true;
-            }
-
-            CommandArgument foundArgument = null;
-            int foundIndex = -1;
-            Label name = MakeLabel("SignatureCommand", "completion-signature-name");
-            name.text = LogTextSanitizer.Sanitize(route.FullPath);
-            signature.Add(name);
-            for (int i = 0; i < specs.Length; ++i)
-            {
-                CommandArgument spec = specs[i];
-                VisualElement argument = new();
-                argument.AddToClassList("completion-signature-argument");
-                argument.EnableInClassList("completion-argument-active", i == stage);
-                Label argumentName = MakeLabel(null, "completion-signature-part");
-                argumentName.text = spec.IsRequired ? spec.Name + ": " : "[" + spec.Name + ": ";
-                Label type = MakeLabel(null, "completion-signature-part");
-                type.text = LogTextSanitizer.Sanitize(spec.SignatureType);
-                type.AddToClassList("completion-type-" + (spec.HasChoices ? CommandSyntaxClassifier.CommandSyntaxRole.Choice : spec.SyntaxRole));
-                Label suffix = MakeLabel(null, "completion-signature-part");
-                suffix.text = LogTextSanitizer.Sanitize(spec.SignatureSuffix);
-                argument.Add(argumentName);
-                argument.Add(type);
-                argument.Add(suffix);
-                signature.Add(argument);
-                if (i == stage)
-                {
-                    foundArgument = spec;
-                    foundIndex = i;
-                }
-            }
-
-            Label description = MakeLabel("SignatureDescription", "completion-signature-description");
-            description.text = LogTextSanitizer.Sanitize(route.Help ?? string.Empty);
-            signature.Add(description);
-            activeArgument = foundArgument;
-            activeIndex = foundIndex;
-            totalArguments = specs.Length;
-            return true;
         }
 
         private static int CompareRank(Row left, Row right)
@@ -598,45 +488,30 @@
             CommandTokenizer.Tokenize(_line, _tokens);
             bool found = CommandTokenizer.TryFindActiveToken(_line, _caret, _tokens, out int active, out _start, out _length, out _);
             _shell.EnsureAutoCommandsRegistered();
-            using (TerminalDiagnosticMarkers.RebuildSignature.Auto())
-            {
-                RefreshSignature(active);
-            }
-
+            RefreshSignature(active);
             bool showSuggestions = _requested || _mode == HintDisplayMode.Always || _line.Length != 0;
-            using (TerminalDiagnosticMarkers.RebuildSuggestions.Auto())
+            if (showSuggestions && !_suppressed)
             {
-                if (showSuggestions && !_suppressed)
+                if (found && _shell.TryComplete(CommandExecutionContext.Current, _line, _caret, _providerRows, out CommandCompletionContext context))
                 {
-                    if (found && _shell.TryComplete(CommandExecutionContext.Current, _line, _caret, _providerRows, out CommandCompletionContext context))
+                    _query = context.Token;
+                    _quoted = context.IsQuoted;
+                    string badge = _activeArgument?.DeclaredType.IsEnum == true ? "enum" : string.Empty;
+                    foreach (CommandCompletion candidate in _providerRows)
                     {
-                        _query = context.Token;
-                        _quoted = context.IsQuoted;
-                        string badge = _activeArgument?.DeclaredType.IsEnum == true ? "enum" : string.Empty;
-                        foreach (CommandCompletion candidate in _providerRows)
-                        {
-                            _rows.Add(new Row(candidate, badge, candidate.Hint, rank: 0, order: _rows.Count, wholeLine: false));
-                        }
+                        _rows.Add(new Row(candidate, badge, candidate.Hint, rank: 0, order: _rows.Count, wholeLine: false));
                     }
-                    else
-                    {
-                        using (TerminalDiagnosticMarkers.RebuildNames.Auto())
-                        {
-                            RefreshNames(!found || active == 0);
-                        }
-
-                        _rows.Sort(CompareRows);
-                    }
+                }
+                else
+                {
+                    RefreshNames(!found || active == 0);
+                    _rows.Sort(CompareRows);
                 }
             }
 
             _commandsVersion = _shell.CommandsVersion;
             _variablesVersion = _shell.VariablesVersion;
-            using (TerminalDiagnosticMarkers.RebuildSelection.Auto())
-            {
-                RefreshSelection();
-            }
-
+            RefreshSelection();
             if (HasSelection)
             {
                 _list.ScrollToItem(0);
@@ -776,7 +651,7 @@
             {
                 bodyHeight += 2 * BodyPadding;
             }
-            int signatureHeight = _signature.childCount == 0 ? 0 : _signatureHeight;
+            int signatureHeight = _signatureCard.Populated ? _signatureHeight : 0;
             _signature.style.display = signatureHeight != 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Panel.style.minHeight = bodyHeight + signatureHeight;
             Panel.style.display = bodyHeight + signatureHeight != 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -827,20 +702,7 @@
 
         private void RefreshSignature(int active)
         {
-            if (
-                !PopulateSignature(
-                    _signature,
-                    _shell,
-                    _tokens,
-                    active,
-                    _caret,
-                    ref _signatureRoute,
-                    ref _signatureStage,
-                    out CommandArgument activeArgument,
-                    out int activeIndex,
-                    out int totalArguments
-                )
-            )
+            if (!_signatureCard.Populate(_shell, _tokens, active, _caret, out CommandArgument activeArgument, out int activeIndex, out int totalArguments))
             {
                 return;
             }
