@@ -306,6 +306,34 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
+    # Verify the precise fix from the UI branch without any ListView changes.
+    revision = "0615ab18b7f6ddb190f0624807021d30b7dd11f5"
+    work = raw / "paging"
+    evidence = out / "paging"
+    work.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, work / "p", work, evidence)
+    create_project(project, version, revision)
+    log = work / "PlayMode.log"
+    results = work / "PlayMode.xml"
+    console = work / "console.log"
+    assembly = ASSEMBLIES["PlayMode"]
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-runTests", "-testPlatform", "PlayMode", "-assemblyNames", assembly,
+                            "-testResults", str(results), "-logFile", str(log)], 600, console)
+        summary = read_results(results, assembly)
+        required = {"PageDownReturnsToWherePagingStarted", "AFullBufferStillFollowsNewOutput"}
+        passed = {case.get("name") for case in ET.parse(results).iter("test-case") if case.get("result") == "Passed"}
+        if code != 0 or not required.issubset(passed):
+            raise ValueError(f"Paging control failed, exit {code}")
+        (evidence / "control.json").write_text(json.dumps({"commit": revision, "results": summary}), encoding="utf-8")
+    finally:
+        for file in (log, results, console):
+            copy_text(file, evidence / file.name)
+
+
 def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
     source = ROOT / "tooling~/compat/setup-trial"
@@ -429,6 +457,8 @@ def main() -> int:
                     report["errors"].append(str(exc))
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
+            if args.version == "2022.3.45f1":
+                verify_paging(unity, raw, out, args.version)
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics:
                 verify_upgrade(unity, raw, out, args.version, revision)
