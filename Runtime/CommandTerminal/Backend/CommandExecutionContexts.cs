@@ -8,7 +8,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     ///     <see cref="CommandExecutionContextSets"/>.
     /// </summary>
     [Flags]
-    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+    [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers(GenerateFlagExtension = false)]
     public enum CommandExecutionContexts
     {
         /// <summary>The command never runs. Rejects every dispatch.</summary>
