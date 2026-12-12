@@ -38,7 +38,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     longest = suffix.Length;
                 }
             }
-            return (match & selected) != 0;
+            return match != default && selected.HasFlagNoAlloc(match);
         }
 
         public override VisualElement CreateInspectorGUI()
