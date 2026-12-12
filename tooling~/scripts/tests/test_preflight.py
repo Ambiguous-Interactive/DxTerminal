@@ -66,6 +66,9 @@ class Gates(unittest.TestCase):
         preview = checks["docs-guides"]
         self.assertNotIn("docs_api", preview.inputs)
         self.assertIn("tooling~/docs/mkdocs.yml", preview.paths)
+        self.assertIn("tooling~/docs/overrides", preview.paths)
+        self.assertIn("Fonts/IBM_Plex_Sans", preview.paths)
+        self.assertIn("Fonts/JetBrains_Mono", preview.paths)
         self.assertIn("CHANGELOG.md", preview.paths)
         self.assertIn("Documentation~", preview.paths)
         self.assertIn("Tests/Runtime/Capture/Baselines~", checks["t11-check"].paths)

@@ -29,6 +29,12 @@ class DocsBuildTests(unittest.TestCase):
         self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
         self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
+        for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
+            self.write(f"Fonts/IBM_Plex_Sans/{font}.ttf", b"plex")
+        for font in ("JetBrainsMono-Regular", "JetBrainsMono-Bold"):
+            self.write(f"Fonts/JetBrains_Mono/static/{font}.ttf", b"mono")
+        for family in ("IBM_Plex_Sans", "JetBrains_Mono"):
+            self.write(f"Fonts/{family}/OFL.txt", b"OFL")
         self.write("Documentation~/assets/brand/dxterminal-mark.svg", b"<svg/>")
         self.write("Documentation~/assets/brand/dxterminal-banner.png", b"\x89PNG\r\n\x1a\n")
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
@@ -101,6 +107,11 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual(
             (self.guides / "guide.md").read_bytes(), b"See Terminal (`Terminal`) and `CommandArg`.\r\n"
         )
+        fonts = self.guides / "assets/fonts"
+        self.assertEqual((fonts / "IBM_Plex_Sans/IBMPlexSans-Regular.ttf").read_bytes(), b"plex")
+        self.assertEqual((fonts / "JetBrains_Mono/JetBrainsMono-Bold.ttf").read_bytes(), b"mono")
+        for family in ("IBM_Plex_Sans", "JetBrains_Mono"):
+            self.assertEqual((fonts / family / "OFL.txt").read_bytes(), b"OFL")
         self.assertNotIn("stale", (self.guides / "api/index.md").read_text(encoding="utf-8"))
         self.assertIn("```csharp\n// sample\n```", (self.guides / "sample.md").read_text(encoding="utf-8"))
         self.assertIn("[Guide](guide.md)", (self.guides / "changelog.md").read_text(encoding="utf-8"))
