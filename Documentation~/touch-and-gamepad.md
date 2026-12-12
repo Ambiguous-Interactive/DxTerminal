@@ -38,3 +38,14 @@ for display cutouts. Test portrait, landscape and an open on-screen keyboard on 
 
 For a touch opener, connect a button in your game's UI to a method that calls `terminal.SetState(TerminalState.OpenSmall)`. Use `TerminalState.Closed` to dismiss it. Keep the
 button reachable while the terminal is closed. See [Open the terminal](open.md) for a complete script.
+
+## Avoid double input
+
+When adding components in the Editor, add `TerminalUI` before `PlayerInput`. Check that only one controller handles the same keys. If you add `PlayerInput` in code, disable the
+polled keyboard controller yourself.
+
+A character key bound to a command stays available to the focused text field. The two terminal toggles are exceptions. Use a **Button** action for a toggle. A Value action can send
+one message on press and another on release, immediately closing the terminal again.
+
+The polled keyboard controller checks Close, Enter, Previous, Next, Toggle Full, Toggle Small, reverse completion and forward completion in that order. PlayerInput follows its
+enabled actions. For custom behavior, subclass the controller and override a protected method such as `Navigate(Vector2)` or `Submit(bool)`.

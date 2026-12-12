@@ -57,3 +57,40 @@ public sealed class OpenConsole : MonoBehaviour
 
 To open a specific tab in code, call `terminal.SetState(TerminalState.OpenFull)` and then `terminal.SelectTab(TerminalTab.Actions)`. For a separate command bar, see
 [Quick launch](palette.md).
+
+## Keep track of visibility
+
+Subscribe to `TerminalUI.Opened` and `TerminalUI.Closed` when you need to pause gameplay or change input maps. Each event receives the terminal that changed state. Resizing an open
+terminal leaves both events silent. `CommandPaletteUI` offers equivalent events with the palette as the argument. Unsubscribe when your listener disables.
+
+## Understand the search count
+
+`2 of 3 (1/2)` means two matches among three searchable entries, with the first selected. Search ignores case, command echoes and the search's own replies. The header adds no log
+entry. Use `find "two words"` for a phrase. If nothing matches, the filter stays active. `clear-console` removes entries but keeps the query.
+
+Collapse groups adjacent entries with identical text, log type and stack trace. Hidden entries break a group. Counts include every original, so two matches may share one visible
+row. F3 and Shift + F3 continue to move between them.
+
+## Copy a selection or transcript
+
+Drag across a message to select text within one row. The timestamp and severity marker stay outside the selection. `copy-last` and `copy-log` read whole entries from the buffer.
+They omit trailing command echoes and stack traces. To inspect a trace use `trace`. Empty output or an invalid count produces a message.
+
+A platform may reject a clipboard write. The terminal compares the result with the requested text. Reading back identical old text cannot prove a second write succeeded. An
+asynchronous clipboard can still return the previous value. See [copy, cut and paste](paste.md).
+
+## Change a shortcut
+
+In **Key Bindings**, add shortcuts to a route or empty the list to disable it. These bindings cover selection, clipboard operations, undo, log scrolling, search and palette
+actions. The input controller owns the terminal toggles. Use separate bindings for the terminal and Quick launch.
+
+```csharp
+terminal.keyBindings.copy = new[]
+{
+    new ConsoleKeyBindings.Shortcut(KeyCode.Insert, EventModifiers.Control),
+};
+terminal.keyBindings.findNext = System.Array.Empty<ConsoleKeyBindings.Shortcut>();
+```
+
+With a text field focused, printable keys enter text. The terminal reserves its toggle bindings, so closing with the backtick clears the line. To type that character in a command,
+move the toggle to a function key. Keep Close on a non-printing key such as Escape.

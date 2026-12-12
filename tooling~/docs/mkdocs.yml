@@ -85,5 +85,6 @@ nav:
       - Lifetime: lifecycle.md
       - Source generator: generator.md
       - Screenshots: screenshots.md
+      - README topic map: topics.md
   - API: api/index.md
   - Changelog: changelog.md

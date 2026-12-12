@@ -43,3 +43,12 @@ goes away. See the [DxTerminal roadmap](https://github.com/Ambiguous-Interactive
 - [Install](install.md) - package setup.
 - [Registering commands](commands.md) - the three registration forms.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html) - `CommandShell` and the `Terminal` facade.
+
+## From the original console to DxTerminal
+
+The fork adds typed argument parsing, [completions](completion.md) and [scene-owned commands](lifecycle.md). Use [Actions](actions.md) to build forms from the same command
+definitions. Pin [Watches](watches.md) for recurring measurements. The terminal and [Quick launch](palette.md) share a session, so your project can offer both a full log and a
+smaller command bar. See [Settings](settings.md) for session defaults and [Themes and fonts](theming.md) for appearance.
+
+Use the [roadmap](https://github.com/Ambiguous-Interactive/DxTerminal/issues/228) to follow planned changes and the
+[release notes](https://github.com/Ambiguous-Interactive/DxTerminal/releases) to check what shipped in your version.

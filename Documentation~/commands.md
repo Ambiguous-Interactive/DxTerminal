@@ -45,3 +45,17 @@ The builder derives argument bounds, the usage hint, validation, and completion 
 - [Lifetime](lifecycle.md) - when to register, and how to unregister.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandBuilder.html) - `CommandBuilder`,
   `RegisterCommandAttribute`, `CommandShell`.
+
+## Subcommands and trailing arguments
+
+Use subcommands for a family of actions such as `inventory add pickaxe 3` and `inventory remove pickaxe 1`. Tab first offers the subcommand names, then the selected subcommand's
+argument choices. A bare invocation runs the parent's handler if present. Otherwise the shell lists the available subcommands.
+
+Put the execution contexts and history policy on the parent. A command with subcommands cannot also declare parent arguments. The builder rejects a subcommand that tries to
+override `Contexts` or `AddToHistory`.
+
+Use `.Remaining<string>("words")` for a final argument that collects a variable number of tokens. Read the array with `arguments.Get<string[]>("words")`. No tokens gives an empty
+array by default. Add `.Required()` in the argument configuration to require at least one value. A remaining argument must be last and cannot have a default.
+
+A `CommandConfigurationException` describes invalid declarations through its `Failure`, `CommandName`, `ArgumentName` and related properties. If a handler requests the wrong type,
+`CommandArgumentTypeMismatchException` reports the stored and requested types. For a remaining argument, request an array.

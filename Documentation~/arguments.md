@@ -18,7 +18,7 @@ Inside a builder handler, parsed values come typed and validated:
 
 [ArgumentKinds.cs](../Samples~/TerminalCommands/ArgumentKinds.cs)
 
-`god` uses bool choices, `weather` completes and validates enum names, `timescale` clamps rejection to a 0-10 range. Out-of-range or unparsable input stops the command with a
+`god` uses bool choices, `weather` completes and validates enum names, `timescale` accepts values from 0 to 10. Out-of-range or unparsable input stops the command with a
 descriptive shell error.
 
 ## Separators
@@ -32,7 +32,7 @@ argument.
 Quote a value that must hold whitespace:
 
 ```text
-set name "two words"
+set-variable name "two words"
 ```
 
 Both quote characters open a quoted argument, a quoted value keeps its whitespace, and an unmatched quote takes the rest of the line.
@@ -60,3 +60,18 @@ CommandArgParser.RegisterParser<AccountId>(
 - [Completion](completion.md) - Tab completion for argument values.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArg.html) - `CommandArg`, `CommandArgParsers`,
   `CommandArgParser`.
+
+## Configure parsing
+
+Configure the shared `CommandArg` collections before handling commands. The setters replace the contents in place.
+
+| Method                            | Effect                                                     |
+| --------------------------------- | ---------------------------------------------------------- |
+| `SetDelimiters`                   | Choose separators within a complex value such as a vector. |
+| `SetQuotes`, `AddQuote`           | Replace the quote characters or add one more.              |
+| `SetIgnoredValuesForCleanedTypes` | Remove selected strings during cleaning.                   |
+| `SetDoNotCleanTypes`              | Preserve the original input for specified types.           |
+| `SetIgnoredValuesForComplexTypes` | Remove selected strings when parsing multi-part values.    |
+
+`CommandArg.ResetParsingConfiguration()` restores all five collections. Play Mode initialization also restores defaults. Apply project-specific changes at the start of each
+session. See the [command lifetime guide](lifecycle.md) for the shared session's startup order.

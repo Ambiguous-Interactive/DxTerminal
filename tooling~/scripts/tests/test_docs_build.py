@@ -248,7 +248,10 @@ class PublishedGuideTests(unittest.TestCase):
     def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
         readme = (self.root / "README.md").read_bytes()
         self.assertLessEqual(len(readme), 8192)
-        paths = re.findall(r"\]\((Documentation~/[^)#]+)", readme.decode("utf-8"))
-        self.assertIn("Documentation~/topics.md", paths)
+        # Tarballs omit Documentation~, so these links must also work away from GitHub.
+        text = readme.decode("utf-8")
+        self.assertNotIn("](Documentation~/", text)
+        paths = re.findall(r"\]\(https://ambiguous-interactive\.github\.io/DxTerminal/([\w-]+)\.html\)", text)
+        self.assertIn("topics", paths)
         for path in paths:
-            self.assertTrue((self.root / path).is_file(), f"README link missing: {path}")
+            self.assertTrue((self.guides / f"{path}.md").is_file(), f"README link missing: {path}")

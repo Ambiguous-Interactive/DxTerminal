@@ -45,3 +45,11 @@ Completions stay suggestions; execution validates again and reports a shell erro
 - [Quick-launch bar](palette.md) - the same completion in the bar.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandCompletionContext.html) - `CommandCompletionContext`,
   `CommandAutoComplete`.
+
+## Hints and previews
+
+The terminal ranks exact matches first, then prefixes and fuzzy matches. When the results list is active, use Up and Down to move between rows, Tab to accept the selected row and
+Escape to dismiss the list. Right Arrow accepts the next word of a visible preview. Enable **Make Hints Clickable** for click selection.
+
+Choose **Always**, **While typing** or **Off** under **Hint Display Mode**. A typed command can show argument names, ranges, defaults and descriptions in its signature. Use
+`DescribeChoices` to label individual choices and `Default(value, displayText)` to give a default value a readable label.
