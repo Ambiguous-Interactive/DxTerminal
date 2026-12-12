@@ -22,6 +22,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             TerminalThemePack dx = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
             TerminalThemePack classic = LoadDefault<TerminalThemePack>(ClassicGuid);
             Dictionary<string, string> verdicts = ClassicThemeContrast.ReadDxVerdicts();
+            DropdownField themes = new() { name = "Theme" };
+            DropdownField fonts = new() { name = "Font" };
+            ObjectField themePack = new() { objectType = typeof(TerminalThemePack), allowSceneObjects = false };
+            ObjectField fontPack = new() { objectType = typeof(TerminalFontPack), allowSceneObjects = false };
+            List<Font> available = new();
+            List<string> names = new();
+            TerminalThemePack activeThemes = null;
+            TerminalFontPack activeFonts = null;
+
             parent.Add(TerminalEditorStyles.Text("Theme", "dx-detail"));
             VisualElement cards = TerminalEditorControls.Row(parent);
             cards.name = "ThemeCards";
@@ -93,8 +102,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 );
             }
 
-            DropdownField themes = new() { name = "Theme" };
-            DropdownField fonts = new() { name = "Font" };
             TerminalEditorControls.Field(parent, "Theme", themes);
             TerminalEditorControls.Field(parent, "Font", fonts);
             TerminalEditorControls.Segments(
@@ -115,14 +122,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
             Foldout sources = new() { text = "Packs and preview", value = false };
             parent.Add(sources);
-            ObjectField themePack = new() { objectType = typeof(TerminalThemePack), allowSceneObjects = false };
-            ObjectField fontPack = new() { objectType = typeof(TerminalFontPack), allowSceneObjects = false };
             TerminalEditorControls.Field(sources, "Theme pack", themePack);
             TerminalEditorControls.Field(sources, "Font pack", fontPack);
-            List<Font> available = new();
-            List<string> names = new();
-            TerminalThemePack activeThemes = null;
-            TerminalFontPack activeFonts = null;
 
             Refresh();
             themes.RegisterValueChangedCallback(evt =>
