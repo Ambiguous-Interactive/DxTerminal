@@ -79,4 +79,5 @@ same alias contract; custom watch formats keep `IFormattable.ToString`.
 ## Where next
 
 - [Registering commands](commands.md) - attribute, manual, and builder forms.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute) - the attribute and its options.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute.html) - the attribute and its
+  options.

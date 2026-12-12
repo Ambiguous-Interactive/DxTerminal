@@ -13,12 +13,12 @@ If the terminal uses **Reset State On Init**, it rebuilds the shell during its o
 
 The shared sample base defers to `TerminalCommandSample`:
 
-[!code-csharp[TerminalCommandSample](samples/TerminalCommandSample.cs)]
+[TerminalCommandSample.cs](../Samples~/TerminalCommands/TerminalCommandSample.cs)
 
 A duplicate name fails the add (`AddCommand` returns `false`) and leaves the handle null. Disposing removes exactly that registration - never a later replacement with the same
 name - so enable/disable cycles stay safe. The raw pattern without the base:
 
-[!code-csharp[LifecycleCommands](samples/LifecycleCommands.cs)]
+[LifecycleCommands.cs](../Samples~/TerminalCommands/LifecycleCommands.cs)
 
 ## Discovery timing
 
@@ -28,4 +28,4 @@ registration (`CommandShell.EnsureAutoCommandsRegistered` forces it early; `Auto
 ## Where next
 
 - [Registering commands](commands.md) - registration forms.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandShell) - `CommandShell`, `CommandRegistrationHandle`.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html) - `CommandShell`, `CommandRegistrationHandle`.

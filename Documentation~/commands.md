@@ -31,7 +31,7 @@ Use this for non-static handlers or registrations that need runtime state. Retur
 
 The builder derives argument bounds, the usage hint, validation, and completion from one declaration, and returns a handle that removes exactly its own registration:
 
-[!code-csharp[SimpleCommands](samples/SimpleCommands.cs)]
+[SimpleCommands.cs](../Samples~/TerminalCommands/SimpleCommands.cs)
 
 - `.Required()`, `.Default(...)`, `.Range(...)`, and `.Choices(...)` are per-argument validation; bad input is rejected with a shell error before the handler runs.
 - Subcommands route one command through its first argument, each with its own arguments and completion (`inventory add pickaxe 3`); see the [quick-launch bar](palette.md) and the
@@ -42,4 +42,5 @@ The builder derives argument bounds, the usage hint, validation, and completion 
 
 - [Arguments](arguments.md) - typed parsing and custom parsers.
 - [Lifetime](lifecycle.md) - when to register, and how to unregister.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandBuilder) - `CommandBuilder`, `RegisterCommandAttribute`, `CommandShell`.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandBuilder.html) - `CommandBuilder`,
+  `RegisterCommandAttribute`, `CommandShell`.

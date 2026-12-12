@@ -34,4 +34,4 @@ you copied. Dropping it would lose your text; escaping it there would change the
 
 - [Typed arguments](arguments.md) - what a separator is.
 - [Quick-launch bar](palette.md) - the same paste in the bar.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI) - `CommandPaletteUI`.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI.html) - `CommandPaletteUI`.
