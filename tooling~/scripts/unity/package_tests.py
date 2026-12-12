@@ -17,10 +17,12 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 if __package__:
+    from . import media_frames
     from .runner_workspace import read_editor_text, temporary_workspace
 else:
     # The embeddable Windows Python can omit the script directory.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import media_frames
     from runner_workspace import read_editor_text, temporary_workspace
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -455,9 +457,20 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            media = package / ".artifacts/media"
+            if args.graphics:
+                media.mkdir(parents=True)
+                (media / "request").write_text(f"all\n{revision}\n", encoding="ascii")
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
             if args.graphics:
+                try:
+                    if (media / revision).is_dir():
+                        shutil.copytree(media / revision, out / "media")
+                    frames = media_frames.verify(out / "media", "all", revision)
+                    report["mediaFrames"] = len(frames)
+                except (OSError, ValueError) as exc:
+                    report["errors"].append(f"Publication frames: {exc}")
                 if (project / "DeviceEvidence").is_dir():
                     shutil.copytree(project / "DeviceEvidence", out / "devices")
                 else:
