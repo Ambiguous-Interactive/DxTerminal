@@ -24,6 +24,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
     */
     public sealed class EnumHelpersGeneratorTests
     {
+        private static readonly string[] LogTypeInputs = { "Runtime/AssemblyInfo.cs", "Runtime/CommandTerminal/Backend/TerminalLogType.cs" };
+
         private static readonly List<SyntaxTree> Attributes = TestCompilationFactory.LoadRuntimeSources(
             new[] { "Runtime/Attributes/EnumHelpersAttribute.cs", "Runtime/Attributes/EnumHelpersForAttribute.cs" }
         );
@@ -179,6 +181,68 @@ namespace Fixtures
             Assert.Single(GenerateSources(fixture));
             Assembly assembly = CompileFixture(fixture);
             Assert.True(assembly.GetType("Fixtures.KindHelpers", throwOnError: true).IsPublic);
+        }
+
+        [Fact]
+        public void RuntimeAssemblyRequestsSlotsForTheSerializedLogType()
+        {
+            List<SyntaxTree> trees = TestCompilationFactory.LoadRuntimeSources(LogTypeInputs);
+            trees.AddRange(Attributes);
+            trees.Add(
+                CSharpSyntaxTree.ParseText(
+                    @"namespace UnityEngine { public enum LogType { Error, Assert, Warning, Log, Exception } }
+namespace WallstopStudios.DxCommandTerminal.Backend
+{
+    internal static class Probe { internal const int Length = TerminalLogTypeHelpers.Slots; }
+}",
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+            );
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "Runtime",
+                trees,
+                NetStandard21.References.All,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            );
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
+            INamedTypeSymbol probe = output.GetTypeByMetadataName("WallstopStudios.DxCommandTerminal.Backend.Probe");
+            Assert.Equal(7, ((IFieldSymbol)Assert.Single(probe.GetMembers("Length"))).ConstantValue);
+        }
+
+        [Theory]
+        [InlineData("Shared", false)]
+        [InlineData("@class", true)]
+        public void AssemblyRequestsBindTheExactExternAlias(string alias, bool shadowed)
+        {
+            CSharpCompilationOptions options = new(OutputKind.DynamicallyLinkedLibrary);
+            SyntaxTree contract = CSharpSyntaxTree.ParseText("namespace Contracts { public enum Kind { Value } }", cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation library = CSharpCompilation.Create("Library", new[] { contract }, NetStandard21.References.All, options);
+            ArgumentNullException.ThrowIfNull(alias);
+            MetadataReference reference = library.ToMetadataReference(aliases: ImmutableArray.Create(alias.TrimStart('@')));
+            string source =
+                $@"extern alias {alias};
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof({alias}::Contracts.Kind))]
+namespace Contracts
+{{
+    internal static class Probe
+    {{
+        internal static {alias}::Contracts.Kind Get() {{ return KindHelpers.FromIndex(0); }}
+    }}
+}}";
+            List<SyntaxTree> trees = new(Attributes) { CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken) };
+            if (shadowed)
+            {
+                trees.Add(CSharpSyntaxTree.ParseText("namespace Contracts { public enum Kind { Decoy } }", cancellationToken: TestContext.Current.CancellationToken));
+            }
+
+            CSharpCompilation compilation = CSharpCompilation.Create("Consumer", trees, NetStandard21.References.All.Append(reference), options);
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
         }
 
         [Fact]

@@ -369,11 +369,15 @@ class GeneratorWorkflow(unittest.TestCase):
         file.write_text("#!/bin/bash\n" + content)
         file.chmod(0o755)
 
-    def test_enum_attributes_trigger_the_generator_lane(self) -> None:
+    def test_enum_helper_inputs_trigger_the_generator_lane(self) -> None:
         for event in ("push", "pull_request"):
             paths = workflow_inputs(self.file, event)
-            for attribute in ("EnumHelpersAttribute", "EnumHelpersForAttribute"):
-                file = Path(f"Runtime/Attributes/{attribute}.cs")
+            for file in (
+                Path("Runtime/Attributes/EnumHelpersAttribute.cs"),
+                Path("Runtime/Attributes/EnumHelpersForAttribute.cs"),
+                Path("Runtime/AssemblyInfo.cs"),
+                Path("Runtime/CommandTerminal/Backend/TerminalLogType.cs"),
+            ):
                 self.assertTrue(any(file.match(pattern) for pattern in paths), (event, file))
 
     def test_diagnostics_upload_and_runtime_config_are_failure_tolerant(self) -> None:
