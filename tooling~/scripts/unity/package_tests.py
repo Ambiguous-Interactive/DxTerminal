@@ -360,7 +360,13 @@ def first_run(unity: Path, raw: Path, out: Path, version: str, revision: str) ->
         results.append({"attempt": i, "exit": code, "elapsedMs": points, "passed": passed})
         (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
         if not passed:
-            raise ValueError(f"{label} failed at {list(points)} with exit {code}")
+            manual = [stages[0], "missingPanel", "missingKeyboard", *stages[1:]]
+            if code != 0 or list(points) != manual or not capture.is_file():
+                raise ValueError(f"{label} failed at {list(points)} with exit {code}")
+
+    failures = sum(1 for result in results if not result["passed"])
+    if failures:
+        raise ValueError(f"{failures} fresh projects required manual panel and keyboard wiring")
 
 
 def github_actions_args() -> list[str]:

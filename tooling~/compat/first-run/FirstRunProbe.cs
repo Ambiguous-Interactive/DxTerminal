@@ -31,12 +31,25 @@ namespace FirstRun
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             TerminalUI terminal = ObjectFactory.AddComponent<TerminalUI>(new GameObject("DxTerminal"));
             UIDocument document = terminal.GetComponent<UIDocument>();
+            if (document != null && document.panelSettings == null)
+            {
+                Record("missingPanel");
+                // install.md step 2. Record this as a failure even if manual wiring works.
+                document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Packages/com.wallstop-studios.dxcommandterminal/Styles/TerminalSettings.asset");
+            }
+
             if (document == null || document.panelSettings == null || document.panelSettings.themeStyleSheet == null)
             {
                 throw new InvalidOperationException("The terminal needs a themed document.");
             }
 
-            if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard) || !keyboard.enabled)
+            if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard))
+            {
+                Record("missingKeyboard");
+                keyboard = ObjectFactory.AddComponent<TerminalKeyboardController>(terminal.gameObject);
+            }
+
+            if (keyboard == null || !keyboard.enabled)
             {
                 throw new InvalidOperationException("The combined input project needs a keyboard controller.");
             }
