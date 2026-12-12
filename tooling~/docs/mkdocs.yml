@@ -42,6 +42,9 @@ extra_css:
   - assets/extra.css
   - assets/home.css
 
+extra_javascript:
+  - assets/tables.js
+
 markdown_extensions:
   - admonition
   - attr_list
