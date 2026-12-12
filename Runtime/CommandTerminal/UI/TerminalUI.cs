@@ -20,6 +20,9 @@
     {
         private const int MinimumVisibleLogHeight = 30;
 
+        // A short log fits a small panel and can keep its native selection without a recycler.
+        private const int InlineLogLimit = 16;
+
         private const string TerminalRootName = "TerminalRoot";
         private const string InputFocusedClass = "input-container--focused";
         private const string SearchFocusedClass = "terminal-search-field--focused";
@@ -419,6 +422,11 @@
 
         private VisualElement _terminalContainer;
         private ScrollView _logScrollView;
+        private VisualElement _logHost;
+        private ListView _logList;
+        private readonly List<LogItem> _logItems = new();
+        private readonly List<int> _logRepeats = new();
+        private int _highlightedIndex = -1;
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
         private Label _logSearchHint;
@@ -2459,6 +2467,11 @@
         {
             _terminalContainer = null;
             _logScrollView = null;
+            _logHost = null;
+            _logList = null;
+            _logItems.Clear();
+            _logRepeats.Clear();
+            _highlightedIndex = -1;
             _logToolbar = null;
             _logSearchInput = null;
             _logSearchHint = null;
@@ -2599,7 +2612,7 @@
             _inputContainer.style.display = commandInputStyle;
             if (_logScrollView != null)
             {
-                _logScrollView.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
+                _logHost.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             _actionsView?.SetVisible(showingActions);
@@ -2652,7 +2665,7 @@
 
                 _needsFocus = false;
             }
-            else if (_needsScrollToEnd && _logScrollView != null && _logScrollView.style.display != DisplayStyle.None)
+            else if (_needsScrollToEnd && _logScrollView != null && _logHost.style.display != DisplayStyle.None)
             {
                 ScrollToEnd();
                 _needsScrollToEnd = false;
@@ -2976,7 +2989,7 @@
             float popupHeight = _completionView?.MinimumHeight ?? 0f;
             if (0f < popupHeight && _logScrollView != null && _inputContainer != null)
             {
-                float fit = _logScrollView.layout.y + popupHeight + _inputContainer.layout.height;
+                float fit = _logHost.layout.y + popupHeight + _inputContainer.layout.height;
                 if (float.IsFinite(fit))
                 {
                     smallHeight = Math.Min(fullHeight, Math.Max(smallHeight, fit));
@@ -3504,24 +3517,7 @@
 
             SetupLogToolbar();
 
-            _logScrollView = new ScrollView();
-            InitializeScrollView(_logScrollView);
-            _logScrollView.name = "LogScrollView";
-            _logScrollView.AddToClassList("log-scroll-view");
-            _logScrollView.RegisterCallback<KeyDownEvent, TerminalUI>(
-                static (evt, context) =>
-                {
-                    if (context.TryScrollLog(evt) || context.TryStepLogFilter(evt))
-                    {
-                        KeyEvents.Consume(context._logScrollView, evt);
-                    }
-                },
-                this,
-                TrickleDown.TrickleDown
-            );
-            _terminalContainer.Add(_logScrollView);
-            /* A fresh view starts at zero, so no earlier pin describes it. */
-            _logTail.Attach();
+            SetUpLogView(virtualize: false);
 
             _actionsView = new TerminalActionsView(_terminalContainer, RunActionsCommand, FormatSyntaxPreview);
             EnsureWatchesView();
@@ -3896,7 +3892,7 @@
 
             if (_logScrollView != null)
             {
-                _logScrollView.style.display = actionsActive || watchesActive ? DisplayStyle.None : DisplayStyle.Flex;
+                _logHost.style.display = actionsActive || watchesActive ? DisplayStyle.None : DisplayStyle.Flex;
             }
 
             if (_inputContainer != null)
@@ -4316,15 +4312,7 @@
                 Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
                 if (narrow && _logScrollView != null)
                 {
-                    // Keep the 44 point hit box while painting a slim thumb on the outside edge.
-                    VisualElement dragger = _logScrollView.verticalScroller.Q(className: "unity-base-slider__dragger");
-                    if (dragger != null && !dragger.ClassListContains("terminal-log-thumb-target"))
-                    {
-                        VisualElement thumb = new() { name = "TerminalLogThumb", pickingMode = PickingMode.Ignore };
-                        thumb.AddToClassList("terminal-log-thumb");
-                        dragger.AddToClassList("terminal-log-thumb-target");
-                        dragger.Add(thumb);
-                    }
+                    AddLogThumb();
                 }
             }
 
@@ -4774,6 +4762,241 @@
             return document != null && CommandPaletteUI.IsOpenOn(document);
         }
 
+        private void SetUpLogView(bool virtualize)
+        {
+            int position = _logHost == null ? _terminalContainer.childCount : _terminalContainer.IndexOf(_logHost);
+            DisplayStyle display = _logHost?.style.display.value ?? DisplayStyle.Flex;
+            _logHost?.RemoveFromHierarchy();
+            _highlightedLogRow = null;
+            _logItems.Clear();
+            _logRepeats.Clear();
+            if (virtualize)
+            {
+                _logList = new ListView
+                {
+                    name = "LogList",
+                    virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
+                    fixedItemHeight = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight,
+                    selectionType = SelectionType.None,
+                    focusable = false,
+                    makeItem = MakeLogRow,
+                    bindItem = BindVirtualRow,
+                    unbindItem = ReleaseVirtualRow,
+                };
+                _logList.AddToClassList("terminal-log-list");
+                _logHost = _logList;
+                _logScrollView = _logList.Q<ScrollView>();
+            }
+            else
+            {
+                _logList = null;
+                _logScrollView = new ScrollView();
+                _logHost = _logScrollView;
+            }
+
+            InitializeScrollView(_logScrollView);
+            _logScrollView.name = "LogScrollView";
+            _logScrollView.AddToClassList("log-scroll-view");
+            _logScrollView.RegisterCallback<KeyDownEvent, TerminalUI>(
+                static (evt, context) =>
+                {
+                    if (context.TryScrollLog(evt) || context.TryStepLogFilter(evt))
+                    {
+                        KeyEvents.Consume(context._logScrollView, evt);
+                    }
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            if (_narrowHeader)
+            {
+                AddLogThumb();
+            }
+
+            _logHost.style.display = display;
+            _terminalContainer.Insert(position, _logHost);
+            _logTail.Attach();
+        }
+
+        private void AddLogThumb()
+        {
+            // Keep the 44 point hit box while painting a slim thumb on the outside edge.
+            VisualElement dragger = _logScrollView.verticalScroller.Q(className: "unity-base-slider__dragger");
+            if (dragger != null && !dragger.ClassListContains("terminal-log-thumb-target"))
+            {
+                VisualElement thumb = new() { name = "TerminalLogThumb", pickingMode = PickingMode.Ignore };
+                thumb.AddToClassList("terminal-log-thumb");
+                dragger.AddToClassList("terminal-log-thumb-target");
+                dragger.Add(thumb);
+            }
+        }
+
+        private VisualElement MakeLogRow()
+        {
+            TerminalLogRow row = new(this);
+            row.Field.isReadOnly = true;
+            row.Field.multiline = true;
+            row.Field.tabIndex = -1;
+            row.Field.AddToClassList("terminal-output-label");
+            row.Field.RegisterCallback<KeyDownEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (evt.currentTarget is not TextField field || !ConsoleKeyBindings.Matches(evt, terminal.KeyBindings.copy) || field.cursorIndex == field.selectIndex)
+                    {
+                        return;
+                    }
+
+                    terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.RegisterCallback<FocusInEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (evt.currentTarget is TerminalLogRow focused)
+                    {
+                        terminal.OnLogRowFocused(focused);
+                    }
+                },
+                this
+            );
+            return row;
+        }
+
+        private void BindVirtualRow(VisualElement element, int index)
+        {
+            TerminalLogRow row = (TerminalLogRow)element;
+            BindLogRow(row, _logItems[index], _logRepeats[index], _commandInputHighlight?.MonoTag);
+            row.EnableInClassList("terminal-log-row--current-match", index == _highlightedIndex);
+            if (index == _highlightedIndex)
+            {
+                _highlightedLogRow = row;
+            }
+        }
+
+        private void ReleaseVirtualRow(VisualElement element, int index)
+        {
+            TerminalLogRow row = (TerminalLogRow)element;
+            if (ReferenceEquals(_highlightedLogRow, row))
+            {
+                row.RemoveFromClassList("terminal-log-row--current-match");
+                _highlightedLogRow = null;
+            }
+        }
+
+        private void BindLogRow(TerminalLogRow row, LogItem logItem, int repeatCount, string echoMonoTag)
+        {
+            row.Bind(logItem, repeatCount, _expandedSequence);
+            LogTextField logText = row.Field;
+            bool sequenceChanged = logText.Sequence != logItem.Sequence;
+            if (sequenceChanged)
+            {
+                if (!string.Equals(logText.value, logItem.message, StringComparison.Ordinal))
+                {
+                    logText.SetValueWithoutNotify(logItem.message);
+                }
+
+                logText.Sequence = logItem.Sequence;
+                logText.SelectRange(0, 0);
+            }
+
+            if (sequenceChanged || row.PaletteVersion != _syntaxPalette.Version || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal))
+            {
+                row.PaletteVersion = _syntaxPalette.Version;
+                row.MonoTag = echoMonoTag;
+                ApplyLogRichContent(logText, logItem, echoMonoTag);
+            }
+        }
+
+        private void BindLogList(LogItem[] items, int count)
+        {
+            // Find can replace the cache during a key event. A recycler may bind the previous view until LateUpdate.
+            _logItems.Clear();
+            _logRepeats.Clear();
+            if (_logItems.Capacity < items.Length)
+            {
+                _logItems.Capacity = items.Length;
+                _logRepeats.Capacity = items.Length;
+            }
+
+            for (int i = 0; i < count; ++i)
+            {
+                _logItems.Add(items[i]);
+                _logRepeats.Add(_logWindowCache.GetRepeatCount(i));
+            }
+
+            if (_logList.itemsSource == null)
+            {
+                _logList.itemsSource = _logItems;
+            }
+            else
+            {
+                _logList.RefreshItems();
+            }
+        }
+
+        private void RestoreLogSelection(LogItem[] rendered, int count, long sequence, int cursor, int selection)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                if (rendered[i].Sequence != sequence)
+                {
+                    continue;
+                }
+
+                TerminalLogRow current = RealizedLogRow(i);
+                if (current != null && current.Sequence == sequence)
+                {
+                    current.Field.Focus();
+                    current.Field.SelectRange(cursor, selection);
+                }
+                return;
+            }
+        }
+
+        private TerminalLogRow RealizedLogRow(int index)
+        {
+            if (index < 0)
+            {
+                return null;
+            }
+
+            VisualElement content = _logScrollView.contentContainer;
+            if (_logList == null)
+            {
+                return index < content.childCount ? content[index] as TerminalLogRow : null;
+            }
+
+            return _logList.GetRootElementForIndex(index) as TerminalLogRow;
+        }
+
+        private void BindInlineLogs(LogItem[] rendered, int logCount, string echoMonoTag)
+        {
+            VisualElement content = _logScrollView.contentContainer;
+            while (content.childCount < logCount)
+            {
+                content.Add(MakeLogRow());
+            }
+
+            PreserveFocusedLog(content, rendered, logCount);
+            for (int i = content.childCount - 1; logCount <= i; --i)
+            {
+                content.RemoveAt(i);
+            }
+
+            int childCount = content.childCount;
+            for (int i = 0; i < logCount && i < childCount; ++i)
+            {
+                if (content[i] is not TerminalLogRow row)
+                {
+                    continue;
+                }
+
+                BindLogRow(row, rendered[i], _logWindowCache.GetRepeatCount(i), echoMonoTag);
+            }
+        }
+
         private void RefreshLogs()
         {
             /*
@@ -4793,7 +5016,6 @@
                 return;
             }
 
-            VisualElement content = _logScrollView.contentContainer;
             long bufferVersion = buffer.Version;
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
             string echoMonoTag = _commandInputHighlight?.MonoTag;
@@ -4817,112 +5039,62 @@
             {
                 RefreshLogSeverities(buffer);
             }
-            if (content.childCount != logCount)
-            {
-                dirty = true;
-                if (content.childCount < logCount)
-                {
-                    while (content.childCount < logCount)
-                    {
-                        TerminalLogRow row = new(this);
-                        row.Field.isReadOnly = true;
-                        row.Field.multiline = true;
-                        row.Field.tabIndex = -1;
-                        row.Field.AddToClassList("terminal-output-label");
-                        row.Field.RegisterCallback<KeyDownEvent, TerminalUI>(
-                            static (evt, terminal) =>
-                            {
-                                if (
-                                    evt.currentTarget is not TextField field
-                                    || !ConsoleKeyBindings.Matches(evt, terminal.KeyBindings.copy)
-                                    || field.cursorIndex == field.selectIndex
-                                )
-                                {
-                                    return;
-                                }
-
-                                terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
-                            },
-                            this,
-                            TrickleDown.TrickleDown
-                        );
-                        row.RegisterCallback<FocusInEvent, TerminalUI>(
-                            static (evt, terminal) =>
-                            {
-                                if (evt.currentTarget is TerminalLogRow focused)
-                                {
-                                    terminal.OnLogRowFocused(focused);
-                                }
-                            },
-                            this
-                        );
-                        content.Add(row);
-                    }
-                }
-            }
-
-            if (dirty)
-            {
-                PreserveFocusedLog(content, rendered, logCount);
-                for (int i = content.childCount - 1; logCount <= i; --i)
-                {
-                    content.RemoveAt(i);
-                }
-
-                int childCount = content.childCount;
-                for (int i = 0; i < logCount && i < childCount; ++i)
-                {
-                    if (content[i] is not TerminalLogRow row)
-                    {
-                        continue;
-                    }
-
-                    LogItem logItem = rendered[i];
-                    row.Bind(logItem, _logWindowCache.GetRepeatCount(i), _expandedSequence);
-                    LogTextField logText = row.Field;
-                    bool sequenceChanged = logText.Sequence != logItem.Sequence;
-                    if (sequenceChanged)
-                    {
-                        if (!string.Equals(logText.value, logItem.message, StringComparison.Ordinal))
-                        {
-                            logText.SetValueWithoutNotify(logItem.message);
-                        }
-
-                        logText.Sequence = logItem.Sequence;
-                        logText.SelectRange(0, 0);
-                    }
-
-                    if (sequenceChanged || styleChanged)
-                    {
-                        ApplyLogRichContent(logText, logItem, echoMonoTag);
-                    }
-                }
-
-                if (logCount == content.childCount)
-                {
-                    _lastSeenBuffer = buffer;
-                    // Do not acknowledge writes that arrived after this frame's window copy.
-                    _lastSeenBufferVersion = bufferVersion;
-                    _lastSeenFilterGeneration = _logFilter.Generation;
-                    _lastSeenCollapse = _collapseLogs;
-                    _lastSeenSyntaxPaletteVersion = _syntaxPalette.Version;
-                    _lastSeenEchoMonoTag = echoMonoTag;
-                }
-            }
 
             int? currentMatch = _logFilter.HasQuery ? _logFilter.CurrentMatch : null;
             int sourceIndex = currentMatch.GetValueOrDefault() - 1;
             int activeIndex = 0 <= sourceIndex && sourceIndex < _logWindowCache.SourceCount ? _logWindowCache.GetRenderedIndex(sourceIndex) : -1;
-            VisualElement highlighted = 0 <= activeIndex && activeIndex < logCount ? content[activeIndex] : null;
-            if (!ReferenceEquals(_highlightedLogRow, highlighted))
+            bool matchChanged = activeIndex != _highlightedIndex;
+            _highlightedIndex = activeIndex;
+            if (dirty)
             {
-                _highlightedLogRow?.RemoveFromClassList("terminal-log-row--current-match");
-                highlighted?.AddToClassList("terminal-log-row--current-match");
-                _highlightedLogRow = highlighted;
+                bool virtualize = InlineLogLimit < logCount;
+                VisualElement focused = _logScrollView.panel?.focusController?.focusedElement as VisualElement;
+                LogTextField field = focused as LogTextField ?? focused?.GetFirstAncestorOfType<LogTextField>();
+                bool restoring = field != null && (virtualize || _logList != null) && _logScrollView.Contains(field);
+                long selected = restoring ? field.Sequence : 0;
+                int cursor = restoring ? field.cursorIndex : 0;
+                int selection = restoring ? field.selectIndex : 0;
+                if (virtualize != (_logList != null))
+                {
+                    SetUpLogView(virtualize);
+                }
+
+                if (virtualize)
+                {
+                    BindLogList(rendered, logCount);
+                }
+                else
+                {
+                    BindInlineLogs(rendered, logCount, echoMonoTag);
+                }
+
+                if (restoring && (field.Sequence != selected || field.panel == null))
+                {
+                    RestoreLogSelection(rendered, logCount, selected, cursor, selection);
+                }
+
+                _lastSeenBuffer = buffer;
+                // Do not acknowledge writes that arrived after this frame's window copy.
+                _lastSeenBufferVersion = bufferVersion;
+                _lastSeenFilterGeneration = _logFilter.Generation;
+                _lastSeenCollapse = _collapseLogs;
+                _lastSeenSyntaxPaletteVersion = _syntaxPalette.Version;
+                _lastSeenEchoMonoTag = echoMonoTag;
+            }
+
+            if (dirty || matchChanged)
+            {
+                VisualElement highlighted = RealizedLogRow(activeIndex);
+                if (!ReferenceEquals(_highlightedLogRow, highlighted))
+                {
+                    _highlightedLogRow?.RemoveFromClassList("terminal-log-row--current-match");
+                    highlighted?.AddToClassList("terminal-log-row--current-match");
+                    _highlightedLogRow = highlighted;
+                }
             }
 
             _needsScrollToEnd |= ObserveLogTail(newLogs);
-            ApplyPendingFindScroll(content, logCount);
+            ApplyPendingFindScroll(logCount);
             _jumpLatestButton.style.display = _logTail.Detached ? DisplayStyle.Flex : DisplayStyle.None;
             return;
         }
@@ -4998,7 +5170,7 @@
             check is the clamp, and a match the search no longer has ends the
             request rather than scrolling somewhere arbitrary.
          */
-        private void ApplyPendingFindScroll(VisualElement content, int logCount)
+        private void ApplyPendingFindScroll(int logCount)
         {
             int? pending = _pendingFindScroll;
             if (!pending.HasValue)
@@ -5019,8 +5191,8 @@
                 return;
             }
 
-            VisualElement match = content[index];
-            if (0f < match.layout.height)
+            VisualElement match = RealizedLogRow(index);
+            if (match != null && 0f < match.layout.height)
             {
                 DropFindScroll();
                 ScrollToLogLine(match);
@@ -5029,6 +5201,7 @@
 
             if (0 < _findScrollPasses)
             {
+                _logList?.ScrollToItem(index);
                 --_findScrollPasses;
                 return;
             }
@@ -5179,6 +5352,7 @@
                 return;
             }
 
+            _logList?.ScrollToItem(-1);
             scroller.value = highValue;
             /*
                 Read the value back rather than assuming the write landed on
@@ -5382,6 +5556,10 @@
             root.EnableInClassList(TerminalTextSizeMetrics.MediumClass, normalized == TerminalTextSize.Medium);
             root.EnableInClassList(TerminalTextSizeMetrics.LargeClass, normalized == TerminalTextSize.Large);
             _completionView?.SetTextSize(normalized);
+            if (_logList != null)
+            {
+                _logList.fixedItemHeight = TerminalTextSizeMetrics.For(normalized).LogRowHeight;
+            }
             _lastSeenEchoMonoTag = null;
             if (updateWindow && _terminalContainer != null && IsOpenState(_state))
             {
@@ -5426,13 +5604,14 @@
             The row owns the metadata caching the field used to own, keyed the
             same way - a row redraws its prefix only when the entry it shows
             changed time, type, repeat count, or trace - so an idle console
-            keeps paying no allocation per frame. The layout is horizontal on
-            purpose: the window is the manual pool this file lays out every
-            pass, not Unity's ListView, so wrapped heights resolve for real
-            instead of being estimated.
+            keeps paying no allocation per frame. Long logs use dynamic
+            heights to accommodate wrapped messages and expanded traces.
          */
         private sealed class TerminalLogRow : VisualElement
         {
+            public long PaletteVersion { get; set; }
+            public string MonoTag { get; set; }
+
             public long Sequence
             {
                 get { return Field.Sequence; }
