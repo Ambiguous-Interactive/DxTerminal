@@ -4,6 +4,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
     using System.Collections.Generic;
     using System.Globalization;
     using Microsoft.CodeAnalysis;
+    using Microsoft.CodeAnalysis.CSharp;
+    using Microsoft.CodeAnalysis.CSharp.Syntax;
 
     /*
         One attributed enum resolves to one EnumHelpersPlan: the compiler-checked
@@ -28,7 +30,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         public readonly INamedTypeSymbol EnumType;
 
-        /* Fully qualified enum name, spelled with global:: so generated code cannot bind to a shadowing alias. */
+        public readonly string ExternAlias;
+
         public readonly string EnumTypeName;
 
         public readonly string NamespaceName;
@@ -90,6 +93,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         private EnumHelpersPlan(
             INamedTypeSymbol enumType,
             string enumTypeName,
+            string externAlias,
             string namespaceName,
             string className,
             string hintName,
@@ -112,6 +116,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         {
             EnumType = enumType;
             EnumTypeName = enumTypeName;
+            ExternAlias = externAlias;
             NamespaceName = namespaceName;
             ClassName = className;
             HintName = hintName;
@@ -132,22 +137,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             WindowLength = windowLength;
         }
 
-        /*
-            Returns null when the enum cannot be helped honestly - a rejected
-            accessibility chain, a generic owner, an obsolete-with-error type, or a
-            member constant the compiler cannot resolve - and the enum is skipped
-            silently, like every unattributed one.
-        */
         public static EnumHelpersPlan TryCreate(
             INamedTypeSymbol enumType,
             bool isFlags,
-            bool assemblyRequest,
+            AttributeData request,
             Compilation compilation,
             ISet<string> reservedClassNames,
             out string reason
         )
         {
-            if (!TryResolveAccessibility(enumType, assemblyRequest, out string accessibility, out reason))
+            if (!TryResolveAccessibility(enumType, request != null, out string accessibility, out reason))
             {
                 return null;
             }
@@ -175,6 +174,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
 
             string enumTypeName = enumType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string externAlias = null;
+            if (request != null && !TryBindRequest(compilation, request, enumType, ref enumTypeName, out externAlias))
+            {
+                reason = "the qualified enum name cannot bind to the requested type in generated code";
+                return null;
+            }
+
             string namespaceName = enumType.ContainingNamespace.IsGlobalNamespace ? null : enumType.ContainingNamespace.ToDisplayString();
             string className = ResolveClassName(enumType, namespaceName, compilation, reservedClassNames);
             if (className == null)
@@ -197,6 +203,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             return new EnumHelpersPlan(
                 enumType,
                 enumTypeName,
+                externAlias,
                 namespaceName,
                 className,
                 BuildHintName(enumTypeName),
@@ -216,6 +223,48 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 windowMinimum,
                 windowLength
             );
+        }
+
+        private static bool TryBindRequest(Compilation compilation, AttributeData request, INamedTypeSymbol target, ref string typeName, out string externAlias)
+        {
+            SyntaxReference syntax = request.ApplicationSyntaxReference;
+            if (syntax == null)
+            {
+                externAlias = null;
+                return false;
+            }
+
+            SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
+            if (BindsTo(model, syntax.Span.Start, typeName, target))
+            {
+                externAlias = null;
+                return true;
+            }
+
+            // A same-named enum in another assembly can make global:: resolve to the wrong type.
+            const string prefix = "global::";
+            if (typeName.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                foreach (ExternAliasDirectiveSyntax directive in syntax.SyntaxTree.GetCompilationUnitRoot().Externs)
+                {
+                    string alias = directive.Identifier.Text;
+                    string candidate = alias + "::" + typeName.Substring(prefix.Length);
+                    if (BindsTo(model, syntax.Span.Start, candidate, target))
+                    {
+                        externAlias = alias;
+                        typeName = candidate;
+                        return true;
+                    }
+                }
+            }
+            externAlias = null;
+            return false;
+        }
+
+        private static bool BindsTo(SemanticModel model, int position, string name, INamedTypeSymbol target)
+        {
+            TypeInfo binding = model.GetSpeculativeTypeInfo(position, SyntaxFactory.ParseTypeName(name), SpeculativeBindingOption.BindAsTypeOrNamespace);
+            return SymbolEqualityComparer.Default.Equals(binding.Type, target);
         }
 
         private static bool TryCollectEntries(

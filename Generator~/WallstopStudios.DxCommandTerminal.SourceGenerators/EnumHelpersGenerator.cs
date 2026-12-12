@@ -142,14 +142,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
                 AttributeData request = enums[enumType];
-                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(
-                    enumType,
-                    HasAttribute(enumType, flagsAttribute),
-                    request != null,
-                    compilation,
-                    reservedClassNames,
-                    out string reason
-                );
+                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(enumType, HasAttribute(enumType, flagsAttribute), request, compilation, reservedClassNames, out string reason);
                 if (plan == null)
                 {
                     if (request != null)

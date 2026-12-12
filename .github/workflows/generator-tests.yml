@@ -10,9 +10,11 @@ on:
       - "global.json"
       - "Generator~/**"
       - "Runtime/Analyzers/**"
+      - "Runtime/AssemblyInfo.cs"
       - "Runtime/Attributes/*.cs"
       - "Runtime/CommandTerminal/Backend/Command*.cs"
       - "Runtime/CommandTerminal/Backend/EnumCache.cs"
+      - "Runtime/CommandTerminal/Backend/TerminalLogType.cs"
       - "Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs"
       - "tooling~/scripts/generator_ci.py"
       - "tooling~/scripts/verify_analyzer_payload.py"
@@ -38,9 +40,11 @@ jobs:
         global.json
         Generator~/**
         Runtime/Analyzers/**
+        Runtime/AssemblyInfo.cs
         Runtime/Attributes/*.cs
         Runtime/CommandTerminal/Backend/Command*.cs
         Runtime/CommandTerminal/Backend/EnumCache.cs
+        Runtime/CommandTerminal/Backend/TerminalLogType.cs
         Runtime/CommandTerminal/Backend/WatchCatalogEntry.cs
         tooling~/scripts/generator_ci.py
         tooling~/scripts/verify_analyzer_payload.py

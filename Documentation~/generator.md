@@ -68,7 +68,8 @@ but stay out of the keyed tables, which keep answering the runtime's own `ToStri
 
 A nested enum includes its owner in the helper name, as in `TerminalInputHints_InputKeysHelpers`. A direct declaration creates a public helper when the enum and each owner are
 public. A top-level helper needs access to the enum. Move a private or protected enum to an accessible scope before requesting helpers. For a generic owner, specify the closed
-type, such as `typeof(Container<int>.State)`. An invalid assembly request reports `DxCmd1007` at the attribute.
+type, such as `typeof(Container<int>.State)`. If you reference a library through `extern alias Shared`, declare that alias in the file that requests
+`typeof(Shared::Contracts.Kind)`. When the generator cannot bind the qualified name to that exact enum, it reports `DxCmd1007` at the attribute.
 
 DxTerminal uses an assembly request for `TerminalLogType` to preserve its Unity serialization mapping. For runtime types without generated helpers, the parser uses `EnumCache<T>`
 to cache names and values. Enum values that arrive boxed - watch samples and default-value previews - resolve through `BoxedEnumNames.TryGetName`, a per-type cached table with the
