@@ -341,7 +341,10 @@
                 string cleanedString = contents;
                 foreach (string ignoredValue in IgnoredValuesForCleanedTypes)
                 {
-                    cleanedString = cleanedString.Replace(ignoredValue, string.Empty, StringComparison.OrdinalIgnoreCase);
+                    if (!string.IsNullOrEmpty(ignoredValue))
+                    {
+                        cleanedString = cleanedString.Replace(ignoredValue, string.Empty, StringComparison.OrdinalIgnoreCase);
+                    }
                 }
 
                 return cleanedString;
@@ -490,8 +493,8 @@
 
         /// <summary>
         ///     Replaces the contents of <see cref="IgnoredValuesForCleanedTypes" />
-        ///     with <paramref name="values" />. The set stays the same instance;
-        ///     a null array throws.
+        ///     with <paramref name="values" />. A null array throws. The same
+        ///     set stays in use. Cleaning skips null and empty entries.
         /// </summary>
         public static void SetIgnoredValuesForCleanedTypes(params string[] values)
         {
