@@ -454,6 +454,33 @@
         }
 
         [UnityTest]
+        public IEnumerator CapturesEmojiGlyphFallback()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            _terminal.SetFont(pack._fonts[0]);
+            _terminal.SetCursorBlinkPaused(true);
+            const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Log(sample);
+            Terminal.Log("🚀   😄   👍   🧪");
+            _terminal._commandInput.value = "echo " + sample;
+            yield return SettleRenders();
+            yield return CaptureSurface(nameof(CapturesEmojiGlyphFallback), CaptureBounds.Default());
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = sample;
+            yield return SettleRenders();
+            yield return CapturePaletteSurface(nameof(CapturesEmojiGlyphFallback) + "-palette");
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual(sample, _palette._input.value);
+        }
+
+        [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
             yield return SpawnTerminal(useEditorDefaults: true);
