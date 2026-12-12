@@ -40,9 +40,9 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             string word = severity switch
             {
-                TerminalLogType.Error => "Errors",
-                TerminalLogType.Warning => "Warnings",
-                _ => "Messages",
+                TerminalLogType.Error => count == 1 ? "Error" : "Errors",
+                TerminalLogType.Warning => count == 1 ? "Warning" : "Warnings",
+                _ => count == 1 ? "Message" : "Messages",
             };
             return $"{count.ToString(CultureInfo.InvariantCulture)} {word}";
         }
