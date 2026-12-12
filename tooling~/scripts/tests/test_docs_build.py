@@ -88,7 +88,8 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual(cwd, self.docs)
         if command == ["dotnet", "docfx", "build", "docfx.json"]:
             self.write("tooling~/docs/obj/guides/api/manifest.json", b'{"source_base_path":"/home/user"}')
-            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg",
+                         "WallstopStudios.DxCommandTerminal.Backend", "WallstopStudios.DxCommandTerminal.Backend.CommandArg"]:
                 self.write(f"tooling~/docs/obj/guides/api/{name}.html", b"api")
             return
 
@@ -172,7 +173,11 @@ class DocsBuildTests(unittest.TestCase):
                         guide = (self.guides / "guide.md").read_text(encoding="utf-8")
                         self.assertIn("[Terminal](api/Terminal.html)", guide)
                         self.assertIn("[`CommandArg`](api/CommandArg.html)", guide)
-                        self.assertIn("Terminal.html", (self.guides / "api/index.md").read_text(encoding="utf-8"))
+                        index = (self.guides / "api/index.md").read_text(encoding="utf-8")
+                        self.assertIn("Terminal.html", index)
+                        namespaces = index.split("## All namespaces")[1]
+                        self.assertIn("(WallstopStudios.DxCommandTerminal.Backend.html)", namespaces)
+                        self.assertNotIn("Backend.CommandArg", namespaces)
                 self.assertEqual(child.call_count, 2 if failure else 4)
                 self.assertFalse(self.refs.exists())
 
