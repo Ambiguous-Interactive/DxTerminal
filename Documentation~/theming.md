@@ -31,7 +31,7 @@ custom font pack. Leave it empty to rely on your panel's fonts. Color, combined 
 To add a writing system that your font lacks, follow these steps.
 
 1. Import a font that contains the characters your game uses and that Unity can render on the target platform.
-2. Select **Assets > Create > Wallstop Studios > DxTerminal > Font Pack**. Add the font to **Fonts**.
+2. Select **Assets > Create > DxTerminal > Font Pack**. Add the font to **Fonts**.
 3. In the Terminal UI inspector, select that pack and font. In Play Mode, `list-fonts` shows the names accepted by `set-font`.
 4. Paste a representative string into the input and log the same string in a player build. Check both surfaces. Test joined emoji and flags as complete sequences.
 

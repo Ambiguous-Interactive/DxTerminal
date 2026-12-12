@@ -168,8 +168,8 @@ require the package's `BaseStyles.uss` on the panel settings; without it the bar
 
 ## Themes and Settings Assets
 
-Choose `Assets > Create > Wallstop Studios > DxTerminal > Theme Asset` to start with Dx Dark colors. Edit the semantic roles in the Inspector. The contrast check reports any text
-below 4.5:1 or outline below 3:1 across black, mid gray, and white game backdrops.
+Choose `Assets > Create > DxTerminal > Theme Asset` to start with Dx Dark colors. Edit the semantic roles in the Inspector. The contrast check reports any text below 4.5:1 or
+outline below 3:1 across black, mid gray, and white game backdrops.
 
 Select a legacy theme asset and choose `Assets > DxTerminal > Convert Legacy Theme`. The new asset uses your input and log colors where widgets share a role. Roles that have no
 legacy color use Dx Dark defaults. Review the contrast warnings in the new asset's Inspector.
@@ -177,10 +177,9 @@ legacy color use Dx Dark defaults. Review the contrast warnings in the new asset
 The Editor writes a sibling `.uss` and keeps it in sync. Add the sheet to a `TerminalThemePack` to make it available to `set-theme`. If you rename the asset, reassign the new sheet
 in the pack. Hand-written `.uss` themes also work. Use the full class name if the `set-theme` shorthand is ambiguous, such as for `Cool Theme 2`.
 
-To share one configuration across terminals, `Assets > Create > Wallstop Studios > DxTerminal > Terminal Settings` makes a `TerminalSettings` asset. Assign it to a `TerminalUI` or
-`CommandPaletteUI` and its values (buffer sizes, input caret, caret blink rate, button text, hint mode, history dedup, ignored log types, disabled commands, Unity log forwarding,
-stack-trace capture mode, and the palette hotkey) win over the component's serialized values — applied when the component wakes and re-applied whenever the terminal rebuilds its
-UI. Leave the slot empty and behavior is unchanged. Window geometry, animation curves, terminal ids, and the player's persisted theme/font choices stay per-component.
+Open **Edit > Project Settings > DxTerminal** to create a shared `TerminalSettings` asset. Unity preloads it in players. Set the log and history sizes, hints, watches, Unity log
+forwarding, trace capture and Quick launch shortcut here. To override the project for one component, choose **Assets > Create > DxTerminal > Terminal Settings** and assign the
+asset to the component. Window geometry, motion, IDs and saved theme and font choices stay on each component.
 
 The terminal's Window settings include `narrowWindowBreakpoint` (default 480 UI Toolkit points) and `narrowWindowMinimumHeight` (default 288 points). Below the breakpoint, the
 header wraps and controls grow. The minimum height applies only to the small terminal in that layout. When wrapped controls plus one log row need more room, the small and full
