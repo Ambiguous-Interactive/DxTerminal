@@ -26,6 +26,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
