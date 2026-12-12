@@ -101,7 +101,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
              */
             float extentBefore = LogScroller().highValue;
             Terminal.Log(WrappingLine);
-            yield return WaitForLogAtEnd(WrapMarker, "A line taller than the one it replaced is followed");
+            yield return WaitForLogAtEnd(WrapMarker, "A line taller than the one it replaced is followed", extentBefore);
             Assert.That(LogScroller().highValue, Is.GreaterThan(extentBefore), "The wrapping line really did make the log content taller");
         }
 
@@ -259,49 +259,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             yield return null;
 
-            /*
-                A scroller with no high value is a log view the panel never laid
-                out, which is what a headless editor with no rendered view
-                gives: the content exists, the geometry does not, and every
-                test here would fail on "The log content overflows the view so
-                the scroller engages" - a zero the environment produced, not
-                the tail. That is a host limit, not a defect, so it is reported
-                as one, the same gate the scroll suite skips on (see #193 for
-                the wider gap this host has with UI coverage).
-
-                Held, not merely seen, for the reason the scroll suite holds
-                its gate: a panel left half-built by an earlier test can report
-                a range for a frame or two and lose it again, and a layout that
-                survives several consecutive frames is one this environment can
-                actually answer.
-             */
             int stableFrames = 0;
             int frameBudget = FrameBudget;
+            float range = 0f;
+            float viewport = 0f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
-                ScrollView view = LogView();
-                bool laidOut = 0f < LogScroller().highValue && 0f < view.contentViewport.layout.height;
-                stableFrames = laidOut ? stableFrames + 1 : 0;
                 yield return null;
+                float previousRange = range;
+                float previousViewport = viewport;
+                range = LogScroller().highValue;
+                viewport = LogView().contentViewport.layout.height;
+                bool stable = 0f < viewport && viewport < range && Mathf.Abs(previousRange - range) < Tolerance && Mathf.Abs(previousViewport - viewport) < Tolerance;
+                stableFrames = stable ? stableFrames + 1 : 0;
             }
 
-            if (stableFrames < StableLayoutFrames)
-            {
-                Assert.Ignore(
-                    "The log view did not hold a layout in this environment, so its scroller "
-                        + "has nothing to follow. A headless editor with no rendered view cannot "
-                        + "answer this suite; run it where the Game view renders."
-                );
-            }
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"The log must hold a scrollable viewport. Range {range}, viewport {viewport}.");
         }
 
-        private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
+        private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message, float previousExtent = 0f)
         {
+            /*
+                Rebinding updates the text before layout measures a wrapped
+                line. Require the new range and pin together.
+             */
+            int stableFrames = 0;
             int frameBudget = FrameBudget;
             while (0 < frameBudget--)
             {
                 Scroller scroller = LogScroller();
-                if (0f < scroller.highValue && scroller.highValue - scroller.value < Tolerance && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal))
+                bool followed =
+                    previousExtent < scroller.highValue
+                    && Mathf.Abs(scroller.highValue - scroller.value) < Tolerance
+                    && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal);
+                stableFrames = followed ? stableFrames + 1 : 0;
+                if (StableLayoutFrames <= stableFrames)
                 {
                     break;
                 }
@@ -310,7 +302,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Scroller settled = LogScroller();
-            Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view so the scroller engages");
+            Assert.That(settled.highValue, Is.GreaterThan(previousExtent), $"The laid-out range must grow past {previousExtent}. Viewport {LogView().contentViewport.layout}.");
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. Scroll position {settled.value} of {settled.highValue}.");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
             Assert.That(LastLogText(), Does.Contain(expectedLastLine), $"The log line '{expectedLastLine}' is the one in view at the end");
         }
@@ -330,6 +323,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.themeStyleSheet = LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
             _terminalObject = new GameObject("TerminalUILogTail");
             _terminalObject.SetActive(false);
             UIDocument document = _terminalObject.AddComponent<UIDocument>();
@@ -350,6 +344,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield break;
 #endif
 
+            // Paging and wrapping compare pixel offsets across frames. Hold the opening height fixed.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenFull);
 
             /*

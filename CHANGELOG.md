@@ -43,6 +43,8 @@ lines. Details live in the docs and the linked issue.
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
+- Change the narrow terminal to share a row between tabs and window controls. Search navigation appears when available, leaving more space for output
+  ([#515](https://github.com/Ambiguous-Interactive/DxTerminal/issues/515), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the
   full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers,
@@ -151,6 +153,7 @@ lines. Details live in the docs and the linked issue.
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
+- Fix the severity labels for a single error, warning or message ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height
   ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix a theme set before the terminal's first open being lost to the persisted theme when the UI builds ([#494](https://github.com/Ambiguous-Interactive/DxTerminal/issues/494)).
