@@ -174,23 +174,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
-        public void EditorOnlyHandlerIsPreservedForPlayerRegistration()
+        public void EditorOnlyHandlerIsExcludedFromPlayerRegistration()
         {
             MethodInfo method = typeof(BakeFixtureEditorOnly).GetMethod("EditorOnlyCommand", BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(method != null, "Sanity: expected the editor-only fixture");
 
             List<CommandCompatibilityBake.PreservationEntry> entries = Collect(method);
 
-            /*
-                The obsolete EditorOnly flag maps to Contexts without Player
-                (#237 E3b2), which gates dispatch, not registration: players
-                still bind the handler when the command registers, so the
-                manifest must keep it strippable-proof.
-             */
-            Assert.IsTrue(
-                ContainsEntry(entries, typeof(BakeFixtureEditorOnly).Assembly.GetName().Name, typeof(BakeFixtureEditorOnly).FullName, "EditorOnlyCommand"),
-                "Editor-only handlers still bind at player registration; preserving them keeps the bind from failing"
-            );
+            Assert.That(entries, Is.Empty);
         }
 
         [TestCase("PrivateCommand")]
