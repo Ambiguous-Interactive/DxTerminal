@@ -44,7 +44,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             {
                 return null;
             }
-            foreach (Sample sample in Sample.FindByPackageName(package.name, package.version))
+            foreach (Sample sample in Sample.FindByPackage(package.name, package.version))
             {
                 if (!sample.isImported && !Directory.Exists(sample.importPath))
                 {
