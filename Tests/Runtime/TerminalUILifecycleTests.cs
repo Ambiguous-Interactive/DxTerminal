@@ -307,6 +307,46 @@
         }
 
         [UnityTest]
+        public IEnumerator EmojiFallbackLoadsOnDemandAndLeavesTheSourceFontAndTextIntact()
+        {
+            yield return SpawnTerminalWithDocument();
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForInputVisible("The terminal must open before rendering a glyph");
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement container = root.Q("TerminalContainer");
+            Font original = _terminal.CurrentFont;
+            Assert.That(original != null, Is.True);
+            Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "ASCII needs no second atlas");
+
+            const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Log(sample);
+            yield return null;
+            yield return null;
+            UnityEngine.TextCore.Text.FontAsset composite = container.style.unityFontDefinition.value.fontAsset;
+            Assert.That(composite != null, Is.True, "Log text alone must activate the fallback");
+            Assert.That(composite.fallbackFontAssetTable, Has.Count.EqualTo(1));
+            Assert.That(composite.fallbackFontAssetTable[0].sourceFontFile == _terminal._fontPack._emojiFallback, Is.True);
+            Assert.That(composite.sourceFontFile == original, Is.True);
+            Assert.That(root.style.unityFontDefinition.value.font == original, Is.True);
+            Assert.That(_terminal.CurrentFont == original, Is.True);
+            UnityEngine.TextCore.Text.FontAsset symbols = composite.fallbackFontAssetTable[0];
+            uint[] codePoints = { 0x1F680, 0x1F604, 0x1F44D, 0x1F9EA };
+            // Unity 2021 returns false when every requested character is already in the atlas.
+            symbols.TryAddCharacters(codePoints);
+            foreach (uint codePoint in codePoints)
+            {
+                Assert.That(symbols.HasCharacter((int)codePoint), Is.True, $"The fallback must contain U+{codePoint:X}");
+            }
+            _terminal._commandInput.value = sample;
+            yield return null;
+            Assert.That(_terminal._commandInput.value, Is.EqualTo(sample));
+            Assert.That(container.style.unityFontDefinition.value.fontAsset == composite, Is.True, "Input and log share the same fallback");
+            _terminal.enabled = false;
+            yield return null;
+            Assert.That(composite == null, Is.True, "The temporary font must be released with the terminal");
+        }
+
+        [UnityTest]
         public IEnumerator JetBrainsMonoPackAppliesBothFaces()
         {
             yield return VerifyShippedFontPack("JetBrains Mono", "JetBrainsMono-Regular", "JetBrainsMono-Bold");
