@@ -34,6 +34,7 @@ ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
               "PlayMode": "WallstopStudios.DxCommandTerminal.Tests.Runtime"}
 
 INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDeviceTests.ModifierChordsRequireTheModifierHeld"
+PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 T13_LEGS = {
@@ -92,7 +93,7 @@ def copy_text(source: Path, target: Path) -> None:
     target.write_text(redact(text), encoding="utf-8")
 
 
-def read_results(path: Path, assembly: str) -> dict[str, int]:
+def read_results(path: Path, assembly: str, *, revision: str = "") -> dict[str, int]:
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
@@ -117,7 +118,8 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
     if assembly == ASSEMBLIES["PlayMode"]:
         passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
-        for required in (INPUT_TEST, PAD_TEST):
+        requirements = (INPUT_TEST,) if revision == PAGING_CONTROL else (INPUT_TEST, PAD_TEST)
+        for required in requirements:
             if required not in passed:
                 raise ValueError(f"PlayMode lacks {required} under the Both profile")
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
@@ -146,13 +148,16 @@ def create_project(project: Path, version: str, revision: str) -> Path:
         source.extractall(package)
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
-    # Only this disposable test project opts into InputTestFixture.
-    runtime = package / "Tests/Runtime"
-    definition = runtime / (ASSEMBLIES["PlayMode"] + ".asmdef")
-    assembly = json.loads(definition.read_text(encoding="utf-8"))
-    assembly["references"].append("Unity.InputSystem.TestFramework")
-    definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
-    shutil.copyfile(runtime / "Fixture~/ShippedPadTests.cs", runtime / "ShippedPadTests.cs")
+    testables = [PACKAGE]
+    if revision != PAGING_CONTROL:
+        testables.append("com.unity.inputsystem")
+        # Only this disposable test project opts into InputTestFixture.
+        runtime = package / "Tests/Runtime"
+        definition = runtime / (ASSEMBLIES["PlayMode"] + ".asmdef")
+        assembly = json.loads(definition.read_text(encoding="utf-8"))
+        assembly["references"].append("Unity.InputSystem.TestFramework")
+        definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
+        shutil.copyfile(runtime / "Fixture~/ShippedPadTests.cs", runtime / "ShippedPadTests.cs")
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -165,7 +170,7 @@ def create_project(project: Path, version: str, revision: str) -> Path:
         "com.unity.modules.physics": "1.0.0",
     }
     (project / "Packages/manifest.json").write_text(
-        json.dumps({"dependencies": dependencies, "testables": [PACKAGE, "com.unity.inputsystem"]}, indent=2) + "\n", encoding="utf-8")
+        json.dumps({"dependencies": dependencies, "testables": testables}, indent=2) + "\n", encoding="utf-8")
     return package
 
 
@@ -403,6 +408,38 @@ def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: st
             copy_text(file, output / file.name)
 
 
+def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
+    # Verify the precise fix from the UI branch without any ListView changes.
+    revision = PAGING_CONTROL
+    work = raw / "paging"
+    evidence = out / "paging"
+    work.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, work / "p", work, evidence)
+    create_project(project, version, revision)
+    log = work / "PlayMode.log"
+    results = work / "PlayMode.xml"
+    console = work / "console.log"
+    assembly = ASSEMBLIES["PlayMode"]
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-runTests", "-testPlatform", "PlayMode", "-assemblyNames", assembly,
+                            "-testResults", str(results), "-logFile", str(log)], 600, console)
+        summary = read_results(results, assembly, revision=revision)
+        required = {"PageDownReturnsToWherePagingStarted", "AFullBufferStillFollowsNewOutput",
+                    "CommandEndReturnsToTheTailAndFollowsAgain"}
+        passed = {case.get("name") for case in ET.parse(results).iter("test-case") if case.get("result") == "Passed"}
+        log_cases = [case for case in ET.parse(results).iter("test-case")
+                     if case.get("classname", "").split(".")[-1] in ("TerminalUILogScrollTests", "TerminalUILogTailTests")]
+        if (code != 0 or not required.issubset(passed) or len(log_cases) != 15
+                or any(case.get("result") != "Passed" for case in log_cases)):
+            raise ValueError(f"Paging control failed, exit {code}")
+        (evidence / "control.json").write_text(json.dumps({"commit": revision, "results": summary}), encoding="utf-8")
+    finally:
+        for file in (log, results, console):
+            copy_text(file, evidence / file.name)
+
+
 def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
     source = ROOT / "tooling~/compat/setup-trial"
@@ -593,6 +630,8 @@ def main() -> int:
                     report["errors"].append(str(exc))
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
+            if args.version == "2022.3.45f1":
+                verify_paging(unity, raw, out, args.version)
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics and (project / "Library/ScriptAssemblies/WallstopStudios.DxCommandTerminal.Editor.dll").is_file():
                 for platform in ("Win64", "WebGL"):
