@@ -545,7 +545,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             root.style.width = FullHeaderWidth;
             yield return WaitForRefresh();
             yield return WaitForRefresh();
-            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Messages"));
+            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
             Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
             Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
             Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
@@ -571,7 +571,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(messages.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("·"), "Messages carry the dot glyph");
             Assert.That(warnings.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("▲"), "Warnings carry the triangle glyph");
             Assert.That(errors.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("■"), "Errors carry the block glyph");
-            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Messages"), "The chip counts before the type word");
+            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"), "The chip counts before the type word");
 
             Submit(messages);
             yield return WaitForRefresh();

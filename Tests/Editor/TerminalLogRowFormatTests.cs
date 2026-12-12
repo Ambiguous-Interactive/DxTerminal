@@ -46,6 +46,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual("·", TerminalLogRowFormat.GlyphOf((TerminalLogType)99));
         }
 
+        [TestCase(TerminalLogType.Message, 1, "1 Message")]
+        [TestCase(TerminalLogType.Warning, 1, "1 Warning")]
+        [TestCase(TerminalLogType.Error, 1, "1 Error")]
         [TestCase(TerminalLogType.Message, 199, "199 Messages")]
         [TestCase(TerminalLogType.Warning, 12, "12 Warnings")]
         [TestCase(TerminalLogType.Error, 3, "3 Errors")]
