@@ -346,7 +346,8 @@ def first_run(unity: Path, raw: Path, out: Path, version: str, revision: str) ->
         code = run_process([str(unity), "-batchmode", "-projectPath", str(project),
                             "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)],
                            300, console)
-        for file in (log, console, manifest, project / "steps.txt", project / "Packages/packages-lock.json"):
+        for file in (log, console, manifest, project / "steps.txt", project / "failure.txt",
+                     project / "Packages/packages-lock.json"):
             copy_text(file, evidence / file.name)
         capture = project / "result.png"
         if capture.exists():
@@ -360,13 +361,15 @@ def first_run(unity: Path, raw: Path, out: Path, version: str, revision: str) ->
         results.append({"attempt": i, "exit": code, "elapsedMs": points, "passed": passed})
         (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
         if not passed:
-            manual = [stages[0], "missingPanel", "missingKeyboard", *stages[1:]]
+            manual = [stages[0], "missingPanel", "missingFont", "missingKeyboard", *stages[1:]]
+            if list(points) == manual[:5] + ["playing", "error"] and code == 7:
+                continue  # Identical, recorded Play Mode failure. This trial fails the run.
             if code != 0 or list(points) != manual or not capture.is_file():
                 raise ValueError(f"{label} failed at {list(points)} with exit {code}")
 
     failures = sum(1 for result in results if not result["passed"])
     if failures:
-        raise ValueError(f"{failures} fresh projects required manual panel and keyboard wiring")
+        raise ValueError(f"{failures} fresh projects required manual panel, font and keyboard wiring")
 
 
 def github_actions_args() -> list[str]:

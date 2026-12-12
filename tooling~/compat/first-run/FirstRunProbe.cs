@@ -10,6 +10,7 @@ namespace FirstRun
     using UnityEngine;
     using UnityEngine.UIElements;
     using WallstopStudios.DxCommandTerminal.Input;
+    using WallstopStudios.DxCommandTerminal.Themes;
     using WallstopStudios.DxCommandTerminal.UI;
 
     public sealed class FirstRunProbe : MonoBehaviour
@@ -41,6 +42,17 @@ namespace FirstRun
             if (document == null || document.panelSettings == null || document.panelSettings.themeStyleSheet == null)
             {
                 throw new InvalidOperationException("The terminal needs a themed document.");
+            }
+
+            using (SerializedObject serialized = new(terminal))
+            {
+                SerializedProperty fontPack = serialized.FindProperty("_fontPack");
+                if (fontPack.objectReferenceValue == null)
+                {
+                    Record("missingFont");
+                    fontPack.objectReferenceValue = AssetDatabase.LoadAssetAtPath<TerminalFontPack>("Packages/com.wallstop-studios.dxcommandterminal/Packs/Fonts/Minimal.asset");
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
 
             if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard))
@@ -82,8 +94,10 @@ namespace FirstRun
             Render(root);
             ScrollView log = root.Q<ScrollView>("LogScrollView");
             bool found = false;
+            string observed = string.Empty;
             foreach (TextField field in log.Query<TextField>().ToList())
             {
+                observed += $"\n{field.value} {field.visible} {field.worldBound}";
                 if (string.Equals(field.value, "T6 command ran", StringComparison.Ordinal) && field.visible && field.worldBound.Overlaps(log.contentViewport.worldBound))
                 {
                     found = true;
@@ -91,7 +105,7 @@ namespace FirstRun
             }
             if (!found)
             {
-                throw new InvalidOperationException("Custom command output is missing from the visible log.");
+                throw new InvalidOperationException($"Custom command output is missing from the visible log. {log.contentViewport.worldBound} {observed}");
             }
 
             Record("visible");
@@ -123,13 +137,19 @@ namespace FirstRun
             }
 
             input.value = "t6-check";
+            yield return null;
             terminal.EnterCommand();
             Record("submitted");
             yield return new WaitForSecondsRealtime(0.5f);
             Finish(target, root);
             document.panelSettings.targetTexture = null;
             target.Release();
-            EditorApplication.Exit(0);
+            EditorApplication.Exit(File.Exists(Path.Combine(Project, "failure.txt")) ? 7 : 0);
+        }
+
+        private static void ExitWithError()
+        {
+            EditorApplication.Exit(7);
         }
 
         private void OnEnable()
@@ -147,7 +167,8 @@ namespace FirstRun
             if (type is LogType.Error or LogType.Assert or LogType.Exception)
             {
                 Record("error");
-                EditorApplication.Exit(7);
+                File.AppendAllText(Path.Combine(Project, "failure.txt"), $"{type} {message}\n{trace}\n");
+                EditorApplication.delayCall += ExitWithError;
             }
         }
     }
