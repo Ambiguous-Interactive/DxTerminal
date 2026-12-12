@@ -435,6 +435,14 @@
 
             Font appliedFont = _palette._paletteRoot.style.unityFontDefinition.value.font;
             Assert.AreEqual(terminal.CurrentFont, appliedFont, "A palette opened after the terminal's first build renders the pack font");
+
+            _palette._input.value = "launch 🚀";
+            yield return null;
+            VisualElement panel = _palette._paletteRoot.Q("PalettePanel");
+            UnityEngine.TextCore.Text.FontAsset composite = panel.style.unityFontDefinition.value.fontAsset;
+            Assert.That(composite != null, Is.True, "Quick launch can display a symbol before any log contains it");
+            Assert.That(composite.fallbackFontAssetTable[0].sourceFontFile == terminal._fontPack._emojiFallback, Is.True);
+            Assert.That(_palette._input.value, Is.EqualTo("launch 🚀"));
         }
 
         /*

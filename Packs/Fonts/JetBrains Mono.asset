@@ -15,3 +15,4 @@ MonoBehaviour:
   _fonts:
   - {fileID: 12800000, guid: b589db165703e4a3489cfbbf17a2d19b, type: 3}
   - {fileID: 12800000, guid: 9a2e296c16624e4e9c38f45ab85be599, type: 3}
+  _emojiFallback: {fileID: 12800000, guid: e8ed72a718d547a2b7915248420e181e, type: 3}
