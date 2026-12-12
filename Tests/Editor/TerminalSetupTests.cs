@@ -35,6 +35,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(terminal.CurrentTheme, Is.EqualTo("dx-dark-theme"));
                 Assert.That(terminal.CurrentFont != null, Is.True);
                 Assert.That(terminal._fontPack.Fonts, Does.Contain(terminal.CurrentFont));
+                Assert.That(AssetDatabase.GetAssetPath(terminal._fontPack), Is.EqualTo(PackagePath + "/Packs/Fonts/JetBrains Mono.asset"));
+                Assert.That(terminal.CurrentFont.name, Is.EqualTo("JetBrainsMono-Regular"));
                 TerminalKeyboardController keyboard = owner.GetComponent<TerminalKeyboardController>();
                 Assert.That(keyboard != null && keyboard.terminal == terminal && keyboard.enabled, Is.True);
 #if ENABLE_INPUT_SYSTEM
