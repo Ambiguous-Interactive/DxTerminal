@@ -26,7 +26,8 @@ number of arguments. Check each conversion with `TryGet`.
 bool added = Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Reset the score.");
 ```
 
-Use this for an instance method such as `void ResetScore(CommandArg[] args)`. If another command has that name, `added` is `false` and the original handler stays in place.
+Use this for an instance method such as `void ResetScore(CommandArg[] args)`. If another command has that name, `added` is `false` and the original handler stays in place. For a
+command owned by a scene object, use [`TerminalCommandBehaviour`](lifecycle.md) to handle shell replacement and cleanup.
 
 ## The typed builder
 

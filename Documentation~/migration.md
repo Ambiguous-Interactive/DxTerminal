@@ -5,15 +5,15 @@ UI component, toggle with a hotkey, Tab completes, Up/Down walks history. Names 
 
 ## API mapping
 
-| Command Terminal                      | DxTerminal                                                                                                                    |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `CommandArg.Int` / `.Float` / `.Bool` | `CommandArg.TryGet<T>(out T value)` - returns `false` on bad input instead of defaulting and logging                          |
-| `Shell.RegisterCommands()`            | Automatic: a source-generated catalog per assembly loads at shell startup (see [Source-generated registration](generator.md)) |
-| `FRONTCOMMAND` methods                | Removed. Use a builder command with subcommands, or one attributed command with typed arguments                               |
-| `Shell.RunCommand(line)` (void)       | `Terminal.Shell.RunCommand(line)` returns `bool`: `true` when a command ran                                                   |
-| `Shell.IssuedErrorMessage`            | `Shell.HasErrors` and `Shell.TryConsumeErrorMessage(out string)`                                                              |
-| `Shell.Commands` (Dictionary)         | `Terminal.Shell.Commands` (read-only view)                                                                                    |
-| `Shell.AddCommand(...)`               | Same name, validated inputs, returns `false` on a duplicate instead of corrupting the table                                   |
+| Command Terminal                      | DxTerminal                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `CommandArg.Int` / `.Float` / `.Bool` | `CommandArg.TryGet<T>(out T value)` - returns `false` on bad input instead of defaulting and logging                      |
+| `Shell.RegisterCommands()`            | Automatic: a source-generated catalog per assembly loads on first use (see [Source-generated registration](generator.md)) |
+| `FRONTCOMMAND` methods                | Removed. Use a builder command with subcommands, or one attributed command with typed arguments                           |
+| `Shell.RunCommand(line)` (void)       | `Terminal.Shell.RunCommand(line)` returns `bool`: `true` when a command ran                                               |
+| `Shell.IssuedErrorMessage`            | `Shell.HasErrors` and `Shell.TryConsumeErrorMessage(out string)`                                                          |
+| `Shell.Commands` (Dictionary)         | `Terminal.Shell.Commands` (read-only view)                                                                                |
+| `Shell.AddCommand(...)`               | Same name, validated inputs, returns `false` on a duplicate instead of corrupting the table                               |
 
 Registration moves to the `Terminal` static facade (`Terminal.Shell`, `Terminal.Log`, `Terminal.Buffer`); the shell itself is `CommandShell`.
 

@@ -230,15 +230,13 @@ bool added = Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Reset t
 
 ### 3. Using the typed command builder:
 
-For instance-owned commands (per-player abilities, scene tools, debug overlays), the fluent `CommandBuilder` derives argument bounds, the usage hint, validation, and Tab completion
-from one declaration, and returns a disposable handle that removes exactly its own registration on dispose:
+Use `CommandBuilder` to define arguments, validation, usage hints and Tab completion together. When a scene object owns the command, derive from `TerminalCommandBehaviour`. Its
+`Register` method keeps the registration handle and releases it when the component is disabled.
 
 ```csharp
-// Register on enable, dispose on disable.
-CommandRegistrationHandle handle;
-void OnEnable()
+protected override void RegisterCommands()
 {
-    Terminal.Shell.AddCommand(
+    Register(
         CommandBuilder
             .Create("heal", "Heals a target")
             .Arg<int>(
@@ -262,14 +260,8 @@ void OnEnable()
                     string target = arguments.Get<string>("target");
                     // ...
                 }
-            ),
-        out handle
+            )
     );
-}
-
-void OnDisable()
-{
-    handle?.Dispose();
 }
 ```
 
@@ -356,8 +348,8 @@ conflicts, null configure result), and `CommandName`, `ArgumentName`, `Subcomman
 argument with the wrong type inside a handler throws `CommandArgumentTypeMismatchException`, carrying `ArgumentName`, `StoredType`, and `RequestedType`; remaining arguments store
 an array of their element type, so reading the element type itself reports `StoredType` as that array type.
 
-Note: if your `TerminalUI` uses `Reset State On Init`, the terminal rebuilds its shell during its own startup. Register commands from `Start` (or after the terminal is ready)
-rather than from another component's `OnEnable`, or the registration can be discarded by that reset.
+The shared shell is available before scene `Awake` in Play Mode. **Reset State On Init** can replace it during startup. An enabled `TerminalCommandBehaviour` registers again when
+that happens and releases its handles on disable. See [Command lifetime](Documentation~/lifecycle.md).
 
 ---
 

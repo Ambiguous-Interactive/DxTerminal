@@ -1,7 +1,7 @@
 # Source-generated registration
 
 `[RegisterCommand]` methods bind without a runtime reflection sweep. A source generator runs at compile time, finds the attributed methods in the same assembly, and emits a static
-catalog. At startup the shell loads that catalog: direct delegates for bindable shapes, cached by-name binders for the rest.
+catalog. On first use the session loads the catalog and binds handlers through direct delegates or cached lookups.
 
 ## What the generator needs
 
@@ -16,8 +16,8 @@ player builds preserve those handlers (see below).
 
 ## Deferral and timing
 
-Catalogs load when the shell applies registration: at terminal startup by default, or on first command request under deferred registration. `CommandShell.AutoCommandsRegistered`
-reports the state; `EnsureAutoCommandsRegistered` forces it early. See [Lifetime](lifecycle.md).
+The default Play Mode session defers registration until the first request. Reading the command table, completing a line or running a command can start discovery.
+`CommandShell.AutoCommandsRegistered` reports the state. Call `EnsureAutoCommandsRegistered()` to load the catalog early. See [Command lifetime](lifecycle.md).
 
 ## IL2CPP and WebGL stripping
 
