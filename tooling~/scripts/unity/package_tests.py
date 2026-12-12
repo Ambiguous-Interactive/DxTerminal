@@ -403,6 +403,118 @@ def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: st
             copy_text(file, output / file.name)
 
 
+def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
+    source = ROOT / "tooling~/compat/setup-trial"
+    directory = raw / "upgrade"
+    evidence = out / "upgrade"
+    directory.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, directory / "p", directory, evidence)
+    legacy = source / "rc25.zip"
+    if hashlib.sha256(legacy.read_bytes()).hexdigest() != "ebdcf59fe514d3907c05464d45493ef0c81ea5adcb76c7ac781595e21d074a1e":
+        raise ValueError("Unexpected rc25 archive")
+    with zipfile.ZipFile(legacy) as package:
+        package.extractall(directory / "old")
+    archive = directory / "local.zip"
+    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                   cwd=ROOT, check=True, timeout=90)
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(directory / "local")
+    dependencies = {
+        PACKAGE: "file:../../local",
+        **fixture_dependencies(version),
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.modules.physics": "1.0.0",
+    }
+    manifest = project / "Packages/manifest.json"
+    assets = project / "Assets"
+    for label in ("legacy", "upgrade"):
+        log = directory / f"{label}.log"
+        console = directory / f"{label}-console.log"
+        if label == "legacy":
+            dependencies[PACKAGE] = "file:../../old"
+            shutil.copyfile(source / "Legacy.cs", assets / "Legacy.cs")
+            flags = ["-quit", "-executeMethod", "SetupTrial.Legacy.Save"]
+        else:
+            dependencies[PACKAGE] = "file:../../local"
+            (assets / "Legacy.cs").unlink()
+            for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+                shutil.copyfile(source / name, assets / name)
+            install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+            snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
+            (assets / "GameCommands.cs").write_text(snippet, encoding="utf-8")
+            flags = ["-executeMethod", "FirstRun.FirstRunProbe.Setup"]
+        manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(project), *flags, "-logFile", str(log)], 240, console)
+        for file in (log, console, manifest, assets / "FromRc25.unity", project / "Packages/packages-lock.json",
+                     project / "steps.txt", project / "failure.txt", project / "migrated.json"):
+            copy_text(file, evidence / f"{label}-{file.name}")
+        if (project / "result.png").exists():
+            shutil.copyfile(project / "result.png", evidence / "result.png")
+        if code != 0 or not (assets / "FromRc25.unity").is_file():
+            raise ValueError(f"{label} editor failed while testing the saved rc25 project, exit {code}")
+    if not (project / "result.png").exists() or not (project / "migrated.json").exists():
+        raise ValueError("No first-command result or upgrade evidence")
+
+
+def verify_pipeline(unity: Path, project: Path, raw: Path, out: Path) -> None:
+    evidence = out / "pipeline"
+    evidence.mkdir()
+    trial = project / "Library/trial"
+    trial.mkdir()
+    scripts = ROOT / "tooling~/compat/pipeline-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(SCRIPTS / "mcp/DxTerminalTestRunReporter.cs.txt", editor / "DxTerminalTestRunReporter.cs")
+    shutil.copyfile(scripts / "PipelineTrial.cs", editor / "PipelineTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["dependencies"]["com.unity.pipeline"] = "0.8.0-exp.1"
+    manifest.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    config = project / "ProjectSettings/Packages/com.unity.pipeline/EditorPipelineConfig.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps({"m_AutoStart": False, "m_EvalTelemetryEnabled": False}), encoding="utf-8")
+    log = raw / "pipeline-editor.log"
+    console = raw / "pipeline-console.log"
+    output = raw / "pipeline-node.log"
+    command = [str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+               "-logFile", str(log), "-executeMethod", "DxTerminalDevTools.PipelineTrial.Main"]
+    try:
+        with console.open("wb") as stream, subprocess.Popen(
+            command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+            env={k: v for k, v in os.environ.items() if k not in {"UNITY_SERIAL", "UNITY_EMAIL", "UNITY_PASSWORD"}},
+        ) as process:
+            try:
+                limit = time.monotonic() + 240
+                while not (trial / "ready").is_file():
+                    if process.poll() is not None or limit <= time.monotonic():
+                        raise ValueError(f"Pipeline did not initialize, editor exit {process.poll()}")
+                    time.sleep(0.1)
+                code = run_process(["node", str(scripts / "trial.mjs"), str(project)], 145, output)
+                if code:
+                    raise ValueError(f"Bridge trial failed with exit {code}")
+                if process.wait(timeout=60):
+                    raise ValueError("Pipeline editor failed to close cleanly")
+            finally:
+                if process.poll() is None:
+                    (trial / "done").touch()
+                    try:
+                        process.wait(timeout=25)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=30)
+    finally:
+        for source in (log, console, output, trial / "controls.json", project / "Packages/packages-lock.json"):
+            if source.is_file():
+                copy_text(source, evidence / source.name)
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -488,6 +600,14 @@ def main() -> int:
                         verify_release(unity, project, raw, out, platform)
                     except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
                         report["errors"].append(f"{platform}: {exc}")
+                for check, action in (
+                    ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
+                    ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
+                ):
+                    try:
+                        action()
+                    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
+                        report["errors"].append(f"{check}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

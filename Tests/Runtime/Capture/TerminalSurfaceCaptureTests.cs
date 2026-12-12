@@ -15,6 +15,7 @@
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
+    using Stopwatch = System.Diagnostics.Stopwatch;
 
     /*
         T04 fixture captures of the real package surfaces (terminal small and
@@ -441,6 +442,160 @@
             AssertAcceptable(_lastOutcome);
         }
 
+#if UNITY_6000_5_OR_NEWER
+        [UnityTest]
+        public IEnumerator CapturesEmojiAbsentFromPlatform()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            PanelTextSettings isolated = ScriptableObject.CreateInstance<PanelTextSettings>();
+            PanelTextSettings previous = _panelSettings.textSettings;
+            try
+            {
+                isolated.fallbackFontAssets = new();
+                isolated.emojiFallbackTextAssets = new();
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                Type settingsType = typeof(UnityEngine.TextCore.Text.TextSettings);
+                settingsType.GetField("m_FallbackOSFontAssets", flags).SetValue(isolated, new List<UnityEngine.TextCore.Text.FontAsset>());
+                settingsType.GetField("m_FallbackOSFontAssetsInitialized", flags)?.SetValue(isolated, true);
+                if (settingsType.GetProperty("fallbackOSFontAssets", flags)?.GetValue(isolated) is IList osFonts)
+                {
+                    Assert.That(osFonts.Count, Is.Zero, "Unexpected OS fallback in the isolated panel");
+                }
+                _panelSettings.textSettings = isolated;
+                AttachPalette();
+                _terminal.SetState(TerminalState.OpenSmall);
+                yield return WaitForTerminalInputVisible();
+                TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+                _terminal.SetFont(pack._fonts[0]);
+                _terminal.SetCursorBlinkPaused(true);
+                const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+                Terminal.Log(sample);
+                Terminal.Log("🚀   😄   👍   🧪");
+                _terminal._commandInput.value = "echo " + sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CaptureSurface(nameof(CapturesEmojiAbsentFromPlatform), CaptureBounds.Default());
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+                _palette.Open();
+                yield return null;
+                _palette._input.value = sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CapturePaletteSurface(nameof(CapturesEmojiAbsentFromPlatform) + "-palette");
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual(sample, _palette._input.value);
+            }
+            finally
+            {
+                _panelSettings.textSettings = previous;
+                Object.Destroy(isolated);
+            }
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator CapturesEmojiGlyphFallback()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            _terminal.SetFont(pack._fonts[0]);
+            _terminal.SetCursorBlinkPaused(true);
+            const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Log(sample);
+            Terminal.Log("🚀   😄   👍   🧪");
+            _terminal._commandInput.value = "echo " + sample;
+            yield return SettleRenders();
+            yield return CaptureSurface(nameof(CapturesEmojiGlyphFallback), CaptureBounds.Default());
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = sample;
+            yield return SettleRenders();
+            yield return CapturePaletteSurface(nameof(CapturesEmojiGlyphFallback) + "-palette");
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual(sample, _palette._input.value);
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CapturesSetupWindowAt300And480()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            _terminal.SetCursorBlinkPaused(true);
+            Type type = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
+            foreach (int width in new[] { 300, 480 })
+            {
+                string name = "CapturesSetupWindow" + width;
+                RenderTexture target = AttachRenderTarget(name, width, 584);
+                UnityEditor.EditorWindow window = (UnityEditor.EditorWindow)ScriptableObject.CreateInstance(type);
+                GameObject host = new("Setup preview");
+                try
+                {
+                    host.SetActive(false);
+                    UIDocument document = host.AddComponent<UIDocument>();
+                    document.panelSettings = _panelSettings;
+                    document.sortingOrder = 1000;
+                    host.SetActive(true);
+                    const System.Reflection.BindingFlags flags =
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    type.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
+                    VisualElement content = window.rootVisualElement;
+                    VisualElement root = document.rootVisualElement;
+                    root.Add(content);
+                    content.style.width = width;
+                    content.style.height = 584;
+                    content.style.flexShrink = 0;
+                    yield return SettleRenders();
+                    DropdownField choice = content.Q<DropdownField>("Theme");
+                    Assert.That(choice.panel, Is.Not.Null);
+                    choice.index = 1;
+                    Assert.That(content.Q("ThemePreview").ClassListContains("dx-paper-theme"), Is.True);
+                    if (width == 300)
+                    {
+                        choice.index = 0;
+                    }
+                    yield return SettleRenders();
+                    _lastOutcome = FinishCapture(name, target, CaptureBounds.Default(), root);
+                    AssertAcceptable(_lastOutcome);
+                    foreach (Button button in content.Query<Button>().ToList())
+                    {
+                        TestContext.Out.WriteLine($"Setup {width} {button.text} {button.worldBound}");
+                        if (string.IsNullOrEmpty(button.text))
+                        {
+                            continue;
+                        }
+
+                        Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(-1), button.text);
+                        Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(width + 1), button.text);
+                        Assert.That(button.layout.height, Is.GreaterThan(0), button.text);
+                    }
+                    Assert.That(content.Q<Button>("CreateTerminal").worldBound.yMax, Is.LessThanOrEqualTo(585));
+                    content.RemoveFromHierarchy();
+                }
+                finally
+                {
+                    Object.DestroyImmediate(window);
+                    Object.Destroy(host);
+                    DetachRenderTarget(target);
+                }
+                yield return null;
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
@@ -820,6 +975,17 @@
         }
 #endif
 
+        private static int CountPanelElements(VisualElement root)
+        {
+            int result = 1;
+            int count = root.hierarchy.childCount;
+            for (int i = 0; i < count; ++i)
+            {
+                result += CountPanelElements(root.hierarchy[i]);
+            }
+            return result;
+        }
+
         /*
             Scrolling surface: enough log volume to overflow the small-state
             log view, so the scrollbar engages and the auto scroll-to-end
@@ -936,6 +1102,94 @@
             yield return WaitForPaletteRows(PaletteLongHelpQuery);
             yield return CapturePaletteSurface(nameof(CapturesPaletteLongDescriptionSurface));
             AssertAcceptable(_lastOutcome);
+        }
+
+        [UnityTest]
+        public IEnumerator MeasuresT5RenderedLogBudget()
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            _terminal.SetCursorBlinkPaused(true);
+            RenderTexture target = AttachRenderTarget(nameof(MeasuresT5RenderedLogBudget), 1280, 720);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Terminal.Buffer.Clear();
+                Terminal.Buffer.Resize(10000);
+                yield return MeasurePanelOpen(root, true);
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                for (int index = 0; index < 10000; ++index)
+                {
+                    Terminal.Buffer.HandleLog($"Item {index:D4} queued for processing", string.Empty, TerminalLogType.Message);
+                }
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+
+                // SetState defers log sync for one LateUpdate. Fill the retained tree before measuring it.
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return SettleRenders();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                ListView list = root.Q<ListView>("LogList");
+                Assert.That(list, Is.Not.Null);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000), "The complete ring is represented");
+                ScrollView view = list.Q<ScrollView>("LogScrollView");
+                VisualElement content = view.contentContainer;
+                Assert.That(content.childCount, Is.InRange(1, 256), "Only visible rows and overscan should have native controls");
+                int frameBudget = 120;
+                TextField last = null;
+                while (0 < frameBudget--)
+                {
+                    last = list.GetRootElementForIndex(9999)?.Q<TextField>();
+                    if (last != null && last.visible && last.worldBound.Overlaps(view.contentViewport.worldBound))
+                    {
+                        break;
+                    }
+                    yield return null;
+                }
+                Assert.That(last, Is.Not.Null, $"Last item must be drawn at {view.verticalScroller.value}/{view.verticalScroller.highValue}");
+                Assert.That(last.value, Is.EqualTo("Item 9999 queued for processing"));
+                Assert.That(last.worldBound.Overlaps(view.contentViewport.worldBound), Is.True, "Tail following must show the final line");
+                TestContext.Out.WriteLine($"T5 retained rows {content.childCount} of {list.itemsSource.Count}");
+                TestContext.Out.WriteLine($"T5 retained elements {CountPanelElements(root)}");
+                yield return MeasurePanelOpen(root, false);
+                yield return SettleRenders();
+
+                Assert.That(content.childCount, Is.InRange(1, 256));
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000));
+                Action refresh = _terminal.RefreshUI;
+                for (int index = 0; index < 32; ++index)
+                {
+                    refresh();
+                }
+                long[] idle = new long[1000];
+                for (int index = 0; index < idle.Length; ++index)
+                {
+                    long begin = Stopwatch.GetTimestamp();
+                    refresh();
+                    idle[index] = Stopwatch.GetTimestamp() - begin;
+                }
+                TestContext.Out.WriteLine($"T5 idle ticks {string.Join(",", idle)}");
+                Allocation.AllocationAssertions.EnsureInstrumentValidated();
+                for (int index = 0; index < 8; ++index)
+                {
+                    Allocation.AllocationProbe.Measure(refresh);
+                }
+                long[] allocated = new long[1000];
+                for (int index = 0; index < allocated.Length; ++index)
+                {
+                    Allocation.AllocationMeasurement measurement = Allocation.AllocationProbe.Measure(refresh);
+                    Assert.That(measurement.IsZeroAllocation, Is.True, $"Idle refresh {index} {measurement.Describe()}");
+                    allocated[index] = measurement.AllocatedBytes;
+                }
+                TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
         }
 
         /*
@@ -1369,6 +1623,62 @@
         public IEnumerator CapturesClassicDarkLogRowBaselines()
         {
             yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
+        }
+
+        private IEnumerator MeasurePanelOpen(VisualElement root, bool rebuild)
+        {
+            const int count = 30;
+            long[] openings = new long[count];
+            long[] frames = new long[count];
+            int[] elements = new int[count];
+            string label = rebuild ? "rebuild-empty" : "reopen-10000";
+            for (int index = -8; index < count; ++index)
+            {
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                if (rebuild)
+                {
+                    _terminal.TeardownUI();
+                }
+                if (index == 0)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+
+                long begin = Stopwatch.GetTimestamp();
+                _terminal.SetState(TerminalState.OpenFull);
+                long opened = Stopwatch.GetTimestamp();
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                long rendered = Stopwatch.GetTimestamp();
+                if (0 <= index)
+                {
+                    openings[index] = opened - begin;
+                    frames[index] = rendered - begin;
+                    elements[index] = CountPanelElements(root);
+                }
+                yield return null;
+                Assert.That(_terminal._commandInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                if (rebuild)
+                {
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.Zero);
+                }
+                else
+                {
+                    Assert.That(root.Q<ListView>("LogList").itemsSource.Count, Is.EqualTo(10000));
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.InRange(1, 256));
+                }
+            }
+            TestContext.Out.WriteLine($"T5 {label} frequency {Stopwatch.Frequency}");
+            TestContext.Out.WriteLine($"T5 {label} open {string.Join(",", openings)}");
+            TestContext.Out.WriteLine($"T5 {label} frame {string.Join(",", frames)}");
+            TestContext.Out.WriteLine($"T5 {label} elements {string.Join(",", elements)}");
+            TestContext.Out.WriteLine($"T5 {label} rows {root.Q<ScrollView>("LogScrollView").contentContainer.childCount}");
         }
 
 #if UNITY_EDITOR

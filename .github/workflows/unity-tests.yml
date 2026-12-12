@@ -145,6 +145,12 @@ jobs:
         with:
           node-version: "26"
 
+      - name: Install the trial bridge before acquiring the Unity lock
+        if: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
+        shell: pwsh
+        timeout-minutes: 5
+        run: npm --prefix tooling~ install --no-package-lock --ignore-scripts --no-fund --no-audit
+
       - name: Set up .NET for the minimum supported Editor
         if: ${{ matrix.unity-version == '2021.3.45f1' }}
         timeout-minutes: 5
