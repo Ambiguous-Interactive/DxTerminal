@@ -65,7 +65,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(root.Q("Auto").ClassListContains("dx-selected"), Is.True);
                 VisualElement preview = root.Q("ThemePreview");
                 Assert.That(preview.ClassListContains("dx-dark-theme"), Is.True);
-                root.Q<DropdownField>("Theme").index = 1;
+                // Detached editor fields do not dispatch change events.
+                window.SelectTheme(1);
+                Assert.That(root.Q<DropdownField>("Theme").value, Is.EqualTo("Dx Paper"));
                 Assert.That(preview.ClassListContains("dx-dark-theme"), Is.False);
                 Assert.That(preview.ClassListContains("dx-paper-theme"), Is.True);
                 Assert.That(PlayerSettings.GetPreloadedAssets(), Is.EqualTo(before));

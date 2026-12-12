@@ -100,9 +100,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             content.Add(preview);
             theme.RegisterValueChangedCallback(evt =>
             {
-                preview.RemoveFromClassList(ThemeClasses[_theme]);
-                _theme = theme.index;
-                preview.AddToClassList(ThemeClasses[_theme]);
+                SelectTheme(theme.index);
             });
 
             content.Add(TerminalEditorStyles.Text("Project", "dx-heading"));
@@ -140,6 +138,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             root.Add(footer);
         }
 
+        internal void SelectTheme(int index)
+        {
+            VisualElement preview = rootVisualElement.Q("ThemePreview");
+            preview.RemoveFromClassList(ThemeClasses[_theme]);
+            _theme = Mathf.Clamp(index, 0, ThemeClasses.Length - 1);
+            rootVisualElement.Q<DropdownField>("Theme").SetValueWithoutNotify(ThemeLabels[_theme]);
+            preview.AddToClassList(ThemeClasses[_theme]);
+        }
+
         private void AddAnchor(TerminalAnchor anchor, string label)
         {
             Button button = new(() =>
@@ -175,7 +182,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         {
             TerminalSettingsProvider.GetOrCreate();
             TerminalSetup.Create(null, _anchor, ThemeClasses[_theme], _quickLaunch);
-            if (_importSamples && AvailableSamples() is Sample sample && !sample.Import())
+            if (_importSamples && AvailableSamples() is Sample sample && !sample.Import(Sample.ImportOptions.None))
             {
                 Debug.LogWarning("Unity could not import the DxTerminal examples. Use Package Manager > DxTerminal > Samples to try again.");
             }
