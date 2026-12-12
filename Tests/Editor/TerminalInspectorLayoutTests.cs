@@ -73,6 +73,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents, Is.Not.Null, "Terminal UI needs a bound UI Toolkit Inspector.");
                 Assert.That(contents.Q("Appearance"), Is.Not.Null);
                 Assert.That(contents.Q("Layout"), Is.Not.Null);
+                Assert.That(contents.Q<IMGUIContainer>(), Is.Null);
+                Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("RecordFullToggle"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("AddQuickLaunch"), Is.Not.Null);
+                Assert.That(contents.Q<DropdownField>("Hints"), Is.Not.Null);
+                Assert.That(contents.Q<Foldout>("Events").value, Is.False);
+                Assert.That(contents.Q<Foldout>("Session").value, Is.False);
+                contents.Q<Foldout>("Input").value = true;
                 Assert.That(contents.Q("Status"), Is.Not.Null);
                 Assert.That(contents.Q("MotionSubtle").ClassListContains("dx-selected"), Is.True);
                 Assert.That(contents.Q("ThemeCards").childCount, Is.EqualTo(3));
@@ -187,6 +195,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             {
                 Object.DestroyImmediate(owner);
             }
+        }
+
+        [TestCase(KeyCode.BackQuote, EventModifiers.Shift, "shift+`")]
+        [TestCase(KeyCode.Space, EventModifiers.Control, "ctrl+space")]
+        [TestCase(KeyCode.F7, EventModifiers.None, "f7")]
+        [TestCase(KeyCode.Alpha4, EventModifiers.Control | EventModifiers.Shift, "ctrl+shift+4")]
+        [TestCase(KeyCode.Minus, EventModifiers.None, "-")]
+        public void ShortcutsRoundTripThroughTheRuntimeParser(KeyCode key, EventModifiers modifiers, string expected)
+        {
+            string value = TerminalShortcutField.Encode(key, modifiers);
+            Assert.That(value, Is.EqualTo(expected));
+            InputHelpers.CachedKeyName parsed = InputHelpers.ResolveKeyName(value);
+            Assert.That(parsed.LegacyKeyCode, Is.EqualTo(key));
+            Assert.That(parsed.CtrlRequired, Is.EqualTo((modifiers & EventModifiers.Control) != 0));
+            Assert.That(parsed.ShiftRequired, Is.EqualTo((modifiers & EventModifiers.Shift) != 0));
+        }
+
+        [TestCase(KeyCode.Escape, EventModifiers.None)]
+        [TestCase(KeyCode.LeftShift, EventModifiers.None)]
+        [TestCase(KeyCode.H, EventModifiers.Alt)]
+        [TestCase(KeyCode.None, EventModifiers.None)]
+        public void UnsupportedShortcutsKeepThePreviousBinding(KeyCode key, EventModifiers modifiers)
+        {
+            Assert.That(TerminalShortcutField.Encode(key, modifiers), Is.Null);
         }
 
         private sealed class Host : EditorWindow { }

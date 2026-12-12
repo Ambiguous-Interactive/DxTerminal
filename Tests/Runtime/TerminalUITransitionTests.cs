@@ -349,6 +349,16 @@
             List<TerminalState> openedStates = new();
             List<TerminalState> closedStates = new();
             List<string> closedInputs = new();
+            int opened = 0;
+            int closed = 0;
+            _terminal._onOpened.AddListener(() =>
+            {
+                ++opened;
+            });
+            _terminal._onClosed.AddListener(() =>
+            {
+                ++closed;
+            });
             _terminal.Opened += source =>
             {
                 Assert.That(source, Is.SameAs(_terminal));
@@ -373,6 +383,8 @@
             _terminal.ToggleFull();
             _terminal.ToggleFull();
 
+            Assert.That(opened, Is.EqualTo(2));
+            Assert.That(closed, Is.EqualTo(2));
             CollectionAssert.AreEqual(new[] { TerminalState.OpenSmall, TerminalState.OpenFull }, openedStates);
             CollectionAssert.AreEqual(new[] { TerminalState.Closed, TerminalState.Closed }, closedStates);
             CollectionAssert.AreEqual(new[] { string.Empty, string.Empty }, closedInputs, "Closed handlers must see the cleared input");
