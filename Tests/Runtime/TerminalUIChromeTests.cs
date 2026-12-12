@@ -473,6 +473,86 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowHeaderSharesTheTopRowAndReleasesIdleSearchSpace()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("layout check", string.Empty, TerminalLogType.Message);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            TextField search = header.Q<TextField>("LogSearchInput");
+            Button messages = header.Q<Button>("LogMessages");
+            foreach (int width in new[] { 300, 220, 390, 479 })
+            {
+                root.style.width = width;
+                search.value = string.Empty;
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string idle = DescribeHeader(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(144), idle);
+                Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
+                Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1"), idle);
+                Assert.That(messages.tooltip, Does.Contain("messages"));
+                AssertHeaderLayoutClean(header);
+                search.value = "check";
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string active = DescribeHeader(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(188), active);
+                Assert.That(header.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 1 (1/1)"), active);
+                AssertHeaderLayoutClean(header);
+                foreach (
+                    string name in new[]
+                    {
+                        "TerminalLogTab",
+                        "TerminalActionsTab",
+                        "TerminalWatchesTab",
+                        "TerminalSizeButton",
+                        "TerminalCloseButton",
+                        "LogSearchInput",
+                        "LogSearchPrevious",
+                        "LogSearchNext",
+                        "LogSearchClear",
+                        "LogErrors",
+                        "LogWarnings",
+                        "LogMessages",
+                        "LogCollapse",
+                    }
+                )
+                {
+                    VisualElement control = header.Q(name);
+                    Rect box = control.worldBound;
+                    Assert.That(box.width, Is.GreaterThanOrEqualTo(43.99f), name + active);
+                    Assert.That(box.height, Is.GreaterThanOrEqualTo(43.99f), name + active);
+                    Assert.That(box.xMin, Is.GreaterThanOrEqualTo(header.worldBound.xMin - 0.5f), name + active);
+                    Assert.That(box.xMax, Is.LessThanOrEqualTo(header.worldBound.xMax + 0.5f), name + active);
+                }
+                foreach (string tab in new[] { "TerminalLogTab", "TerminalActionsTab", "TerminalWatchesTab" })
+                {
+                    Button button = header.Q<Button>(tab);
+                    AssertButtonFitsText(button, tab + "Text");
+                    Assert.That(button.worldBound.yMin, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.yMin).Within(0.5f), active);
+                }
+                Assert.That(messages.worldBound.yMin, Is.EqualTo(header.Q("LogCollapse").worldBound.yMin).Within(0.5f), active);
+                AssertButtonFitsText(header.Q<Button>("LogCollapse"), "TerminalChipText");
+            }
+
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return WaitForRefresh();
+            Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(header.Q("LogSearchInput").parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _terminal.SelectTab(TerminalTab.Log);
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Messages"));
+            Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
+            Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
+            Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f));
+        }
+
+        [UnityTest]
         public IEnumerator SeverityChipsShowGlyphCountAndStrikeState()
         {
             yield return SpawnOpenTerminal();
