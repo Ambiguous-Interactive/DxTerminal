@@ -49,6 +49,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         public readonly bool IsFlags;
 
+        public readonly bool GenerateFlagExtension;
+
         /*
             One entry per distinct declared value, ascending in the enum's own
             ordering; the name and display name are the first-declared member's.
@@ -101,6 +103,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             string unsignedCastType,
             bool isSigned,
             bool isFlags,
+            bool generateFlagExtension,
             EnumHelpersEntry[] entries,
             EnumHelpersEntry[] lookupEntries,
             EnumHelpersEntry[] parseEntries,
@@ -124,6 +127,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             UnsignedCastType = unsignedCastType;
             IsSigned = isSigned;
             IsFlags = isFlags;
+            GenerateFlagExtension = generateFlagExtension;
             Entries = entries;
             LookupEntries = lookupEntries;
             ParseEntries = parseEntries;
@@ -140,6 +144,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
         public static EnumHelpersPlan TryCreate(
             INamedTypeSymbol enumType,
             bool isFlags,
+            bool generateFlagExtension,
             AttributeData request,
             Compilation compilation,
             ISet<string> reservedClassNames,
@@ -211,6 +216,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 unsignedCastType,
                 isSigned,
                 isFlags,
+                generateFlagExtension,
                 entries,
                 lookupEntries,
                 parseEntries,

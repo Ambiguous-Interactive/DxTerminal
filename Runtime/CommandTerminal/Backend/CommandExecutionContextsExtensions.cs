@@ -3,10 +3,10 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     /// <summary>Preserves direct calls compiled against 1.0.2.</summary>
     public static class CommandExecutionContextsExtensions
     {
-        // Only the generated helper can be an extension, or value.HasFlagNoAlloc becomes ambiguous.
-        public static bool HasFlagNoAlloc(CommandExecutionContexts value, CommandExecutionContexts flag)
+        // Keep the original extension owner for compiled callers and static imports.
+        public static bool HasFlagNoAlloc(this CommandExecutionContexts value, CommandExecutionContexts flag)
         {
-            return value.HasFlagNoAlloc(flag);
+            return CommandExecutionContextsHelpers.HasFlagNoAlloc(value, flag);
         }
     }
 }

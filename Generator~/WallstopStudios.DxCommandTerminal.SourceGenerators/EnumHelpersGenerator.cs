@@ -26,22 +26,38 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             isEnabledByDefault: true
         );
 
-        private static bool HasAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType)
+        private static AttributeData FindAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType)
         {
             if (attributeType == null)
             {
-                return false;
+                return null;
             }
 
             foreach (AttributeData attribute in enumType.GetAttributes())
             {
                 if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType))
                 {
-                    return true;
+                    return attribute;
                 }
             }
 
-            return false;
+            return null;
+        }
+
+        private static bool GenerateFlagExtension(AttributeData marker)
+        {
+            if (marker != null)
+            {
+                foreach (KeyValuePair<string, TypedConstant> argument in marker.NamedArguments)
+                {
+                    if (string.Equals(argument.Key, "GenerateFlagExtension", StringComparison.Ordinal) && argument.Value.Value is bool enabled)
+                    {
+                        return enabled;
+                    }
+                }
+            }
+
+            return true;
         }
 
         public void Initialize(GeneratorInitializationContext context)
@@ -113,7 +129,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 }
 
 #pragma warning disable RS1035
-                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && HasAttribute(enumType, attributeType))
+                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && FindAttribute(enumType, attributeType) != null)
 #pragma warning restore RS1035
                 {
                     // A declaration keeps its original visibility even if also requested by the assembly.
@@ -142,7 +158,15 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
                 AttributeData request = enums[enumType];
-                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(enumType, HasAttribute(enumType, flagsAttribute), request, compilation, reservedClassNames, out string reason);
+                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(
+                    enumType,
+                    FindAttribute(enumType, flagsAttribute) != null,
+                    GenerateFlagExtension(FindAttribute(enumType, attributeType)),
+                    request,
+                    compilation,
+                    reservedClassNames,
+                    out string reason
+                );
                 if (plan == null)
                 {
                     if (request != null)

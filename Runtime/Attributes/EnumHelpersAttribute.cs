@@ -18,5 +18,12 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
     /// answering the runtime's own <c>ToString</c> for them.
     /// </summary>
     [AttributeUsage(AttributeTargets.Enum, AllowMultiple = false, Inherited = false)]
-    public sealed class EnumHelpersAttribute : Attribute { }
+    public sealed class EnumHelpersAttribute : Attribute
+    {
+        /// <summary>
+        /// Set this to false if the enum already has a HasFlagNoAlloc extension.
+        /// The generated helper remains callable as a static method.
+        /// </summary>
+        public bool GenerateFlagExtension { get; set; } = true;
+    }
 }

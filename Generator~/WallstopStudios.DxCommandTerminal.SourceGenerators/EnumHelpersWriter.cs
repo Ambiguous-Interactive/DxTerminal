@@ -342,7 +342,8 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private static void AppendHasFlagNoAlloc(EnumHelpersPlan plan, string accessibility, StringBuilder source, string indent)
         {
-            AppendSignature(indent, source, accessibility, "static bool HasFlagNoAlloc(this {T} value, {T} flag)", plan.EnumTypeName);
+            string signature = plan.GenerateFlagExtension ? "static bool HasFlagNoAlloc(this {T} value, {T} flag)" : "static bool HasFlagNoAlloc({T} value, {T} flag)";
+            AppendSignature(indent, source, accessibility, signature, plan.EnumTypeName);
             source.Append(indent).AppendLine("{");
             source
                 .Append(indent)
