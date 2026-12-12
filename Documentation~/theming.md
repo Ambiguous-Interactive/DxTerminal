@@ -12,15 +12,25 @@ references. The theme picker shows the lowest text contrast for themes that keep
 
 `list-themes` and `list-fonts` print every entry in the active packs.
 
-A font draws only the glyphs it carries, and a character it lacks shows a missing-glyph box. All 42 shipped families cover basic Latin. Two carry more, and `list-fonts` prints them
-by these names:
+## Choose a font for your game
 
-- `MPLUS1Code-Regular` - CJK and kana. In `Large`, `Everything-Basic`, and `Everything-All`.
-- `NanumGothicCoding-Regular` - Hangul and kana. In `Everything-Basic` and `Everything-All`.
+Try **JetBrains Mono** for the command line and **IBM Plex Sans** for proportional text. Both packs ship in `Packs/Fonts`. Changing the terminal font affects the whole terminal.
+For additional scripts, the larger packs include these fonts.
 
-Emoji coverage is scattered: 30 of the shipped font files carry 167 emoji-range glyphs between them - arrows, check marks, and pictographs such as a musical note, a lock, or a
-penguin - and no shipped family carries the common emoji set (smileys, gestures, hearts, flags), so most emoji show a missing-glyph box. To see one the font lacks, add a font that
-carries it to a pack and set that font. The console keeps the text whole either way.
+- `MPLUS1Code-Regular` covers many CJK characters and kana. Find it in `Large`, `Everything-Basic`, and `Everything-All`.
+- `NanumGothicCoding-Regular` covers Hangul and kana. Find it in `Everything-Basic` and `Everything-All`.
+
+### Emoji and missing glyphs
+
+DxTerminal keeps the text you enter. The font determines what you see. The package includes no color emoji font. A symbol such as a rocket (U+1F680) can appear as a box even when
+copying the line preserves the original character.
+
+1. Import a font that contains the characters your game uses and that Unity can render on the target platform.
+2. Select **Assets > Create > Wallstop Studios > DxTerminal > Font Pack**. Add the font to **Fonts**.
+3. In the Terminal UI inspector, select that pack and font. In Play Mode, `list-fonts` shows the names accepted by `set-font`.
+4. Paste a representative string into the input and log the same string in a player build. Check both surfaces. Test joined emoji and flags as complete sequences.
+
+A font with individual symbols may still lack the combined glyph or its color layers. Use a text label alongside any symbol that conveys important information.
 
 ## Switching at runtime
 

@@ -29,6 +29,8 @@ class DocsBuildTests(unittest.TestCase):
         self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
         self.toc = b"- name: API Reference\r\n  href: ../api/toc.yml\r\n- name: Guide\r\n"
         self.write("Documentation~/guide.md", self.guide)
+        self.write("Documentation~/assets/brand/dxterminal-mark.svg", b"<svg/>")
+        self.write("Documentation~/assets/brand/dxterminal-banner.png", b"\x89PNG\r\n\x1a\n")
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
         self.write("tooling~/docs/toc.yml", self.toc)
 
@@ -89,6 +91,9 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
         self.assertEqual((self.guides / "images/Variant.png").read_bytes(), b"variant.png")
         self.assertFalse((self.guides / "images/Closed.png").exists())
+        for name in ("dxterminal-mark.svg", "dxterminal-banner.png"):
+            asset = Path("assets/brand") / name
+            self.assertEqual((self.guides / asset).read_bytes(), (self.root / "Documentation~" / asset).read_bytes())
         screenshots = (self.guides / "screenshots.md").read_text(encoding="utf-8")
         self.assertIn("400x500 @ 1x", screenshots)
         self.assertIn("theme `dark`", screenshots)

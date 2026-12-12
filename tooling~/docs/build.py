@@ -111,6 +111,7 @@ def stage_guides(repo_root: Path, docs_dir: Path) -> tuple[int, int]:
     remove_tree(guides)
     samples = guides / "samples"
     samples.mkdir(parents=True)
+    shutil.copytree(repo_root / "Documentation~" / "assets", guides / "assets")
     has_api = (docs_dir / "obj/api/toc.yml").is_file()
     sources = sorted(file for file in (repo_root / "Documentation~").iterdir() if file.suffix == ".md")
     for file in sources:

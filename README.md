@@ -1,5 +1,7 @@
 # DxTerminal
 
+![Your game, one command away. In-game console for Unity 2021.3 and newer.](Documentation~/assets/brand/dxterminal-banner.png)
+
 # Disclosure
 
 > DxTerminal builds on the original Command Terminal project. The initial development of this fork was entirely human-authored, involving months of code study, refactoring,
