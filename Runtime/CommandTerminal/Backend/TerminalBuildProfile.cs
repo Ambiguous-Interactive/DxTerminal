@@ -12,8 +12,15 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         internal static readonly TerminalBuildOptions Current = Compiled();
 #endif
         public TerminalBuildOptions Editor = TerminalBuildOptions.Unrestricted;
-        public TerminalBuildOptions Development = TerminalBuildOptions.Unrestricted;
+        public TerminalBuildOptions Development = DevelopmentDefaults();
         public TerminalBuildOptions Release = PlayerDefaults(false);
+
+        private static TerminalBuildOptions DevelopmentDefaults()
+        {
+            TerminalBuildOptions options = TerminalBuildOptions.Unrestricted;
+            options.OpenGestures |= OpenGestures.ThreeFingerTap;
+            return options;
+        }
 
         private static TerminalBuildOptions PlayerDefaults(bool console)
         {
@@ -22,7 +29,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 EnabledTiers = CommandTiers.Player,
                 IncludeTerminalUI = console,
                 OffTierMode = OffTierMode.Strip,
-                OpenGestures = TerminalBuildOptions.AllGestures,
+                OpenGestures = OpenGestures.Keys | OpenGestures.Touch | OpenGestures.Gamepad,
             };
         }
 
@@ -51,6 +58,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 #if DXTERMINAL_NO_TOUCH
             options.OpenGestures &= ~OpenGestures.Touch;
 #endif
+#if DXTERMINAL_THREE_FINGER_TAP
+            options.OpenGestures |= OpenGestures.ThreeFingerTap;
+#endif
+#if DEVELOPMENT_BUILD && DXTERMINAL_CORNER_BUTTON
+            options.OpenGestures |= OpenGestures.CornerButton;
+#endif
 #if DXTERMINAL_NO_PAD
             options.OpenGestures &= ~OpenGestures.Gamepad;
 #endif
@@ -62,7 +75,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         public void UseRecommended()
         {
             Editor = TerminalBuildOptions.Unrestricted;
-            Development = TerminalBuildOptions.Unrestricted;
+            Development = DevelopmentDefaults();
             Release = PlayerDefaults(false);
         }
 

@@ -32,6 +32,7 @@ ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
               "PlayMode": "WallstopStudios.DxCommandTerminal.Tests.Runtime"}
 
 INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDeviceTests.ModifierChordsRequireTheModifierHeld"
+PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 T13_LEGS = {
     "2021.3.45f1": ("unity-2021",),
@@ -112,10 +113,11 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
-    if assembly == ASSEMBLIES["PlayMode"] and not any(
-        case.get("fullname") == INPUT_TEST and case.get("result") == "Passed" for case in cases
-    ):
-        raise ValueError("PlayMode lacks a passing Input System device test under the Both profile")
+    if assembly == ASSEMBLIES["PlayMode"]:
+        passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
+        for required in (INPUT_TEST, PAD_TEST):
+            if required not in passed:
+                raise ValueError(f"PlayMode lacks {required} under the Both profile")
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
 
 
@@ -142,6 +144,13 @@ def create_project(project: Path, version: str, revision: str) -> Path:
         source.extractall(package)
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
+    # Only this disposable test project opts into InputTestFixture.
+    runtime = package / "Tests/Runtime"
+    definition = runtime / (ASSEMBLIES["PlayMode"] + ".asmdef")
+    assembly = json.loads(definition.read_text(encoding="utf-8"))
+    assembly["references"].append("Unity.InputSystem.TestFramework")
+    definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
+    shutil.copyfile(runtime / "Fixture~/ShippedPadTests.cs", runtime / "ShippedPadTests.cs")
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -154,7 +163,7 @@ def create_project(project: Path, version: str, revision: str) -> Path:
         "com.unity.modules.physics": "1.0.0",
     }
     (project / "Packages/manifest.json").write_text(
-        json.dumps({"dependencies": dependencies, "testables": [PACKAGE]}, indent=2) + "\n", encoding="utf-8")
+        json.dumps({"dependencies": dependencies, "testables": [PACKAGE, "com.unity.inputsystem"]}, indent=2) + "\n", encoding="utf-8")
     return package
 
 

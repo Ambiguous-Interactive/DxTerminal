@@ -12,5 +12,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         Keys = 1,
         Touch = 2,
         Gamepad = 4,
+        CornerButton = 8,
+        ThreeFingerTap = 16,
     }
 }

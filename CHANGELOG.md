@@ -13,6 +13,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add a three-finger tap, an optional Development corner button and a narrow keyboard bar ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add build profiles to select command tiers, terminal UI and opening gestures for each build ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Add Quick launch and pack inspectors plus WCAG and APCA measurements and contrast repair for theme assets
   ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).

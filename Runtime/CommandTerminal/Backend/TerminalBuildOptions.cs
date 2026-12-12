@@ -9,7 +9,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     public struct TerminalBuildOptions
     {
         public const CommandTiers AllTiers = CommandTiers.Player | CommandTiers.Tester | CommandTiers.Developer;
-        public const OpenGestures AllGestures = OpenGestures.Keys | OpenGestures.Touch | OpenGestures.Gamepad;
+        public const OpenGestures AllGestures = OpenGestures.Keys | OpenGestures.Touch | OpenGestures.Gamepad | OpenGestures.CornerButton | OpenGestures.ThreeFingerTap;
 
         public static TerminalBuildOptions Unrestricted
         {
@@ -20,7 +20,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     EnabledTiers = AllTiers,
                     IncludeTerminalUI = true,
                     OffTierMode = OffTierMode.Disable,
-                    OpenGestures = AllGestures,
+                    OpenGestures = OpenGestures.Keys | OpenGestures.Touch | OpenGestures.Gamepad,
                 };
             }
         }
@@ -70,7 +70,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 #if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
         internal static string[] RestoreDefines(string[] original, string[] current)
         {
-            List<string> result = new(Unrestricted.WithDefines(current));
+            List<string> result = WithoutOwned(current);
             foreach (string symbol in original)
             {
                 if (Owned(symbol))
@@ -93,10 +93,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                     or "DXTERMINAL_NO_UI"
                     or "DXTERMINAL_NO_KEYS"
                     or "DXTERMINAL_NO_TOUCH"
+                    or "DXTERMINAL_THREE_FINGER_TAP"
+                    or "DXTERMINAL_CORNER_BUTTON"
                     or "DXTERMINAL_NO_PAD";
         }
 
-        internal string[] WithDefines(string[] previous)
+        private static List<string> WithoutOwned(string[] previous)
         {
             List<string> result = new();
             foreach (string symbol in previous ?? Array.Empty<string>())
@@ -107,6 +109,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
                 result.Add(symbol);
             }
+            return result;
+        }
+
+        internal string[] WithDefines(string[] previous)
+        {
+            List<string> result = WithoutOwned(previous);
             string prefix = OffTierMode == OffTierMode.Disable ? "DXTERMINAL_DISABLE_" : "DXTERMINAL_STRIP_";
             if (!Allows(CommandTier.Player))
             {
@@ -131,6 +139,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             if (!OpenGestures.HasFlagNoAlloc(OpenGestures.Touch))
             {
                 result.Add("DXTERMINAL_NO_TOUCH");
+            }
+            if (OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap))
+            {
+                result.Add("DXTERMINAL_THREE_FINGER_TAP");
+            }
+            if (OpenGestures.HasFlagNoAlloc(OpenGestures.CornerButton))
+            {
+                result.Add("DXTERMINAL_CORNER_BUTTON");
             }
             if (!OpenGestures.HasFlagNoAlloc(OpenGestures.Gamepad))
             {

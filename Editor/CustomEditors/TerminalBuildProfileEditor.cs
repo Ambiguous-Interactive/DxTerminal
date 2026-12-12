@@ -101,7 +101,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 input.Add(TerminalEditorStyles.Text("Open with", "dx-detail"));
                 SerializedProperty gestures = group.FindPropertyRelative(nameof(TerminalBuildOptions.OpenGestures));
                 Flag(input, gestures, kind + "Keys", "Keyboard", (int)OpenGestures.Keys);
-                Flag(input, gestures, kind + "Touch", "Touch", (int)OpenGestures.Touch);
+                Flag(input, gestures, kind + "Touch", "Touch bindings", (int)OpenGestures.Touch);
+                Flag(input, gestures, kind + "Tap", "Three-finger tap", (int)OpenGestures.ThreeFingerTap);
+                if (string.Equals(kind, nameof(TerminalBuildProfile.Development), StringComparison.Ordinal))
+                {
+                    Flag(input, gestures, kind + "Corner", "Corner button", (int)OpenGestures.CornerButton);
+                }
                 Flag(input, gestures, kind + "Gamepad", "View + Menu", (int)OpenGestures.Gamepad);
                 input.SetEnabled(includeUI.boolValue);
                 input.TrackPropertyValue(includeUI, current =>
