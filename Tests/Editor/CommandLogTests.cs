@@ -205,6 +205,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void SeverityTableCoversEveryUnityAndTerminalLogType()
+        {
+            int highest = 0;
+            foreach (TerminalLogType type in Enum.GetValues(typeof(TerminalLogType)))
+            {
+                highest = Math.Max(highest, (int)type);
+                Assert.That(TerminalLogTypeHelpers.GetName(type), Is.EqualTo(type.ToString()));
+                Assert.That(TerminalLogTypeHelpers.FromIndex(type.ToIndex()), Is.EqualTo(type));
+            }
+
+            Assert.That(TerminalLogTypeHelpers.Slots, Is.EqualTo(highest + 1));
+        }
+
+        [Test]
         public void MessagesCountLeavesOutCommandEchoes()
         {
             CommandLog log = new(8);

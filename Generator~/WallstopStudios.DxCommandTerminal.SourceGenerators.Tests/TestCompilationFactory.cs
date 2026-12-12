@@ -225,7 +225,7 @@
             return loadContext.LoadFromStream(peStream);
         }
 
-        private static List<SyntaxTree> LoadRuntimeSources(string[] relativePaths)
+        internal static List<SyntaxTree> LoadRuntimeSources(string[] relativePaths)
         {
             string repoRoot = FindRepoRoot();
             List<SyntaxTree> syntaxTrees = new List<SyntaxTree>();

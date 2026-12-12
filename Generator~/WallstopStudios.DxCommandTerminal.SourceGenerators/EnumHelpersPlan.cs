@@ -138,9 +138,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             member constant the compiler cannot resolve - and the enum is skipped
             silently, like every unattributed one.
         */
-        public static EnumHelpersPlan TryCreate(INamedTypeSymbol enumType, bool isFlags, Compilation compilation, ISet<string> reservedClassNames, out string reason)
+        public static EnumHelpersPlan TryCreate(
+            INamedTypeSymbol enumType,
+            bool isFlags,
+            bool assemblyRequest,
+            Compilation compilation,
+            ISet<string> reservedClassNames,
+            out string reason
+        )
         {
-            if (!TryResolveAccessibility(enumType, out string accessibility, out reason))
+            if (!TryResolveAccessibility(enumType, assemblyRequest, out string accessibility, out reason))
             {
                 return null;
             }
@@ -375,7 +382,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             }
         }
 
-        private static bool TryResolveAccessibility(INamedTypeSymbol enumType, out string accessibility, out string reason)
+        private static bool TryResolveAccessibility(INamedTypeSymbol enumType, bool assemblyRequest, out string accessibility, out string reason)
         {
             if (!IsExposedAccessibility(enumType.DeclaredAccessibility, out reason))
             {
@@ -383,12 +390,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return false;
             }
 
-            bool isPublic = enumType.DeclaredAccessibility == Microsoft.CodeAnalysis.Accessibility.Public;
+            // Keep extension methods for shared types local to each requesting assembly.
+            bool isPublic = !assemblyRequest && enumType.DeclaredAccessibility == Microsoft.CodeAnalysis.Accessibility.Public;
             for (INamedTypeSymbol owner = enumType.ContainingType; owner != null; owner = owner.ContainingType)
             {
-                if (owner.Arity != 0)
+                if (owner.Arity != 0 && (!assemblyRequest || owner.IsUnboundGenericType || owner.IsDefinition))
                 {
-                    reason = "the enum is nested in a generic type, which a static helper class cannot name";
+                    reason = "the containing type needs concrete type arguments";
                     accessibility = null;
                     return false;
                 }

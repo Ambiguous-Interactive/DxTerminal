@@ -107,14 +107,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         private readonly object _traceBuilderLock = new();
 
         // Indexed by canonical severity; counts share the ring lock and eviction order.
-        /*
-           Sized by hand, not [EnumHelpers]: the TerminalLogType Unity serialized
-           mapping is pinned byte-exact by CI (member-ordering lint, "Preserve
-           the exact TerminalLogType Unity serialized mapping"), so this enum
-           cannot carry the attribute. ShellMessage stays the highest member by
-           that same pinned mapping.
-        */
-        private readonly int[] _severityCounts = new int[(int)TerminalLogType.ShellMessage + 1];
+        private readonly int[] _severityCounts = new int[TerminalLogTypeHelpers.Slots];
 
         private long _version;
 

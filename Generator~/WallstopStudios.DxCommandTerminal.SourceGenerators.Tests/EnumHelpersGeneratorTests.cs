@@ -24,25 +24,13 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
     */
     public sealed class EnumHelpersGeneratorTests
     {
-        private const string AttributeSource =
-            @"
-namespace WallstopStudios.DxCommandTerminal.Attributes
-{
-    using System;
-
-    [AttributeUsage(AttributeTargets.Enum, AllowMultiple = false, Inherited = false)]
-    public sealed class EnumHelpersAttribute : Attribute { }
-
-    [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
-    public sealed class EnumHelpersForAttribute : Attribute
-    {
-        public EnumHelpersForAttribute(Type enumType) { }
-    }
-}";
+        private static readonly List<SyntaxTree> Attributes = TestCompilationFactory.LoadRuntimeSources(
+            new[] { "Runtime/Attributes/EnumHelpersAttribute.cs", "Runtime/Attributes/EnumHelpersForAttribute.cs" }
+        );
 
         private static List<string> GenerateSources(string fixtureSource)
         {
-            List<SyntaxTree> syntaxTrees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(AttributeSource), CSharpSyntaxTree.ParseText(fixtureSource) };
+            List<SyntaxTree> syntaxTrees = new List<SyntaxTree>(Attributes) { CSharpSyntaxTree.ParseText(fixtureSource) };
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "WallstopStudios.DxCommandTerminal",
                 syntaxTrees,
@@ -81,7 +69,7 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
 
         private static Assembly CompileFixture(string fixtureSource)
         {
-            List<SyntaxTree> syntaxTrees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(AttributeSource), CSharpSyntaxTree.ParseText(fixtureSource) };
+            List<SyntaxTree> syntaxTrees = new List<SyntaxTree>(Attributes) { CSharpSyntaxTree.ParseText(fixtureSource) };
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "WallstopStudios.DxCommandTerminal.Fixtures." + Guid.NewGuid().ToString("N"),
                 syntaxTrees,
@@ -215,6 +203,66 @@ namespace Fixtures
             Assembly assembly = CompileFixture(fixture);
             Type consumer = assembly.GetType("Fixtures.Consumer", throwOnError: true);
             Assert.Equal(0, consumer.GetField("Index", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null));
+        }
+
+        [Theory]
+        [InlineData("sbyte", -128, "127")]
+        [InlineData("byte", 0, "255")]
+        [InlineData("short", -32768, "32767")]
+        [InlineData("ushort", 0, "65535")]
+        [InlineData("int", int.MinValue, "2147483647")]
+        [InlineData("uint", 0, "4294967295")]
+        [InlineData("long", long.MinValue, "9223372036854775807")]
+        [InlineData("ulong", 0, "18446744073709551615")]
+        public void AssemblyRequestsHandleEveryUnderlyingType(string underlying, long floor, string ceiling)
+        {
+            string fixture = FormattableString.Invariant(
+                $@"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(Kind))]
+enum Kind : {underlying} {{ Low = {floor}, Alias = {floor}, High = {ceiling} }}"
+            );
+            Assembly assembly = CompileFixture(fixture);
+            object low = MakeEnumValue(assembly, "Kind", floor);
+            object high = Enum.Parse(assembly.GetType("Kind", throwOnError: true), "High");
+            Assert.Equal(0, Invoke(assembly, "KindHelpers", "ToIndex", low));
+            Assert.Equal(1, Invoke(assembly, "KindHelpers", "ToIndex", high));
+            Assert.Equal(high, Invoke(assembly, "KindHelpers", "FromIndex", 1));
+            Assert.Equal("High", Invoke(assembly, "KindHelpers", "GetName", high));
+            object[] arguments = { "Alias", null };
+            Assert.Equal(true, Invoke(assembly, "KindHelpers", "TryParseName", arguments));
+            Assert.Equal(low, arguments[1]);
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("typeof(int)")]
+        [InlineData("typeof(Kind[])")]
+        [InlineData("typeof(Outer<>.Nested)")]
+        [InlineData("typeof(Kind)")]
+        public void InvalidAssemblyRequestReportsAtTheAttribute(string target)
+        {
+            string fixture =
+                $@"
+using WallstopStudios.DxCommandTerminal.Attributes;
+[assembly: EnumHelpersFor({target})]
+[assembly: EnumHelpersFor(typeof(System.DayOfWeek))]
+class Outer<T> {{ public enum Nested {{ A }} }}
+enum Kind {{ Value }}
+class KindHelpers {{ }}";
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(fixture, cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "InvalidFixture",
+                new List<SyntaxTree>(Attributes) { tree },
+                NetStandard21.References.All,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            );
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Diagnostic problem = Assert.Single(diagnostics);
+            Assert.Equal("DxCmd1007", problem.Id);
+            Assert.Equal(DiagnosticSeverity.Error, problem.Severity);
+            Assert.Equal($"EnumHelpersFor({target})", tree.GetText(TestContext.Current.CancellationToken).ToString(problem.Location.SourceSpan));
+            Assert.Contains("DayOfWeekHelpers", Assert.Single(driver.GetRunResult().GeneratedTrees).ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
