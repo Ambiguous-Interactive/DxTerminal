@@ -36,6 +36,18 @@ namespace WallstopStudios.DxCommandTerminal.TestHost
                 filter.Apply(logs, logs.Length, matches);
             }
 
+            if (allocations)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                byte[] control = new byte[4096];
+                long measured = GC.GetAllocatedBytesForCurrentThread() - before;
+                GC.KeepAlive(control);
+                if (measured < control.Length)
+                {
+                    throw new InvalidOperationException("The allocation counter missed the 4096-byte control.");
+                }
+            }
+
             long[] samples = new long[SampleCount];
             for (int index = 0; index < SampleCount; ++index)
             {

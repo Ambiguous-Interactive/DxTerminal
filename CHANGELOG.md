@@ -25,6 +25,7 @@ lines. Details live in the docs and the linked issue.
 
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
+- Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
 - Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the
   full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers,
