@@ -63,7 +63,11 @@ class Gates(unittest.TestCase):
         self.assertIn("test_lint_member_ordering", checks["python-tests"].command)
         self.assertIn("Styles/Themes/DxThemes.uss", checks["editor-run"].paths)
         self.assertIn("tooling~/compat/testhost/obj", checks["editor-run"].excludes)
-        self.assertIn("docfx_tool", checks["docs-guides"].inputs)
+        preview = checks["docs-guides"]
+        self.assertNotIn("docs_api", preview.inputs)
+        self.assertIn("tooling~/docs/mkdocs.yml", preview.paths)
+        self.assertIn("CHANGELOG.md", preview.paths)
+        self.assertIn("Documentation~", preview.paths)
         self.assertIn("Tests/Runtime/Capture/Baselines~", checks["t11-check"].paths)
         self.assertIn("git_tracked", checks["package-validate"].inputs)
         self.assertEqual(checks["lint-md-format"].tracked_paths, (
