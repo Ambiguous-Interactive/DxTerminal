@@ -887,6 +887,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [Test]
         public void OriginalFlagClassAndGeneratedExtensionAgree()
         {
+            System.Reflection.MethodInfo original = typeof(CommandExecutionContextsExtensions).GetMethod(nameof(CommandExecutionContextsExtensions.HasFlagNoAlloc));
+            Assert.That(original.IsDefined(typeof(System.Runtime.CompilerServices.ExtensionAttribute), false), Is.True);
             foreach (CommandExecutionContexts value in new[] { default, CommandExecutionContexts.EditorPlayMode, CommandExecutionContextSets.Gameplay })
             {
                 foreach (CommandExecutionContexts mask in new[] { default, CommandExecutionContexts.Player, CommandExecutionContextSets.Gameplay })
