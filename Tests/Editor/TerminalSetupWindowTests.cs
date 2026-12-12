@@ -1,12 +1,15 @@
 #if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+    using System.IO;
     using DxCommandTerminal.Editor;
     using NUnit.Framework;
     using UI;
     using UnityEditor;
+    using UnityEditor.PackageManager.UI;
     using UnityEngine;
     using UnityEngine.UIElements;
+    using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
     public sealed class TerminalSetupWindowTests
     {
@@ -60,7 +63,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 window.CreateGUI();
                 VisualElement root = window.rootVisualElement;
                 Assert.That(root.Q<Toggle>("QuickLaunch").value, Is.True);
-                Assert.That(root.Q<Toggle>("Samples").value, Is.False);
+                Toggle samples = root.Q<Toggle>("Samples");
+                Assert.That(samples.value, Is.False);
+                PackageInfo package = PackageInfo.FindForAssembly(typeof(TerminalUI).Assembly);
+                if (package != null && Directory.Exists(Path.Combine(package.resolvedPath, "Samples~", "TerminalCommands")))
+                {
+                    bool found = false;
+                    foreach (Sample sample in Sample.FindByPackage(package.name, package.version))
+                    {
+                        if (string.Equals(sample.displayName, "Typed Command Builder Examples", System.StringComparison.Ordinal))
+                        {
+                            found = true;
+                            bool available = !sample.isImported && !Directory.Exists(sample.importPath);
+                            Assert.That(samples.enabledSelf, Is.EqualTo(available));
+                            break;
+                        }
+                    }
+                    Assert.That(found, Is.True, "The package must expose its command examples to the setup window.");
+                }
                 Assert.That(root.Q<Button>("CreateTerminal"), Is.Not.Null);
                 Assert.That(root.Q("Auto").ClassListContains("dx-selected"), Is.True);
                 VisualElement preview = root.Q("ThemePreview");
