@@ -73,9 +73,54 @@
             return ratios;
         }
 
-        private static bool TryMeasure(string source, out string theme, out double ratio)
+        internal static Dictionary<string, string> ReadDxVerdicts()
         {
-            Match rule = Rule.Match(source);
+            Dictionary<string, string> verdicts = new(StringComparer.Ordinal);
+            PackageInfo package = PackageInfo.FindForAssembly(typeof(ClassicThemeContrast).Assembly);
+            if (package == null)
+            {
+                return verdicts;
+            }
+
+            string source = TerminalThemeAsset.TryReadText(Path.Combine(package.resolvedPath, SheetDirectory, "DxThemes.uss"));
+            if (source == null)
+            {
+                return verdicts;
+            }
+            foreach (Match rule in Rule.Matches(source))
+            {
+                Dictionary<string, Color> colors = ReadColors(rule);
+                if (!colors.TryGetValue("dxt-surface", out Color surface))
+                {
+                    continue;
+                }
+
+                double worst = double.PositiveInfinity;
+                foreach ((string foreground, string background, double minimum) in ThemeContrast.Pairs)
+                {
+                    if (!colors.TryGetValue($"dxt-{foreground}", out Color text) || !colors.TryGetValue($"dxt-{background}", out Color layer))
+                    {
+                        worst = 0;
+                        break;
+                    }
+                    Color? backdrop = string.Equals(background, "surface", StringComparison.Ordinal) ? null : layer;
+                    double ratio = ThemeContrast.Measure(text, surface, backdrop).Ratio;
+                    if (ratio < minimum)
+                    {
+                        worst = Math.Min(worst, ratio);
+                    }
+                }
+
+                verdicts[rule.Groups[1].Value] =
+                    double.IsPositiveInfinity(worst) ? "✓ Passes AA"
+                    : worst == 0 ? "Missing role"
+                    : FormattableString.Invariant($"{worst:F2}:1");
+            }
+            return verdicts;
+        }
+
+        private static Dictionary<string, Color> ReadColors(Match rule)
+        {
             Dictionary<string, Color> colors = new(StringComparer.Ordinal);
             foreach (Match declaration in ColorDeclaration.Matches(rule.Groups[2].Value))
             {
@@ -85,6 +130,13 @@
                 }
             }
 
+            return colors;
+        }
+
+        private static bool TryMeasure(string source, out string theme, out double ratio)
+        {
+            Match rule = Rule.Match(source);
+            Dictionary<string, Color> colors = ReadColors(rule);
             if (colors.ContainsKey("dxt-surface") || !colors.TryGetValue(Surface, out Color surface))
             {
                 theme = default;

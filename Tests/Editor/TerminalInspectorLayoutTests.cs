@@ -3,6 +3,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
     using System.Collections;
     using DxCommandTerminal.Editor;
+    using DxCommandTerminal.Editor.Helper;
+    using Input;
     using NUnit.Framework;
     using UI;
     using UnityEditor;
@@ -10,6 +12,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using UnityEngine;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
+#if ENABLE_INPUT_SYSTEM
+    using UnityEngine.InputSystem;
+#endif
 
     public sealed class TerminalInspectorLayoutTests
     {
@@ -133,6 +138,53 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             finally
             {
                 Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void DxCardsReflectTheShippedThemeContrast()
+        {
+            System.Collections.Generic.Dictionary<string, string> verdicts = ClassicThemeContrast.ReadDxVerdicts();
+            Assert.That(verdicts, Has.Count.EqualTo(4));
+            Assert.That(verdicts.Values, Is.All.EqualTo("✓ Passes AA"));
+        }
+
+        [Test]
+        public void InputRepairCanBeUndoneAndReusesInstalledControllers()
+        {
+            GameObject owner = new("Controller repair");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+#if ENABLE_INPUT_SYSTEM
+                PlayerInput original = owner.GetComponent<PlayerInput>();
+#else
+                TerminalKeyboardController original = owner.GetComponent<TerminalKeyboardController>();
+#endif
+                TerminalSetup.RepairInput(terminal);
+                TerminalSetup.RepairInput(terminal);
+#if ENABLE_INPUT_SYSTEM
+                Assert.That(owner.GetComponents<PlayerInput>(), Has.Length.EqualTo(1));
+                Assert.That(owner.GetComponent<PlayerInput>().actions != null, Is.True);
+                Assert.That(owner.GetComponent<TerminalPlayerInputController>().terminal == terminal, Is.True);
+#else
+                Assert.That(owner.GetComponents<TerminalKeyboardController>(), Has.Length.EqualTo(1));
+                Assert.That(owner.GetComponent<TerminalKeyboardController>().terminal == terminal, Is.True);
+#endif
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+#if ENABLE_INPUT_SYSTEM
+                Assert.That(owner.GetComponent<PlayerInput>() == original, Is.True);
+#else
+                Assert.That(owner.GetComponent<TerminalKeyboardController>() == original, Is.True);
+#endif
+            }
+            finally
+            {
                 Object.DestroyImmediate(owner);
             }
         }

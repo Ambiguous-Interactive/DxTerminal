@@ -179,3 +179,202 @@
 .dx-editor .dx-primary:hover {
     border-color: var(--editor-ink);
 }
+
+.dx-editor.dx-inspector {
+    flex-grow: 0;
+    flex-shrink: 0;
+    font-size: 12px;
+    padding-bottom: 6px;
+    --editor-warn-ink: #f4ce8d;
+    --editor-warn-surface: #261e10;
+    --editor-warn-border: #785111;
+}
+
+.dx-editor.dx-inspector.dx-light {
+    --editor-warn-ink: #633a02;
+    --editor-warn-surface: #fff2d7;
+    --editor-warn-border: #9c641b;
+}
+
+.dx-inspector .dx-status,
+.dx-inspector .dx-warning {
+    white-space: normal;
+    min-height: 30px;
+    margin: 0;
+    padding: 6px 12px;
+}
+
+.dx-inspector .dx-status {
+    color: var(--editor-ink);
+    background-color: var(--editor-selected);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--editor-accent);
+}
+
+.dx-inspector .dx-warning {
+    border-width: 1px;
+    border-color: var(--editor-warn-border);
+    border-radius: 8px;
+    background-color: var(--editor-warn-surface);
+    margin: 10px 10px 0 10px;
+}
+
+.dx-inspector .dx-message {
+    white-space: normal;
+    color: var(--editor-warn-ink);
+    margin: 2px 0 5px 0;
+}
+
+.dx-inspector .dx-warning .unity-button {
+    align-self: flex-end;
+    border-color: var(--editor-warn-border);
+    color: var(--editor-warn-ink);
+    background-color: var(--editor-warn-surface);
+}
+
+.dx-inspector .dx-section {
+    margin: 6px 0 0 0;
+    flex-shrink: 0;
+}
+
+.dx-inspector .dx-section > .unity-foldout__toggle {
+    padding: 5px 10px;
+    margin: 0;
+    min-height: 30px;
+    color: var(--editor-ink);
+    background-color: var(--editor-raised);
+    -unity-font-style: bold;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-color: var(--editor-line);
+}
+
+.dx-inspector .dx-section-content {
+    margin: 0;
+    padding: 4px 10px;
+}
+
+.dx-inspector .dx-control {
+    margin: 4px 0;
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+.dx-inspector .dx-caption,
+.dx-inspector .dx-value {
+    color: var(--editor-detail);
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    flex-shrink: 0;
+    width: 96px;
+}
+
+.dx-inspector .dx-field,
+.dx-inspector .dx-value {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin: 0;
+}
+
+.dx-inspector .dx-value {
+    width: auto;
+    -unity-text-align: middle-right;
+    color: var(--editor-ink);
+}
+
+.dx-inspector .dx-field > .unity-base-field__input {
+    min-width: 0;
+    min-height: 26px;
+    background-color: var(--editor-input);
+    color: var(--editor-ink);
+    border-width: 1px;
+    border-radius: 5px;
+    border-color: var(--editor-line);
+    margin: 0;
+    padding: 2px 4px;
+}
+
+.dx-inspector .dx-height {
+    margin: 0;
+    min-height: 18px;
+}
+
+.dx-inspector .dx-height .unity-base-slider__tracker {
+    height: 4px;
+    background-color: var(--editor-line);
+    border-radius: 2px;
+    border-width: 0;
+}
+
+.dx-inspector .dx-height .unity-base-slider__dragger {
+    background-color: var(--editor-accent);
+    width: 13px;
+    height: 13px;
+    border-radius: 7px;
+}
+
+.dx-inspector .dx-control .dx-card {
+    min-width: 0;
+    border-radius: 8px;
+    padding: 8px 5px;
+    align-items: flex-start;
+    min-height: 74px;
+    justify-content: space-between;
+    background-color: var(--editor-raised);
+}
+
+.dx-inspector .dx-control .dx-selected {
+    background-color: var(--editor-selected);
+    border-color: var(--editor-accent);
+    -unity-font-style: bold;
+}
+
+.dx-inspector .dx-control .dx-card:hover {
+    background-color: var(--editor-hover);
+}
+
+.dx-inspector .dx-card-title,
+.dx-inspector .dx-verdict {
+    color: var(--editor-ink);
+    margin: 5px 0 0 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+    white-space: normal;
+    font-size: 11px;
+}
+
+.dx-inspector .dx-verdict {
+    color: var(--editor-detail);
+    font-size: 10px;
+    -unity-font-style: normal;
+}
+
+.dx-inspector .dx-selected .dx-verdict {
+    color: var(--editor-accent);
+}
+
+.dx-inspector .dx-swatch {
+    width: 13px;
+    height: 14px;
+    margin-right: 3px;
+    border-radius: 3px;
+}
+
+.dx-swatch-surface {
+    background-color: var(--dxt-surface);
+}
+
+.dx-swatch-ink-body {
+    background-color: var(--dxt-ink-body);
+}
+
+.dx-swatch-accent {
+    background-color: var(--dxt-accent);
+}
+
+.dx-swatch-error {
+    background-color: var(--dxt-error);
+}
