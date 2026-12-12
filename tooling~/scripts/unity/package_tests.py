@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -305,6 +306,92 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def find_browser() -> Path:
+    for root in ("ProgramFiles", "ProgramFiles(x86)"):
+        for path in ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"):
+            folder = os.environ.get(root)
+            if folder and (Path(folder) / path).is_file():
+                return Path(folder) / path
+    raise ValueError("No browser installed in the standard program directories")
+
+
+def verify_methods(project: Path, dest: Path, output: Path) -> None:
+    expected = {
+        "ProfileTrialPrivateKept": True,
+        "ProfileTrialPlayerKept": True,
+        "ProfileTrialDeveloperRemoved": False,
+        "ProfileTrialTesterRemoved": False,
+        "ProfileTrialEditorRemoved": False,
+        "ProfileTrialUnusedRemoved": False,
+    }
+    candidates = list((project / "Library/Bee").glob("artifacts/**/ManagedStripped/Assembly-CSharp.dll"))
+    candidates.extend((dest / "Player").rglob("global-metadata.dat"))
+    if not candidates:
+        candidates.extend((dest / "Player/Build").glob("*.data"))
+    results: list[dict[str, Any]] = []
+    for path in candidates:
+        source = path.read_bytes()
+        found = {name: name.encode("ascii") in source for name in expected}
+        results.append({"file": path.name, "sha256": hashlib.sha256(source).hexdigest(), "methods": found})
+    (output / "methods.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    if not results or not all(item["methods"] == expected for item in results):
+        raise ValueError("Release assembly lacks the two retained methods or has an unexpected root. See methods.json")
+
+
+def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: str) -> None:
+    trial = ROOT / "tooling~/compat/profile-trial"
+    dest = raw / platform
+    project = dest / "p"
+    output = out / ("profile-" + platform)
+    output.mkdir()
+    # Use a fresh Library so stripped assemblies cannot come from another invocation.
+    for folder in ("Assets", "ProjectSettings", "Packages"):
+        shutil.copytree(source / folder, project / folder)
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "Runtime.cs", project / "Assets/ProfileHandlers.cs")
+    shutil.copyfile(trial / "Editor.cs", editor / "ProfileBuild.cs")
+    if platform == "WebGL":
+        plugins = project / "Assets/Plugins/WebGL"
+        plugins.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(trial.parent / "player-smoke/Report.jslib.txt", plugins / "Report.jslib")
+
+    log = dest / "build.log"
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", platform, "-executeMethod", "DxTerminalProfileCheck.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(log)], 1100, dest / "build-console.log")
+        if code or not (dest / "build.txt").exists():
+            raise ValueError(f"Release job exited {code}. See {output.name}/build.log")
+        result = dest / "player-report.json"
+        reasons: list[str] = []
+        try:
+            verify_methods(project, dest, output)
+        except ValueError as exc:
+            reasons.append(str(exc))
+        if platform == "WebGL":
+            sys.path.insert(0, str(SCRIPTS / "t13"))
+            from player_smoke import owned_process, run_browser
+
+            run_browser(find_browser(), dest, 150, owned_process)
+        else:
+            code = run_process([str(dest / "Player/Trial.exe"), "-batchmode", "-nographics",
+                                "-dxReport", str(result), "-logFile", str(dest / "player.log")], 90, dest / "native.log")
+            if code:
+                reasons.append(f"Standalone release exited {code}")
+        report = json.loads(result.read_text(encoding="utf-8-sig"))
+        if report.get("passed") is not True:
+            reasons.append("Release probe failed")
+        if platform == "WebGL" and "did not keep" not in report.get("clipboard", ""):
+            reasons.append("Browser without a gesture did not report a clipboard refusal")
+        if reasons:
+            raise ValueError(". ".join(reasons))
+    finally:
+        for file in (log, dest / "build-console.log", dest / "build.txt", dest / "player.log", dest / "player-report.json",
+                     project / "Library/scene-check.txt", project / "Temp/DxCommandTerminalCompatibilityBake.link.xml"):
+            copy_text(file, output / file.name)
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -369,6 +456,12 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics and (project / "Library/ScriptAssemblies/WallstopStudios.DxCommandTerminal.Editor.dll").is_file():
+                for platform in ("Win64", "WebGL"):
+                    try:
+                        verify_release(unity, project, raw, out, platform)
+                    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
+                        report["errors"].append(f"{platform}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

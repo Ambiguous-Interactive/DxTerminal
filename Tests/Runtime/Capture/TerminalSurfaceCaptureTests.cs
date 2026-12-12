@@ -1612,12 +1612,6 @@
             AssertAcceptable(_lastOutcome);
         }
 
-        /*
-            Negative control: a render target cleared to transparent and fed
-            by no panel content must fail the bounds. This pins that the
-            harness can reject blank output instead of approving every
-            capture.
-         */
         [UnityTest]
         public IEnumerator CapturesPaletteAndAssetInspectorSurfaces()
         {
@@ -1645,6 +1639,12 @@
             }
         }
 
+        /*
+            Negative control: a render target cleared to transparent and fed
+            by no panel content must fail the bounds. This pins that the
+            harness can reject blank output instead of approving every
+            capture.
+         */
         [UnityTest]
         public IEnumerator BlankRenderFailsBounds()
         {
