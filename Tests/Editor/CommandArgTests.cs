@@ -64,6 +64,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
         }
 
+        private static bool ParseLength(string input, out int parsed)
+        {
+            parsed = input.Length;
+            return true;
+        }
+
         [SetUp]
         [TearDown]
         public void CleanUp()
@@ -2964,6 +2970,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(123, value);
         }
 
+        [TestCase(null, true)]
+        [TestCase(null, false)]
+        [TestCase("", true)]
+        [TestCase("", false)]
+        public void EmptyCleaningPatternsLeaveUsablePatternsIntact(string pattern, bool useSetter)
+        {
+            if (useSetter)
+            {
+                CommandArg.SetIgnoredValuesForCleanedTypes(pattern, "DROP", " ");
+            }
+            else
+            {
+                CommandArg.IgnoredValuesForCleanedTypes.Add(pattern);
+                CommandArg.IgnoredValuesForCleanedTypes.Add("DROP");
+                CommandArg.IgnoredValuesForCleanedTypes.Add(" ");
+            }
+
+            CommandArg argument = new("1drop 2");
+            Assert.AreEqual("12", argument.CleanedContents);
+            Assert.IsTrue(argument.TryGet(out int parsed));
+            Assert.AreEqual(12, parsed);
+            Assert.IsTrue(argument.TryGetRaw(out int length, ParseLength));
+            Assert.AreEqual(argument.contents.Length, length);
+        }
+
         [Test]
         public void RawParserIgnoresCleaningControlSets()
         {
@@ -2983,12 +3014,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     CommandArg.IgnoredValuesForCleanedTypes.Remove(ignored);
                 }
-            }
-
-            static bool ParseLength(string input, out int parsed)
-            {
-                parsed = input.Length;
-                return true;
             }
         }
 
