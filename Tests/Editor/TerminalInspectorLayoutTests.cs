@@ -3,9 +3,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
     using System.Collections;
     using DxCommandTerminal.Editor;
+    using DxCommandTerminal.Editor.CustomEditors;
     using DxCommandTerminal.Editor.Helper;
     using Input;
     using NUnit.Framework;
+    using Themes;
     using UI;
     using UnityEditor;
     using UnityEditor.UIElements;
@@ -18,7 +20,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
     public sealed class TerminalInspectorLayoutTests
     {
-        internal static void AssertFits(VisualElement root, int width)
+        internal static void AssertFits(VisualElement root, int width, int minimum = 16)
         {
             Assert.That(root.panel, Is.Not.Null);
             Assert.That(root.resolvedStyle.width, Is.EqualTo(width).Within(1));
@@ -42,7 +44,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     Assert.That(text.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 1f), reason);
                     Assert.That(text.worldBound.xMin, Is.GreaterThanOrEqualTo(root.worldBound.xMin - 1f), reason);
                 });
-            Assert.That(measured, Is.GreaterThan(15), "No inspector text was measured.");
+            Assert.That(measured, Is.GreaterThanOrEqualTo(minimum), "No inspector text was measured.");
         }
 
         private static bool Visible(VisualElement element)
@@ -219,6 +221,142 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         public void UnsupportedShortcutsKeepThePreviousBinding(KeyCode key, EventModifiers modifiers)
         {
             Assert.That(TerminalShortcutField.Encode(key, modifiers), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator PaletteAndAssetInspectorsFitAllSupportedWidths()
+        {
+            GameObject owner = new("Quick launch");
+            owner.SetActive(false);
+            CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            TerminalThemeAsset legacy = ScriptableObject.CreateInstance<TerminalThemeAsset>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                host.ShowUtility();
+                foreach (Object item in new Object[] { palette, theme, legacy, fonts, themes })
+                {
+                    UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(item);
+                    try
+                    {
+                        VisualElement contents = editor.CreateInspectorGUI();
+                        Assert.That(contents, Is.Not.Null, item.GetType().Name);
+                        if (item == palette)
+                        {
+                            Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                            Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
+                        }
+                        else if (item == theme)
+                        {
+                            Assert.That(contents.Q<Button>("RepairContrast"), Is.Not.Null);
+                            Assert.That(contents.Query<ColorField>().ToList(), Has.Count.EqualTo(21));
+                            Assert.That(contents.Q<Label>("ink-body-wcag"), Is.Not.Null);
+                            Assert.That(contents.Q<Label>("ink-body-apca"), Is.Not.Null);
+                        }
+                        else if (item == legacy)
+                        {
+                            Assert.That(contents.Q<Button>("ConvertLegacy"), Is.Not.Null);
+                        }
+                        else
+                        {
+                            Assert.That(contents.Q<Button>("Sort"), Is.Not.Null);
+                            Assert.That(contents.Q<Button>("AddFolder"), Is.Not.Null);
+                        }
+
+                        host.rootVisualElement.Add(contents);
+                        contents.Bind(editor.serializedObject);
+                        foreach (int width in new[] { 300, 360, 480 })
+                        {
+                            host.position = new Rect(32, 32, width, 700);
+                            contents.style.width = width;
+                            host.Repaint();
+                            yield return null;
+                            yield return null;
+                            AssertFits(contents, width, 6);
+                        }
+                        Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
+                    }
+                    finally
+                    {
+                        host.rootVisualElement.Clear();
+                        Object.DestroyImmediate(editor);
+                    }
+                }
+            }
+            finally
+            {
+                host.Close();
+                if (host != null)
+                {
+                    Object.DestroyImmediate(host);
+                }
+                Object.DestroyImmediate(themes);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(legacy);
+                Object.DestroyImmediate(theme);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void RemovingBoldPreservesSemiboldAndItalicVariants()
+        {
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            Font bold = new() { name = "Source-Bold" };
+            Font italic = new() { name = "Source-BoldItalic" };
+            Font semibold = new() { name = "Source-SemiBold" };
+            try
+            {
+                fonts._fonts.AddRange(new[] { bold, italic, semibold });
+                TerminalFontPackEditor.Remove(fonts._fonts, TerminalFontPackEditor.FontType.Bold);
+                Assert.That(fonts.Fonts, Is.EqualTo(new[] { italic, semibold }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(bold);
+                Object.DestroyImmediate(italic);
+                Object.DestroyImmediate(semibold);
+            }
+        }
+
+        [Test]
+        public void RepairCanBeUndoneAndPreservesTheThemeSurface()
+        {
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(theme);
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Color surface = theme.ReadRoleColors()["surface"];
+                SerializedProperty ink = editor.serializedObject.FindProperty(TerminalThemeAsset.RolesPropertyName).FindPropertyRelative("_inkBody");
+                ink.colorValue = surface;
+                editor.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+                string broken = theme.BuildUss();
+                Assert.That(((TerminalThemeAssetEditor)editor).RepairContrast(), Is.True);
+                Assert.That(theme.ReadRoleColors()["surface"], Is.EqualTo(surface));
+                Assert.That(theme.ReadRoleColors()["ink-body"], Is.Not.EqualTo(surface));
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(theme.BuildUss(), Is.EqualTo(broken));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(theme);
+            }
+        }
+
+        [Test]
+        public void ContrastTableKeepsApcaPolarity()
+        {
+            Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));
+            Assert.That(RoleContrast.Apca(Color.white, Color.black), Is.EqualTo(-107.88).Within(0.01));
+            Assert.That(RoleContrast.Apca(Color.gray, Color.gray), Is.Zero);
         }
 
         private sealed class Host : EditorWindow { }
