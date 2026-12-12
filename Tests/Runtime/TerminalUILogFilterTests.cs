@@ -27,11 +27,9 @@
         view, that the view draws only the matches, and that the key the
         command line holds focus for arrives where it is routed.
 
-        The drawn lines are read straight off the view's children, so most of
-        this suite answers on a host that lays out no UI at all. What it cannot
-        answer is the scroll to the match: a child's position is a layout
-        result, so the jump tests skip with the reason rather than asserting
-        into geometry the host never produced.
+        The complete set of results is the data source bound to the log.
+        Only the rows in the viewport and its overscan have text fields.
+        The scroll tests also check the bound fields on a rendered panel.
      */
     public sealed class TerminalUILogFilterTests
     {
@@ -157,7 +155,7 @@
             Terminal.Buffer.Clear();
             Terminal.Log("alpha one");
             Terminal.Log("alpha two");
-            yield return WaitForDrawnCount(2, "Both search candidates are drawn");
+            yield return WaitForBoundCount(2, "Both search candidates are drawn");
             _terminal.SetLogFilter("alpha", false);
             _terminal.RefreshUI();
             yield return Settle();
@@ -193,7 +191,7 @@
             Terminal.Buffer.HandleLog("alpha repeat", "trace", TerminalLogType.Message);
             Terminal.Buffer.HandleLog("alpha repeat", "trace", TerminalLogType.Message);
             Terminal.Buffer.HandleLog("alpha last", "trace", TerminalLogType.Message);
-            yield return WaitForDrawnCount(3, "Three source matches are drawn");
+            yield return WaitForBoundCount(3, "Three source matches are drawn");
             _terminal.SetLogFilter("alpha", false);
             Submit(_terminal._uiDocument.rootVisualElement.Q<Button>("LogCollapse"));
             _terminal.RefreshUI();
@@ -256,24 +254,24 @@
             Terminal.Buffer.Clear();
             Terminal.Log("alpha only");
             Terminal.Log("beta only");
-            yield return WaitForDrawnCount(2, "Both lines are drawn");
+            yield return WaitForBoundCount(2, "Both lines are drawn");
             VisualElement root = _terminal._uiDocument.rootVisualElement;
             TextField search = root.Q<TextField>("LogSearchInput");
             Assert.That(search, Is.Not.Null);
             long version = Terminal.Buffer.Version;
             search.value = "alpha";
-            yield return WaitForDrawnText("alpha only", "Header search finds alpha");
+            yield return WaitForBoundText("alpha only", "Header search finds alpha");
             Assert.That(LogContent().childCount, Is.EqualTo(1));
             search.value = "beta";
-            yield return WaitForDrawnText("beta only", "Equal match counts replace the drawn line");
-            Assert.That(DrawnText(), Does.Not.Contain("alpha only"));
+            yield return WaitForBoundText("beta only", "Equal match counts replace the drawn line");
+            Assert.That(BoundText(), Does.Not.Contain("alpha only"));
             Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 2 (1/1)"));
             Assert.That(Terminal.Buffer.Version, Is.EqualTo(version), "Search does not evict game output");
             search.value = "missing";
-            yield return WaitForDrawnCount(0, "No match leaves the log empty");
+            yield return WaitForBoundCount(0, "No match leaves the log empty");
             Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("0 of 2"));
             search.value = "   ";
-            yield return WaitForDrawnCount(2, "An empty search restores all lines");
+            yield return WaitForBoundCount(2, "An empty search restores all lines");
         }
 
         [UnityTest]
@@ -339,13 +337,13 @@
             Terminal.Buffer.HandleLog("repeat", "collapse trace", TerminalLogType.ShellMessage);
             Terminal.Buffer.HandleLog("repeat", "collapse trace", TerminalLogType.ShellMessage);
             Terminal.Buffer.HandleLog("different", "collapse trace", TerminalLogType.ShellMessage);
-            yield return WaitForDrawnCount(3, "Collapse starts disabled");
+            yield return WaitForBoundCount(3, "Collapse starts disabled");
             VisualElement root = _terminal._uiDocument.rootVisualElement;
             Button collapse = root.Q<Button>("LogCollapse");
             Assert.That(collapse, Is.Not.Null, "The log exposes repeat collapse");
             long version = Terminal.Buffer.Version;
             Submit(collapse);
-            yield return WaitForDrawnCount(2, "Consecutive repeats use one row");
+            yield return WaitForBoundCount(2, "Consecutive repeats use one row");
             VisualElement repeatRow = LogContent()[0];
             TextField row = repeatRow.Q<TextField>();
             Assert.That(row.value, Is.EqualTo("repeat"));
@@ -369,7 +367,7 @@
             Assert.That(root.Q<Label>("TerminalLogTabCount").text, Is.EqualTo("4"));
             Assert.That(Terminal.Buffer.Version, Is.EqualTo(version + 1), "Collapse never rewrites the buffer");
             root.Q<TextField>("LogSearchInput").value = "repeat";
-            yield return WaitForDrawnCount(1, "Search works on collapsed entries");
+            yield return WaitForBoundCount(1, "Search works on collapsed entries");
             Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 4 (1/2)"));
             Submit(root.Q<Button>("LogSearchNext"));
             yield return Settle();
@@ -381,7 +379,7 @@
             Assert.That(root.Q<Button>("LogCollapse").ClassListContains("terminal-type-chip--off"), Is.False);
             Assert.That(LogContent().childCount, Is.EqualTo(1), "Collapse survives a UI rebuild");
             Submit(root.Q<Button>("LogCollapse"));
-            yield return WaitForDrawnCount(2, "Disabling collapse restores every match");
+            yield return WaitForBoundCount(2, "Disabling collapse restores every match");
         }
 
         [UnityTest]
@@ -434,8 +432,8 @@
             yield return Settle();
             Assert.That(root.Q<Button>("LogMessages").Q<Label>("TerminalChipText").text, Is.EqualTo("0 Messages"));
             Assert.That(root.Q<Button>("LogWarnings").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Warning"));
-            Assert.That(DrawnText(), Does.Contain("new warning"));
-            Assert.That(DrawnText(), Does.Not.Contain("old message"));
+            Assert.That(BoundText(), Does.Contain("new warning"));
+            Assert.That(BoundText(), Does.Not.Contain("old message"));
         }
 
         [UnityTest]
@@ -601,12 +599,12 @@
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForBoundCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "A search draws the line it found");
+            yield return WaitForBoundText("the hit", "A search draws the line it found");
 
-            Assert.That(DrawnText(), Does.Not.Contain(MissMarker), "A line that does not hold the text is not what the developer asked to see");
+            Assert.That(BoundText(), Does.Not.Contain(MissMarker), "A line that does not hold the text is not what the developer asked to see");
         }
 
         [UnityTest]
@@ -615,7 +613,7 @@
             yield return SpawnOpenTerminal();
             Terminal.Buffer.Clear();
             Terminal.Log("select part of this line");
-            yield return WaitForDrawnCount(1, "The log row exists");
+            yield return WaitForBoundCount(1, "The log row exists");
             TextField row = LogContent()[0].Q<TextField>();
             Assert.That(row, Is.Not.Null);
             VisualElement textInput = row.Q("unity-text-input");
@@ -677,7 +675,7 @@
             yield return SpawnOpenTerminal();
             Terminal.Buffer.Clear();
             Terminal.Log("select part of this line");
-            yield return WaitForDrawnCount(1, "The log row exists");
+            yield return WaitForBoundCount(1, "The log row exists");
             TextField row = LogContent()[0].Q<TextField>();
             Assert.That(row, Is.Not.Null, "A log row supports native text selection");
             Assert.That(row.isReadOnly);
@@ -704,7 +702,7 @@
             Assert.That(row.cursorIndex, Is.EqualTo(cursor));
             Assert.That(row.selectIndex, Is.EqualTo(selection));
             Terminal.Log("a later line");
-            yield return WaitForDrawnCount(2, "The later line is drawn");
+            yield return WaitForBoundCount(2, "The later line is drawn");
             Assert.That(LogContent()[0].Q<TextField>(), Is.SameAs(row));
             Assert.That(row.value, Is.EqualTo("select part of this line"));
             Assert.That(row.cursorIndex, Is.EqualTo(cursor));
@@ -743,7 +741,7 @@
             Terminal.Log(message);
             Terminal.Log(message);
             Terminal.Log(message);
-            yield return WaitForDrawnCount(3, "The ring is full");
+            yield return WaitForBoundCount(3, "The ring is full");
 
             TextField row = LogContent()[1].Q<TextField>();
             int attempts = FrameBudget;
@@ -837,16 +835,67 @@
         }
 
         [UnityTest]
+        public IEnumerator LongLogsKeepTheFullSourceAndRecycleWrappedRows()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForBoundCount(FillLines, "Every line is available");
+            ListView list = LogList();
+            Assert.That(list, Is.Not.Null, "A long log must not build one text field per entry");
+            Assert.That(list.virtualizationMethod, Is.EqualTo(CollectionVirtualizationMethod.DynamicHeight));
+            Assert.That(list.selectionType, Is.EqualTo(SelectionType.None));
+            Assert.That(((LogItem)list.itemsSource[0]).message, Does.StartWith("line 1 "));
+            Assert.That(((LogItem)list.itemsSource[FillLines - 1]).message, Does.StartWith("line 240 "));
+            Assert.That(LogContent().childCount, Is.LessThan(FillLines));
+
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForBoundCount(FillLines / 3, "The query narrows the virtual source");
+            Assert.That(LogList(), Is.SameAs(list));
+            for (int i = 0; i < list.itemsSource.Count; ++i)
+            {
+                Assert.That(((LogItem)list.itemsSource[i]).message, Does.Contain(HitMarker));
+            }
+
+            Terminal.Buffer.Clear();
+            Terminal.Log("one row");
+            yield return RunCommand("clear-filter");
+            yield return WaitForBoundText("one row", "Returning to a short log recovers the new entry");
+            Assert.That(LogContent()[0].Q<TextField>().value, Is.EqualTo("one row"));
+        }
+
+        [UnityTest]
+        public IEnumerator AJumpToALaterPageBindsTheActualTargetAndDropsTheOldHighlight()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForBoundCount(FillLines / 3, "The search contains every third line");
+            yield return RequireLaidOutLog();
+            Assert.That(LogContent().Q(className: "terminal-log-row--current-match").Q<TextField>().value, Does.StartWith("line 3 "));
+            LogList().ScrollToItem(FillLines / 3 - 1);
+            int budget = FrameBudget;
+            while (0 < budget-- && !RealizedText().Contains("line 240 ", StringComparison.Ordinal))
+            {
+                yield return null;
+            }
+
+            Assert.That(RealizedText(), Does.Contain("line 240 "));
+            Assert.That(RealizedText(), Does.Not.Contain("line 3 "));
+            Assert.That(LogContent().Q(className: "terminal-log-row--current-match"), Is.Null);
+            Assert.That(LogContent().childCount, Is.LessThan(FillLines / 3));
+        }
+
+        [UnityTest]
         public IEnumerator ClearFilterPutsEveryLineBack()
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForBoundCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
             yield return RunCommand("clear-filter");
-            yield return WaitForDrawnText(MissMarker, "Clearing a search brings back the lines it hid, including the newest");
+            yield return WaitForBoundText(MissMarker, "Clearing a search brings back the lines it hid, including the newest");
         }
 
         [UnityTest]
@@ -881,13 +930,13 @@
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForBoundCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find nothing-holds-this-text");
             yield return WaitForLastLogLine("No log line matches", "A search that hit nothing says so");
 
             yield return Settle();
-            Assert.That(DrawnText(), Is.Empty, "A search with no match shows nothing rather than the log it did not find in");
+            Assert.That(BoundText(), Is.Empty, "A search with no match shows nothing rather than the log it did not find in");
         }
 
         [UnityTest]
@@ -896,13 +945,13 @@
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             yield return RunCommand("find \"\"");
             yield return WaitForLastLogLine("Nothing to search for", "An empty query cannot be a search, and cannot silently drop the one that is set");
 
             yield return Settle();
-            Assert.That(DrawnText(), Does.Contain("the hit"), "The search the developer set survives a query that was not one");
+            Assert.That(BoundText(), Does.Contain("the hit"), "The search the developer set survives a query that was not one");
         }
 
         [UnityTest]
@@ -911,7 +960,7 @@
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             yield return RunCommand("find");
             yield return WaitForLastLogLine("Match 2 of 80", "A repeat steps to the next match, and reports which one");
@@ -934,7 +983,7 @@
             yield return RequireReachableKeys();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             yield return SendSearchKey(KeyCode.F3);
             yield return WaitForLastLogLine("Match 2 of 80", "The key the field holds focus for reaches the search");
@@ -972,18 +1021,18 @@
             yield return RequireReachableKeys();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             yield return SendSearchKey(KeyCode.F3);
             yield return WaitForLastLogLine("Match 2 of 80", "F3 moved the search while one was set");
 
             yield return RunCommand("clear-filter");
-            yield return WaitForDrawnText(MissMarker, "Clearing the search brought the rest of the log back");
+            yield return WaitForBoundText(MissMarker, "Clearing the search brought the rest of the log back");
 
             yield return SendSearchKey(KeyCode.F3);
             yield return Settle();
 
-            Assert.That(DrawnText(), Does.Contain(MissMarker), "A key with no search set is left to the field, which does nothing with it either");
+            Assert.That(BoundText(), Does.Contain(MissMarker), "A key with no search set is left to the field, which does nothing with it either");
         }
 
         [UnityTest]
@@ -992,13 +1041,13 @@
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             Terminal.Log("output that arrived after the search and does not match");
             yield return Settle();
 
-            Assert.That(DrawnText(), Does.Contain("the hit"), "New output does not end a search the developer is reading");
-            Assert.That(DrawnText(), Does.Not.Contain("arrived after the search"), "A line that does not match stays out of the view while the search is set");
+            Assert.That(BoundText(), Does.Contain("the hit"), "New output does not end a search the developer is reading");
+            Assert.That(BoundText(), Does.Not.Contain("arrived after the search"), "A line that does not match stays out of the view while the search is set");
         }
 
         [UnityTest]
@@ -1007,10 +1056,10 @@
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             Terminal.Log("a later line with " + HitMarker + " in it");
-            yield return WaitForDrawnText("a later line with", "Output that matches joins the search");
+            yield return WaitForBoundText("a later line with", "Output that matches joins the search");
         }
 
         [UnityTest]
@@ -1095,7 +1144,7 @@
             yield return WaitForLastLogLine("No log line matches", "Nothing in the log holds the word the search looked for");
             yield return Settle();
 
-            Assert.That(DrawnText(), Is.Empty, "The answer to a search that hit nothing is not itself a result");
+            Assert.That(BoundText(), Is.Empty, "The answer to a search that hit nothing is not itself a result");
 
             yield return RunThroughConsole("find");
             yield return Settle();
@@ -1114,7 +1163,7 @@
             Assert.That(scroller.value, Is.GreaterThan(Tolerance), "The view starts away from the first match");
 
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
             yield return RequireLaidOutLog();
 
             int frameBudget = FrameBudget;
@@ -1132,7 +1181,7 @@
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
             yield return RunCommand("find " + HitMarker);
-            yield return WaitForDrawnText("the hit", "The search landed");
+            yield return WaitForBoundText("the hit", "The search landed");
 
             yield return RequireLaidOutLog();
 
@@ -1331,12 +1380,33 @@
             return logView.verticalScroller;
         }
 
-        private int DrawnCount()
+        private ListView LogList()
         {
-            return LogContent().childCount;
+            return _terminal._uiDocument.rootVisualElement.Q<ListView>("LogList");
         }
 
-        private string DrawnText()
+        private int BoundCount()
+        {
+            return LogList()?.itemsSource.Count ?? LogContent().childCount;
+        }
+
+        private string BoundText()
+        {
+            ListView list = LogList();
+            if (list == null)
+            {
+                return RealizedText();
+            }
+
+            StringBuilder builder = new();
+            foreach (LogItem item in list.itemsSource)
+            {
+                builder.AppendLine(item.message);
+            }
+            return builder.ToString();
+        }
+
+        private string RealizedText()
         {
             VisualElement content = LogContent();
             int childCount = content.childCount;
@@ -1374,26 +1444,26 @@
             return count < 1 ? string.Empty : window[count - 1].message;
         }
 
-        private IEnumerator WaitForDrawnCount(int expected, string message)
+        private IEnumerator WaitForBoundCount(int expected, string message)
         {
             int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && DrawnCount() != expected)
+            while (0 < frameBudget-- && BoundCount() != expected)
             {
                 yield return null;
             }
 
-            Assert.That(DrawnCount(), Is.EqualTo(expected), message);
+            Assert.That(BoundCount(), Is.EqualTo(expected), message);
         }
 
-        private IEnumerator WaitForDrawnText(string expected, string message)
+        private IEnumerator WaitForBoundText(string expected, string message)
         {
             int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && !DrawnText().Contains(expected, StringComparison.Ordinal))
+            while (0 < frameBudget-- && !BoundText().Contains(expected, StringComparison.Ordinal))
             {
                 yield return null;
             }
 
-            Assert.That(DrawnText(), Does.Contain(expected), message);
+            Assert.That(BoundText(), Does.Contain(expected), message);
         }
 
         private IEnumerator WaitForLastLogLine(string expected, string message)

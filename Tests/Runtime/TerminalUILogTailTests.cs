@@ -234,13 +234,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private string LastLogText()
         {
-            VisualElement content = LogView().contentContainer;
-            if (0 == content.childCount)
+            TextField field = VisibleLastRow();
+            return field?.value ?? string.Empty;
+        }
+
+        private TextField VisibleLastRow()
+        {
+            ScrollView view = LogView();
+            ListView list = view.GetFirstAncestorOfType<ListView>();
+            Assert.That(list, Is.Not.Null, "A full ring uses the virtualized view");
+            int count = list.itemsSource.Count;
+            Assert.That(count, Is.GreaterThan(0));
+            TextField field = list.GetRootElementForIndex(count - 1)?.Q<TextField>();
+            if (field == null || !field.visible || !field.worldBound.Overlaps(view.contentViewport.worldBound))
             {
-                return string.Empty;
+                return null;
             }
 
-            return content[content.childCount - 1].Q<TextField>()?.value ?? string.Empty;
+            return field;
         }
 
         /*
