@@ -26,7 +26,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             return new TerminalSettingsProvider();
         }
 
-        internal static TerminalSettings GetOrCreate(string preferredPath)
+        internal static TerminalSettings GetOrCreate(string preferredPath = AssetPath)
         {
             Object[] preloaded = PlayerSettings.GetPreloadedAssets();
             TerminalSettings settings = TerminalSettings.FindProjectDefault(preloaded);

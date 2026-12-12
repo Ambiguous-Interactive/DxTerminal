@@ -18,6 +18,14 @@ DxTerminal is a Unity package. It supports Unity 2021.3 and newer.
 The menu wires a themed UI Document and the active input backend. With the Input System or Both, it adds Player Input and the package action map. With the legacy Input Manager, it
 adds a keyboard controller. To use your own panel, assign its Theme Style Sheet to `Styles/TerminalThemeSettings-Base.tss`.
 
+## Choose a layout and theme
+
+Use **Tools > DxTerminal > Setup...** instead of the creation menu to preview Dx Dark, Dx Paper, Phosphor or High Contrast. Choose Top or Bottom to pin the terminal. Auto switches
+to a bottom sheet on narrow screens.
+
+Leave **Also add Quick launch** checked to open the command palette with **Ctrl + Space**. Select **Import sample commands** to add the package examples under `Assets/Samples`. The
+window leaves an existing sample import alone. Choose **Create terminal** and save your scene.
+
 ## Run your own command
 
 Exit Play mode. Create `Assets/GameCommands.cs` and replace the file contents with this code.
