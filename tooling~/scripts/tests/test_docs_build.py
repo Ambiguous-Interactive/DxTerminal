@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -310,3 +311,42 @@ class DocsBuildTests(unittest.TestCase):
         with patch.object(docs_build.subprocess, "run"):
             with self.assertRaisesRegex(ValueError, r"Example\.cs"):
                 docs_build.build(self.docs, guides_only=True)
+
+
+class PublishedGuideTests(unittest.TestCase):
+    """Compare the shipped reference tables with the declarations they describe."""
+
+    root = Path(__file__).resolve().parents[3]
+    guides = root / "Documentation~"
+    runtime = root / "Runtime/CommandTerminal"
+
+    def test_required_topics_are_reachable_from_navigation(self) -> None:
+        config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
+        nav = config.split("\nnav:\n", 1)[1]
+        for topic in ("open", "actions", "watches", "build-profiles", "touch-and-gamepad", "builtins", "settings"):
+            with self.subTest(topic=topic):
+                self.assertIn(f": {topic}.md\n", nav)
+                self.assertTrue((self.guides / f"{topic}.md").is_file())
+
+    def test_builtin_table_lists_each_command_and_its_tier(self) -> None:
+        code = (self.runtime / "Backend/BuiltinCommands.cs").read_text(encoding="utf-8")
+        names = []
+        for match in re.finditer(r"\[RegisterCommand\((.*?)\)\]", code, re.DOTALL):
+            args = match[1]
+            name = re.search(r'Name\s*=\s*"([^"]+)"', args)
+            tier = re.search(r'Tier\s*=\s*CommandTier\.(\w+)', args)
+            if not name:
+                self.fail(f"Built-in command needs a name: {args}")
+            names.append((name[1], tier[1] if tier else "Developer"))
+        self.assertTrue(names)
+        table = (self.guides / "builtins.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\|\s*`([a-z-]+)(?: [^`]+)?`\s*\|\s*(\w+)\s*\|", table, re.MULTILINE)
+        self.assertCountEqual(rows, names)
+
+    def test_input_guide_lists_default_player_input_messages(self) -> None:
+        code = (self.runtime / "Input/TerminalPlayerInputController.cs").read_text(encoding="utf-8")
+        names = re.findall(r'public string \w+ActionName\s*=\s*"([^"]+)"', code)
+        self.assertTrue(names)
+        guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
+        for name in names:
+            self.assertIn(f"`{name}`", guide)
