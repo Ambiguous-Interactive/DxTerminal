@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
     using Input;
     using NUnit.Framework;
+    using UnityEngine;
 
     /*
         Pins which hotkey bindings type text, because the console surfaces
@@ -14,6 +15,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
      */
     public sealed class InputHelpersTests
     {
+        [TestCase("")]
+        [TestCase("ctrl+")]
+        [TestCase("shift+")]
+        [TestCase("ctrl+shift+")]
+        public void NumberRowNamesResolveToKeyboardKeys(string prefix)
+        {
+            for (int digit = 0; digit < 10; ++digit)
+            {
+                string shortcut = $"{prefix}{digit}";
+                KeyCode expected = (KeyCode)((int)KeyCode.Alpha0 + digit);
+                Assert.That(InputHelpers.ResolveKeyName(shortcut).LegacyKeyCode, Is.EqualTo(expected), shortcut);
+            }
+        }
+
         [TestCase("`", true)]
         [TestCase("#`", true)]
         [TestCase("~", true)]
