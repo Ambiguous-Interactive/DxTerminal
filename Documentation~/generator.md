@@ -38,6 +38,12 @@ settings asset assigned to one scene cannot change the build.
 | Recommended    | All tiers, with UI     | Player tier only, no terminal UI |
 | Player console | All tiers, with UI     | Player tier only, with UI        |
 
+Both presets let Development players open the terminal with a three-finger tap. Touch the screen with three fingers and lift them together within 350 ms. A drag or a fourth finger
+cancels the tap. Turn on **Corner button** in Development for a visible opener. The button sits above the lower left safe edge and moves up when the Watches HUD uses that corner.
+The controls stay off in projects without a profile. **Touch bindings** controls your own Input System actions independently.
+
+On a narrow screen, the terminal sits above the reported keyboard area. Tap **Tab** to complete, **↑** and **↓** to recall commands, and **Esc** to close.
+
 Choose the allowed tiers, UI and opening devices for each build. **Strip** removes the excluded command references from the generated catalog and the linker manifest. IL2CPP can
 then remove unreferenced handlers. **Disable** keeps the handlers and the shell reports an error if you run an excluded command. Handlers without a Player context are excluded from
 player discovery in both modes. `EditorOnly` removes the Player context and `DevelopmentOnly` maps to the Developer tier.

@@ -1961,6 +1961,41 @@
     color: var(--dxt-ink-muted);
 }
 
+.terminal-touch-keys {
+    flex-direction: row;
+    flex-shrink: 0;
+    padding: 2px;
+    background-color: var(--dxt-surface);
+}
+
+.terminal-touch-keys .terminal-button {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 2px;
+}
+
+.terminal-corner-button {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    font-size: 20px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    color: var(--dxt-on-accent);
+    background-color: var(--dxt-accent);
+    background-image: none;
+}
+
+.terminal-corner-button:active {
+    color: var(--dxt-accent);
+    background-color: var(--dxt-surface);
+}
+
 .terminal-watches-hud {
     position: absolute;
     width: 250px;
