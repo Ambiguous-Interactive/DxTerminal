@@ -15,6 +15,8 @@ lines. Details live in the docs and the linked issue.
 
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
+- Add keyboard and gamepad actions, including a one-second View and Menu hold to open or close the terminal
+  ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add `[assembly: EnumHelpersFor(typeof(MyEnum))]` to generate helpers for enums in source or referenced assemblies
   ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Add an `[EnumHelpers]` source generator that emits a static helper class per attributed enum - compile-time slot counts, literal `Values`/`Names` tables, dense

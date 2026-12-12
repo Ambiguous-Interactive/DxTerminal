@@ -21,6 +21,14 @@ DxTerminal is a Unity package. It supports Unity 2021.3 and newer.
 Every action is rebindable, and the [new Input System](https://docs.unity3d.com/Manual/InputSystem.html) can drive the terminal through `PlayerInput`. A `PlayerInput` message bound
 to a character key leaves that character to the open console's field instead of running. See the package README ("Hotkeys" and "New Input System") for bindings and precedence.
 
+## Use a gamepad
+
+With the Input System active, assign `Runtime/CommandTerminal/Input/DxTerminal.inputactions` to a `PlayerInput` beside `TerminalPlayerInputController`. Select the **DxTerminal**
+default map. Use **Send Messages** or **Invoke C Sharp Events** and disable the polled keyboard controller to avoid duplicate input.
+
+Hold View and Menu together for one second to toggle the terminal. Use the D-pad or left stick to move, the shoulder buttons to switch tabs, the north face button to edit values,
+the south button to confirm and the east button to cancel. The same map includes backtick, Shift + backtick, Tab, Shift + Tab, Up, Down, Enter and Escape.
+
 ## Try it
 
 - `help` lists registered commands.
