@@ -5101,8 +5101,15 @@
                 logText.SelectRange(0, 0);
             }
 
-            if (sequenceChanged || row.PaletteVersion != _syntaxPalette.Version || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal))
+            // Cache each visible entry's marked ranges on its existing overlay. Stepping only moves the row marker.
+            if (
+                sequenceChanged
+                || row.PaletteVersion != _syntaxPalette.Version
+                || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal)
+                || !string.Equals(row.Query, _logFilter.Query, StringComparison.OrdinalIgnoreCase)
+            )
             {
+                row.Query = _logFilter.Query;
                 row.PaletteVersion = _syntaxPalette.Version;
                 row.MonoTag = echoMonoTag;
                 ApplyLogRichContent(logText, logItem, echoMonoTag);
@@ -5779,6 +5786,15 @@
         {
             _glyphFallback.ObserveText(_terminalContainer, logItem.message);
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
+            if (_logFilter.HasQuery && logItem.type != TerminalLogType.Input)
+            {
+                string marked = _syntaxPalette.FormatLogMatches(logItem.message, _logFilter.Query);
+                if (marked != null)
+                {
+                    logText.SetTextOverlay(marked, StyleKeyword.Null);
+                    return;
+                }
+            }
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette);
@@ -5790,7 +5806,7 @@
                 _echoClassifier.Classify(logItem.message, shell, _echoSpans);
                 string richText = _syntaxPalette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
                 Color echoInk = _syntaxPalette.Ink;
-                logText.SetEchoHighlight(richText, echoInk);
+                logText.SetTextOverlay(richText, echoInk);
                 return;
             }
 
@@ -5813,6 +5829,7 @@
         {
             public long PaletteVersion { get; set; }
             public string MonoTag { get; set; }
+            public string Query { get; set; }
 
             public long Sequence
             {
@@ -6017,7 +6034,7 @@
                 return label;
             }
 
-            public void SetEchoHighlight(string richText, Color defaultColor)
+            public void SetTextOverlay(string richText, StyleColor defaultColor)
             {
                 ClearRichContent();
                 EnsureTextInputReferences();
