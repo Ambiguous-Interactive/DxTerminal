@@ -538,6 +538,75 @@
             Assert.AreEqual(sample, _palette._input.value);
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CapturesSetupWindowAt300And480()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            _terminal.SetCursorBlinkPaused(true);
+            Type type = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
+            foreach (int width in new[] { 300, 480 })
+            {
+                string name = "CapturesSetupWindow" + width;
+                RenderTexture target = AttachRenderTarget(name, width, 584);
+                UnityEditor.EditorWindow window = (UnityEditor.EditorWindow)ScriptableObject.CreateInstance(type);
+                GameObject host = new("Setup preview");
+                try
+                {
+                    host.SetActive(false);
+                    UIDocument document = host.AddComponent<UIDocument>();
+                    document.panelSettings = _panelSettings;
+                    document.sortingOrder = 1000;
+                    host.SetActive(true);
+                    const System.Reflection.BindingFlags flags =
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    type.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
+                    VisualElement content = window.rootVisualElement;
+                    VisualElement root = document.rootVisualElement;
+                    root.Add(content);
+                    content.style.width = width;
+                    content.style.height = 584;
+                    content.style.flexShrink = 0;
+                    yield return SettleRenders();
+                    DropdownField choice = content.Q<DropdownField>("Theme");
+                    Assert.That(choice.panel, Is.Not.Null);
+                    choice.index = 1;
+                    Assert.That(content.Q("ThemePreview").ClassListContains("dx-paper-theme"), Is.True);
+                    if (width == 300)
+                    {
+                        choice.index = 0;
+                    }
+                    yield return SettleRenders();
+                    _lastOutcome = FinishCapture(name, target, CaptureBounds.Default(), root);
+                    AssertAcceptable(_lastOutcome);
+                    foreach (Button button in content.Query<Button>().ToList())
+                    {
+                        TestContext.Out.WriteLine($"Setup {width} {button.text} {button.worldBound}");
+                        if (string.IsNullOrEmpty(button.text))
+                        {
+                            continue;
+                        }
+
+                        Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(-1), button.text);
+                        Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(width + 1), button.text);
+                        Assert.That(button.layout.height, Is.GreaterThan(0), button.text);
+                    }
+                    Assert.That(content.Q<Button>("CreateTerminal").worldBound.yMax, Is.LessThanOrEqualTo(585));
+                    content.RemoveFromHierarchy();
+                }
+                finally
+                {
+                    Object.DestroyImmediate(window);
+                    Object.Destroy(host);
+                    DetachRenderTarget(target);
+                }
+                yield return null;
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -305,6 +306,66 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
+    source = ROOT / "tooling~/compat/setup-trial"
+    directory = raw / "upgrade"
+    evidence = out / "upgrade"
+    directory.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, directory / "p", directory, evidence)
+    legacy = source / "rc25.zip"
+    if hashlib.sha256(legacy.read_bytes()).hexdigest() != "ebdcf59fe514d3907c05464d45493ef0c81ea5adcb76c7ac781595e21d074a1e":
+        raise ValueError("Unexpected rc25 archive")
+    with zipfile.ZipFile(legacy) as package:
+        package.extractall(directory / "old")
+    archive = directory / "local.zip"
+    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                   cwd=ROOT, check=True, timeout=90)
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(directory / "local")
+    dependencies = {
+        PACKAGE: "file:../../local",
+        **fixture_dependencies(version),
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.modules.physics": "1.0.0",
+    }
+    manifest = project / "Packages/manifest.json"
+    assets = project / "Assets"
+    for label in ("legacy", "upgrade"):
+        log = directory / f"{label}.log"
+        console = directory / f"{label}-console.log"
+        if label == "legacy":
+            dependencies[PACKAGE] = "file:../../old"
+            shutil.copyfile(source / "Legacy.cs", assets / "Legacy.cs")
+            flags = ["-quit", "-executeMethod", "SetupTrial.Legacy.Save"]
+        else:
+            dependencies[PACKAGE] = "file:../../local"
+            (assets / "Legacy.cs").unlink()
+            for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+                shutil.copyfile(source / name, assets / name)
+            install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+            snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
+            (assets / "GameCommands.cs").write_text(snippet, encoding="utf-8")
+            flags = ["-executeMethod", "FirstRun.FirstRunProbe.Setup"]
+        manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(project), *flags, "-logFile", str(log)], 240, console)
+        for file in (log, console, manifest, assets / "FromRc25.unity", project / "Packages/packages-lock.json",
+                     project / "steps.txt", project / "failure.txt", project / "migrated.json"):
+            copy_text(file, evidence / f"{label}-{file.name}")
+        if (project / "result.png").exists():
+            shutil.copyfile(project / "result.png", evidence / "result.png")
+        if code != 0 or not (assets / "FromRc25.unity").is_file():
+            raise ValueError(f"{label} editor failed while testing the saved rc25 project, exit {code}")
+    if not (project / "result.png").exists() or not (project / "migrated.json").exists():
+        raise ValueError("No first-command result or upgrade evidence")
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -369,6 +430,8 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics:
+                verify_upgrade(unity, raw, out, args.version, revision)
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
