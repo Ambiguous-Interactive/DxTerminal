@@ -221,6 +221,18 @@
     background-color: var(--scroll-inverse-bg);
 }
 
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb {
+    background-color: var(--scroll-color);
+}
+
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb-target:hover .terminal-log-thumb,
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb-target:active .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb-target:hover .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb-target:active .terminal-log-thumb {
+    background-color: var(--scroll-active-bg);
+}
+
 .dxt-legacy .autocomplete-item {
     background-color: var(--button-bg);
     color: var(--button-text);
