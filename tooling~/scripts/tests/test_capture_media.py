@@ -1,0 +1,77 @@
+"""Exercise the command with local and licensed capture outputs."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import capture_media as command
+import compose_store_shots as compose
+from unity import media_frames as frames
+
+
+class CaptureTests(unittest.TestCase):
+    def test_store_restarts_the_first_filter_at_the_join(self) -> None:
+        for kind in range(5):
+            with self.subTest(kind=kind):
+                first = bytes((kind, 6, 8, 10, 13, 19, 21))
+                initial = compose.restart(first)
+                left = [6, 8, 10]
+                right = [13, 19, 21]
+                if kind in (1, 3, 4):
+                    for i, sample in enumerate(left):
+                        right[i] += sample // 2 if kind == 3 else sample
+                self.assertEqual(initial, bytes([0, *left, *right]))
+
+    def test_all_bands_are_real_rgb_images_with_correct_dimensions(self) -> None:
+        for index in frames.SHOTS:
+            with self.subTest(index=index):
+                band = compose.BANDS / f"{index}.png"
+                pixels = frames.pixels(band.read_bytes(), (2400, 300))
+                self.assertGreater(len(set(pixels)), 32)
+
+    def test_incomplete_ci_source_cannot_overwrite_a_documentation_frame(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "media"
+            source.mkdir()
+            revision = "d" * 40
+            (source / "revision").write_text(revision)
+            existing = root / "Documentation~/images/captures/s/S1.png"
+            existing.parent.mkdir(parents=True)
+            existing.write_bytes(b"previous")
+            with self.assertRaisesRegex(ValueError, "missing"):
+                command.publish(source, root, "docs", revision)
+            self.assertEqual(existing.read_bytes(), b"previous")
+
+    def test_mcp_asks_for_the_complete_fixture_and_cleans_the_request_on_failure(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            revision = "d" * 40
+            request = root / ".artifacts/media/request"
+
+            def run(args: list[str], **kwargs: object) -> None:
+                self.assertIn("TerminalMediaCaptureTests", args)
+                self.assertIn("playmode", args)
+                self.assertEqual(request.read_text().splitlines(), ["store", revision])
+                raise OSError("connection failed")
+
+            with patch.object(command.subprocess, "run", side_effect=run), self.assertRaisesRegex(OSError, "connection"):
+                command.record(root, "store", revision)
+            self.assertFalse(request.exists())
+            request.write_text("another capture")
+            with self.assertRaises(FileExistsError):
+                command.record(root, "store", revision)
+            self.assertEqual(request.read_text(), "another capture")
+
+    def test_licensed_artifacts_do_not_request_a_second_unity_run(self) -> None:
+        revision = "e" * 40
+        with (patch.object(command, "record") as record, patch.object(command, "publish", return_value=30) as publish,
+              redirect_stdout(StringIO())):
+            self.assertEqual(command.main(["--source", "media", "--set", "docs", "--revision", revision]), 0)
+            record.assert_not_called()
+            self.assertEqual(publish.call_args.args[2:], ("docs", revision))
