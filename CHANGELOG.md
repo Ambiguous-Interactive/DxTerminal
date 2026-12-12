@@ -13,6 +13,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Add keyboard and gamepad actions, including a one-second View and Menu hold to open or close the terminal
@@ -27,6 +28,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).

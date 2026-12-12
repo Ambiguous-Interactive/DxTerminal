@@ -1068,15 +1068,10 @@
 
         private void Awake()
         {
-            /*
-                Shared settings asset wins over the serialized component
-                value (issue #72 option B): the palette hotkey follows the
-                asset when one is assigned. Same wake semantics as
-                TerminalUI.
-             */
-            if (_settings != null)
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            if (settings != null)
             {
-                toggleHotkey = _settings.paletteToggleHotkey;
+                toggleHotkey = settings.paletteToggleHotkey;
             }
         }
 
@@ -1111,15 +1106,16 @@
                 return;
             }
 
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
             TerminalSession.Config config =
-                _settings != null
+                settings != null
                     ? new TerminalSession.Config(
-                        logBufferSize: _settings.logBufferSize,
-                        historyBufferSize: _settings.historyBufferSize,
-                        ignoredLogTypes: _settings.ignoredLogTypes,
-                        disabledCommands: _settings.disabledCommands,
-                        ignoreDefaultCommands: _settings.ignoreDefaultCommands,
-                        stackTraceMode: _settings.stackTraceMode
+                        logBufferSize: settings.logBufferSize,
+                        historyBufferSize: settings.historyBufferSize,
+                        ignoredLogTypes: settings.ignoredLogTypes,
+                        disabledCommands: settings.disabledCommands,
+                        ignoreDefaultCommands: settings.ignoreDefaultCommands,
+                        stackTraceMode: settings.stackTraceMode
                     )
                     : TerminalSession.Config.Default;
             TerminalSession.Current.Apply(config, force: false);

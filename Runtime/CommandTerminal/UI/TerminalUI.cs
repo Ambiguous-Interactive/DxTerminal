@@ -304,7 +304,7 @@
         internal TerminalStackTraceMode _stackTraceMode = TerminalStackTraceMode.All;
 
         [SerializeField]
-        [Tooltip("Shared settings asset applied when this component wakes; its values win over the serialized component values. Empty = component values.")]
+        [Tooltip("Overrides Project Settings > DxTerminal for this terminal. Leave empty to use the project default.")]
         internal TerminalSettings _settings;
 
         private IInputHandler[] _inputHandlers;
@@ -848,28 +848,29 @@
         private void ApplySharedSettings()
         {
             _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
-            if (_settings == null)
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            if (settings == null)
             {
                 return;
             }
 
-            _logBufferSize = _settings.logBufferSize;
-            _historyBufferSize = _settings.historyBufferSize;
-            _inputCaret = _settings.inputCaret;
-            _cursorBlinkRateMilliseconds = _settings.cursorBlinkRateMilliseconds;
-            hintDisplayMode = _settings.hintDisplayMode;
-            makeHintsClickable = _settings.makeHintsClickable;
-            resetStateOnInit = _settings.resetStateOnInit;
-            skipSameCommandsInHistory = _settings.skipSameCommandsInHistory;
-            ignoreDefaultCommands = _settings.ignoreDefaultCommands;
-            _ignoredLogTypes = CopyList(_settings.ignoredLogTypes);
-            _disabledCommands = CopyList(_settings.disabledCommands);
-            _logUnityMessages = _settings.logUnityMessages;
-            _stackTraceMode = _settings.stackTraceMode;
-            watchesHudEnabled = _settings.watchesHudEnabled;
-            watchesHudCorner = _settings.watchesHudCorner;
-            watchesHudMaxRows = _settings.watchesHudMaxRows;
-            watchesSampleRate = _settings.watchesSampleRate;
+            _logBufferSize = settings.logBufferSize;
+            _historyBufferSize = settings.historyBufferSize;
+            _inputCaret = settings.inputCaret;
+            _cursorBlinkRateMilliseconds = settings.cursorBlinkRateMilliseconds;
+            hintDisplayMode = settings.hintDisplayMode;
+            makeHintsClickable = settings.makeHintsClickable;
+            resetStateOnInit = settings.resetStateOnInit;
+            skipSameCommandsInHistory = settings.skipSameCommandsInHistory;
+            ignoreDefaultCommands = settings.ignoreDefaultCommands;
+            _ignoredLogTypes = CopyList(settings.ignoredLogTypes);
+            _disabledCommands = CopyList(settings.disabledCommands);
+            _logUnityMessages = settings.logUnityMessages;
+            _stackTraceMode = settings.stackTraceMode;
+            watchesHudEnabled = settings.watchesHudEnabled;
+            watchesHudCorner = settings.watchesHudCorner;
+            watchesHudMaxRows = settings.watchesHudMaxRows;
+            watchesSampleRate = settings.watchesSampleRate;
             _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
         }
 
