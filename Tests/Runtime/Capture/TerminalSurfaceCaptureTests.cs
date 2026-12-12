@@ -452,6 +452,91 @@
             AssertAcceptable(_lastOutcome);
         }
 
+#if UNITY_6000_5_OR_NEWER
+        [UnityTest]
+        public IEnumerator CapturesEmojiAbsentFromPlatform()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            PanelTextSettings isolated = ScriptableObject.CreateInstance<PanelTextSettings>();
+            PanelTextSettings previous = _panelSettings.textSettings;
+            try
+            {
+                isolated.fallbackFontAssets = new();
+                isolated.emojiFallbackTextAssets = new();
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                Type settingsType = typeof(UnityEngine.TextCore.Text.TextSettings);
+                settingsType.GetField("m_FallbackOSFontAssets", flags).SetValue(isolated, new List<UnityEngine.TextCore.Text.FontAsset>());
+                settingsType.GetField("m_FallbackOSFontAssetsInitialized", flags)?.SetValue(isolated, true);
+                if (settingsType.GetProperty("fallbackOSFontAssets", flags)?.GetValue(isolated) is IList osFonts)
+                {
+                    Assert.That(osFonts.Count, Is.Zero, "Unexpected OS fallback in the isolated panel");
+                }
+                _panelSettings.textSettings = isolated;
+                AttachPalette();
+                _terminal.SetState(TerminalState.OpenSmall);
+                yield return WaitForTerminalInputVisible();
+                TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+                _terminal.SetFont(pack._fonts[0]);
+                _terminal.SetCursorBlinkPaused(true);
+                const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+                Terminal.Log(sample);
+                Terminal.Log("🚀   😄   👍   🧪");
+                _terminal._commandInput.value = "echo " + sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CaptureSurface(nameof(CapturesEmojiAbsentFromPlatform), CaptureBounds.Default());
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+                _palette.Open();
+                yield return null;
+                _palette._input.value = sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CapturePaletteSurface(nameof(CapturesEmojiAbsentFromPlatform) + "-palette");
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual(sample, _palette._input.value);
+            }
+            finally
+            {
+                _panelSettings.textSettings = previous;
+                Object.Destroy(isolated);
+            }
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator CapturesEmojiGlyphFallback()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            _terminal.SetFont(pack._fonts[0]);
+            _terminal.SetCursorBlinkPaused(true);
+            const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Log(sample);
+            Terminal.Log("🚀   😄   👍   🧪");
+            _terminal._commandInput.value = "echo " + sample;
+            yield return SettleRenders();
+            yield return CaptureSurface(nameof(CapturesEmojiGlyphFallback), CaptureBounds.Default());
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = sample;
+            yield return SettleRenders();
+            yield return CapturePaletteSurface(nameof(CapturesEmojiGlyphFallback) + "-palette");
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual(sample, _palette._input.value);
+        }
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
