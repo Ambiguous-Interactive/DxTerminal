@@ -1407,13 +1407,6 @@
             Assert.That(LastLogText(), Does.Contain(expected), message);
         }
 
-        /*
-            The two jump tests need a child position, and a child position is a
-            layout result. A headless editor lays out no UI Toolkit panel, so
-            the filtered log has no geometry and the scroller has nothing to
-            scroll; the other tests here read the drawn children, which exist
-            without a layout, and answer on this host.
-         */
         private IEnumerator RequireLaidOutLog()
         {
             /*
@@ -1435,15 +1428,11 @@
                 yield return null;
             }
 
-            if (stableFrames < 5)
-            {
-                Assert.Ignore(
-                    "The log view did not hold a layout in this environment, so a child has no "
-                        + "position and the search cannot be seen to jump to its match. A headless "
-                        + "editor with no rendered view cannot answer this; run it where the Game "
-                        + "view renders."
-                );
-            }
+            Assert.That(
+                stableFrames,
+                Is.EqualTo(5),
+                $"The log must hold a scrollable viewport. Range {LogScroller().highValue}, viewport {LogView().contentViewport.layout.height}."
+            );
         }
     }
 }
