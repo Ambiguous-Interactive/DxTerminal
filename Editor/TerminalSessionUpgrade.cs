@@ -114,13 +114,14 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 Undo.CollapseUndoOperations(group);
             }
 
-            Debug.Log(
-                changed == 0
-                    ? "All open DxTerminal scenes are up to date."
-                    : LogTextSanitizer.Sanitize(
-                        $"Moved settings to assets for {changed} {(changed == 1 ? "terminal" : "terminals")}. Review the changes and save the scenes to keep them."
-                    )
-            );
+            if (changed == 0)
+            {
+                Debug.Log("All open DxTerminal scenes are up to date.");
+                return;
+            }
+
+            string result = changed == 1 ? "Created one session asset." : $"Created {changed} session assets.";
+            Debug.Log(LogTextSanitizer.Sanitize($"{result} Review the changes and save the scenes to keep them."));
         }
     }
 }
