@@ -13,6 +13,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add `[assembly: EnumHelpersFor(typeof(MyEnum))]` to generate helpers for enums in source or referenced assemblies
+  ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Add an `[EnumHelpers]` source generator that emits a static helper class per attributed enum - compile-time slot counts, literal `Values`/`Names` tables, dense
   `ToIndex`/`FromIndex` conversion, cached `GetName`/`GetDisplayName`, literal `TryParseName`, `IsDefined`, allocation-free `HasFlagNoAlloc`, and span `TryFormatName` - for any
   declared value set, gaps included ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).

@@ -24,19 +24,15 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
     */
     public sealed class EnumHelpersGeneratorTests
     {
-        private const string AttributeSource =
-            @"
-namespace WallstopStudios.DxCommandTerminal.Attributes
-{
-    using System;
+        private static readonly string[] LogTypeInputs = { "Runtime/AssemblyInfo.cs", "Runtime/CommandTerminal/Backend/TerminalLogType.cs" };
 
-    [AttributeUsage(AttributeTargets.Enum, AllowMultiple = false, Inherited = false)]
-    public sealed class EnumHelpersAttribute : Attribute { }
-}";
+        private static readonly List<SyntaxTree> Attributes = TestCompilationFactory.LoadRuntimeSources(
+            new[] { "Runtime/Attributes/EnumHelpersAttribute.cs", "Runtime/Attributes/EnumHelpersForAttribute.cs" }
+        );
 
         private static List<string> GenerateSources(string fixtureSource)
         {
-            List<SyntaxTree> syntaxTrees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(AttributeSource), CSharpSyntaxTree.ParseText(fixtureSource) };
+            List<SyntaxTree> syntaxTrees = new List<SyntaxTree>(Attributes) { CSharpSyntaxTree.ParseText(fixtureSource) };
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "WallstopStudios.DxCommandTerminal",
                 syntaxTrees,
@@ -75,7 +71,7 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
 
         private static Assembly CompileFixture(string fixtureSource)
         {
-            List<SyntaxTree> syntaxTrees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(AttributeSource), CSharpSyntaxTree.ParseText(fixtureSource) };
+            List<SyntaxTree> syntaxTrees = new List<SyntaxTree>(Attributes) { CSharpSyntaxTree.ParseText(fixtureSource) };
             CSharpCompilation compilation = CSharpCompilation.Create(
                 "WallstopStudios.DxCommandTerminal.Fixtures." + Guid.NewGuid().ToString("N"),
                 syntaxTrees,
@@ -137,6 +133,226 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
             object[] arguments = new object[] { value, 0L };
             Assert.True((bool)Invoke(assembly, helperTypeName, methodName, arguments));
             return (long)arguments[1];
+        }
+
+        [Fact]
+        public void AssemblyRequestsGenerateForUnmodifiedAndReferencedEnums()
+        {
+            const string fixture =
+                @"
+using Request = WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersForAttribute;
+
+[assembly: Request(typeof(Fixtures.LogType))]
+[assembly: Request(typeof(System.DayOfWeek))]
+[assembly: Request(typeof(System.AttributeTargets))]
+namespace Fixtures
+{
+    public enum LogType { Error = 0, Warning = 2, Input = 5, ShellMessage = 6 }
+
+    internal static class Consumer
+    {
+        internal static int[] Counts = new int[LogTypeHelpers.Slots];
+    }
+}";
+            List<string> sources = GenerateSources(fixture);
+            Assert.Equal(3, sources.Count);
+            Assembly assembly = CompileFixture(fixture);
+            Type consumer = assembly.GetType("Fixtures.Consumer", throwOnError: true);
+            FieldInfo counts = consumer.GetField("Counts", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.Equal(7, ((int[])counts.GetValue(null)).Length);
+            Assert.Equal("Friday", Invoke(assembly, "System.DayOfWeekHelpers", "GetName", DayOfWeek.Friday));
+            Assert.Equal(true, Invoke(assembly, "System.AttributeTargetsHelpers", "HasFlagNoAlloc", AttributeTargets.All, AttributeTargets.Assembly));
+            Assert.False(assembly.GetType("System.DayOfWeekHelpers", throwOnError: true).IsPublic);
+        }
+
+        [Fact]
+        public void AssemblyAndDeclarationRequestsCoalesceByType()
+        {
+            const string fixture =
+                @"
+using WallstopStudios.DxCommandTerminal.Attributes;
+[assembly: EnumHelpersFor(typeof(Fixtures.Kind))]
+[assembly: EnumHelpersFor(typeof(Fixtures.Kind))]
+namespace Fixtures
+{
+    [EnumHelpers]
+    public enum Kind { First = 0 }
+}";
+            Assert.Single(GenerateSources(fixture));
+            Assembly assembly = CompileFixture(fixture);
+            Assert.True(assembly.GetType("Fixtures.KindHelpers", throwOnError: true).IsPublic);
+        }
+
+        [Fact]
+        public void RuntimeAssemblyRequestsSlotsForTheSerializedLogType()
+        {
+            List<SyntaxTree> trees = TestCompilationFactory.LoadRuntimeSources(LogTypeInputs);
+            trees.AddRange(Attributes);
+            trees.Add(
+                CSharpSyntaxTree.ParseText(
+                    @"namespace UnityEngine { public enum LogType { Error, Assert, Warning, Log, Exception } }
+namespace WallstopStudios.DxCommandTerminal.Backend
+{
+    internal static class Probe { internal const int Length = TerminalLogTypeHelpers.Slots; }
+}",
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+            );
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "Runtime",
+                trees,
+                NetStandard21.References.All,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            );
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
+            INamedTypeSymbol probe = output.GetTypeByMetadataName("WallstopStudios.DxCommandTerminal.Backend.Probe");
+            Assert.Equal(7, ((IFieldSymbol)Assert.Single(probe.GetMembers("Length"))).ConstantValue);
+        }
+
+        [Theory]
+        [InlineData("Shared", false)]
+        [InlineData("@class", true)]
+        public void AssemblyRequestsBindTheExactExternAlias(string alias, bool shadowed)
+        {
+            CSharpCompilationOptions options = new(OutputKind.DynamicallyLinkedLibrary);
+            SyntaxTree contract = CSharpSyntaxTree.ParseText("namespace Contracts { public enum Kind { Value } }", cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation library = CSharpCompilation.Create("Library", new[] { contract }, NetStandard21.References.All, options);
+            ArgumentNullException.ThrowIfNull(alias);
+            MetadataReference reference = library.ToMetadataReference(aliases: ImmutableArray.Create(alias.TrimStart('@')));
+            string source =
+                $@"extern alias {alias};
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof({alias}::Contracts.Kind))]
+namespace Contracts
+{{
+    internal static class Probe
+    {{
+        internal static {alias}::Contracts.Kind Get() {{ return KindHelpers.FromIndex(0); }}
+    }}
+}}";
+            List<SyntaxTree> trees = new(Attributes) { CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken) };
+            if (shadowed)
+            {
+                trees.Add(CSharpSyntaxTree.ParseText("namespace Contracts { public enum Kind { Decoy } }", cancellationToken: TestContext.Current.CancellationToken));
+            }
+
+            CSharpCompilation compilation = CSharpCompilation.Create("Consumer", trees, NetStandard21.References.All.Append(reference), options);
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public void AssemblyRequestCanBindAClosedGenericOwner()
+        {
+            const string fixture =
+                @"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(Fixtures.Container<Fixtures.Token>.State))]
+namespace Fixtures
+{
+    internal class Token { }
+    public class Container<T>
+    {
+        public enum State : short { Idle = -1, Running = 3 }
+    }
+
+    internal static class Consumer
+    {
+        internal static int Index = Container<Token>.State.Idle.ToIndex();
+    }
+}";
+            Assembly assembly = CompileFixture(fixture);
+            Type consumer = assembly.GetType("Fixtures.Consumer", throwOnError: true);
+            Assert.Equal(0, consumer.GetField("Index", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null));
+        }
+
+        [Fact]
+        public void ReferencedAssembliesCanRequestTheSameHelpersIndependently()
+        {
+            const string source =
+                @"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(System.DayOfWeek))]
+internal class Consumer { internal static int Count = System.DayOfWeekHelpers.Slots; }";
+            CSharpCompilationOptions options = new(OutputKind.DynamicallyLinkedLibrary);
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation provider = CSharpCompilation.Create("Provider", new List<SyntaxTree>(Attributes) { tree }, NetStandard21.References.All, options);
+            GeneratorDriver first = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            first.RunGeneratorsAndUpdateCompilation(provider, out Compilation generated, out _, TestContext.Current.CancellationToken);
+            using MemoryStream image = new();
+            Assert.True(generated.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
+            CSharpCompilation consumer = CSharpCompilation.Create(
+                "Consumer",
+                new[] { tree },
+                NetStandard21.References.All.Append(MetadataReference.CreateFromImage(image.ToArray())),
+                options
+            );
+            GeneratorDriver second = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            second.RunGeneratorsAndUpdateCompilation(consumer, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Assert.Empty(diagnostics);
+            Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken));
+        }
+
+        [Theory]
+        [InlineData("sbyte", -128, "127")]
+        [InlineData("byte", 0, "255")]
+        [InlineData("short", -32768, "32767")]
+        [InlineData("ushort", 0, "65535")]
+        [InlineData("int", int.MinValue, "2147483647")]
+        [InlineData("uint", 0, "4294967295")]
+        [InlineData("long", long.MinValue, "9223372036854775807")]
+        [InlineData("ulong", 0, "18446744073709551615")]
+        public void AssemblyRequestsHandleEveryUnderlyingType(string underlying, long floor, string ceiling)
+        {
+            string fixture = FormattableString.Invariant(
+                $@"
+[assembly: WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersFor(typeof(Kind))]
+enum Kind : {underlying} {{ Low = {floor}, Alias = {floor}, High = {ceiling} }}"
+            );
+            Assembly assembly = CompileFixture(fixture);
+            object low = MakeEnumValue(assembly, "Kind", floor);
+            object high = Enum.Parse(assembly.GetType("Kind", throwOnError: true), "High");
+            Assert.Equal(0, Invoke(assembly, "KindHelpers", "ToIndex", low));
+            Assert.Equal(1, Invoke(assembly, "KindHelpers", "ToIndex", high));
+            Assert.Equal(high, Invoke(assembly, "KindHelpers", "FromIndex", 1));
+            Assert.Equal("High", Invoke(assembly, "KindHelpers", "GetName", high));
+            object[] arguments = { "Alias", null };
+            Assert.Equal(true, Invoke(assembly, "KindHelpers", "TryParseName", arguments));
+            Assert.Equal(low, arguments[1]);
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("typeof(int)")]
+        [InlineData("typeof(Kind[])")]
+        [InlineData("typeof(Outer<>.Nested)")]
+        [InlineData("typeof(Kind)")]
+        public void InvalidAssemblyRequestReportsAtTheAttribute(string target)
+        {
+            string fixture =
+                $@"
+using WallstopStudios.DxCommandTerminal.Attributes;
+[assembly: EnumHelpersFor({target})]
+[assembly: EnumHelpersFor(typeof(System.DayOfWeek))]
+class Outer<T> {{ public enum Nested {{ A }} }}
+enum Kind {{ Value }}
+class KindHelpers {{ }}";
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(fixture, cancellationToken: TestContext.Current.CancellationToken);
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "InvalidFixture",
+                new List<SyntaxTree>(Attributes) { tree },
+                NetStandard21.References.All,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            );
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new EnumHelpersGenerator());
+            driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            Diagnostic problem = Assert.Single(diagnostics);
+            Assert.Equal("DxCmd1007", problem.Id);
+            Assert.Equal(DiagnosticSeverity.Error, problem.Severity);
+            Assert.Equal($"EnumHelpersFor({target})", tree.GetText(TestContext.Current.CancellationToken).ToString(problem.Location.SourceSpan));
+            Assert.Contains("DayOfWeekHelpers", Assert.Single(driver.GetRunResult().GeneratedTrees).ToString(), StringComparison.Ordinal);
         }
 
         [Fact]

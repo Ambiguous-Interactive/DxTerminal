@@ -7,21 +7,19 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
     internal sealed class EnumHelpersReceiver : ISyntaxReceiver
     {
-        public readonly List<AttributeSyntax> Candidates = new List<AttributeSyntax>();
+        public bool HasAssemblyAttributes { get; private set; }
+
+        public readonly List<EnumDeclarationSyntax> Candidates = new List<EnumDeclarationSyntax>();
 
         public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
         {
-            /*
-                Every candidate on an enum declaration is collected: the
-                attribute targets enums, so this is the only cheap structural
-                gate - aliases such as [Helpers] carry none of the written name,
-                and semantic resolution in Execute settles the exact
-                attribute. Enum declarations carry few attributes, so the
-                candidate list stays small.
-            */
-            if (syntaxNode is AttributeSyntax attribute && attribute.FirstAncestorOrSelf<EnumDeclarationSyntax>() != null)
+            if (syntaxNode is EnumDeclarationSyntax declaration && 0 < declaration.AttributeLists.Count)
             {
-                Candidates.Add(attribute);
+                Candidates.Add(declaration);
+            }
+            else if (syntaxNode is AttributeListSyntax list && list.Target?.Identifier.IsKind(SyntaxKind.AssemblyKeyword) == true)
+            {
+                HasAssemblyAttributes = true;
             }
         }
     }

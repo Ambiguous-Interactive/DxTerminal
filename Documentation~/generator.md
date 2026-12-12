@@ -37,7 +37,20 @@ Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real buil
 
 ## Enum helpers
 
-`[EnumHelpers]` on an enum generates a static helper class next to it at compile time, so hand-written per-enum tables and extensions have nothing left to do. The class carries:
+Put `[EnumHelpers]` on an enum to generate a helper class in the same namespace. For an enum you cannot edit, add an assembly attribute before the namespace declaration.
+
+```csharp
+using System;
+using WallstopStudios.DxCommandTerminal.Attributes;
+
+[assembly: EnumHelpersFor(typeof(DayOfWeek))]
+[assembly: EnumHelpersFor(typeof(UnityEngine.LogType))]
+```
+
+Use `DayOfWeek.Friday.GetName()` for the name or `DayOfWeekHelpers.Slots` for a table length. Import the enum's namespace to use its extension methods. Each assembly gets its own
+internal helper. Repeated requests share one class. A direct `[EnumHelpers]` declaration keeps its original visibility.
+
+The generator provides these members.
 
 - `SlotCount`, `Slots`, and `FlagSpan` compile-time constants (`Slots` is the highest member value plus one; `FlagSpan` is the highest single-bit flag doubled; each stays absent
   when its constant cannot compile as an `int`).
@@ -53,15 +66,14 @@ The shape of the name lookup is chosen per enum from its declared values: a slot
 the same path as dense ones), a numeric switch for few members on a wide range, or a dictionary for large sparse sets. Values that alias an earlier member keep their dense entry
 but stay out of the keyed tables, which keep answering the runtime's own `ToString` for them.
 
-A nested enum flattens its owner into the helper name (`TerminalInputHints_InputKeysHelpers`); the class stays top-level, so extension syntax resolves everywhere. The helper is
-`public` only when the enum and every containing type are; private, protected, and generic-owner enums stay ungenerated. Making a private enum `internal` is enough when its only
-blocker is accessibility, but an enum inside a generic or inaccessible containing type must move to an eligible containing type - changing the enum's own accessibility does not
-lift those blockers. `TerminalLogType` is the one deliberately unattributed enum - its Unity serialized mapping is pinned byte-exact by CI.
+A nested enum includes its owner in the helper name, as in `TerminalInputHints_InputKeysHelpers`. A direct declaration creates a public helper when the enum and each owner are
+public. A top-level helper needs access to the enum. Move a private or protected enum to an accessible scope before requesting helpers. For a generic owner, specify the closed
+type, such as `typeof(Container<int>.State)`. If you reference a library through `extern alias Shared`, declare that alias in the file that requests
+`typeof(Shared::Contracts.Kind)`. When the generator cannot bind the qualified name to that exact enum, it reports `DxCmd1007` at the attribute.
 
-Enums the package cannot attribute - user enums parsed at runtime, Unity's own enums - share `EnumCache<T>` in `WallstopStudios.DxCommandTerminal.Backend`: one reflection read of
-names and values per enum type, then allocation-free `TryParseName`, `IsDefined`, and `Values`/`Names` access. It answers the same questions as the generated helpers with a linear
-scan instead of literal tables. Enum values that arrive boxed - watch samples and default-value previews - resolve through `BoxedEnumNames.TryGetName`, a per-type cached table with
-the same alias contract; custom watch formats keep `IFormattable.ToString`.
+DxTerminal uses an assembly request for `TerminalLogType` to preserve its Unity serialization mapping. For runtime types without generated helpers, the parser uses `EnumCache<T>`
+to cache names and values. Enum values that arrive boxed - watch samples and default-value previews - resolve through `BoxedEnumNames.TryGetName`, a per-type cached table with the
+same alias contract; custom watch formats keep `IFormattable.ToString`.
 
 ## Where next
 

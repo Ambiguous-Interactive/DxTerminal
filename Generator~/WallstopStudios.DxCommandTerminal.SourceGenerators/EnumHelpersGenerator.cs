@@ -7,29 +7,24 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
     using Microsoft.CodeAnalysis.CSharp;
     using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-    /*
-        Generates a static helper class per [EnumHelpers] enum: compile-time
-        SlotCount/Slots/FlagSpan constants, literal Values/Names tables, dense
-        ToIndex/FromIndex conversion, cached GetName/GetDisplayName, literal
-        TryParseName, IsDefined, allocation-free HasFlagNoAlloc, span
-        TryFormatName, and TryConvertToUInt64/TryConvertToInt64 (#480). Tables
-        derive from the enum declaration, so any member - at any value, not only
-        contiguous ones - updates the generated code at the next compile instead
-        of drifting from a hand-written copy. One file per enum (hint name built
-        from the enum's qualified name plus a stable hash); a helper class whose
-        name the compilation already owns gets a stable hash suffix before that
-        enum is skipped, and anything that cannot be helped honestly - a private
-        or protected enum, a generic owner, an obsolete-with-error type, an
-        unresolvable member constant - is skipped rather than emitted wrong.
-        Mirrors the shipped ISourceGenerator contract: Roslyn 3.8, Unity 2021.3
-        (RS1035 suppressions on the context types).
-    */
+    // Declare helpers on the enum or request them from a consuming assembly.
     [Generator]
     public sealed class EnumHelpersGenerator : ISourceGenerator
     {
         private const string AttributeMetadataName = "WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersAttribute";
 
+        private const string RequestMetadataName = "WallstopStudios.DxCommandTerminal.Attributes.EnumHelpersForAttribute";
+
         private const string FlagsAttributeMetadataName = "System.FlagsAttribute";
+
+        private static readonly DiagnosticDescriptor InvalidRequest = new(
+            "DxCmd1007",
+            "Invalid enum helper request",
+            "Cannot generate enum helpers because {0}",
+            "Usage",
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true
+        );
 
         private static bool HasAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType)
         {
@@ -68,54 +63,62 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 return;
             }
 
-            if (receiver.Candidates.Count == 0)
+            if (receiver.Candidates.Count == 0 && !receiver.HasAssemblyAttributes)
             {
                 return;
             }
 
 #pragma warning disable RS1035
             Compilation compilation = context.Compilation;
+            Action<Diagnostic> reportDiagnostic = context.ReportDiagnostic;
 #pragma warning restore RS1035
             INamedTypeSymbol attributeType = compilation.GetTypeByMetadataName(AttributeMetadataName);
-            if (attributeType == null)
+            INamedTypeSymbol flagsAttribute = compilation.GetTypeByMetadataName(FlagsAttributeMetadataName);
+            Dictionary<INamedTypeSymbol, AttributeData> enums = new(SymbolEqualityComparer.Default);
+            if (receiver.HasAssemblyAttributes && compilation.GetTypeByMetadataName(RequestMetadataName) is INamedTypeSymbol requestType)
             {
-                /* The attribute ships with the runtime; a compilation without it has nothing to help. */
-                return;
+                foreach (AttributeData request in compilation.Assembly.GetAttributes())
+                {
+                    if (!SymbolEqualityComparer.Default.Equals(request.AttributeClass, requestType))
+                    {
+                        continue;
+                    }
+
+                    if (
+                        request.ConstructorArguments.Length != 1
+                        || request.ConstructorArguments[0].Value is not INamedTypeSymbol target
+                        || target.TypeKind != TypeKind.Enum
+                        || !compilation.IsSymbolAccessibleWithin(target, compilation.Assembly)
+                    )
+                    {
+                        reportDiagnostic(
+                            Diagnostic.Create(InvalidRequest, request.ApplicationSyntaxReference?.GetSyntax().GetLocation(), "the requested type must be an accessible enum")
+                        );
+                        continue;
+                    }
+
+                    enums[target] = request;
+                }
             }
 
-            INamedTypeSymbol flagsAttribute = compilation.GetTypeByMetadataName(FlagsAttributeMetadataName);
             SemanticModel model = null;
-            Dictionary<INamedTypeSymbol, bool> enums = new Dictionary<INamedTypeSymbol, bool>(SymbolEqualityComparer.Default);
-            foreach (AttributeSyntax candidate in receiver.Candidates)
+            foreach (EnumDeclarationSyntax declaration in receiver.Candidates)
             {
 #pragma warning disable RS1035
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
-                if (model == null || model.SyntaxTree != candidate.SyntaxTree)
+                if (model == null || model.SyntaxTree != declaration.SyntaxTree)
                 {
-                    model = compilation.GetSemanticModel(candidate.SyntaxTree);
+                    model = compilation.GetSemanticModel(declaration.SyntaxTree);
                 }
 
-                if (
 #pragma warning disable RS1035
-                    model.GetSymbolInfo(candidate, context.CancellationToken).Symbol is not IMethodSymbol constructor
-#pragma warning restore RS1035
-                    || !SymbolEqualityComparer.Default.Equals(constructor.ContainingType, attributeType)
-                )
-                {
-                    continue;
-                }
-
-                BaseTypeDeclarationSyntax declaration = candidate.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>();
-#pragma warning disable RS1035
-                if (declaration == null || model.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol enumType)
+                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && HasAttribute(enumType, attributeType))
 #pragma warning restore RS1035
                 {
-                    continue;
+                    // A declaration keeps its original visibility even if also requested by the assembly.
+                    enums[enumType] = null;
                 }
-
-                bool isFlags = HasAttribute(enumType, flagsAttribute);
-                enums[enumType] = isFlags;
             }
 
             if (enums.Count == 0)
@@ -138,9 +141,14 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 #pragma warning disable RS1035
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
-                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(enumType, enums[enumType], compilation, reservedClassNames, out string _);
+                AttributeData request = enums[enumType];
+                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(enumType, HasAttribute(enumType, flagsAttribute), request, compilation, reservedClassNames, out string reason);
                 if (plan == null)
                 {
+                    if (request != null)
+                    {
+                        reportDiagnostic(Diagnostic.Create(InvalidRequest, request.ApplicationSyntaxReference?.GetSyntax().GetLocation(), reason));
+                    }
                     continue;
                 }
 
