@@ -603,6 +603,12 @@
 
         private void Awake()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             /*
                 Shared settings asset wins over the serialized component
                 values (issue #72 option B). Applied before any validation so
@@ -735,6 +741,12 @@
 
         private void OnEnable()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             EnsureMotionPresetMigrated();
             RefreshStaticState(force: resetStateOnInit);
             _configOwner = this;
@@ -1552,7 +1564,7 @@
 
         public void SetState(TerminalState newState)
         {
-            if (_isClosingForDisable && IsOpenState(newState))
+            if ((_isClosingForDisable || !TerminalBuildProfile.Current.IncludeTerminalUI) && IsOpenState(newState))
             {
                 return;
             }

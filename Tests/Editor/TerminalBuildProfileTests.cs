@@ -29,7 +29,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
             finally
             {
+#if UNITY_EDITOR
                 Object.DestroyImmediate(profile);
+#endif
             }
         }
 

@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
 {
 #if ENABLE_INPUT_SYSTEM
     using System;
+    using Backend;
     using UI;
     using UnityEngine;
     using UnityEngine.InputSystem;
@@ -111,7 +112,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
         public virtual void OnToggleSmall(InputValue inputValue)
         {
             InputAction action = FindAction(toggleSmallActionName);
-            if (!RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
+            if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
             {
                 ToggleSmall();
             }
@@ -119,7 +120,8 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnToggleFull(InputValue inputValue)
         {
-            if (!RecordedKeyboard(FindAction(toggleFullActionName)))
+            InputAction action = FindAction(toggleFullActionName);
+            if (AllowsToggle(action) && !RecordedKeyboard(action))
             {
                 ToggleFull();
             }
@@ -514,14 +516,14 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(toggleSmallActionName))
             {
-                if (!RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
+                if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
                 {
                     ToggleSmall();
                 }
             }
             else if (action == FindAction(toggleFullActionName))
             {
-                if (!RecordedKeyboard(action))
+                if (AllowsToggle(action) && !RecordedKeyboard(action))
                 {
                     ToggleFull();
                 }
@@ -713,6 +715,17 @@ namespace WallstopStudios.DxCommandTerminal.Input
             return !string.IsNullOrEmpty(_toggleOverride) || !string.IsNullOrEmpty(_fullOverride);
         }
 
+        private bool AllowsToggle(InputAction action)
+        {
+            OpenGestures device = action?.activeControl?.device switch
+            {
+                Gamepad => OpenGestures.Gamepad,
+                Touchscreen => OpenGestures.Touch,
+                _ => OpenGestures.Keys,
+            };
+            return terminal != null && (terminal.State != TerminalState.Closed || TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(device));
+        }
+
         private bool RecordedKeyboard(InputAction action)
         {
             return HasRecordedKeys() && action != null && action.actionMap != null && action.actionMap.id == PackageMapId && action.activeControl is KeyControl;
@@ -725,7 +738,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
          */
         private void CheckRecordedKeys()
         {
-            if (!HasRecordedKeys() || _playerInput == null || !_playerInput.inputIsActive)
+            if (!HasRecordedKeys() || !AllowsToggle(null) || _playerInput == null || !_playerInput.inputIsActive)
             {
                 return;
             }

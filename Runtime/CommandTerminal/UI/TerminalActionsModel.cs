@@ -47,7 +47,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
 
                 string groupName = ResolveGroupName(info);
-                string unavailableReason = FormatUnavailableReason(info, context, activeTier);
+                string unavailableReason = shell.AllowsTier(info.tier) ? FormatUnavailableReason(info, context, activeTier) : "Disabled by the build profile.";
 
                 if (!byGroup.TryGetValue(groupName, out List<ActionCard> groupCards))
                 {

@@ -171,7 +171,11 @@
         public CommandTier ActiveTier
         {
             get { return _activeTier; }
-            set { _activeTier = value is CommandTier.Player or CommandTier.Tester or CommandTier.Developer ? value : CommandTier.Developer; }
+            set
+            {
+                CommandTier requested = value is CommandTier.Player or CommandTier.Tester or CommandTier.Developer ? value : CommandTier.Developer;
+                _activeTier = (CommandTier)Math.Min((int)requested, (int)_build.HighestTier);
+            }
         }
 
         /*
@@ -223,7 +227,8 @@
 
         private readonly Queue<string> _errorMessages = new();
 
-        private CommandTier _activeTier = CommandTier.Developer;
+        private readonly TerminalBuildOptions _build;
+        private CommandTier _activeTier;
 
         private readonly CommandHistory _history;
         private readonly HashSet<string> _ignoredCommands = new(StringComparer.OrdinalIgnoreCase);
@@ -261,8 +266,13 @@
         private int _dispatchDepth;
 
         public CommandShell(CommandHistory history)
+            : this(history, TerminalBuildProfile.Current) { }
+
+        internal CommandShell(CommandHistory history, TerminalBuildOptions build)
         {
             _history = history ?? throw new ArgumentNullException(nameof(history));
+            _build = build;
+            _activeTier = build.HighestTier;
         }
 
         /// <summary>
@@ -868,6 +878,12 @@
                     continue;
                 }
 
+#if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
+                if (!TerminalBuildProfile.Current.KeepsPlayerHandler(attribute))
+                {
+                    continue;
+                }
+#endif
                 attribute.NormalizeName(method);
                 commands.Add((method, attribute));
             }
@@ -937,6 +953,12 @@
                                 continue;
                             }
 
+#if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
+                            if (!TerminalBuildProfile.Current.KeepsPlayerHandler(attribute))
+                            {
+                                continue;
+                            }
+#endif
                             attribute.NormalizeName(method);
                             commands.Add((method, attribute));
                         }
@@ -1334,7 +1356,12 @@
                 }
 
                 string commandName = tokens[0].Contents;
-                if (string.IsNullOrWhiteSpace(commandName) || !_commands.TryGetValue(commandName, out CommandInfo command) || command.completionProvider == null)
+                if (
+                    string.IsNullOrWhiteSpace(commandName)
+                    || !_commands.TryGetValue(commandName, out CommandInfo command)
+                    || command.completionProvider == null
+                    || !AllowsTier(command.tier)
+                )
                 {
                     completionContext = default;
                     return false;
@@ -1636,6 +1663,11 @@
             _errorMessages.Enqueue(formattedMessage);
         }
 
+        internal bool AllowsTier(CommandTier tier)
+        {
+            return _build.Allows(tier);
+        }
+
         /// <summary>
         ///     Removes the command registered by <paramref name="registration"/>
         ///     under <paramref name="name"/>, identified by its handler
@@ -1731,6 +1763,11 @@
                     firstToken.StartQuote != null,
                     unclosedQuote
                 );
+            }
+
+            if (!AllowsTier(command.tier))
+            {
+                return LineValidation.Error($"{commandName} is disabled by the build profile", unclosedQuote: unclosedQuote);
             }
 
             if (!context.IsEligibleFor(command.executionContexts))
@@ -1912,8 +1949,14 @@
 
             foreach (AutoCommand command in autoCommands)
             {
+#if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
+                if (!command.Contexts.HasFlagNoAlloc(CommandExecutionContexts.Player))
+                {
+                    continue;
+                }
+#endif
                 string commandName = command.Name;
-                if (_ignoredCommands.Contains(commandName))
+                if (!_build.KeepsHandler(command.Tier) || _ignoredCommands.Contains(commandName))
                 {
                     continue;
                 }
@@ -2233,9 +2276,10 @@
                 return false;
             }
 
-            if (!context.IsEligibleFor(command.executionContexts))
+            bool enabled = AllowsTier(command.tier);
+            if (!enabled || !context.IsEligibleFor(command.executionContexts))
             {
-                _errorMessages.Enqueue($"{commandName} is not available in the current execution context");
+                _errorMessages.Enqueue(enabled ? $"{commandName} is not available in the current execution context" : $"{commandName} is disabled by the build profile");
                 // Known but unavailable command, respect addToHistory flag
                 if (command.addToHistory)
                 {

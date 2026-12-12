@@ -174,6 +174,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void StripDropsPrivateHandlersWhileDisableKeepsThem()
+        {
+            MethodInfo method = typeof(BakeFixtureInaccessible).GetMethod("PrivateCommand", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(method, Is.Not.Null);
+            RegisterCommandAttribute attribute = new("profile-probe") { Tier = CommandTier.Tester };
+            CommandCompatibilityBake.AttributedCommand[] commands = { new(method.DeclaringType.Assembly, method, attribute) };
+            TerminalBuildOptions build = TerminalBuildOptions.Unrestricted;
+            build.EnabledTiers = CommandTiers.Player;
+            build.OffTierMode = OffTierMode.Strip;
+            Assert.That(CommandCompatibilityBake.CollectPreservations(commands, build), Is.Empty);
+            build.OffTierMode = OffTierMode.Disable;
+            Assert.That(CommandCompatibilityBake.CollectPreservations(commands, build), Has.Count.EqualTo(1));
+            attribute.Contexts = CommandExecutionContexts.EditorPlayMode;
+            Assert.That(CommandCompatibilityBake.CollectPreservations(commands, build), Is.Empty);
+        }
+
+        [Test]
         public void EditorOnlyHandlerIsExcludedFromPlayerRegistration()
         {
             MethodInfo method = typeof(BakeFixtureEditorOnly).GetMethod("EditorOnlyCommand", BindingFlags.NonPublic | BindingFlags.Static);
