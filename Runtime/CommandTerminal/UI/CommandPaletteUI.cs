@@ -22,6 +22,7 @@
     ///     active token. Independent of <see cref="TerminalUI"/>: opening one
     ///     surface closes the other.
     /// </summary>
+    [Icon("Packages/com.wallstop-studios.dxcommandterminal/Editor/Icons/DxTerminal.png")]
     [DisallowMultipleComponent]
     public sealed class CommandPaletteUI : MonoBehaviour
     {
