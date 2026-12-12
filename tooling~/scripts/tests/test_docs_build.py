@@ -34,7 +34,7 @@ class DocsBuildTests(unittest.TestCase):
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
         self.write("Documentation~/index.md", b"# Start here")
         self.write("Documentation~/sample.md", b"[!code-csharp[Example](samples/Example.cs)]")
-        self.write("CHANGELOG.md", b"# Changelog\n")
+        self.write("CHANGELOG.md", b"# Changelog\n\n[Guide](Documentation~/guide.md)")
 
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
         self.write_json("tooling~/scripts/t11/scenario-catalog.json", {
@@ -77,6 +77,7 @@ class DocsBuildTests(unittest.TestCase):
             return
         self.assertEqual(cwd, self.docs)
         if command == ["dotnet", "docfx", "build", "docfx.json"]:
+            self.write("tooling~/docs/obj/guides/api/manifest.json", b'{"source_base_path":"/home/user"}')
             for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
                 self.write(f"tooling~/docs/obj/guides/api/{name}.html", b"api")
             return
@@ -86,6 +87,7 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual(command[-5:], ["mkdocs", "build", "--strict", "--config-file", "mkdocs.yml"])
         self.assertFalse(self.refs.exists())
         self.assertFalse((self.obj / "_site").exists())
+        self.assertFalse((self.guides / "api/manifest.json").exists())
         self.write("tooling~/docs/obj/_site/index.html", b"<html></html>")
         if (self.guides / "api/Terminal.html").exists():
             for name in docs_build.REQUIRED_API_PAGES:
@@ -101,7 +103,7 @@ class DocsBuildTests(unittest.TestCase):
         )
         self.assertNotIn("stale", (self.guides / "api/index.md").read_text(encoding="utf-8"))
         self.assertIn("```csharp\n// sample\n```", (self.guides / "sample.md").read_text(encoding="utf-8"))
-        self.assertTrue((self.guides / "changelog.md").is_file())
+        self.assertIn("[Guide](guide.md)", (self.guides / "changelog.md").read_text(encoding="utf-8"))
         self.assertEqual((self.guides / "samples/Example.cs").read_bytes(), b"// sample\r\n")
         self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
         self.assertEqual((self.guides / "images/Variant.png").read_bytes(), b"variant.png")

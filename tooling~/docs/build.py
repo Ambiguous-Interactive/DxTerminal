@@ -1,4 +1,4 @@
-"""Stage the guide preview and build the full DocFX site."""
+"""Build Material guides with an optional DocFX reference from Unity assemblies."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ REQUIRED_API_PAGES = (
 )
 LINK_XREF = re.compile(r"\[([^\]]+)\]\(xref:([^)]+)\)")
 INLINE_XREF = re.compile(r"<xref:([^>]+)>")
-API_TOC = re.compile(r"^- name: API Reference\r?\n  href: \.\./api/toc\.yml\r?\n?", re.MULTILINE)
+SAMPLE = re.compile(r"\[!code-csharp\[([^\]]+)\]\(samples/([\w.-]+\.cs)\)\]")
 
 
 class CatalogEntry(TypedDict):
@@ -106,34 +106,65 @@ def build_api(docs_dir: Path) -> int:
     return len(modules)
 
 
-def stage_guides(repo_root: Path, docs_dir: Path) -> tuple[int, int]:
+def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple[int, int]:
     guides = docs_dir / "obj/guides"
     remove_tree(guides)
     samples = guides / "samples"
     samples.mkdir(parents=True)
     shutil.copytree(repo_root / "Documentation~" / "assets", guides / "assets")
-    has_api = (docs_dir / "obj/api/toc.yml").is_file()
-    sources = sorted(file for file in (repo_root / "Documentation~").iterdir() if file.suffix == ".md")
-    for file in sources:
-        target = guides / file.name
-        if has_api:
-            shutil.copyfile(file, target)
-        else:
-            text = file.read_bytes().decode("utf-8")
-            text = LINK_XREF.sub(r"\1 (`\2`)", text)
-            text = INLINE_XREF.sub(r"`\1`", text)
-            target.write_bytes(text.encode("utf-8"))
-
-    toc = (docs_dir / "toc.yml").read_bytes().decode("utf-8")
-    if not has_api:
-        toc = API_TOC.sub("", toc, count=1)
-    (guides / "toc.yml").write_bytes(toc.encode("utf-8"))
-
-    sample_sources = sorted(
-        file for file in (repo_root / "Samples~/TerminalCommands").iterdir() if file.suffix == ".cs"
+    changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8")
+    (guides / "changelog.md").write_text(
+        changelog.replace("](Documentation~/", "]("), encoding="utf-8"
     )
+    sample_sources = sorted((repo_root / "Samples~/TerminalCommands").glob("*.cs"))
     for file in sample_sources:
         shutil.copyfile(file, samples / file.name)
+
+    api = guides / "api"
+    api.mkdir()
+    index = ["# API reference", ""]
+    if guides_only:
+        index.extend((
+            "This preview contains the guides. The published reference comes from",
+            "the Runtime sources compiled against the minimum supported Unity Editor.",
+            "",
+            "[Browse the Runtime source on GitHub]"
+            "(https://github.com/Ambiguous-Interactive/DxTerminal/tree/master/Runtime)",
+        ))
+    else:
+        subprocess.run(["dotnet", "docfx", "build", "docfx.json"], cwd=docs_dir, check=True)
+        # This DocFX build log includes the absolute Windows checkout path.
+        (api / "manifest.json").unlink(missing_ok=True)
+        index.extend(("## Common types", ""))
+        for uid in REQUIRED_API_PAGES:
+            index.append(f"- [`{uid.rsplit('.', 1)[-1]}`]({uid}.html)")
+        namespaces = sorted(
+            page for page in api.glob("WallstopStudios.DxCommandTerminal.*.html")
+            if page.stem.count(".") == 2
+        )
+        if namespaces:
+            index.extend(("", "## All namespaces", ""))
+            for page in namespaces:
+                index.append(f"- [`{page.stem}`]({page.name})")
+    (api / "index.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+
+    def example(match: re.Match[str]) -> str:
+        source = samples / match[2]
+        if not source.is_file():
+            raise ValueError(f"Missing sample file: {source.name}")
+        code = source.read_text(encoding="utf-8-sig").rstrip()
+        return f"```csharp\n{code}\n```\n\n[{match[1]}.cs](samples/{source.name})"
+
+    sources = sorted((repo_root / "Documentation~").glob("*.md"))
+    for file in sources:
+        text = file.read_bytes().decode("utf-8")
+        if guides_only:
+            text = LINK_XREF.sub(r"\1 (`\2`)", text)
+            text = INLINE_XREF.sub(r"`\1`", text)
+        else:
+            text = LINK_XREF.sub(r"[\1](api/\2.html)", text)
+            text = INLINE_XREF.sub(r"[`\1`](api/\1.html)", text)
+        (guides / file.name).write_bytes(SAMPLE.sub(example, text).encode("utf-8"))
     return len(sources), len(sample_sources)
 
 
@@ -229,9 +260,10 @@ def generate_screenshots(t11: Path, store: Path, guides: Path) -> tuple[int, int
 
 def build(docs_dir: Path, guides_only: bool) -> None:
     repo_root = docs_dir.parents[1]
-    subprocess.run(["dotnet", "tool", "restore"], cwd=repo_root, check=True)
+    if not guides_only:
+        subprocess.run(["dotnet", "tool", "restore"], cwd=repo_root, check=True)
     mode = "guides-only" if guides_only else f"{build_api(docs_dir)} reference DLLs"
-    guides, samples = stage_guides(repo_root, docs_dir)
+    guides, samples = stage_guides(repo_root, docs_dir, guides_only=guides_only)
     screenshots, negatives = generate_screenshots(
         repo_root / "tooling~/scripts/t11",
         repo_root / "Tests/Runtime/Capture/Baselines~",
@@ -239,7 +271,18 @@ def build(docs_dir: Path, guides_only: bool) -> None:
     )
     site = docs_dir / "obj/_site"
     remove_tree(site)
-    subprocess.run(["dotnet", "docfx", "build", "docfx.json"], cwd=docs_dir, check=True)
+    subprocess.run(
+        [
+            "uv", "run", "--isolated", "--project", "..", "--group", "docs", "--python", "3.13.18",
+            "mkdocs", "build", "--strict", "--config-file", "mkdocs.yml",
+        ],
+        cwd=docs_dir,
+        check=True,
+    )
+    if not guides_only:
+        for uid in REQUIRED_API_PAGES:
+            if not (site / f"api/{uid}.html").is_file():
+                raise ValueError(f"Published API is missing {uid}.html")
     pages = sum(1 for _ in site.glob("*.html"))
     try:
         display_path = os.path.relpath(site)

@@ -225,6 +225,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Set up uv for Material guides
+        if: ${{ matrix.unity-version == '2021.3.45f1' }}
+        timeout-minutes: 5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: false
+
       - name: Check compatibility and render API documentation with the 2021 Editor assemblies
         if: ${{ matrix.unity-version == '2021.3.45f1' }}
         timeout-minutes: 15

@@ -1,0 +1,74 @@
+site_name: DxTerminal
+site_description: In-game console for Unity. Typed commands, Actions, watches, and per-build control.
+site_url: https://ambiguous-interactive.github.io/DxTerminal/
+repo_url: https://github.com/Ambiguous-Interactive/DxTerminal
+repo_name: Ambiguous-Interactive/DxTerminal
+docs_dir: obj/guides
+site_dir: obj/_site
+use_directory_urls: false
+strict: true
+
+theme:
+  name: material
+  logo: assets/brand/dxterminal-mark.svg
+  favicon: assets/brand/dxterminal-favicon.svg
+  font: false
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+    - content.tabs.link
+
+extra_css:
+  - assets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Install: install.md
+      - First command: first-command.md
+  - Guides:
+      - Commands: commands.md
+      - Arguments: arguments.md
+      - Completion: completion.md
+      - Paste: paste.md
+      - Undo: undo.md
+      - Quick-launch bar: palette.md
+      - Themes and fonts: theming.md
+  - Reference:
+      - Migrating from Command Terminal: migration.md
+      - Performance: performance.md
+      - Lifetime: lifecycle.md
+      - Source generator: generator.md
+      - Screenshots: screenshots.md
+  - API: api/index.md
+  - Changelog: changelog.md
