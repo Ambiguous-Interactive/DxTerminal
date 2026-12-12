@@ -1571,7 +1571,7 @@ async function checkOwnerRun(overrides, check) {
 }
 
 test("the direct empty reply belongs only to the pending request", async () => {
-  await checkOwnerRun({ initial: emptyReply }, async (options) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 5000 }, async (options) => {
     const reply = await awaitTestRunResult(options);
     assert.deepEqual(reply.summary, noMatches);
     assert.equal(fs.existsSync(options.reporter.request), false);
