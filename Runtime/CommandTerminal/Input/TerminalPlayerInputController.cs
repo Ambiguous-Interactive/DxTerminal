@@ -11,6 +11,8 @@ namespace WallstopStudios.DxCommandTerminal.Input
     [DisallowMultipleComponent]
     public class TerminalPlayerInputController : MonoBehaviour
     {
+        private static readonly Guid PackageMapId = new("606fb04d-1d86-42cb-a430-ef4f04fbaa98");
+
         /// <summary>
         ///     Whether either console surface's text field currently holds
         ///     panel focus. The live read is the shipped behavior; a game
@@ -100,7 +102,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnToggleSmall(InputValue inputValue)
         {
-            ToggleSmall();
+            if (!UsesShiftShortcut(FindAction(toggleSmallActionName), toggleFullActionName))
+            {
+                ToggleSmall();
+            }
         }
 
         public virtual void OnToggleFull(InputValue inputValue)
@@ -110,7 +115,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnCompleteCommand(InputValue input)
         {
-            CompleteCommand();
+            if (!UsesShiftShortcut(FindAction(completeCommandActionName), reverseCompleteCommandActionName))
+            {
+                CompleteCommand();
+            }
         }
 
         public virtual void OnReverseCompleteCommand(InputValue input)
@@ -420,6 +428,35 @@ namespace WallstopStudios.DxCommandTerminal.Input
             return false;
         }
 
+        /*
+            A project may let a shortcut and its plain key fire together.
+            Prefer Shift on the shipped map only, while the paired composite
+            still uses this key. Keep custom assets and rebinding independent.
+         */
+        private bool UsesShiftShortcut(InputAction action, string shortcutName)
+        {
+            if (
+                action == null
+                || action.actionMap == null
+                || action.actionMap.id != PackageMapId
+                || action.activeControl is not KeyControl key
+                || key.device is not Keyboard keyboard
+                || !keyboard.shiftKey.isPressed
+            )
+            {
+                return false;
+            }
+
+            InputAction shortcut = FindAction(shortcutName);
+            if (shortcut == null || !shortcut.enabled || shortcut.actionMap != action.actionMap)
+            {
+                return false;
+            }
+
+            int index = shortcut.GetBindingIndexForControl(key);
+            return 0 <= index && shortcut.bindings[index].isPartOfComposite;
+        }
+
         private bool PrepareNavigationInput()
         {
             if (!IsLive())
@@ -464,7 +501,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(toggleSmallActionName))
             {
-                ToggleSmall();
+                if (!UsesShiftShortcut(action, toggleFullActionName))
+                {
+                    ToggleSmall();
+                }
             }
             else if (action == FindAction(toggleFullActionName))
             {
@@ -472,7 +512,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(completeCommandActionName))
             {
-                CompleteCommand();
+                if (!UsesShiftShortcut(action, reverseCompleteCommandActionName))
+                {
+                    CompleteCommand();
+                }
             }
             else if (action == FindAction(reverseCompleteCommandActionName))
             {
