@@ -257,6 +257,11 @@
             yield return WaitForLogAtEnd(FillMarker, "The log follows its own output to the end");
 
             yield return PageAwayFromTheEnd("Ctrl+End is only meaningful if the page actually parked the view");
+            float parked = LogScroller().value;
+            Terminal.Log(ParkedLine);
+            yield return null;
+            yield return null;
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), "New output leaves the view parked until Ctrl+End");
 
             yield return SendKey(KeyCode.End, EventModifiers.Command);
             yield return WaitForLogAtEnd(ParkedLine, "Ctrl+End is the way back to the tail");
@@ -370,7 +375,7 @@
             yield return SendKey(KeyCode.PageUp);
 
             int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && Tolerance < LogScroller().highValue - LogScroller().value)
+            while (0 < frameBudget-- && LogScroller().highValue - LogScroller().value <= Tolerance)
             {
                 yield return null;
             }
