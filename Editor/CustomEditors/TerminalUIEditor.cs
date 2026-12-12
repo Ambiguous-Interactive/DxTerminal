@@ -23,12 +23,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     [CustomEditor(typeof(TerminalUI))]
     public sealed partial class TerminalUIEditor : Editor
     {
-        private const string DefaultPanelGuid = "377752b5bbad35946929e3209f026e8c";
+        internal const string DefaultPanelGuid = "377752b5bbad35946929e3209f026e8c";
         private const string DefaultFontPackGuid = "63dd8088b3194ac3a9eae9e12b8d6e83";
         private const string DefaultThemePackGuid = "6dac1d93083d4776a6e29ebef180573a";
 
-        private static readonly string[] TextSizeLabels = { "S 13", "M 15", "L 18" };
-        private static readonly string[] MotionPresetLabels = { "None", "Subtle", "Snappy" };
+        internal static readonly string[] TextSizeLabels = { "S 13", "M 15", "L 18" };
+        internal static readonly string[] MotionPresetLabels = { "None", "Subtle", "Snappy" };
         private static readonly Dictionary<TerminalThemePack, (List<string> Names, string[] Labels)> ThemeDisplayNames = new();
 
         private Action _refreshInput;
@@ -135,6 +135,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private const int MissingController = 2;
         private const int MissingAssets = 4;
 
+        internal static T LoadDefault<T>(string guid)
+            where T : Object
+        {
+            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+            return string.IsNullOrWhiteSpace(assetPath) ? null : AssetDatabase.LoadAssetAtPath<T>(assetPath);
+        }
+
         private static void HandleComponentAdded(Component component)
         {
             if (component == null || !component.TryGetComponent(out TerminalUI terminal))
@@ -161,13 +168,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     break;
 #endif
             }
-        }
-
-        private static T LoadDefault<T>(string guid)
-            where T : Object
-        {
-            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-            return string.IsNullOrWhiteSpace(assetPath) ? null : AssetDatabase.LoadAssetAtPath<T>(assetPath);
         }
 
         private static bool CheckForUIDocumentProblems(TerminalUI terminal)

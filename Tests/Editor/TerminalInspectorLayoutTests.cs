@@ -352,6 +352,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void InstalledDxSheetHasAllFourThemes()
+        {
+            string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+            StyleSheet sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+            Assert.That(sheet != null, Is.True);
+            Assert.That(
+                TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet),
+                Is.EquivalentTo(new[] { "dx-dark-theme", "dx-paper-theme", "dx-high-contrast-theme", "phosphor-theme" })
+            );
+        }
+
+        [Test]
         public void ContrastTableKeepsApcaPolarity()
         {
             Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));

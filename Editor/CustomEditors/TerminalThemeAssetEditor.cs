@@ -3,20 +3,18 @@
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using Helper;
     using Themes;
     using UnityEditor;
+    using UnityEditor.UIElements;
     using UnityEngine;
+    using UnityEngine.UIElements;
 
     [CustomEditor(typeof(TerminalThemeAsset))]
     [CanEditMultipleObjects]
     internal sealed class TerminalThemeAssetEditor : UnityEditor.Editor
     {
         private const string ConvertMenu = "Assets/DxTerminal/Convert Legacy Theme";
-
-        private static readonly GUIContent RolesLabel = new("Color roles");
-        private static readonly string[] LegacyExclusions = { TerminalThemeAsset.SemanticFlagPropertyName, TerminalThemeAsset.RolesPropertyName };
-
-        private List<string> _contrastWarnings;
 
         [MenuItem("Assets/Create/DxTerminal/Theme Asset", false, 1_111_124)]
         private static void CreateAsset()
@@ -42,7 +40,11 @@
                 return;
             }
 
-            TerminalThemeAsset source = (TerminalThemeAsset)Selection.activeObject;
+            ConvertAsset((TerminalThemeAsset)Selection.activeObject);
+        }
+
+        private static void ConvertAsset(TerminalThemeAsset source)
+        {
             string sourcePath = AssetDatabase.GetAssetPath(source);
             // Installed packages can be read-only. Put copies in the project's Assets folder.
             string folder = sourcePath.StartsWith("Assets/", StringComparison.Ordinal) ? sourcePath[..sourcePath.LastIndexOf('/')] : "Assets";
@@ -64,64 +66,156 @@
             return !File.Exists(path) && string.Equals(path, AssetDatabase.GenerateUniqueAssetPath(path), StringComparison.Ordinal);
         }
 
-        public override void OnInspectorGUI()
+        public override VisualElement CreateInspectorGUI()
         {
             TerminalThemeAsset asset = (TerminalThemeAsset)target;
-            bool valuesUpdated = serializedObject.UpdateIfRequiredOrScript();
+            VisualElement root = TerminalEditorControls.Inspector("Theme", asset.UsesSemanticRoles ? "Semantic color roles" : "Legacy colors");
             SerializedProperty mode = serializedObject.FindProperty(TerminalThemeAsset.SemanticFlagPropertyName);
             if (mode.hasMultipleDifferentValues)
             {
-                EditorGUILayout.HelpBox("Select themes that use the same color fields.", MessageType.Info);
-                return;
+                root.Add(TerminalEditorStyles.Text("Select themes that use the same color fields.", "dx-message"));
+                return root;
             }
 
             if (!asset.UsesSemanticRoles)
             {
-                _contrastWarnings = null;
-                DrawPropertiesExcluding(serializedObject, LegacyExclusions);
-                serializedObject.ApplyModifiedProperties();
-                return;
+                Button convert = new(() =>
+                {
+                    ConvertAsset(asset);
+                })
+                {
+                    name = "ConvertLegacy",
+                    text = "Convert legacy theme…",
+                    tooltip = "Create a semantic copy and keep the original asset.",
+                };
+                convert.SetEnabled(!serializedObject.isEditingMultipleObjects && AssetDatabase.IsMainAsset(asset));
+                root.Add(convert);
+                SerializedProperty entry = serializedObject.GetIterator();
+                bool enter = true;
+                while (entry.NextVisible(enter))
+                {
+                    enter = false;
+                    if (entry.propertyType == SerializedPropertyType.Color)
+                    {
+                        TerminalEditorControls.Field(root, entry.displayName, new ColorField { bindingPath = entry.propertyPath, tooltip = entry.tooltip });
+                    }
+                }
+                return root;
+            }
+
+            Foldout table = TerminalEditorControls.Section(root, "Color roles");
+            bool single = !serializedObject.isEditingMultipleObjects;
+            Dictionary<string, (Label Wcag, Label Apca)> cells = new(StringComparer.Ordinal);
+            if (single)
+            {
+                VisualElement header = TerminalEditorControls.Row(table, "Role");
+                header.Add(TerminalEditorStyles.Text("Color", "dx-field"));
+                header.Add(TerminalEditorStyles.Text("WCAG", "dx-metric"));
+                header.Add(TerminalEditorStyles.Text("APCA", "dx-metric"));
             }
 
             SerializedProperty roles = serializedObject.FindProperty(TerminalThemeAsset.RolesPropertyName);
-            EditorGUILayout.PropertyField(roles, RolesLabel, true);
-            bool valuesEdited = serializedObject.ApplyModifiedProperties();
-            if (serializedObject.isEditingMultipleObjects)
+            SerializedProperty field = roles.Copy();
+            int depth = roles.depth;
+            bool first = true;
+            while (field.NextVisible(first) && depth < field.depth)
             {
-                EditorGUILayout.HelpBox("Select one theme to check its contrast.", MessageType.Info);
-                return;
+                first = false;
+                if (field.propertyType != SerializedPropertyType.Color)
+                {
+                    continue;
+                }
+                string role = TerminalThemeAsset.KebabCase(field.name);
+                VisualElement row = TerminalEditorControls.Row(table, role);
+                ColorField color = new() { bindingPath = field.propertyPath, tooltip = field.tooltip };
+                color.AddToClassList("dx-field");
+                row.Add(color);
+                if (single)
+                {
+                    Label wcag = TerminalEditorStyles.Text("—", "dx-metric");
+                    Label apca = TerminalEditorStyles.Text("—", "dx-metric");
+                    wcag.name = $"{role}-wcag";
+                    apca.name = $"{role}-apca";
+                    row.Add(wcag);
+                    row.Add(apca);
+                    cells.Add(role, (wcag, apca));
+                }
             }
 
-            if (_contrastWarnings == null || valuesUpdated || valuesEdited)
+            if (!single)
             {
-                UpdateContrastWarnings(asset.ReadRoleColors());
+                table.Add(TerminalEditorStyles.Text("Select one theme to check contrast.", "dx-detail"));
+                return root;
             }
-
-            foreach (string warning in _contrastWarnings)
+            table.Add(
+                TerminalEditorStyles.Text("Lowest WCAG result relative to its threshold. APCA shows lightness contrast (Lc) for the same pair. Hover for details.", "dx-detail")
+            );
+            Label verdict = TerminalEditorStyles.Text(string.Empty, "dx-status");
+            root.Add(verdict);
+            Button repair = new(() =>
             {
-                EditorGUILayout.HelpBox(warning, MessageType.Warning);
-            }
-
-            if (_contrastWarnings.Count == 0)
+                if (RepairContrast())
+                {
+                    Refresh(serializedObject);
+                }
+                else
+                {
+                    verdict.text = "No colors changed. Adjust the backgrounds, opacity or saturation and try again.";
+                }
+            })
             {
-                EditorGUILayout.HelpBox("Contrast passes on black, mid gray, and white backdrops.", MessageType.Info);
+                name = "RepairContrast",
+                text = "Repair failing roles",
+            };
+            root.Add(repair);
+            Refresh(serializedObject);
+            verdict.TrackSerializedObjectValue(serializedObject, Refresh);
+            return root;
+
+            void Refresh(SerializedObject current)
+            {
+                int failures = 0;
+                foreach (KeyValuePair<string, RoleContrast> pair in RoleContrast.Measure(asset.ReadRoleColors()))
+                {
+                    RoleContrast result = pair.Value;
+                    (Label wcag, Label apca) = cells[pair.Key];
+                    bool fails = result.Ratio < result.Minimum;
+                    if (fails)
+                    {
+                        ++failures;
+                    }
+                    wcag.EnableInClassList("dx-fail", fails);
+                    wcag.text = FormattableString.Invariant($"{result.Ratio:F2}");
+                    apca.text = FormattableString.Invariant($"{result.Lightness:+0;-0;0}");
+                    apca.tooltip = wcag.tooltip = FormattableString.Invariant($"{pair.Key} on {result.Background} over {result.Backdrop}. Minimum {result.Minimum:F1}:1.");
+                }
+
+                verdict.text = failures switch
+                {
+                    0 => "✓ Passes AA on black, gray and white.",
+                    1 => "1 role needs more contrast.",
+                    _ => $"{failures} roles need more contrast.",
+                };
+                repair.SetEnabled(failures != 0);
             }
         }
 
-        private void UpdateContrastWarnings(IReadOnlyDictionary<string, Color> colors)
+        internal bool RepairContrast()
         {
-            _contrastWarnings ??= new List<string>();
-            _contrastWarnings.Clear();
-            Color surface = colors["surface"];
-            foreach ((string foreground, string background, double minimum) in ThemeContrast.Pairs)
+            if (serializedObject.isEditingMultipleObjects)
             {
-                Color? layer = string.Equals(background, "surface", StringComparison.Ordinal) ? null : colors[background];
-                (double ratio, string backdrop) = ThemeContrast.Measure(colors[foreground], surface, layer);
-                if (ratio < minimum)
-                {
-                    _contrastWarnings.Add($"{foreground} on {background} over {backdrop} gives {ratio:F2}:1. Minimum is {minimum:F1}:1.");
-                }
+                return false;
             }
+
+            TerminalThemeAsset asset = (TerminalThemeAsset)target;
+            Undo.RecordObject(asset, "Repair failing roles");
+            if (!asset.RepairContrast())
+            {
+                return false;
+            }
+            EditorUtility.SetDirty(asset);
+            serializedObject.Update();
+            return true;
         }
     }
 }

@@ -17,6 +17,41 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
     public sealed partial class TerminalUIEditor
     {
+        internal static void AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
+        {
+            TerminalSettings settings = TerminalSettings.Resolve(palette._settings);
+            _ = new TerminalShortcutField(
+                parent,
+                label,
+                name,
+                () =>
+                {
+                    return settings == null ? palette.toggleHotkey : settings.paletteToggleHotkey;
+                },
+                value =>
+                {
+                    if (settings == null)
+                    {
+                        Save(palette, "Record Quick launch shortcut", () =>
+                        {
+                            palette.toggleHotkey = value;
+                        });
+                    }
+                    else
+                    {
+                        Save(settings, "Record shared Quick launch shortcut", () =>
+                        {
+                            settings.paletteToggleHotkey = value;
+                        });
+                    }
+                }
+            );
+            if (settings != null)
+            {
+                parent.Add(TerminalEditorStyles.Text($"Quick launch is shared through {settings.name}.", "dx-detail"));
+            }
+        }
+
         private static void Save(Object owner, string label, Action change)
         {
             Undo.RecordObject(owner, label);
@@ -160,37 +195,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return;
             }
 
-            TerminalSettings settings = TerminalSettings.Resolve(palette._settings);
-            _ = new TerminalShortcutField(
-                parent,
-                "Quick launch",
-                "QuickLaunch",
-                () =>
-                {
-                    return settings == null ? palette.toggleHotkey : settings.paletteToggleHotkey;
-                },
-                value =>
-                {
-                    if (settings == null)
-                    {
-                        Save(palette, "Record Quick launch shortcut", () =>
-                        {
-                            palette.toggleHotkey = value;
-                        });
-                    }
-                    else
-                    {
-                        Save(settings, "Record shared Quick launch shortcut", () =>
-                        {
-                            settings.paletteToggleHotkey = value;
-                        });
-                    }
-                }
-            );
-            if (settings != null)
-            {
-                parent.Add(TerminalEditorStyles.Text($"Quick launch is shared through {settings.name}.", "dx-detail"));
-            }
+            AddPaletteShortcut(parent, palette, "Quick launch", "QuickLaunch");
         }
 
         private static void AddHints(VisualElement parent, TerminalUI terminal)

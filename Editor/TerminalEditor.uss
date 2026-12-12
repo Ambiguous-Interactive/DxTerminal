@@ -397,3 +397,19 @@
     -unity-text-align: middle-center;
     white-space: normal;
 }
+
+.dx-inspector .dx-metric {
+    width: 46px;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    flex-shrink: 0;
+    -unity-text-align: middle-right;
+    color: var(--editor-ink);
+}
+
+.dx-inspector .dx-fail {
+    background-color: var(--editor-warn-surface);
+    color: var(--editor-warn-ink);
+    -unity-font-style: bold;
+}

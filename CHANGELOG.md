@@ -13,6 +13,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add Quick launch and pack inspectors plus WCAG and APCA measurements and contrast repair for theme assets
+  ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add **Tools > DxTerminal > Setup...** to choose an anchor, preview themes, add Quick launch and import examples
   ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
@@ -143,6 +145,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height

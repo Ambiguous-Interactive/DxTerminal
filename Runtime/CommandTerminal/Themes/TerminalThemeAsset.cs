@@ -314,6 +314,11 @@ namespace WallstopStudios.DxCommandTerminal.Themes
             return _roles.ReadColors();
         }
 
+        internal bool RepairContrast()
+        {
+            return UsesSemanticRoles && _roles.RepairContrast();
+        }
+
         internal TerminalThemeAsset CreateSemanticCopy()
         {
             // Input and log colors take priority where several widgets share one role.

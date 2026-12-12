@@ -63,23 +63,34 @@
 
         internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer)
         {
+            (double ratio, string backdrop, _, _) = MeasureComposite(foreground, surface, backdropLayer);
+            return (ratio, backdrop);
+        }
+
+        internal static (double Ratio, string Backdrop, Color Foreground, Color Background) MeasureComposite(Color foreground, Color surface, Color? backdropLayer)
+        {
+            Color worstForeground = default;
+            Color worstBackground = default;
             double worstRatio = double.PositiveInfinity;
             string worstBackdrop = string.Empty;
             foreach ((string name, Color game) in Backdrops)
             {
                 Color baseColor = Over(surface, game);
                 Color background = backdropLayer is Color layer ? Over(layer, baseColor) : baseColor;
-                double front = Luminance(Over(foreground, background));
+                Color composite = Over(foreground, background);
+                double front = Luminance(composite);
                 double back = Luminance(background);
                 double ratio = (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
                 if (ratio < worstRatio)
                 {
                     worstRatio = ratio;
+                    worstForeground = composite;
+                    worstBackground = background;
                     worstBackdrop = name;
                 }
             }
 
-            return (worstRatio, worstBackdrop);
+            return (worstRatio, worstBackdrop, worstForeground, worstBackground);
         }
 
         internal static double Linearize(double channel)

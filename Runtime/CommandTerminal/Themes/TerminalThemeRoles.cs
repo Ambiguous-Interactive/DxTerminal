@@ -138,11 +138,11 @@
             }
         }
 
-        internal void RepairContrast()
+        internal bool RepairContrast()
         {
             if (!ThemeContrastRepair.TryRepair(ReadColors(), out IReadOnlyDictionary<string, Color> colors))
             {
-                return;
+                return false;
             }
 
             _ink = colors["ink"];
@@ -159,6 +159,7 @@
             _synNumber = colors["syn-number"];
             _synString = colors["syn-string"];
             _synChoice = colors["syn-choice"];
+            return true;
         }
 
         internal IReadOnlyDictionary<string, Color> ReadColors()
