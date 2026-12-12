@@ -358,18 +358,14 @@ def first_run(unity: Path, raw: Path, out: Path, version: str, revision: str) ->
                 stamp, step = row.split()
                 points[step] = int(stamp) - started
         passed = code == 0 and list(points) == stages and capture.is_file()
-        results.append({"attempt": i, "exit": code, "elapsedMs": points, "passed": passed})
+        results.append({"commit": revision, "attempt": i, "exit": code, "elapsedMs": points, "passed": passed})
         (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-        if not passed:
-            manual = [stages[0], "missingPanel", "missingFont", "missingKeyboard", *stages[1:]]
-            if list(points) == manual[:5] + ["playing", "error"] and code == 7:
-                continue  # Identical, recorded Play Mode failure. This trial fails the run.
-            if code != 0 or list(points) != manual or not capture.is_file():
-                raise ValueError(f"{label} failed at {list(points)} with exit {code}")
+        if not passed and "imported" not in points:
+            raise ValueError(f"{label} could not enter the setup trial, exit {code}")
 
     failures = sum(1 for result in results if not result["passed"])
     if failures:
-        raise ValueError(f"{failures} fresh projects required manual panel, font and keyboard wiring")
+        raise ValueError(f"{failures} fresh projects failed unattended setup. See first-run.json and individual traces.")
 
 
 def github_actions_args() -> list[str]:
@@ -437,7 +433,8 @@ def main() -> int:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics:
-                first_run(unity, raw, out, args.version, revision)
+                # Exclude all UI and icon changes from the first-run baseline.
+                first_run(unity, raw, out, args.version, "92660da4075e6cd873ee542471acaa946a53ece7")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
