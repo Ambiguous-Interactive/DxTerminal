@@ -15,6 +15,7 @@
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
+    using Stopwatch = System.Diagnostics.Stopwatch;
 
     /*
         T04 fixture captures of the real package surfaces (terminal small and
@@ -831,6 +832,17 @@
         }
 #endif
 
+        private static int CountPanelElements(VisualElement root)
+        {
+            int result = 1;
+            int count = root.hierarchy.childCount;
+            for (int i = 0; i < count; ++i)
+            {
+                result += CountPanelElements(root.hierarchy[i]);
+            }
+            return result;
+        }
+
         /*
             Scrolling surface: enough log volume to overflow the small-state
             log view, so the scrollbar engages and the auto scroll-to-end
@@ -947,6 +959,66 @@
             yield return WaitForPaletteRows(PaletteLongHelpQuery);
             yield return CapturePaletteSurface(nameof(CapturesPaletteLongDescriptionSurface));
             AssertAcceptable(_lastOutcome);
+        }
+
+        [UnityTest]
+        public IEnumerator MeasuresT5RenderedLogBudget()
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            _terminal.SetCursorBlinkPaused(true);
+            RenderTexture target = AttachRenderTarget(nameof(MeasuresT5RenderedLogBudget), 1280, 720);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Terminal.Buffer.Clear();
+                Terminal.Buffer.Resize(10000);
+                yield return MeasurePanelOpen(root, true);
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                for (int index = 0; index < 10000; ++index)
+                {
+                    Terminal.Buffer.HandleLog($"Item {index:D4} queued for processing", string.Empty, TerminalLogType.Message);
+                }
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+
+                yield return MeasurePanelOpen(root, false);
+                yield return SettleRenders();
+
+                Action refresh = _terminal.RefreshUI;
+                for (int index = 0; index < 32; ++index)
+                {
+                    refresh();
+                }
+                long[] idle = new long[1000];
+                for (int index = 0; index < idle.Length; ++index)
+                {
+                    long begin = Stopwatch.GetTimestamp();
+                    refresh();
+                    idle[index] = Stopwatch.GetTimestamp() - begin;
+                }
+                TestContext.Out.WriteLine($"T5 idle ticks {string.Join(",", idle)}");
+                Allocation.AllocationAssertions.EnsureInstrumentValidated();
+                for (int index = 0; index < 8; ++index)
+                {
+                    Allocation.AllocationProbe.Measure(refresh);
+                }
+                long[] allocated = new long[1000];
+                for (int index = 0; index < allocated.Length; ++index)
+                {
+                    Allocation.AllocationMeasurement measurement = Allocation.AllocationProbe.Measure(refresh);
+                    Assert.That(measurement.IsZeroAllocation, Is.True, $"Idle refresh {index} {measurement.Describe()}");
+                    allocated[index] = measurement.AllocatedBytes;
+                }
+                TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
         }
 
         /*
@@ -1376,6 +1448,53 @@
         public IEnumerator CapturesClassicDarkLogRowBaselines()
         {
             yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
+        }
+
+        private IEnumerator MeasurePanelOpen(VisualElement root, bool rebuild)
+        {
+            const int count = 30;
+            long[] openings = new long[count];
+            long[] frames = new long[count];
+            int[] elements = new int[count];
+            string label = rebuild ? "rebuild-empty" : "reopen-10000";
+            for (int index = -8; index < count; ++index)
+            {
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                if (rebuild)
+                {
+                    _terminal.TeardownUI();
+                }
+                if (index == 0)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+
+                long begin = Stopwatch.GetTimestamp();
+                _terminal.SetState(TerminalState.OpenFull);
+                long opened = Stopwatch.GetTimestamp();
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                long rendered = Stopwatch.GetTimestamp();
+                if (0 <= index)
+                {
+                    openings[index] = opened - begin;
+                    frames[index] = rendered - begin;
+                    elements[index] = CountPanelElements(root);
+                }
+                yield return null;
+                Assert.That(_terminal._commandInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            }
+            TestContext.Out.WriteLine($"T5 {label} frequency {Stopwatch.Frequency}");
+            TestContext.Out.WriteLine($"T5 {label} open {string.Join(",", openings)}");
+            TestContext.Out.WriteLine($"T5 {label} frame {string.Join(",", frames)}");
+            TestContext.Out.WriteLine($"T5 {label} elements {string.Join(",", elements)}");
+            TestContext.Out.WriteLine($"T5 {label} rows {root.Q<ScrollView>("LogScrollView").contentContainer.childCount}");
         }
 
 #if UNITY_EDITOR
