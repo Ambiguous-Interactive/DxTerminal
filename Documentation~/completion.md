@@ -17,10 +17,12 @@ offers what the command's own next argument can take.
 A provider always sees the command's own arguments: `context.ActiveArgumentIndex` and `context.PrecedingArguments` are relative to that command, and the shell shifts them per
 routing level for subcommands. A provider never sees the parent command's tokens.
 
-## A caret never lands inside a character
+## Caret placement and Unicode
 
-An emoji, an accented letter, a joined emoji sequence, and a flag are one character but two or more UTF-16 code units, and a text field moves its caret one code unit at a time.
-Every caret the console reads is snapped out to the start of the character it is in, and every caret it computes is snapped where it is computed, so:
+The rules below cover the text value. See [Emoji and missing glyphs](theming.md#emoji-and-missing-glyphs) if a character appears as a box.
+
+A single visible character can span multiple UTF-16 code units. This happens with many emoji, combining accents, and flags. Every caret the console reads is snapped out to the
+start of the character it is in, and every caret it computes is snapped where it is computed, so:
 
 - the token a provider receives is whole text, never half a surrogate;
 - the replacement range covers the whole character, so accepting a candidate cannot leave half of one in the line;

@@ -41,7 +41,8 @@
         "resource": [
             {
                 "files": [
-                    "images/**"
+                    "images/**",
+                    "assets/**"
                 ],
                 "src": "obj/guides",
                 "dest": "."
