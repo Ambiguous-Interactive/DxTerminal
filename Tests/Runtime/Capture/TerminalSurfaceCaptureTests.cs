@@ -975,6 +975,10 @@
                 Terminal.Buffer.Clear();
                 Terminal.Buffer.Resize(10000);
                 yield return MeasurePanelOpen(root, true);
+                // Deferred registration writes a diagnostic line. Complete it outside the workload.
+                Terminal.Shell.EnsureAutoCommandsRegistered();
+                yield return SettleRenders();
+                Terminal.Buffer.Clear();
                 _terminal.SetState(TerminalState.Closed);
                 _terminal.StepHeightAnimation(0f);
                 _terminal.RefreshUI();
