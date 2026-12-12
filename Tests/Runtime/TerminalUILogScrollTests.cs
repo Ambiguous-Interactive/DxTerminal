@@ -222,12 +222,14 @@
             yield return WaitForLogAtEnd(FillMarker, "The log follows its own output to the end");
 
             float atEnd = LogScroller().value;
+            float page = LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "The first page lands before the second is measured against it");
+            yield return WaitForLogValue(atEnd - page, "Page Up moves one viewport back");
+            Assert.That(LogView().contentViewport.layout.height, Is.EqualTo(page).Within(Tolerance), "The return trip must use the same page size");
+            Assert.That(LogScroller().highValue, Is.EqualTo(atEnd).Within(Tolerance), "The log extent must still include the starting point");
 
-            float paged = LogScroller().value;
             yield return SendKey(KeyCode.PageDown);
-            yield return WaitForLogValue(paged + LogView().contentViewport.layout.height, "Page Down moves forward by the same viewport, so the two are inverses");
+            yield return WaitForLogValue(atEnd, "Page Down returns to the starting point");
         }
 
         [UnityTest]
@@ -401,18 +403,19 @@
 
             yield return null;
 
-            // A partial layout can briefly expose a range before rows settle.
             int stableFrames = 0;
             int frameBudget = FrameBudget;
             float range = 0f;
             float viewport = 0f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
+                yield return null;
+                float previousRange = range;
+                float previousViewport = viewport;
                 range = LogScroller().highValue;
                 viewport = LogView().contentViewport.layout.height;
-                bool laidOut = 0f < viewport && viewport < range;
-                stableFrames = laidOut ? stableFrames + 1 : 0;
-                yield return null;
+                bool stable = 0f < viewport && viewport < range && Mathf.Abs(previousRange - range) < Tolerance && Mathf.Abs(previousViewport - viewport) < Tolerance;
+                stableFrames = stable ? stableFrames + 1 : 0;
             }
 
             Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"The log must hold a scrollable viewport. Range {range}, viewport {viewport}.");
@@ -435,6 +438,7 @@
             Scroller settled = LogScroller();
             Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
+            Assert.That(LastLogText(), Does.Contain(expectedLastLine), message);
         }
 
         private IEnumerator WaitForLogValue(float expected, string message)
@@ -494,6 +498,8 @@
             yield break;
 #endif
 
+            // Paging and wrapping compare pixel offsets across frames. Hold the opening height fixed.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenFull);
 
             /* Two frames, not one: SetState flags a command as issued for the

@@ -259,22 +259,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             yield return null;
 
-            // A partial layout can briefly expose a range before rows settle.
             int stableFrames = 0;
             int frameBudget = FrameBudget;
+            float range = 0f;
+            float viewport = 0f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
-                ScrollView view = LogView();
-                bool laidOut = 0f < LogScroller().highValue && 0f < view.contentViewport.layout.height;
-                stableFrames = laidOut ? stableFrames + 1 : 0;
                 yield return null;
+                float previousRange = range;
+                float previousViewport = viewport;
+                range = LogScroller().highValue;
+                viewport = LogView().contentViewport.layout.height;
+                bool stable = 0f < viewport && viewport < range && Mathf.Abs(previousRange - range) < Tolerance && Mathf.Abs(previousViewport - viewport) < Tolerance;
+                stableFrames = stable ? stableFrames + 1 : 0;
             }
 
-            Assert.That(
-                stableFrames,
-                Is.EqualTo(StableLayoutFrames),
-                $"The log must hold a scrollable viewport. Range {LogScroller().highValue}, viewport {LogView().contentViewport.layout.height}."
-            );
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"The log must hold a scrollable viewport. Range {range}, viewport {viewport}.");
         }
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message, float previousExtent = 0f)
@@ -344,6 +344,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield break;
 #endif
 
+            // Paging and wrapping compare pixel offsets across frames. Hold the opening height fixed.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenFull);
 
             /*
