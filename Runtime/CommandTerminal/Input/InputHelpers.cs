@@ -410,6 +410,18 @@
             return false;
         }
 
+#if ENABLE_INPUT_SYSTEM
+        internal static bool IsRecordedKeyPressed(string key, Keyboard keyboard)
+        {
+            if (!IsKeyPressed(key, InputMode.NewInputSystem))
+            {
+                return false;
+            }
+            CachedKeyName resolved = CachedKeys[key];
+            return resolved.CtrlRequired == keyboard.ctrlKey.isPressed && resolved.ShiftRequired == keyboard.shiftKey.isPressed;
+        }
+#endif
+
         /// <summary>
         ///     Resolves a hotkey string into its key name and modifier
         ///     requirements. Internal for test coverage of the parse surface

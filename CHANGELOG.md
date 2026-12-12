@@ -13,6 +13,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Added
 
+- Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add **Tools > DxTerminal > Setup...** to choose an anchor, preview themes, add Quick launch and import examples
   ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
