@@ -26,6 +26,8 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts
+  ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
