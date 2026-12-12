@@ -27,33 +27,21 @@
                     "**/*.yml"
                 ],
                 "src": "obj/api",
-                "dest": "api"
-            },
-            {
-                "files": [
-                    "**/*.md",
-                    "toc.yml"
-                ],
-                "src": "obj/guides",
                 "dest": "."
             }
         ],
-        "resource": [
-            {
-                "files": [
-                    "images/**",
-                    "assets/**"
-                ],
-                "src": "obj/guides",
-                "dest": "."
-            }
-        ],
-        "dest": "obj/_site",
+        "dest": "obj/guides/api",
         "globalMetadata": {
             "_appTitle": "DxTerminal",
             "_appName": "DxTerminal",
-            "_appFooter": "DxTerminal - Wallstop Studios - MIT",
-            "_disableContribution": true
-        }
+            "_appFooter": "<a href=\"../index.html\">DxTerminal guides</a> &middot; Wallstop Studios &middot; MIT",
+            "_disableContribution": true,
+            "_appFaviconPath": "../assets/brand/dxterminal-favicon.svg",
+            "_appLogoPath": "../assets/brand/dxterminal-mark.svg"
+        },
+        "template": [
+            "default",
+            "modern"
+        ]
     }
 }

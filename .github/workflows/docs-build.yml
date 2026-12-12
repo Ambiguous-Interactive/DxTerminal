@@ -10,7 +10,10 @@ on:
     paths:
       - ".github/workflows/ci-pr-scope.yml"
       - "global.json"
+      - "CHANGELOG.md"
       - "Documentation~/**"
+      - "Fonts/IBM_Plex_Sans/**"
+      - "Fonts/JetBrains_Mono/**"
       - "Samples~/**"
       - "Runtime/**"
       - "Tests/Runtime/Capture/Baselines~/**"
@@ -48,7 +51,10 @@ jobs:
       paths: |
         .github/workflows/ci-pr-scope.yml
         global.json
+        CHANGELOG.md
         Documentation~/**
+        Fonts/IBM_Plex_Sans/**
+        Fonts/JetBrains_Mono/**
         Samples~/**
         Runtime/**
         Tests/Runtime/Capture/Baselines~/**
