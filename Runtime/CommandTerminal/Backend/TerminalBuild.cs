@@ -56,7 +56,14 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 return TerminalBuildOptions.Unrestricted;
             }
 
-            return (options & BuildOptions.Development) != 0 ? profile.Development : profile.Release;
+            if ((options & BuildOptions.Development) != 0)
+            {
+                return profile.Development;
+            }
+
+            TerminalBuildOptions release = profile.Release;
+            release.OpenGestures &= ~OpenGestures.CornerButton;
+            return release;
         }
     }
 }

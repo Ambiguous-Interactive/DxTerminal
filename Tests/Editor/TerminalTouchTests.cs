@@ -14,17 +14,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 profile.UsePlayerConsole();
-                Assert.That(profile.Editor.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.False);
-                Assert.That(profile.Release.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.False);
-                Assert.That(profile.Development.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.True);
+                Assert.That(profile.Editor.OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap), Is.False);
+                Assert.That(profile.Release.OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap), Is.False);
+                Assert.That(profile.Development.OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap), Is.True);
                 Assert.That(profile.Development.OpenGestures.HasFlagNoAlloc(OpenGestures.CornerButton), Is.False);
-                Assert.That(TerminalBuildOptions.Unrestricted.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.False);
+                Assert.That(TerminalBuildOptions.Unrestricted.OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap), Is.False);
+                Assert.That(TerminalBuildOptions.Unrestricted.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.True);
                 TerminalBuildOptions options = profile.Development;
                 options.OpenGestures |= OpenGestures.CornerButton;
                 string[] symbols = options.WithDefines(null);
                 Assert.That(symbols, Does.Contain("DXTERMINAL_THREE_FINGER_TAP"));
                 Assert.That(symbols, Does.Contain("DXTERMINAL_CORNER_BUTTON"));
-                Assert.That(TerminalBuildOptions.RestoreDefines(new string[0], symbols), Is.Empty);
+                Assert.That(TerminalBuildOptions.RestoreDefines(System.Array.Empty<string>(), symbols), Is.Empty);
             }
             finally
             {
