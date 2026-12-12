@@ -401,29 +401,7 @@
 
             yield return null;
 
-            /*
-                A scroller with no high value is a log view the panel never laid
-                out, which is what a headless editor with no rendered view
-                gives: the content exists, the geometry does not, and every
-                assertion below would read a zero the environment produced.
-                That is a host limit, not a defect, so it is reported as one -
-                skipping with the reason - rather than as seven red tests that
-                say nothing about the change. See #193 for the wider gap this
-                host has with UI coverage.
-
-                Held, not merely seen. A panel left half-built by an earlier
-                test can report a scroller range for a frame or two and lose it
-                again, and a test that starts on that flicker and asserts into
-                a geometry that has gone is a flaky red that says the change
-                is broken. A layout that survives several consecutive frames is
-                one this environment can actually answer; one that does not is
-                a host limit, and the honest report is the same either way.
-
-                Held means a range of more than one viewport. The fill overflows
-                the view many times over once its rows are laid out, and the
-                paging cases move a whole viewport. A half-built panel held a
-                1 px range for five frames, and Page Up had nowhere to go.
-             */
+            // A partial layout can briefly expose a range before rows settle.
             int stableFrames = 0;
             int frameBudget = FrameBudget;
             float range = 0f;
@@ -437,14 +415,7 @@
                 yield return null;
             }
 
-            if (stableFrames < StableLayoutFrames)
-            {
-                Assert.Ignore(
-                    "The log view did not hold a layout in this environment, so its scroller "
-                        + "has nothing to scroll. A headless editor with no rendered view cannot "
-                        + $"answer this suite; run it where the Game view renders. Last range {range}, viewport {viewport}."
-                );
-            }
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"The log must hold a scrollable viewport. Range {range}, viewport {viewport}.");
         }
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
@@ -502,6 +473,7 @@
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.themeStyleSheet = LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
             _terminalObject = new GameObject("TerminalUILogScroll");
             _terminalObject.SetActive(false);
             UIDocument document = _terminalObject.AddComponent<UIDocument>();
