@@ -109,7 +109,7 @@ class ReleaseWorkflow(unittest.TestCase):
         verify = job(crlf, "verify")
         self.assertEqual(
             condition(verify),
-            "github.repository == 'wallstop/DxCommandTerminal' && github.ref == 'refs/heads/master'",
+            "github.repository == 'Ambiguous-Interactive/DxTerminal' && github.ref == 'refs/heads/master'",
         )
         self.assertIn("ref: ${{ steps.source.outputs.ref }}", verify)
         self.assertIn("EXPECTED_SHA: ${{ inputs.expected_sha }}", verify)
@@ -189,11 +189,11 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertRegex(triggers[1], r"(?s)tag:.*?required: false")
         self.assertIn('version=$(node -p "require(\'./package.json\').version")', verify)
         self.assertRegex(verify, r'(?s)if \[ -n "\$TAG" \]; then.*verify-release.*--tag "\$TAG".*else.*verify-candidate --dry-run')
-        for repository in ("wallstop/DxCommandTerminal", "other/fork"):
+        for repository in ("Ambiguous-Interactive/DxTerminal", "wallstop/DxCommandTerminal", "other/fork"):
             for ref in ("refs/heads/master", "refs/heads/candidate", "refs/tags/v1.0.1"):
                 self.assertEqual(
                     comparisons_enabled(condition(verify), {"github.repository": repository, "github.ref": ref}),
-                    repository == "wallstop/DxCommandTerminal" and ref == "refs/heads/master",
+                    repository == "Ambiguous-Interactive/DxTerminal" and ref == "refs/heads/master",
                 )
         for name in ("verify", "publish-npm", "github-release"):
             section = job(self.release, name)
@@ -262,11 +262,11 @@ class ReleaseWorkflow(unittest.TestCase):
         sha = "a" * 40
         with tempfile.TemporaryDirectory() as scratch:
             result = bash_command(shell, Path(scratch), {
-                "TAG": "v1.0.1", "RELEASE_SHA": sha, "GITHUB_REPOSITORY": "wallstop/DxCommandTerminal",
+                "TAG": "v1.0.1", "RELEASE_SHA": sha, "GITHUB_REPOSITORY": "Ambiguous-Interactive/DxTerminal",
             })
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [
-            "workflow", "run", "release.yml", "--repo", "wallstop/DxCommandTerminal", "--ref",
+            "workflow", "run", "release.yml", "--repo", "Ambiguous-Interactive/DxTerminal", "--ref",
             "master", "-f", "tag=v1.0.1", "-f", f"expected_sha={sha}", "-f", "dry_run=false",
         ])
 
@@ -325,13 +325,13 @@ class PagesWorkflow(unittest.TestCase):
         for action in ("gh run download", "actions/upload-pages-artifact@"):
             guarded.append(condition(next(section for section in steps if action in section), 8))
         release: dict[str, object] = {
-            "github.event_name": "workflow_dispatch", "github.repository": "wallstop/DxCommandTerminal",
+            "github.event_name": "workflow_dispatch", "github.repository": "Ambiguous-Interactive/DxTerminal",
             "github.ref": "refs/heads/master", "inputs.licensed_run_id": "12345",
         }
         invalid = (
             ("inputs.licensed_run_id", ""), ("inputs.licensed_run_id", None), ("github.event_name", "push"),
             ("github.event_name", "pull_request"), ("github.repository", "another/repository"),
-            ("github.ref", "refs/heads/feature"),
+            ("github.repository", "wallstop/DxCommandTerminal"), ("github.ref", "refs/heads/feature"),
         )
         for guard in guarded:
             self.assertTrue(comparisons_enabled(guard, release))
