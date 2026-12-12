@@ -85,6 +85,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(package, Is.Not.Null);
             Assert.That(DirectoryHelper.TryGetAssetFolder(Path.Combine(package.resolvedPath, "Fonts"), out string path), Is.True);
             Assert.That(path, Is.EqualTo(PackagePath + "/Fonts"));
+            Assert.That(DirectoryHelper.TryGetAssetFolder(path, out string virtualPath), Is.True);
+            Assert.That(virtualPath, Is.EqualTo(path));
+            PanelSettings panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(PackagePath + "/Styles/TerminalSettings.asset");
+            Assert.That(DirectoryHelper.GetAssetFolder(panel), Is.EqualTo(PackagePath + "/Styles"));
             Assert.That(DirectoryHelper.TryGetAssetFolder(Application.dataPath, out string assets), Is.True);
             Assert.That(assets, Is.EqualTo("Assets"));
             Assert.That(DirectoryHelper.TryGetAssetFolder(Directory.GetParent(Application.dataPath).FullName, out _), Is.False);
