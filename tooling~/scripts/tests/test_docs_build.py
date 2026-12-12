@@ -320,6 +320,14 @@ class PublishedGuideTests(unittest.TestCase):
     guides = root / "Documentation~"
     runtime = root / "Runtime/CommandTerminal"
 
+    def test_search_and_table_scripts_load_together(self) -> None:
+        config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
+        sections = re.findall(r"^extra_javascript:\n((?: +[^\n]+\n)+)", config, re.MULTILINE)
+        self.assertEqual(len(sections), 1)
+        for script in ("assets/search.js", "assets/tables.js"):
+            self.assertIn(f"- {script}\n", sections[0])
+            self.assertTrue((self.guides / script).is_file())
+
     def test_required_topics_are_reachable_from_navigation(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
         nav = config.split("\nnav:\n", 1)[1]

@@ -42,6 +42,7 @@ theme:
 
 extra_javascript:
   - assets/search.js
+  - assets/tables.js
 
 extra_css:
   - assets/extra.css
