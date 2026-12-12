@@ -4,13 +4,16 @@ A `TerminalSettings` asset holds shared session options. The **Panel Settings** 
 
 ## Share a configuration
 
-1. Choose **Assets > Create > Wallstop Studios > DxTerminal > Terminal Settings**.
-2. Name the asset and set a log capacity, history capacity and log forwarding policy.
-3. Assign the same asset to the settings slot on your `TerminalUI` and `CommandPaletteUI` components.
-4. Start Play Mode and run a command. Use the other surface to recall the same command.
+1. Open **Edit > Project Settings > DxTerminal**. Set log and history capacities and choose which logs to forward.
+2. Select **Select settings asset** to locate the project default. Commit the asset, its `.meta` file and the updated Player Settings with your project.
+3. Leave the settings slots on new `TerminalUI` and `CommandPaletteUI` components empty to use the project default.
+4. Enter Play mode and run a command. Use the other surface to recall the same command.
 
-The assigned asset takes precedence over the corresponding component fields at initialization. An empty slot uses the component's configuration. Multiple terminals share a session.
-Give them the same configuration to avoid a change in capacities when another terminal enables.
+To override the default in one scene, choose **Assets > Create > DxTerminal > Terminal Settings**. Assign that asset to both components. They share a session, so give them the same
+configuration.
+
+An assigned asset wins. A terminal with custom settings from an older version keeps them until you [upgrade the scene](migration.md#session-settings-and-windows). New components
+with an empty slot use the project default. Without a project asset, the built-in defaults apply.
 
 ## Defaults
 
