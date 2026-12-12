@@ -24,6 +24,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
