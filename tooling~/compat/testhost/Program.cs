@@ -7,12 +7,18 @@
  */
 namespace WallstopStudios.DxCommandTerminal.TestHost
 {
+    using System;
     using NUnitLite;
 
     public static class Program
     {
         public static int Main(string[] args)
         {
+            if (args.Length == 2 && string.Equals(args[0], "--log-search", StringComparison.Ordinal))
+            {
+                return LogSearchWorkload.Run(args[1]);
+            }
+
             return new AutoRun().Execute(args);
         }
     }

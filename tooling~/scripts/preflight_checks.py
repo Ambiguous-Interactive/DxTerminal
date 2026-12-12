@@ -78,7 +78,7 @@ def build_checks() -> tuple[Check, ...]:
                 ' test_lint_comparison_direction test_lint_docs_catalog test_lint_exception_tostring test_lint_linq_production'
                 ' test_lint_member_ordering test_lint_minimal_comments test_lint_multiline_comments test_lint_out_param_discipline'
                 ' test_lint_pr_copy test_lint_string_equality test_lint_theme_palette_tokens test_lint_unity_null_patterns'
-                ' test_npm_cache_directory test_verify_opencode test_player_smoke test_player_readiness'
+                ' test_npm_cache_directory test_log_search_profile test_verify_opencode test_player_smoke test_player_readiness'
                 ' test_webgl_player test_package_unity test_release_policy test_validate_package_contents'
                 ' test_workflow_contracts'
             ),

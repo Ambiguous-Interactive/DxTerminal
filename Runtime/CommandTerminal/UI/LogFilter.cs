@@ -249,12 +249,14 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 the total still says how many lines there were. Stopping early
                 would report the two from different sets.
              */
+            bool filterSeverity = 0 < _excludedSeverities.Count;
+            bool skipReplies = 0 < _ownReplies.Count;
             int kept = 0;
             int searchable = 0;
             for (int i = 0; i < searchableEnd; ++i)
             {
-                LogItem item = window[i];
-                if (!IsSeverityEnabled(item.type) || (hasQuery && (!IsSearchable(item) || _ownReplies.Contains(item.message))))
+                ref readonly LogItem item = ref window[i];
+                if ((filterSeverity && !IsSeverityEnabled(item.type)) || (hasQuery && (!IsSearchable(item) || (skipReplies && _ownReplies.Contains(item.message)))))
                 {
                     continue;
                 }
