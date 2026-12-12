@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_TEST_RUN_TIMEOUT,
   RUN_CLAIM_FILE,
+  RUN_START_GRACE_MS,
   RUN_REQUEST_FILE,
   TEST_MODES,
   assertCompilationSucceeded,
@@ -1477,4 +1478,139 @@ test("an unacknowledged uncertain start refuses a stale zero-total status", asyn
     assert.equal(polls, 0);
     assert.match(result.detail, /no claim|never acknowledged/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+for (const claimWins of [false, true]) {
+  const outcome = claimWins ? "gives an arriving owner claim priority over zero matches" : "reports zero matches before the claim grace";
+  test(`an acknowledged Pipeline start ${outcome}`, async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dxt-no-tests-match-"));
+    const reporter = runClaimPaths(root);
+    const token = "playmode-no-match";
+    const empty = { total: 0, passed: 0, failed: 0, skipped: 0, inconclusive: 0 };
+    let statusCalls = 0;
+    try {
+      fs.writeFileSync(reporter.request, `token=${token} mode=playmode`);
+      const result = await awaitTestRunResult({
+        label: "playmode",
+        client: {
+          callTool: async ({ name }) => {
+            assert.equal(name, "test_status");
+            ++statusCalls;
+            if (claimWins) {
+              fs.writeFileSync(reporter.claim, `pass=2 fail=0 skipped=0 inconclusive=0 token=${token} mode=PlayMode`);
+            }
+            return { content: [{ text: JSON.stringify({ status: "completed", duration: 0, summary: empty, results: [] }) }] };
+          }
+        },
+        reporter,
+        token,
+        expectMode: "playmode",
+        filter: "old-name",
+        initial: JSON.stringify({
+          success: true, Mode: "PlayMode", FilterApplied: "testname: old-name",
+          result: "running", StatusPath: "Temp/pipeline_test_status.json"
+        }),
+        deadline: Date.now() + 1000
+      });
+      assert.equal(result.detail, null);
+      assert.equal(result.summary.total, claimWins ? 2 : 0);
+      assert.equal(statusCalls, 1);
+      assert.equal(fs.existsSync(reporter.request), false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("an unacknowledged start has its own deadline even on the shortest leg", async () => {
+  let clock = 0;
+  const outcome = await awaitRunClaim({
+    claim: "claim",
+    token: "missing",
+    deadline: 30_000,
+    read: () => "",
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    }
+  });
+  assert.equal(outcome.state, "no-start");
+  assert.equal(clock, RUN_START_GRACE_MS);
+  assert.ok(clock < 30_000);
+});
+
+const noMatches = { total: 0, passed: 0, failed: 0, skipped: 0, inconclusive: 0 };
+const emptyReply = JSON.stringify({ status: "completed", duration: 0, summary: noMatches, results: [] });
+const startReceipt = {
+  success: true,
+  Mode: "PlayMode",
+  FilterApplied: "testname: old-name",
+  result: "running",
+  StatusPath: "Temp/pipeline_test_status.json"
+};
+
+async function checkOwnerRun(overrides, check) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dxt-pipeline-"));
+  const reporter = runClaimPaths(root);
+  const options = {
+    label: "playmode",
+    reporter,
+    token: "mine",
+    expectMode: "playmode",
+    filter: "old-name",
+    initial: JSON.stringify(startReceipt),
+    deadline: Date.now() + 50,
+    ...overrides
+  };
+  try {
+    fs.writeFileSync(reporter.request, "token=mine mode=playmode");
+    await check(options);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("the direct empty reply belongs only to the pending request", async () => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 5000 }, async (options) => {
+    const reply = await awaitTestRunResult(options);
+    assert.deepEqual(reply.summary, noMatches);
+    assert.equal(fs.existsSync(options.reporter.request), false);
+  });
+});
+
+test("a late empty reply cannot attest a lost or superseded start", async () => {
+  for (const uncertain of [false, true]) {
+    await checkOwnerRun({ initial: emptyReply, uncertain, requestedAt: Date.now() - 130_000 }, async (options) => {
+      if (!uncertain) fs.writeFileSync(options.reporter.request, "token=new mode=playmode");
+      const reply = await awaitTestRunResult(options);
+      assert.equal(reply.summary, null);
+    });
+  }
+});
+
+test("empty status must match the exact accepted request and never a stale filter", async () => {
+  for (const receipt of [
+    { success: false }, { Mode: "EditMode" }, { FilterApplied: "testname: another" },
+    { result: "completed" }, { StatusPath: "Temp/other.json" }
+  ]) {
+    let polls = 0;
+    const client = { callTool: async () => {
+      ++polls;
+      return { content: [{ text: emptyReply }] };
+    } };
+    await checkOwnerRun({ initial: JSON.stringify({ ...startReceipt, ...receipt }), client }, async (options) => {
+      assert.equal((await awaitTestRunResult(options)).summary, null);
+      assert.equal(polls, 0);
+    });
+  }
+});
+
+test("consuming a claim must leave a concurrent request intact", async () => {
+  await checkOwnerRun({}, async (options) => {
+    const { request, claim } = options.reporter;
+    fs.writeFileSync(request, "token=new mode=editmode");
+    fs.writeFileSync(claim, "pass=1 fail=0 skipped=0 inconclusive=0 token=mine mode=PlayMode");
+    assert.equal((await awaitTestRunResult(options)).summary.total, 1);
+    assert.equal(fs.readFileSync(request, "utf8"), "token=new mode=editmode");
+  });
 });
