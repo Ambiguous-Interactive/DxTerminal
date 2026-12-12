@@ -14,6 +14,7 @@
     using UnityEditor;
 #endif
 
+    [Icon("Packages/com.wallstop-studios.dxcommandterminal/Editor/Icons/DxTerminal.png")]
     [DisallowMultipleComponent]
     public sealed class TerminalUI : MonoBehaviour
     {
