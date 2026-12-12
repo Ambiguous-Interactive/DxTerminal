@@ -13,7 +13,7 @@ FROM mcr.microsoft.com/devcontainers/dotnet:3-11.0-resolute
 # would shadow the native target on ARM64.
 ARG TARGETARCH
 
-LABEL org.opencontainers.image.source="https://github.com/wallstop/DxCommandTerminal"
+LABEL org.opencontainers.image.source="https://github.com/Ambiguous-Interactive/DxTerminal"
 LABEL org.opencontainers.image.description="DxCommandTerminal development container"
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL unity.note="Unity runs on the host; the container drives it via the unity-mcp bridge"

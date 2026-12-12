@@ -15,25 +15,29 @@ This is a fork of [Command Terminal](https://github.com/stillwwater/command_term
 
 # Compatibility
 
-| Platform                     | Compatible           |
-| ---------------------------- | -------------------- |
-| Unity 2021                   | Likely, but untested |
-| Unity 2022                   | &check;              |
-| Unity 2023                   | &check;              |
-| Unity 6                      | &check;              |
-| URP                          | &check;              |
-| HDRP                         | &check;              |
-| .NET Standard 2.0 API level  | &check;              |
-| .NET Framework 4.x API level | &check;              |
+| Platform                     | Compatible  |
+| ---------------------------- | ----------- |
+| Unity 2021                   | 2021.3.45f1 |
+| Unity 2022                   | &check;     |
+| Unity 2023                   | &check;     |
+| Unity 6                      | &check;     |
+| URP                          | &check;     |
+| HDRP                         | &check;     |
+| .NET Standard 2.0 API level  | &check;     |
+| .NET Framework 4.x API level | &check;     |
 
-The package ships no precompiled assemblies and uses only APIs available to both API compatibility levels; the full test suite passes with the project set to either
-`.NET Standard 2.0` or `.NET Framework` in Player Settings (verified on Unity 6000.4.6f1).
+The generator runs at compile time. The runtime supports both API compatibility levels; the full test suite passes with the project set to either `.NET Standard 2.0` or
+`.NET Framework` in Player Settings (verified on Unity 6000.4.6f1).
 
 # Installation
 
+## From Git
+
+In Package Manager, select **+ > Add package from git URL**. Enter `https://github.com/Ambiguous-Interactive/DxTerminal.git`.
+
 ## From Releases
 
-Check out the latest [Releases](https://github.com/wallstop/DxCommandTerminal/releases) to grab the Unity Package and import to your project.
+Check out the latest [Releases](https://github.com/Ambiguous-Interactive/DxTerminal/releases) to grab the Unity Package and import to your project.
 
 ## To Install as Unity Package
 
@@ -48,11 +52,11 @@ Check out the latest [Releases](https://github.com/wallstop/DxCommandTerminal/re
 
 ## From Source
 
-Grab a copy of this repo (either `git clone` or [download a zip of the source](https://github.com/wallstop/DxCommandTerminal/archive/refs/heads/master.zip)) and add it to your
-project as a local package: `Window > Package Manager > + > Add package from disk...`, then pick this folder's `package.json`. Copying folders into `Assets` also works, but they
-all have to come across: `Runtime` (the code), `Editor` (the custom inspectors, and the `Assets > Create` menu the theme-authoring flow uses), `Packs` (the theme and font packs,
-which reference the `.ttf` assets in `Fonts` by GUID, so a pack without `Fonts` is a pack of missing references), `Styles` (the sheet the panel settings point at), and `Fonts`.
-`Samples~` is optional. See [Install](Documentation~/install.md) for the Package Manager routes.
+Grab a copy of this repo (either `git clone` or [download a zip of the source](https://github.com/Ambiguous-Interactive/DxTerminal/archive/refs/heads/master.zip)) and add it to
+your project as a local package: `Window > Package Manager > + > Add package from disk...`, then pick this folder's `package.json`. Copying folders into `Assets` also works, but
+they all have to come across: `Runtime` (the code), `Editor` (the custom inspectors, and the `Assets > Create` menu the theme-authoring flow uses), `Packs` (the theme and font
+packs, which reference the `.ttf` assets in `Fonts` by GUID, so a pack without `Fonts` is a pack of missing references), `Styles` (the sheet the panel settings point at), and
+`Fonts`. `Samples~` is optional. See [Install](Documentation~/install.md) for the Package Manager routes.
 
 ## Improvements Over Baseline
 
@@ -132,7 +136,7 @@ Planned improvements:
 
 A simple and highly performant in-game drop down Console.
 
-![gif](https://raw.githubusercontent.com/wallstop/DxCommandTerminal/master/Media/demo.gif)
+![gif](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/demo.gif)
 
 Command Terminal is based on [an implementation by Jonathan Blow](https://youtu.be/N2UdveBwWY4) done in the Jai programming language.
 
@@ -589,7 +593,7 @@ any other edit.
 
 All actions are now fully configurable by either explicit keybindings, for keyboard controls, or via [new Input System](#new-input-system) bindings.
 
-![png](https://raw.githubusercontent.com/wallstop/DxCommandTerminal/master/Media/Hotkeys.png)
+![png](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/Hotkeys.png)
 
 Keyboard hotkey bindings are now intelligent as they can be about shift key interaction. There are three ways to create a `shift+<binding>`:
 
@@ -801,7 +805,7 @@ catalog. Player builds now handle this automatically - the package's editor hook
 reflection-bound handlers (and nothing else). Nothing is written under `Assets/`, no project files change, and nothing in your project persists. Manual `[Preserve]`, `link.xml`, or
 registration via `Terminal.Shell.AddCommand` remain available but are no longer required.
 
-![png](https://raw.githubusercontent.com/wallstop/DxCommandTerminal/master/Media/ManagedStrippingLevel.png)
+![png](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/ManagedStrippingLevel.png)
 
 See [Unity docs on Managed Stripping Level](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/ManagedStrippingLevel.html) for more details.
 
@@ -835,7 +839,7 @@ Commands registered with `CommandBuilder` show typed argument names, ranges, def
 
 Performance claims here are measured, not asserted. Every claim is pinned by a test in the package's automated suites. Timing numbers come from the maintainer's pinned editor
 (macOS, Unity 6000.4.6f1, Mono) except the generator's, which comes from the Unity-free .NET harness that CI runs; editor numbers never stand in for player numbers, and player
-stripping behavior is validated by local IL2CPP/WebGL build drills instead (evidence summarized on [issue #38](https://github.com/wallstop/DxCommandTerminal/issues/38)).
+stripping behavior is validated by local IL2CPP/WebGL build drills instead (evidence summarized on [issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38)).
 
 | Claim                                                                                                                                                                                                                               | Pinning test                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

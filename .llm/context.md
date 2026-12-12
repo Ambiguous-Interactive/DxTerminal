@@ -7,8 +7,8 @@ Every skill is a `SKILL.md` folder following the [Agent Skills](https://agentski
 
 ## Repository Overview
 
-**Package**: `com.wallstop-studios.dxcommandterminal` **Version**: `1.0.2` (see `package.json`) **Repository**: <https://github.com/wallstop/DxCommandTerminal> **Root Namespace**:
-`WallstopStudios.DxCommandTerminal` **Minimum Unity**: `2021.3` **License**: MIT
+**Package**: `com.wallstop-studios.dxcommandterminal` **Version**: `1.0.2` (see `package.json`) **Repository**: <https://github.com/Ambiguous-Interactive/DxTerminal> **Root
+Namespace**: `WallstopStudios.DxCommandTerminal` **Minimum Unity**: `2021.3` **License**: MIT
 
 **Design Principles**: Performance-first in-game console (O(1) buffer wrap, pooled allocations), defensive input validation on all public APIs, immutable-by-default collections,
 zero warnings, CSharpier-formatted code, self-documenting names over comments.

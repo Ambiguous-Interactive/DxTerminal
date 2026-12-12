@@ -25,13 +25,13 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wallstop/DxCommandTerminal.git"
+    "url": "git+https://github.com/Ambiguous-Interactive/DxTerminal.git"
   },
   "bugs": {
-    "url": "https://github.com/wallstop/DxCommandTerminal/issues"
+    "url": "https://github.com/Ambiguous-Interactive/DxTerminal/issues"
   },
   "author": "wallstop studios <wallstop@wallstopstudios.com> (https://wallstopstudios.com)",
-  "homepage": "https://github.com/wallstop/DxCommandTerminal/blob/master/README.md",
+  "homepage": "https://ambiguous-interactive.github.io/DxTerminal/",
   "main": "README.md",
   "files": [
     "Runtime",
