@@ -149,13 +149,24 @@ namespace DxCommandTerminal.T13.Compatibility.Tests
                 Assert.That(Terminal.Log("t13-before-reset"), Is.True);
                 GameObject resetObject = Object.Instantiate(prefab);
                 resetObject.SetActive(false);
-                SerializedObject resetObjectData = new SerializedObject(resetObject.GetComponent<TerminalUI>());
+                TerminalUI resetTerminal = resetObject.GetComponent<TerminalUI>();
+                SerializedObject resetObjectData = new SerializedObject(resetTerminal);
                 resetObjectData.FindProperty("resetStateOnInit").boolValue = true;
                 resetObjectData.ApplyModifiedPropertiesWithoutUndo();
+                Assert.That(resetTerminal.CurrentFont, Is.SameAs(initialFont));
+                Assert.That(persistedFont != initialFont, Is.True);
                 resetObject.SetActive(true);
                 yield return null;
                 Assert.That(Terminal.Buffer == buffer, Is.False);
                 Assert.That(ContainsLog(Terminal.Buffer, "t13-before-reset"), Is.False);
+
+                // Let the last prefab finish its asynchronous read before scene teardown.
+                frameBudget = 120;
+                while (0 < frameBudget-- && resetTerminal.CurrentFont != persistedFont)
+                {
+                    yield return null;
+                }
+                Assert.That(resetTerminal.CurrentFont, Is.SameAs(persistedFont));
             }
             finally
             {
