@@ -231,15 +231,6 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
                         yield break;
                     }
-                    else
-                    {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                        Debug.Log(
-                            LogTextSanitizer.Sanitize($"Failed to find persisted configuration for terminal {terminal.id} while hydrating, defaulting to Prefab configuration."),
-                            this
-                        );
-#endif
-                    }
                 }
 
                 TerminalThemeConfiguration? maybeCurrentConfiguration = GetConfiguration();

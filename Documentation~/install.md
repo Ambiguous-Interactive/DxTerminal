@@ -11,20 +11,39 @@ DxTerminal is a Unity package. It supports Unity 2021.3 and newer.
 
 ## Open the terminal
 
-1. Add a `TerminalUI` component to any GameObject. Its inspector adds a `UIDocument` for you and assigns the package's Panel Settings asset (`Styles/TerminalSettings.asset`), which
-   carries the terminal's theme sheet - without a themed panel, nothing renders.
-2. Wiring it yourself instead? Add a `UIDocument`, and point its Panel Settings at the package's `TerminalSettings` asset (or set your panel's Theme Style Sheet to
-   `Styles/TerminalThemeSettings-Base.tss`).
-3. Enter Play Mode. Press `` ` `` (backtick) to toggle the terminal, `` #` `` for the full-height window. Once the terminal is open, those keys type their characters instead, and
-   Escape closes the terminal.
+1. Choose **GameObject > DxTerminal > Terminal** in an open scene. Save the scene.
+2. Enter Play mode and focus the Game view. Press **backtick** for a small terminal or **Shift + backtick** for full height.
+3. Enter `help` and press **Enter**. Press **Escape** to close the terminal.
 
-Every action is rebindable, and the [new Input System](https://docs.unity3d.com/Manual/InputSystem.html) can drive the terminal through `PlayerInput`. A `PlayerInput` message bound
-to a character key leaves that character to the open console's field instead of running. See the package README ("Hotkeys" and "New Input System") for bindings and precedence.
+The menu wires a themed UI Document and the active input backend. With the Input System or Both, it adds Player Input and the package action map. With the legacy Input Manager, it
+adds a keyboard controller. To use your own panel, assign its Theme Style Sheet to `Styles/TerminalThemeSettings-Base.tss`.
+
+## Run your own command
+
+Exit Play mode. Create `Assets/GameCommands.cs` and replace the file contents with this code.
+
+```csharp
+using WallstopStudios.DxCommandTerminal.Attributes;
+using WallstopStudios.DxCommandTerminal.Backend;
+
+public static class GameCommands
+{
+    [RegisterCommand("hello-game", Help = "Check the terminal")]
+    public static void Hello(CommandArg[] args)
+    {
+        Terminal.Log("Hello from the game!");
+    }
+}
+```
+
+Wait for Unity to compile. Open the terminal in Play mode, run `hello-game` and look for `Hello from the game!` in the log. Unity discovers this static command without a scene
+component.
 
 ## Use a gamepad
 
-With the Input System active, assign `Runtime/CommandTerminal/Input/DxTerminal.inputactions` to a `PlayerInput` beside `TerminalPlayerInputController`. Select the **DxTerminal**
-default map. Use **Send Messages** or **Invoke C Sharp Events** and disable the polled keyboard controller to avoid duplicate input.
+The creation menu configures the gamepad with the Input System. To wire an existing object, assign `Runtime/CommandTerminal/Input/DxTerminal.inputactions` to a `PlayerInput` beside
+`TerminalPlayerInputController`. Select the **DxTerminal** default map. Use **Send Messages** or **Invoke C Sharp Events** and disable the polled keyboard controller to avoid
+duplicate input.
 
 Hold View and Menu together for one second to toggle the terminal. Use the D-pad or left stick to move, the shoulder buttons to switch tabs, the north face button to edit values,
 the south button to confirm and the east button to cancel. The same map includes backtick, Shift + backtick, Tab, Shift + Tab, Up, Down, Enter and Escape.
