@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block extrahead %}
+  {{ super() }}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DxTerminal">
+  <meta property="og:title" content="{{ page.title | e if page and not page.is_homepage else 'DxTerminal · Your game, one command away.' }}">
+  <meta property="og:description" content="{{ config.site_description | e }}">
+  <meta property="og:image" content="{{ config.site_url }}assets/brand/dxterminal-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  {% if page and page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url | e }}">{% endif %}
+  {% if page and page.is_homepage %}
+    <link rel="preload" href="assets/fonts/Space_Grotesk/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+    <script defer src="assets/demo.js"></script>
+  {% endif %}
+{% endblock %}
+
+{% block container %}
+{% if page and page.is_homepage %}
+<article class="dx-home md-content" data-md-component="content">
+  <section class="dx-hero" aria-labelledby="dxterminal">
+    <div class="dx-intro">
+      <div class="dx-eyebrow">Unity 2021.3+ · MIT · Free</div>
+      <h1 id="dxterminal">Your game, <span>one command away.</span></h1>
+      <p>DxTerminal is an in-game console for Unity. Run a C# command, fill out a form, or watch a live value without leaving your game.</p>
+      <div class="dx-buttons">
+        <a href="install.html">Get started <span aria-hidden="true">→</span></a>
+        <a href="{{ config.repo_url }}">View on GitHub</a>
+      </div>
+      <div class="dx-install">
+        <div class="dx-tabs" role="group" aria-label="Install method">
+          <button type="button" data-install="url" aria-pressed="true">Git URL</button>
+          <button type="button" data-install="manifest" aria-pressed="false">Manifest</button>
+        </div>
+        <p id="dx-instructions">Package Manager → + → Add package from git URL</p>
+        <div class="dx-copy-row">
+          <code id="dx-address">{{ config.repo_url }}.git</code>
+          <button type="button" id="copy-install" aria-label="Copy install text" title="Copy install text">{% include ".icons/material/content-copy.svg" %}</button>
+        </div>
+        <span role="status" class="dx-feedback"></span>
+      </div>
+    </div>
+    <div class="dx-preview">
+      <section class="dx-shell" aria-label="Interactive browser example">
+        <div class="dx-bar">
+          <img src="assets/brand/dxterminal-mark.svg" width="26" height="26" alt="">
+          <div class="dx-tabs" role="group" aria-label="Demo panel">
+            <button type="button" data-pane="log" aria-controls="dx-console" aria-pressed="true">Log</button>
+            <button type="button" data-pane="actions" aria-controls="dx-actions" aria-pressed="false">Actions</button>
+            <button type="button" data-pane="watches" aria-controls="dx-watches" aria-pressed="false">Watches</button>
+          </div>
+          <span class="dx-tag">Browser demo</span>
+        </div>
+        <div id="dx-console">
+          <div id="dx-log" role="log" tabindex="0" aria-label="Command results">
+            <div><time>12:34:56</time><span>·</span><span>Scene “Arena_02” loaded in 412 ms</span></div>
+            <div class="dx-request"><time>12:34:57</time><span>›</span><span>spawn <b>goblin</b> <em>3</em></span></div>
+            <div><time>12:34:57</time><span>·</span><span>Spawned 3 × goblin</span></div>
+            <div class="dx-warning"><time>12:34:58</time><span>▲</span><span>Ally health is low</span></div>
+            <div class="dx-request"><time>12:34:59</time><span>›</span><span>help <b>heal</b></span></div>
+            <div><time>12:34:59</time><span>·</span><span>Restore health to yourself, an ally or an enemy.</span></div>
+          </div>
+          <div id="dx-hint"><b>heal</b> amount:<em>int 1–100</em> [target:<b>self | ally | enemy</b>]</div>
+          <form id="dx-prompt" autocomplete="off">
+            <label for="dx-input" aria-label="Example command">›</label>
+            <input id="dx-input" value="heal 50 ally" maxlength="100" aria-label="Example command" spellcheck="false" autocapitalize="off" aria-describedby="dx-hint">
+            <button type="submit">Run <span aria-hidden="true">↵</span></button>
+          </form>
+        </div>
+        <form id="dx-actions" hidden>
+          <div><strong>heal</strong><p>Choose a target and restore health.</p></div>
+          <label>Amount <input id="heal-amount" type="number" min="1" max="100" value="50" required></label>
+          <label>Target
+            <select id="heal-target">
+              <option>self</option><option selected>ally</option><option>enemy</option>
+            </select>
+          </label>
+          <button type="submit">Run heal</button>
+        </form>
+        <div id="dx-watches" hidden>
+          <strong>Watches</strong>
+          <dl>
+            <dt>health.self</dt><dd>100</dd>
+            <dt>health.ally</dt><dd>20</dd>
+            <dt>health.enemy</dt><dd>0</dd>
+            <dt>spawn.count</dt><dd>3</dd>
+          </dl>
+          <p>Run a command to update these values.</p>
+        </div>
+      </section>
+      <p class="dx-tip">Try <button type="button" data-cmd="heal 50 ally">heal 50 ally</button>
+        <button type="button" data-cmd="spawn golem 2">spawn golem 2</button>
+        <button type="button" data-cmd="help">help</button></p>
+      <noscript>Enable JavaScript to run this browser example.</noscript>
+    </div>
+  </section>
+  <section class="dx-feature">
+    <div>
+      <div class="dx-eyebrow">01 · Commands</div>
+      <h2>Write a method.<br>Get a command.</h2>
+      <p>The source generator reads the method signature. Ranges, choices and defaults drive validation and completion as you type.</p>
+      <a href="first-command.html">Write your first command <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="dx-code">
+      <div class="dx-code-title"><span>CheatCommands.cs</span><span class="dx-feedback" role="status"></span><button type="button" id="copy-code">Copy C#</button></div>
+      <pre tabindex="0" aria-label="C# example"><code id="dx-source"><i>using</i> WallstopStudios.DxCommandTerminal.Attributes;
+<i>using</i> WallstopStudios.DxCommandTerminal.Backend;
+
+<i>public static class</i> <b>CheatCommands</b>
+{
+    [<b>RegisterCommand</b>(<u>"heal"</u>, Help = <u>"Heals a target"</u>,
+        Group = <u>"Cheats"</u>, Tier = <b>CommandTier</b>.Tester)]
+    <i>public static void</i> <strong>Heal</strong>(
+        [<b>Arg</b>(Min = <em>1</em>, Max = <em>100</em>)] <i>int</i> amount,
+        [<b>Arg</b>(Choices = <i>new</i>[] { <u>"self"</u>, <u>"ally"</u>, <u>"enemy"</u> })]
+        <i>string</i> target = <u>"self"</u>)
+    {
+        Terminal.Log(<u>"Healed {0} for {1} HP."</u>, target, amount);
+    }
+}</code></pre>
+      <div class="dx-result"><span>› heal 50 ally</span> Healed ally for 50 HP.</div>
+    </div>
+  </section>
+  <section class="dx-feature dx-product">
+    <div>
+      <div class="dx-eyebrow">02 · In Unity</div>
+      <h2>See what happened.</h2>
+      <p>Find a message in the log. Hide a severity, collapse repeats, or select the exact text you want to share.</p>
+      <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
+    </div>
+    <a class="dx-shot" href="assets/terminal.png" aria-label="Open the full Unity capture">
+      <img loading="lazy" src="assets/terminal.png" width="1280" height="720" alt="Dx Dark in Unity with a spawn command and argument hint">
+    </a>
+  </section>
+  <nav class="dx-guides" aria-label="Learn more">
+    <a href="commands.html"><strong>Commands <span>↗</span></strong>Register commands in C#.</a>
+    <a href="palette.html"><strong>Quick launch <span>↗</span></strong>Run commands without the full log.</a>
+    <a href="api/index.html"><strong>API reference <span>↗</span></strong>Look up types and methods.</a>
+  </nav>
+</article>
+{% else %}
+  {{ super() }}
+{% endif %}
+{% endblock %}

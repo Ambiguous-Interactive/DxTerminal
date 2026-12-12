@@ -112,6 +112,14 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
     samples = guides / "samples"
     samples.mkdir(parents=True)
     shutil.copytree(repo_root / "Documentation~" / "assets", guides / "assets")
+    for family, files in (
+        ("IBM_Plex_Sans", ("IBMPlexSans-Regular.ttf", "IBMPlexSans-SemiBold.ttf")),
+        ("JetBrains_Mono", ("static/JetBrainsMono-Regular.ttf", "static/JetBrainsMono-Bold.ttf")),
+    ):
+        folder = guides / "assets/fonts" / family
+        folder.mkdir(parents=True)
+        for filename in (*files, "OFL.txt"):
+            shutil.copyfile(repo_root / "Fonts" / family / filename, folder / Path(filename).name)
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8")
     (guides / "changelog.md").write_text(
         changelog.replace("](Documentation~/", "]("), encoding="utf-8"
