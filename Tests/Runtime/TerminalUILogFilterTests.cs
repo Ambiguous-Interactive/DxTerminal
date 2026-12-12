@@ -427,13 +427,13 @@
             yield return Settle();
             long version = Terminal.Buffer.Version;
             VisualElement root = _terminal._uiDocument.rootVisualElement;
-            Assert.That(root.Q<Button>("LogMessages").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Messages"));
+            Assert.That(root.Q<Button>("LogMessages").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
             TerminalSession.Current.Apply(TerminalSession.Config.Default, true);
             Terminal.Buffer.HandleLog("new warning", string.Empty, TerminalLogType.Warning);
             Assert.That(Terminal.Buffer.Version, Is.EqualTo(version));
             yield return Settle();
             Assert.That(root.Q<Button>("LogMessages").Q<Label>("TerminalChipText").text, Is.EqualTo("0 Messages"));
-            Assert.That(root.Q<Button>("LogWarnings").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Warnings"));
+            Assert.That(root.Q<Button>("LogWarnings").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Warning"));
             Assert.That(DrawnText(), Does.Contain("new warning"));
             Assert.That(DrawnText(), Does.Not.Contain("old message"));
         }
