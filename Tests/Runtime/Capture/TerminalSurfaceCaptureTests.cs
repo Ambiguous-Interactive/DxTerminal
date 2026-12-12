@@ -453,6 +453,91 @@
             AssertAcceptable(_lastOutcome);
         }
 
+#if UNITY_6000_5_OR_NEWER
+        [UnityTest]
+        public IEnumerator CapturesEmojiAbsentFromPlatform()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            PanelTextSettings isolated = ScriptableObject.CreateInstance<PanelTextSettings>();
+            PanelTextSettings previous = _panelSettings.textSettings;
+            try
+            {
+                isolated.fallbackFontAssets = new();
+                isolated.emojiFallbackTextAssets = new();
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                Type settingsType = typeof(UnityEngine.TextCore.Text.TextSettings);
+                settingsType.GetField("m_FallbackOSFontAssets", flags).SetValue(isolated, new List<UnityEngine.TextCore.Text.FontAsset>());
+                settingsType.GetField("m_FallbackOSFontAssetsInitialized", flags)?.SetValue(isolated, true);
+                if (settingsType.GetProperty("fallbackOSFontAssets", flags)?.GetValue(isolated) is IList osFonts)
+                {
+                    Assert.That(osFonts.Count, Is.Zero, "Unexpected OS fallback in the isolated panel");
+                }
+                _panelSettings.textSettings = isolated;
+                AttachPalette();
+                _terminal.SetState(TerminalState.OpenSmall);
+                yield return WaitForTerminalInputVisible();
+                TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+                _terminal.SetFont(pack._fonts[0]);
+                _terminal.SetCursorBlinkPaused(true);
+                const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+                Terminal.Log(sample);
+                Terminal.Log("🚀   😄   👍   🧪");
+                _terminal._commandInput.value = "echo " + sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CaptureSurface(nameof(CapturesEmojiAbsentFromPlatform), CaptureBounds.Default());
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+                _palette.Open();
+                yield return null;
+                _palette._input.value = sample;
+                foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
+                {
+                    text.emojiFallbackSupport = false;
+                }
+                yield return SettleRenders();
+                yield return CapturePaletteSurface(nameof(CapturesEmojiAbsentFromPlatform) + "-palette");
+                AssertAcceptable(_lastOutcome);
+                Assert.AreEqual(sample, _palette._input.value);
+            }
+            finally
+            {
+                _panelSettings.textSettings = previous;
+                Object.Destroy(isolated);
+            }
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator CapturesEmojiGlyphFallback()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            AttachPalette();
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            TerminalFontPack pack = LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            _terminal.SetFont(pack._fonts[0]);
+            _terminal.SetCursorBlinkPaused(true);
+            const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Log(sample);
+            Terminal.Log("🚀   😄   👍   🧪");
+            _terminal._commandInput.value = "echo " + sample;
+            yield return SettleRenders();
+            yield return CaptureSurface(nameof(CapturesEmojiGlyphFallback), CaptureBounds.Default());
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+            _palette.Open();
+            yield return null;
+            _palette._input.value = sample;
+            yield return SettleRenders();
+            yield return CapturePaletteSurface(nameof(CapturesEmojiGlyphFallback) + "-palette");
+            AssertAcceptable(_lastOutcome);
+            Assert.AreEqual(sample, _palette._input.value);
+        }
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
@@ -988,15 +1073,33 @@
                 _terminal.SetState(TerminalState.OpenFull);
                 yield return SettleRenders();
                 TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
-                VisualElement content = root.Q<ScrollView>("LogScrollView").contentContainer;
-                Assert.That(content.childCount, Is.EqualTo(10000), "Every line must be present in the legacy scroll view.");
-                Assert.That(content[9999].Q<TextField>().value, Is.EqualTo("Item 9999 queued for processing"));
-                Assert.That(content[9999].layout.height, Is.GreaterThan(0));
+                ListView list = root.Q<ListView>("LogList");
+                Assert.That(list, Is.Not.Null);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000), "The complete ring is represented");
+                ScrollView view = list.Q<ScrollView>("LogScrollView");
+                VisualElement content = view.contentContainer;
+                Assert.That(content.childCount, Is.InRange(1, 256), "Only visible rows and overscan should have native controls");
+                int frameBudget = 120;
+                TextField last = null;
+                while (0 < frameBudget--)
+                {
+                    last = list.GetRootElementForIndex(9999)?.Q<TextField>();
+                    if (last != null && last.visible && last.worldBound.Overlaps(view.contentViewport.worldBound))
+                    {
+                        break;
+                    }
+                    yield return null;
+                }
+                Assert.That(last, Is.Not.Null, $"Last item must be drawn at {view.verticalScroller.value}/{view.verticalScroller.highValue}");
+                Assert.That(last.value, Is.EqualTo("Item 9999 queued for processing"));
+                Assert.That(last.worldBound.Overlaps(view.contentViewport.worldBound), Is.True, "Tail following must show the final line");
+                TestContext.Out.WriteLine($"T5 retained rows {content.childCount} of {list.itemsSource.Count}");
                 TestContext.Out.WriteLine($"T5 retained elements {CountPanelElements(root)}");
                 yield return MeasurePanelOpen(root, false);
                 yield return SettleRenders();
 
-                Assert.That(content.childCount, Is.EqualTo(10000));
+                Assert.That(content.childCount, Is.InRange(1, 256));
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000));
                 Action refresh = _terminal.RefreshUI;
                 for (int index = 0; index < 32; ++index)
                 {
@@ -1503,7 +1606,15 @@
                 }
                 yield return null;
                 Assert.That(_terminal._commandInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-                Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.EqualTo(rebuild ? 0 : 10000));
+                if (rebuild)
+                {
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.Zero);
+                }
+                else
+                {
+                    Assert.That(root.Q<ListView>("LogList").itemsSource.Count, Is.EqualTo(10000));
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.InRange(1, 256));
+                }
             }
             TestContext.Out.WriteLine($"T5 {label} frequency {Stopwatch.Frequency}");
             TestContext.Out.WriteLine($"T5 {label} open {string.Join(",", openings)}");
