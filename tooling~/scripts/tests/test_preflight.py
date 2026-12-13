@@ -64,6 +64,7 @@ class Gates(unittest.TestCase):
         self.assertIn("Styles/Themes/DxThemes.uss", checks["editor-run"].paths)
         self.assertIn("tooling~/compat/testhost/obj", checks["editor-run"].excludes)
         preview = checks["docs-guides"]
+        self.assertIn("--check-guides", preview.command)
         self.assertNotIn("docs_api", preview.inputs)
         self.assertIn("tooling~/docs/mkdocs.yml", preview.paths)
         self.assertIn("tooling~/docs/overrides", preview.paths)
