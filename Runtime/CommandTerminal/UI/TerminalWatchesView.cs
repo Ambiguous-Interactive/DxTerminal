@@ -31,6 +31,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private readonly VisualElement _root;
         private VisualElement _tabParent;
+        private readonly VisualElement _hudSpace;
         private readonly VisualElement _hudRoot;
         private readonly VisualElement _hudRows;
         private readonly ScrollView _scroll;
@@ -42,6 +43,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly List<WatchRowBinding> _rowBindings = new();
         private readonly List<HudRowBinding> _hudBindings = new();
         private bool _tabAttached;
+        private Vector4? _hudInsets;
 
         private CommandWatchRegistry _lastRegistry;
         private long _lastVersion = -1;
@@ -90,10 +92,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _tabAttached = true;
             }
 
-            /*
-                The HUD mounts in its own document root so the terminal's
-                height animation cannot move or clip it while closed.
-             */
+            // Reserve only the part of the game screen outside the terminal.
+            _hudSpace = new VisualElement { name = "TerminalWatchesHudSpace", pickingMode = PickingMode.Ignore };
+            _hudSpace.style.position = Position.Absolute;
+            SetHudInsets(Vector4.zero);
             _hudRoot = new VisualElement { name = "TerminalWatchesHud", pickingMode = PickingMode.Ignore };
             _hudRoot.AddToClassList("terminal-watches-hud");
             _hudRoot.style.display = DisplayStyle.None;
@@ -108,7 +110,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (hudParent != null)
             {
-                hudParent.Add(_hudRoot);
+                hudParent.Add(_hudSpace);
+                _hudSpace.Add(_hudRoot);
+                _hudSpace.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
+                _hudRoot.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
             }
 
             _root.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
@@ -121,6 +126,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
             label.AddToClassList("terminal-watches-header-label");
             label.AddToClassList(columnClass);
             return label;
+        }
+
+        internal void SetHudInsets(Vector4 insets)
+        {
+            if (_hudInsets.HasValue && _hudInsets.GetValueOrDefault().Equals(insets))
+            {
+                return;
+            }
+
+            _hudInsets = insets;
+            _hudSpace.style.left = insets.x;
+            _hudSpace.style.top = insets.y;
+            _hudSpace.style.right = insets.z;
+            _hudSpace.style.bottom = insets.w;
         }
 
         internal void SetVisible(bool visible)
@@ -301,6 +320,18 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             RefreshValues();
+        }
+
+        private void OnHudGeometryChanged(GeometryChangedEvent evt)
+        {
+            Rect bounds = _hudRoot.layout;
+            Rect space = _hudSpace.layout;
+            bool fits = 0f <= bounds.xMin && 0f <= bounds.yMin && bounds.xMax <= space.width && bounds.yMax <= space.height;
+            if (_hudRoot.visible != fits)
+            {
+                // Hidden elements still measure, so the pin can return when there is room.
+                _hudRoot.visible = fits;
+            }
         }
 
         private void ApplyHudLayout(TerminalHudCorner corner, bool show)
