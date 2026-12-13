@@ -694,6 +694,11 @@
     font-size: 10px;
 }
 
+/* Unity 2021 and 2022 measure five square glyphs at 41 px inside a 44 px target. */
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-inset-button .terminal-control-text {
+    margin: 0;
+}
+
 .terminal-root--narrow.terminal-root--square-glyphs .terminal-control-text,
 .terminal-root--narrow.terminal-root--square-glyphs .terminal-type-chip__text,
 .terminal-root--narrow.terminal-root--square-glyphs .terminal-type-chip__glyph,
