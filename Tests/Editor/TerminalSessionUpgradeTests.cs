@@ -21,19 +21,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             + "\"_cursorBlinkRateMilliseconds\":721,\"resetStateOnInit\":true,\"skipSameCommandsInHistory\":false,\"ignoreDefaultCommands\":true,"
             + "\"_ignoredLogTypes\":[2,0],\"_disabledCommands\":[\"help\",\"clear\"],\"_logUnityMessages\":true,\"maxHeight\":0.625}";
 
-        private static Scene ReopenPreview(string path)
-        {
-#if UNITY_6000_5_OR_NEWER
-            return EditorSceneManager.OpenPreviewScene(path);
-#else
-            // Older editors expose the same preview loader internally. Additive loading rejects untitled scenes.
-            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-            System.Reflection.MethodInfo open = typeof(EditorSceneManager).GetMethod("OpenPreviewScene", flags, null, new[] { typeof(string) }, null);
-            Assert.That(open, Is.Not.Null, "This editor must support reopening a saved preview without replacing the current scene.");
-            return (Scene)open.Invoke(null, new object[] { path });
-#endif
-        }
-
         [Test]
         public void CommandPickerEditsTheSettingsAssetAndKeepsBuilderCommands()
         {
@@ -56,14 +43,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
         }
 
+        /*
+            Unity blocks additive scenes when the active scene is untitled and
+            dirty. A preview scene cannot be saved as a scene. Persist its
+            root as a prefab so a developer can run this test with unsaved work.
+            The separate CI upgrade trial reopens an actual rc25 scene.
+         */
         [Test]
-        public void Rc25ValuesSurviveSavingAndReopeningAnUpgradedScene()
+        public void Rc25ValuesSurviveSavingAndReopeningAnUpgradedPrefab()
         {
             string name = $"Assets/TerminalSession-{Guid.NewGuid():N}";
-            string scenePath = name + ".unity";
+            string prefabPath = name + ".prefab";
             string assetPath = name + ".asset";
             Scene original = SceneManager.GetActiveScene();
             Scene scene = EditorSceneManager.NewPreviewScene();
+            GameObject contents = null;
             try
             {
                 Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
@@ -79,19 +73,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 terminal.smallButtonText = "Shrink";
                 terminal.fullButtonText = "Grow";
                 string id = terminal.id;
-                Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+                Assert.That(PrefabUtility.SaveAsPrefabAsset(owner, prefabPath) != null, Is.True);
+                Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
+                scene = default;
+
+                contents = PrefabUtility.LoadPrefabContents(prefabPath);
+                terminal = contents.GetComponent<TerminalUI>();
+                Assert.That(terminal.id, Is.EqualTo(id));
                 Assert.That(terminal.HasLegacySessionValues, Is.True);
 
                 TerminalSettings settings = TerminalSessionUpgrade.Upgrade(terminal, assetPath);
                 Assert.That(settings != null && terminal._settings == settings, Is.True);
-                Assert.That(scene.isDirty, Is.True);
+                Assert.That(contents.scene.isDirty, Is.True);
                 Assert.That(TerminalSessionUpgrade.Upgrade(terminal, assetPath) == null, Is.True, "Already upgraded");
-                Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
-                Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
-                scene = ReopenPreview(scenePath);
-                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(PrefabUtility.SaveAsPrefabAsset(contents, prefabPath) != null, Is.True);
+                PrefabUtility.UnloadPrefabContents(contents);
+                contents = null;
+
+                contents = PrefabUtility.LoadPrefabContents(prefabPath);
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
-                terminal = scene.GetRootGameObjects()[0].GetComponent<TerminalUI>();
+                terminal = contents.GetComponent<TerminalUI>();
                 Assert.That(terminal._settings == settings, Is.True);
                 Assert.That(terminal.id, Is.EqualTo(id));
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.625f));
@@ -116,11 +117,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
             finally
             {
+                if (contents != null)
+                {
+                    PrefabUtility.UnloadPrefabContents(contents);
+                }
+
                 if (scene.IsValid() && scene.isLoaded)
                 {
                     EditorSceneManager.ClosePreviewScene(scene);
                 }
-                AssetDatabase.DeleteAsset(scenePath);
+                AssetDatabase.DeleteAsset(prefabPath);
                 AssetDatabase.DeleteAsset(assetPath);
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
             }
