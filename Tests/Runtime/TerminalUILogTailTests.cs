@@ -106,6 +106,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator BurstsFillTheSpareRowsAtTheEndOfTheList()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int line = 0; line < 80; ++line)
+            {
+                Terminal.Log($"initial line {line}");
+            }
+            yield return WaitForLogAtEnd("initial line 79", "The first batch reaches the bottom");
+
+            // Include jumps that land in the spare slots just beyond the visible rows.
+            foreach (int batch in new[] { 2, 5, 8, 9, 10, 11, 12 })
+            {
+                for (int line = 1; line <= batch; ++line)
+                {
+                    Terminal.Log($"burst {batch} line {line}");
+                }
+                yield return WaitForLogAtEnd($"burst {batch} line {batch}", $"A burst of {batch} reaches the bottom");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AScrolledUpViewIsLeftWhereTheDeveloperPutIt()
         {
             yield return SpawnOpenTerminal();

@@ -5430,6 +5430,25 @@
 
         private void BindLogList(LogItem[] items, int count)
         {
+#if !UNITY_6000_0_OR_NEWER
+            /*
+                The LTS recycler skips hidden slots on refresh. A burst can
+                scroll past the last bound index into a slot still at -1.
+                Let RefreshItems bind these slots before the list scrolls.
+             */
+            if (_logList.itemsSource != null && _logItems.Count < count)
+            {
+                VisualElement content = _logScrollView.contentContainer;
+                int slots = content.childCount;
+                for (int i = 0; i < slots; ++i)
+                {
+                    if (content[i] is TerminalLogRow row && row.style.display == DisplayStyle.None)
+                    {
+                        row.style.display = DisplayStyle.Flex;
+                    }
+                }
+            }
+#endif
             // Find can replace the cache during a key event. A recycler may bind the previous view until LateUpdate.
             _logItems.Clear();
             _logRepeats.Clear();
