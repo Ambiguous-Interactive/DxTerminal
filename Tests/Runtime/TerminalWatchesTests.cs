@@ -478,6 +478,58 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator TextSizeReachesWatchReadingsAndTheSeparatePinnedOverlay()
+        {
+            yield return SpawnTerminal(open: true);
+            Terminal.Watches.Watch(
+                "size.hp",
+                () =>
+                {
+                    return "87 / 100";
+                },
+                source: "Player",
+                tier: CommandTier.Player
+            );
+            _terminal.SelectTab(TerminalTab.Watches);
+            _terminal.SampleWatchesNow();
+            Assert.That(Terminal.Watches.SetPinned("size.hp", true), Is.True);
+            _terminal.SampleWatchesNow();
+
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Medium, TerminalTextSize.Large, TerminalTextSize.Small })
+            {
+                _terminal.SetTextSize(size);
+                yield return null;
+                yield return null;
+                VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+                VisualElement row = FindRowPin("size.hp").parent;
+                TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(size);
+                float detail = size switch
+                {
+                    TerminalTextSize.Medium => 14f,
+                    TerminalTextSize.Large => 16f,
+                    _ => 12f,
+                };
+                Assert.That(overlay.ClassListContains(metrics.CssClass), Is.True, size.ToString());
+                foreach (string name in new[] { "TerminalWatchesName", "TerminalWatchesValue" })
+                {
+                    Label label = row.Q<Label>(name);
+                    Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(metrics.LogFontSize).Within(0.01f), name);
+                    Assert.That(label.worldBound.height, Is.GreaterThanOrEqualTo(metrics.LogFontSize), name);
+                }
+                foreach (string name in new[] { "TerminalWatchesHudName", "TerminalWatchesHudValue" })
+                {
+                    Label label = overlay.Q<Label>(name);
+                    Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(detail).Within(0.01f), name);
+                    Assert.That(label.parent.worldBound.height, Is.GreaterThanOrEqualTo(detail + 6f), name);
+                }
+
+                Label source = row.Q<Label>("TerminalWatchesSource");
+                Assert.That(source.resolvedStyle.fontSize, Is.EqualTo(detail).Within(0.01f));
+                Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(metrics.LogRowHeight));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClassicGridAndPinnedOverlayFollowTheSelectedTheme()
         {
             yield return SpawnTerminal(open: true, themes: "Packs/Themes/ClassicThemes.asset");
