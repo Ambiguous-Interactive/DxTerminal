@@ -1332,6 +1332,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(name, Is.Not.Null, "The registered score must be visible in the watch list");
                 Button pin = name.parent.Q<Button>("TerminalWatchesPin");
                 CheckResponsiveControl(panel, watches.contentViewport, pin, width);
+                VisualElement thumb = watches.verticalScroller.Q("TerminalPanelThumb");
+                Assert.That(thumb, Is.Not.Null);
+                Assert.That(thumb.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(thumb.resolvedStyle.display, Is.EqualTo(width < 480 ? DisplayStyle.Flex : DisplayStyle.None));
+                Assert.That(watches.verticalScroller.highButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                 Label source = name.parent.Q<Label>("TerminalWatchesSource");
                 Label value = name.parent.Q<Label>("TerminalWatchesValue");
                 Label heading = watches.Q<Label>("TerminalWatchesHeaderSource");

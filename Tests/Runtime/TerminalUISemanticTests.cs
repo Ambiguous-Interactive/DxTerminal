@@ -330,7 +330,8 @@
         [UnityTest]
         public IEnumerator CompletionListScrollsPastSixRowsAndShowsDescriptions()
         {
-            yield return SpawnOpenTerminal();
+            // The shared terminal style sheet hides the two scroller buttons.
+            yield return SpawnOpenTerminal(loadBaseTheme: true);
             const string query = "virtualrow";
             for (int index = 0; index < 8; ++index)
             {
@@ -353,6 +354,13 @@
             yield return WaitForHintCount(8);
             ListView list = _terminal.CompletionList;
             Assert.AreEqual(6 * list.fixedItemHeight, list.style.height.value.value);
+            ScrollView suggestions = list.Q<ScrollView>();
+            Assert.That(suggestions.ClassListContains("terminal-scroll-view"), Is.True);
+            Assert.That(suggestions.verticalScroller.lowButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(suggestions.verticalScroller.highButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            VisualElement thumb = suggestions.Q("TerminalCompletionThumb");
+            Assert.That(thumb, Is.Not.Null);
+            Assert.That(thumb.pickingMode, Is.EqualTo(PickingMode.Ignore));
             for (int index = 1; index < 8; ++index)
             {
                 Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
