@@ -168,6 +168,25 @@
     color: var(--text-message);
 }
 
+.dxt-legacy.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
+    background-color: var(--button-bg);
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-type-chip--excluded .terminal-type-chip__face,
+.dxt-legacy.terminal-root--narrow .terminal-type-chip--off .terminal-type-chip__face {
+    background-color: transparent;
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-type-chip:hover .terminal-type-chip__face,
+.dxt-legacy.terminal-root--narrow .terminal-type-chip:active .terminal-type-chip__face {
+    background-color: var(--button-hover-bg);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-type-chip:focus .terminal-type-chip__face {
+    border-color: var(--caret-color);
+}
+
 .dxt-legacy .terminal-type-chip__strike {
     background-color: var(--text-shell);
 }
@@ -219,6 +238,18 @@
 .dxt-legacy .log-scroll-view .unity-scroller .unity-base-slider__dragger.tracker-hovered,
 .dxt-legacy .log-scroll-view .unity-scroller .unity-base-slider__dragger.tracker-active {
     background-color: var(--scroll-inverse-bg);
+}
+
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb {
+    background-color: var(--scroll-color);
+}
+
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb-target:hover .terminal-log-thumb,
+.dxt-legacy .terminal-root--narrow .terminal-log-thumb-target:active .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb-target:hover .terminal-log-thumb,
+.dxt-legacy.terminal-root--narrow .terminal-log-thumb-target:active .terminal-log-thumb {
+    background-color: var(--scroll-active-bg);
 }
 
 .dxt-legacy .autocomplete-item {

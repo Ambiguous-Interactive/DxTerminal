@@ -473,14 +473,117 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowHeaderSharesTheTopRowAndReleasesIdleSearchSpace()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("layout check", string.Empty, TerminalLogType.Message);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            TextField search = header.Q<TextField>("LogSearchInput");
+            Button messages = header.Q<Button>("LogMessages");
+            foreach (int width in new[] { 300, 220, 390, 479 })
+            {
+                root.style.width = width;
+                search.value = string.Empty;
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string idle = DescribeHeader(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(360 <= width ? 96 : 144), idle);
+                Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
+                Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1"), idle);
+                Assert.That(messages.tooltip, Does.Contain("messages"));
+                AssertHeaderLayoutClean(header);
+                search.value = "check";
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string active = DescribeHeader(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(300 <= width ? 144 : 188), active);
+                if (300 <= width)
+                {
+                    Assert.That(search.worldBound.yMin, Is.EqualTo(header.Q("LogSearchNext").worldBound.yMin).Within(1f), active);
+                    Assert.That(search.Q("unity-text-input").worldBound.width, Is.GreaterThanOrEqualTo(140f), active);
+                    Assert.That(header.Q("LogSearchCount").worldBound.xMax, Is.LessThanOrEqualTo(header.Q("LogErrors").worldBound.xMin + 0.5f), active);
+                }
+                foreach (string name in new[] { "LogErrors", "LogWarnings", "LogMessages", "LogCollapse" })
+                {
+                    Button chip = header.Q<Button>(name);
+                    VisualElement face = chip.Q("TerminalChipFace");
+                    Assert.That(face, Is.Not.Null, name + active);
+                    Assert.That(face.pickingMode, Is.EqualTo(PickingMode.Ignore), name + active);
+                    Assert.That(face.worldBound.height, Is.InRange(22f, 28f), name + active);
+                    if (!string.Equals(name, "LogCollapse", System.StringComparison.Ordinal))
+                    {
+                        Assert.That(face.worldBound.width, Is.InRange(34f, 44f), name + active);
+                    }
+                    AssertButtonFitsText(chip, "TerminalChipText");
+                }
+                Assert.That(header.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 1 (1/1)"), active);
+                AssertHeaderLayoutClean(header);
+                foreach (
+                    string name in new[]
+                    {
+                        "TerminalLogTab",
+                        "TerminalActionsTab",
+                        "TerminalWatchesTab",
+                        "TerminalSizeButton",
+                        "TerminalCloseButton",
+                        "LogSearchInput",
+                        "LogSearchPrevious",
+                        "LogSearchNext",
+                        "LogSearchClear",
+                        "LogErrors",
+                        "LogWarnings",
+                        "LogMessages",
+                        "LogCollapse",
+                    }
+                )
+                {
+                    VisualElement control = header.Q(name);
+                    Rect box = control.worldBound;
+                    Assert.That(box.width, Is.GreaterThanOrEqualTo(43.99f), name + active);
+                    Assert.That(box.height, Is.GreaterThanOrEqualTo(43.99f), name + active);
+                    Assert.That(box.xMin, Is.GreaterThanOrEqualTo(header.worldBound.xMin - 0.5f), name + active);
+                    Assert.That(box.xMax, Is.LessThanOrEqualTo(header.worldBound.xMax + 0.5f), name + active);
+                }
+                foreach (string tab in new[] { "TerminalLogTab", "TerminalActionsTab", "TerminalWatchesTab" })
+                {
+                    Button button = header.Q<Button>(tab);
+                    AssertButtonFitsText(button, tab + "Text");
+                    Assert.That(button.worldBound.yMin, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.yMin).Within(0.5f), active);
+                }
+                Assert.That(messages.worldBound.yMin, Is.EqualTo(header.Q("LogCollapse").worldBound.yMin).Within(0.5f), active);
+                AssertButtonFitsText(header.Q<Button>("LogCollapse"), "TerminalChipText");
+            }
+
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return WaitForRefresh();
+            Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(header.Q("LogSearchInput").parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _terminal.SelectTab(TerminalTab.Log);
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
+            Assert.That(messages.Q("TerminalChipFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(header.Q("LogSearchCount").parent, Is.SameAs(search.parent));
+            Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
+            Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
+            Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f));
+        }
+
+        [UnityTest]
         public IEnumerator SeverityChipsShowGlyphCountAndStrikeState()
         {
             yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
             Terminal.Buffer.Clear();
             Terminal.Log("one");
             yield return WaitForRefresh();
 
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
             VisualElement severities = root.Q("LogSeverities");
             Assert.That(severities != null, "The severity chip row exists");
 
@@ -491,7 +594,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(messages.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("·"), "Messages carry the dot glyph");
             Assert.That(warnings.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("▲"), "Warnings carry the triangle glyph");
             Assert.That(errors.Q<Label>("TerminalChipGlyph").text, Is.EqualTo("■"), "Errors carry the block glyph");
-            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Messages"), "The chip counts before the type word");
+            Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"), "The chip counts before the type word");
 
             Submit(messages);
             yield return WaitForRefresh();
@@ -958,6 +1061,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Log(TerminalLogType.Warning, "chrome warning");
             Terminal.Log(TerminalLogType.Error, "chrome error");
             VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
             root.Q<TextField>("LogSearchInput").value = "chrome";
             yield return WaitForRows(3);
             yield return WaitForRefresh();
@@ -1332,13 +1436,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(errors.worldBound.xMax, Is.LessThanOrEqualTo(warnings.worldBound.xMin + 0.5f), $"{theme}: Errors comes before Warnings\n{chips}");
             Assert.That(warnings.worldBound.xMax, Is.LessThanOrEqualTo(messages.worldBound.xMin + 0.5f), $"{theme}: Warnings comes before Messages\n{chips}");
 
-            /* The narrow header shows the field's label; the hint stays over the input box, clear of it. */
+            // With navigation beside the field, show just the hint and keep the field label for accessibility.
             terminalRoot.style.width = 300f;
             yield return WaitForRefresh();
             yield return WaitForRefresh();
             string narrowBoxes = DescribeLogRow(search);
             Label label = search.labelElement;
             Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.True, $"{theme}: 300 px is narrow");
+            Assert.AreEqual("Search", search.label);
+            Assert.AreEqual(DisplayStyle.None, label.resolvedStyle.display, $"{theme}: the compact row avoids a duplicate prompt\n{narrowBoxes}");
+            Assert.AreEqual(DisplayStyle.Flex, hint.resolvedStyle.display, $"{theme}: the empty field keeps its hint");
+            AssertCovers(hint, searchBox, $"{theme}: the compact hint covers the input box\n{narrowBoxes}");
+            Vector2 measuredHint = hint.MeasureTextSize(hint.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+            Assert.That(hint.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measuredHint.x), narrowBoxes);
+
+            // Below the compact row threshold the field has a row of its own, including its label.
+            terminalRoot.style.width = 220f;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            narrowBoxes = DescribeLogRow(search);
             Assert.AreEqual(DisplayStyle.Flex, label.resolvedStyle.display, $"{theme}: the narrow header shows the search label\n{narrowBoxes}");
             AssertCovers(hint, searchBox, $"{theme}: the narrow hint covers the input box\n{narrowBoxes}");
             Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(hint.worldBound.xMin + 0.5f), $"{theme}: the hint starts after the label\n{narrowBoxes}");

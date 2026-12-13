@@ -222,12 +222,14 @@
             yield return WaitForLogAtEnd(FillMarker, "The log follows its own output to the end");
 
             float atEnd = LogScroller().value;
+            float page = LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "The first page lands before the second is measured against it");
+            yield return WaitForLogValue(atEnd - page, "Page Up moves one viewport back");
+            Assert.That(LogView().contentViewport.layout.height, Is.EqualTo(page).Within(Tolerance), "The return trip must use the same page size");
+            Assert.That(LogScroller().highValue, Is.EqualTo(atEnd).Within(Tolerance), "The log extent must still include the starting point");
 
-            float paged = LogScroller().value;
             yield return SendKey(KeyCode.PageDown);
-            yield return WaitForLogValue(paged + LogView().contentViewport.layout.height, "Page Down moves forward by the same viewport, so the two are inverses");
+            yield return WaitForLogValue(atEnd, "Page Down returns to the starting point");
         }
 
         [UnityTest]
@@ -255,6 +257,11 @@
             yield return WaitForLogAtEnd(FillMarker, "The log follows its own output to the end");
 
             yield return PageAwayFromTheEnd("Ctrl+End is only meaningful if the page actually parked the view");
+            float parked = LogScroller().value;
+            Terminal.Log(ParkedLine);
+            yield return null;
+            yield return null;
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), "New output leaves the view parked until Ctrl+End");
 
             yield return SendKey(KeyCode.End, EventModifiers.Command);
             yield return WaitForLogAtEnd(ParkedLine, "Ctrl+End is the way back to the tail");
@@ -368,7 +375,7 @@
             yield return SendKey(KeyCode.PageUp);
 
             int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && Tolerance < LogScroller().highValue - LogScroller().value)
+            while (0 < frameBudget-- && LogScroller().highValue - LogScroller().value <= Tolerance)
             {
                 yield return null;
             }
@@ -401,50 +408,22 @@
 
             yield return null;
 
-            /*
-                A scroller with no high value is a log view the panel never laid
-                out, which is what a headless editor with no rendered view
-                gives: the content exists, the geometry does not, and every
-                assertion below would read a zero the environment produced.
-                That is a host limit, not a defect, so it is reported as one -
-                skipping with the reason - rather than as seven red tests that
-                say nothing about the change. See #193 for the wider gap this
-                host has with UI coverage.
-
-                Held, not merely seen. A panel left half-built by an earlier
-                test can report a scroller range for a frame or two and lose it
-                again, and a test that starts on that flicker and asserts into
-                a geometry that has gone is a flaky red that says the change
-                is broken. A layout that survives several consecutive frames is
-                one this environment can actually answer; one that does not is
-                a host limit, and the honest report is the same either way.
-
-                Held means a range of more than one viewport. The fill overflows
-                the view many times over once its rows are laid out, and the
-                paging cases move a whole viewport. A half-built panel held a
-                1 px range for five frames, and Page Up had nowhere to go.
-             */
             int stableFrames = 0;
             int frameBudget = FrameBudget;
             float range = 0f;
             float viewport = 0f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
+                yield return null;
+                float previousRange = range;
+                float previousViewport = viewport;
                 range = LogScroller().highValue;
                 viewport = LogView().contentViewport.layout.height;
-                bool laidOut = 0f < viewport && viewport < range;
-                stableFrames = laidOut ? stableFrames + 1 : 0;
-                yield return null;
+                bool stable = 0f < viewport && viewport < range && Mathf.Abs(previousRange - range) < Tolerance && Mathf.Abs(previousViewport - viewport) < Tolerance;
+                stableFrames = stable ? stableFrames + 1 : 0;
             }
 
-            if (stableFrames < StableLayoutFrames)
-            {
-                Assert.Ignore(
-                    "The log view did not hold a layout in this environment, so its scroller "
-                        + "has nothing to scroll. A headless editor with no rendered view cannot "
-                        + $"answer this suite; run it where the Game view renders. Last range {range}, viewport {viewport}."
-                );
-            }
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"The log must hold a scrollable viewport. Range {range}, viewport {viewport}.");
         }
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
@@ -464,6 +443,7 @@
             Scroller settled = LogScroller();
             Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
+            Assert.That(LastLogText(), Does.Contain(expectedLastLine), message);
         }
 
         private IEnumerator WaitForLogValue(float expected, string message)
@@ -502,6 +482,7 @@
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.themeStyleSheet = LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
             _terminalObject = new GameObject("TerminalUILogScroll");
             _terminalObject.SetActive(false);
             UIDocument document = _terminalObject.AddComponent<UIDocument>();
@@ -522,6 +503,8 @@
             yield break;
 #endif
 
+            // Paging and wrapping compare pixel offsets across frames. Hold the opening height fixed.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenFull);
 
             /* Two frames, not one: SetState flags a command as issued for the

@@ -1026,11 +1026,15 @@
                 }
                 Assert.That(root.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(100), "Search keeps room for a query");
                 Assert.That(root.Q("InputContainer").layout.height, Is.EqualTo(44f).Within(0.5f), "The bordered input row stays as tall as its 44 px controls");
-                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(30), "A narrow terminal keeps space for output");
+                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(60), "A narrow search keeps at least two rows of output");
+                VisualElement thumb = root.Q("TerminalLogThumb");
+                Assert.That(thumb != null, Is.True);
+                Assert.That(thumb.parent.layout.width, Is.GreaterThanOrEqualTo(44), "The thumb has a full touch target");
+                Assert.That(thumb.layout.width, Is.EqualTo(6).Within(0.5f), "The painted indicator stays slim");
                 VisualElement terminalRoot = root.Q("TerminalRoot");
                 terminalRoot.style.width = 220;
                 yield return SettleRenders();
-                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(30), "Wrapped controls still leave a log row");
+                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(60), "A 220 point window still leaves two rows");
                 foreach (string name in new[] { "LogMessages", "LogWarnings", "LogErrors", "LogCollapse", "CommandInput" })
                 {
                     VisualElement control = root.Q(name);

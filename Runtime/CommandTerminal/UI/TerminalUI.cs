@@ -442,6 +442,8 @@
         private int? _lastSearchPosition;
         private bool _lastSearchActive;
         private int? _lastTabCount;
+        private bool _narrowHeader;
+        private bool _shortTabLabels;
         private TerminalTab _activeTab = TerminalTab.Log;
         private Button _logTabButton;
         private Button _actionsTabButton;
@@ -1166,6 +1168,14 @@
             }
 
             return false;
+        }
+
+        private static void AddChipFace(Button button)
+        {
+            // The touch target stays large while the background hugs its label.
+            VisualElement face = new() { name = "TerminalChipFace", pickingMode = PickingMode.Ignore };
+            face.AddToClassList("terminal-type-chip__face");
+            button.Add(face);
         }
 
         /*
@@ -2476,6 +2486,8 @@
             _lastTabCount = null;
             _logTabButton = null;
             _actionsTabButton = null;
+            _narrowHeader = false;
+            _shortTabLabels = false;
             _watchesTabButton = null;
             _watchesTabCount = null;
             _lastWatchesTabCount = null;
@@ -2918,6 +2930,7 @@
             float width = root?.layout.width ?? 0f;
             bool narrow = 0 < width && width < Math.Max(0, narrowWindowBreakpoint);
             root?.EnableInClassList("terminal-root--narrow", narrow);
+            FitHeaderToWindow(narrow, width);
 
             if (!respectSafeArea)
             {
@@ -3756,24 +3769,21 @@
 
         private void SetupLogToolbar()
         {
+            // Inspector document swaps can rebuild the toolbar without tearing down the old one.
+            _narrowHeader = false;
+            _shortTabLabels = false;
             _lastSearchCount = null;
             _lastSearchTotal = null;
             _lastTabCount = null;
             _logToolbar = new VisualElement { name = "LogToolbar" };
             _logToolbar.AddToClassList("terminal-toolbar");
             _logToolbar.EnableInClassList("terminal-toolbar--watches", _activeTab == TerminalTab.Watches);
+            _logToolbar.EnableInClassList("terminal-toolbar--actions", _activeTab == TerminalTab.Actions);
             _terminalContainer.Add(_logToolbar);
             VisualElement header = new() { name = "TerminalHeader" };
             header.AddToClassList("terminal-header");
             _logToolbar.Add(header);
 
-            /*
-                Direction 1a (issue #241): one 38 px row - mark, tabs, search,
-                severity chips, then size and close. The title is the mark;
-                the tabs exist now so the layout does not reflow when the
-                Actions (#243) and Watches (#244) views land, and they stay
-                disabled until those milestones ship their content.
-             */
             Label title = new("DxTerminal");
             title.AddToClassList("terminal-header-title");
             header.Add(title);
@@ -3801,6 +3811,7 @@
                 DropFindScroll();
             });
             _collapseButton.AddToClassList("terminal-type-chip");
+            AddChipFace(_collapseButton);
             _collapseButton.tooltip = "Group consecutive entries with the same message, type, and trace.";
             Label collapseText = new("Collapse") { name = "TerminalChipText", pickingMode = PickingMode.Ignore };
             collapseText.AddToClassList("terminal-type-chip__text");
@@ -3893,6 +3904,7 @@
             _actionsTabButton?.EnableInClassList("terminal-header-tab--active", actionsActive);
             _watchesTabButton?.EnableInClassList("terminal-header-tab--active", watchesActive);
             _logToolbar?.EnableInClassList("terminal-toolbar--watches", watchesActive);
+            _logToolbar?.EnableInClassList("terminal-toolbar--actions", actionsActive);
 
             if (_logScrollView != null)
             {
@@ -4195,9 +4207,9 @@
             _logSearchInput.SetValueWithoutNotify(_logFilter.Query ?? string.Empty);
             /*
                 A sibling of the text input, so the input keeps its own text
-                measuring. It follows the input box, not the field: the narrow
-                header shows the field's label. Position is set in code for
-                fixtures that load no base sheet.
+                measuring. It follows the input box even when the field
+                shows its label. Set the position here for fixtures that
+                load no base sheet.
              */
             _logSearchHint = new Label("Filter log") { name = "LogSearchHint", pickingMode = PickingMode.Ignore };
             _logSearchHint.AddToClassList("terminal-search-hint");
@@ -4285,6 +4297,7 @@
                 DropFindScroll();
             });
             button.AddToClassList("terminal-type-chip");
+            AddChipFace(button);
             button.tooltip = severity switch
             {
                 TerminalLogType.Error => "Toggle errors, assertions, and exceptions. Count includes all retained entries.",
@@ -4302,6 +4315,43 @@
             _severityButtons[index] = button;
             _severityTexts[index] = text;
             _lastSeverityCounts[index] = null;
+        }
+
+        private void FitHeaderToWindow(bool narrow, float width)
+        {
+            if (_logToolbar == null)
+            {
+                return;
+            }
+            if (narrow != _narrowHeader)
+            {
+                _narrowHeader = narrow;
+                Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
+                if (narrow && _logScrollView != null)
+                {
+                    // Keep the 44 point hit box while painting a slim thumb on the outside edge.
+                    VisualElement dragger = _logScrollView.verticalScroller.Q(className: "unity-base-slider__dragger");
+                    if (dragger != null && !dragger.ClassListContains("terminal-log-thumb-target"))
+                    {
+                        VisualElement thumb = new() { name = "TerminalLogThumb", pickingMode = PickingMode.Ignore };
+                        thumb.AddToClassList("terminal-log-thumb");
+                        dragger.AddToClassList("terminal-log-thumb-target");
+                        dragger.Add(thumb);
+                    }
+                }
+            }
+
+            // The full labels need about 60 points per tab alongside the two 44 point controls.
+            const int windowControls = 2 * 44;
+            bool shortLabels = narrow && width < 3 * 60 + windowControls;
+            if (shortLabels != _shortTabLabels)
+            {
+                _shortTabLabels = shortLabels;
+                _actionsTabButton.Q<Label>("TerminalActionsTabText").text = shortLabels ? "Run" : "Actions";
+                _watchesTabButton.Q<Label>("TerminalWatchesTabText").text = shortLabels ? "Watch" : "Watches";
+            }
+            _logToolbar.EnableInClassList("terminal-toolbar--stacked", narrow && width < 5 * 44);
+            _logToolbar.EnableInClassList("terminal-toolbar--compact", narrow && 300 <= width);
         }
 
         private void RefreshLogSeverities(CommandLog buffer)
@@ -4324,7 +4374,7 @@
                 };
                 if (_lastSeverityCounts[i] != count)
                 {
-                    _severityTexts[i].text = TerminalLogRowFormat.ChipText(severity, count);
+                    _severityTexts[i].text = _narrowHeader ? count.ToString(CultureInfo.InvariantCulture) : TerminalLogRowFormat.ChipText(severity, count);
                     _lastSeverityCounts[i] = count;
                 }
                 button.EnableInClassList("terminal-type-chip--excluded", !_logFilter.IsSeverityEnabled(severity));
@@ -4418,6 +4468,14 @@
 
         private void RefreshLogSearch(int renderedCount)
         {
+            // Move the count outside the geometry callback. A query and three touch targets need the whole row.
+            bool compact = _logToolbar.ClassListContains("terminal-toolbar--compact");
+            VisualElement group = compact ? _collapseButton.parent : _logSearchInput.parent;
+            if (!ReferenceEquals(_logSearchCount.parent, group))
+            {
+                group.Insert(compact ? 0 : 1, _logSearchCount);
+            }
+
             /*
                 The line count lives on the Log tab while the search is idle
                 (direction 1a); the search field speaks only when it is
@@ -4435,6 +4493,7 @@
             int? position = _logFilter.HasQuery ? _logFilter.CurrentMatch : null;
             if (_lastSearchCount != count || _lastSearchTotal != total || _lastSearchPosition != position || _lastSearchActive != active)
             {
+                _logToolbar.EnableInClassList("terminal-toolbar--filtering", active);
                 _logSearchCount.text = active
                     ? position.HasValue
                         ? $"{count} of {total} ({position}/{count})"

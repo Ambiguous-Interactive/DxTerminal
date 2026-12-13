@@ -247,19 +247,50 @@
     margin: 0 4px;
 }
 
-/*
-    Narrow header (below the breakpoint): the disabled Actions/Watches
-    placeholders disappear so the wrapped toolbar keeps the same line
-    budget the stacked layout had and the log keeps its output space.
-    #245 owns the full narrow pass.
- */
-.terminal-root--narrow .terminal-header-tab:disabled,
-.terminal-root--narrow .terminal-header-divider {
+/* Reserve two touch targets at the right edge of the tab row. */
+.terminal-root--narrow .terminal-header-title,
+.terminal-root--narrow .terminal-header-spacer,
+.terminal-root--narrow .terminal-header-tab-count,
+.terminal-root--narrow .terminal-header-divider,
+.terminal-root--narrow .terminal-search .terminal-button:disabled,
+.terminal-root--narrow .terminal-toolbar--actions .terminal-search,
+.terminal-root--narrow .terminal-toolbar--actions .terminal-severities {
     display: none;
 }
 
+.terminal-root--narrow .terminal-header-tabs {
+    width: 100%;
+    padding-right: 88px;
+    margin: 0;
+}
+
 .terminal-root--narrow .terminal-header-tab {
-    padding: 0 8px;
+    flex-basis: 0;
+    flex-grow: 1;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    font-size: 12px;
+}
+
+.terminal-root--narrow .terminal-header-controls {
+    position: absolute;
+    top: 0;
+    right: 0;
+}
+
+.terminal-root--narrow .terminal-header .terminal-header-controls .terminal-button {
+    width: 44px;
+    padding: 0;
+    margin: 0;
+    font-size: 12px;
+}
+
+.terminal-root--narrow .terminal-toolbar--stacked .terminal-header-tabs {
+    padding-right: 0;
+    margin-top: 44px;
 }
 
 /* Text size presets (M 15, L 18; S 13 is the base default) precede narrow rules so touch targets keep 44 px floors. */
@@ -427,19 +458,23 @@
     margin: 0 2px;
 }
 
-.terminal-root--narrow .terminal-header,
-.terminal-root--narrow .terminal-search,
-.terminal-root--narrow .terminal-severities {
-    padding: 0 2px;
+.terminal-root--narrow .terminal-header {
+    padding: 0;
 }
 
-.terminal-root--narrow .terminal-header .terminal-search {
-    flex-basis: auto;
+.terminal-root--narrow .terminal-header .terminal-search,
+.terminal-root--narrow .terminal-header .terminal-severities {
+    width: 100%;
+    flex-basis: 100%;
     flex-wrap: wrap;
+    flex-shrink: 0;
+    padding: 2px;
 }
 
 .terminal-root--narrow .terminal-header .terminal-search-field > .unity-base-field__label {
     display: flex;
+    width: 56px;
+    -unity-text-align: middle-left;
 }
 
 .terminal-root--narrow .terminal-search-field {
@@ -448,6 +483,66 @@
     width: 100%;
     min-height: 44px;
     margin: 0;
+}
+
+.terminal-root--narrow .terminal-search-count {
+    flex-basis: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    font-size: 11px;
+    margin: 0 2px;
+}
+
+.terminal-root--narrow .terminal-search .terminal-button {
+    min-width: 44px;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+}
+
+/* Allow for panel rounding at fractional scale once the tabs have room. */
+.terminal-toolbar--compact .terminal-header-tabs {
+    padding-right: 90px;
+}
+
+.terminal-root--narrow .terminal-toolbar--compact .terminal-header .terminal-button,
+.terminal-toolbar--compact .terminal-header-tab,
+.terminal-toolbar--compact .terminal-search-field {
+    min-width: 45px;
+    min-height: 45px;
+}
+
+/* The counters fit alongside an idle search and move below its navigation when active. */
+.terminal-toolbar--compact .terminal-header .terminal-search {
+    flex-basis: 84px;
+    width: auto;
+    flex-wrap: nowrap;
+}
+
+.terminal-toolbar--compact .terminal-header .terminal-severities {
+    flex-basis: auto;
+    width: auto;
+}
+
+.terminal-toolbar--compact.terminal-toolbar--filtering .terminal-header .terminal-severities,
+.terminal-toolbar--compact.terminal-toolbar--filtering .terminal-header .terminal-search {
+    flex-basis: 100%;
+    width: 100%;
+}
+
+.terminal-toolbar--compact .terminal-header .terminal-search-field {
+    flex-basis: 0;
+    flex-shrink: 1;
+    width: auto;
+}
+
+.terminal-root--narrow .terminal-toolbar--compact .terminal-header .terminal-search-field > .unity-base-field__label {
+    display: none;
+}
+
+.terminal-toolbar--compact .terminal-search-field > .terminal-search-hint {
+    font-size: 12px;
 }
 
 .terminal-root--narrow .terminal-log-row {
@@ -607,6 +702,30 @@
 
 .terminal-root--narrow .log-scroll-view .unity-scroller .unity-base-slider__dragger {
     min-height: 44px;
+}
+
+.terminal-log-thumb {
+    display: none;
+    position: absolute;
+    right: 6px;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    border-radius: 3px;
+}
+
+.terminal-root--narrow .log-scroll-view .unity-scroller .unity-base-slider__dragger.terminal-log-thumb-target {
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-log-thumb {
+    display: flex;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-root--narrow .terminal-log-thumb-target:hover .terminal-log-thumb,
+.terminal-root--narrow .terminal-log-thumb-target:active .terminal-log-thumb {
+    background-color: var(--dxt-ink);
 }
 
 .log-scroll-view {
@@ -1330,9 +1449,46 @@
     display: flex;
 }
 
-.terminal-root--narrow .terminal-severities .terminal-type-chip {
+.terminal-type-chip__face {
+    display: none;
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 50%;
+    margin-top: -13px;
+    height: 26px;
+    border-width: 1px;
+    border-radius: 5px;
+}
+
+.terminal-root--narrow .terminal-header .terminal-severities .terminal-type-chip {
+    flex-grow: 0;
+    justify-content: center;
+    margin: 0;
     padding: 0 6px;
     font-size: 12px;
+    border-color: transparent;
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
+    display: flex;
+    background-color: var(--dxt-surface-raised);
+    border-color: var(--dxt-line);
+}
+
+.terminal-root--narrow .terminal-type-chip--excluded .terminal-type-chip__face,
+.terminal-root--narrow .terminal-type-chip--off .terminal-type-chip__face {
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-type-chip:hover .terminal-type-chip__face,
+.terminal-root--narrow .terminal-type-chip:active .terminal-type-chip__face {
+    background-color: var(--dxt-hover);
+}
+
+.terminal-root--narrow .terminal-type-chip:focus .terminal-type-chip__face {
+    border-color: var(--dxt-accent);
 }
 
 .terminal-root--narrow .terminal-severities .terminal-type-chip__glyph {
