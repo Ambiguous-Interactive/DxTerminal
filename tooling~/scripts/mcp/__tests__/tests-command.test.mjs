@@ -1682,3 +1682,51 @@ test("without a reporter, discovery and the start use a shorter deadline than th
   assert.ok(attempts.every(([, signal]) => signal.aborted));
   assert.equal(session.signal.aborted, false);
 });
+
+test("the fallback stops polling stale results at the original start deadline", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  let clock = 9_000;
+  let idleWaits = 0;
+  const result = await awaitRunResult({
+    initial: previous,
+    previousKey: readSummaryKey(previous),
+    requestedAt: 0,
+    deadline: 600_000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; },
+    beforePoll: async () => { idleWaits += 1; },
+    read: async () => previous
+  });
+  assert.equal(result, null);
+  assert.equal(clock, RUN_START_GRACE_MS);
+  assert.equal(idleWaits, 0);
+});
+
+test("a fallback poll that sees a live run unlocks its full deadline and repeated result", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  let clock = 0;
+  const result = await awaitRunResult({
+    initial: previous,
+    previousKey: readSummaryKey(previous),
+    requestedAt: 0,
+    deadline: 600_000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; },
+    read: async () => clock < 60_000 ? '{"status":"running"}' : previous
+  });
+  assert.equal(result.passed, 1);
+  assert.equal(clock, 60_000);
+});
+
+test("a delayed fallback does not poll the editor after the start deadline", async () => {
+  const result = await awaitTestRunResult({
+    initial: '{"status":"idle"}',
+    previousKey: null,
+    requestedAt: Date.now() - RUN_START_GRACE_MS - 1,
+    deadline: Date.now() + 2_000,
+    client: { callTool: async () => assert.fail("expired start polled the bridge") },
+    beforePoll: async () => assert.fail("expired start waited for idle")
+  });
+  assert.equal(result.summary, null);
+  assert.match(result.detail, /start/u);
+});
