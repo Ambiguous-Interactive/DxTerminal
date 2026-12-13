@@ -39,8 +39,8 @@ Both quote characters open a quoted argument, a quoted value keeps its whitespac
 
 ## Custom parsers
 
-Call `CommandArg.RegisterParser<T>` once per session. Builder arguments and `[RegisterCommand]` methods both use the parser. This example assumes your game defines
-`AccountId.TryCreate(long, out AccountId)` and imports `WallstopStudios.DxCommandTerminal.Backend`.
+Call `CommandArg.RegisterParser<T>` once per session [after the Play Mode reset](#configure-parsing). Builder arguments and `[RegisterCommand]` methods both use the parser. This
+example assumes your game defines `AccountId.TryCreate(long, out AccountId)` and imports `WallstopStudios.DxCommandTerminal.Backend`.
 
 ```csharp
 CommandArg.RegisterParser<AccountId>(
@@ -55,14 +55,6 @@ CommandArg.RegisterParser<AccountId>(
 `force: true` replaces an existing parser. For one-off parsing, `TryGet<T>(out T value, parser)` takes a parser per call. The culture-invariant built-in parsers are also public
 (`CommandArgParsers.Float`, `.Int`, `.DateTime`, ...).
 
-## Where next
-
-- [Registering commands](commands.md) - the three registration forms.
-- [Completion](completion.md) - Tab completion for argument values.
-- [`CommandArg`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArg.html) parses a value and registers parsers.
-- [`CommandArgParsers`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParsers.html) lists the built-in parsers.
-- [`CommandArgParser<T>`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParser-1.html) defines the parser signature.
-
 ## Configure parsing
 
 Configure the shared `CommandArg` collections before handling commands. The setters replace the contents in place.
@@ -75,5 +67,16 @@ Configure the shared `CommandArg` collections before handling commands. The sett
 | `SetDoNotCleanTypes`              | Preserve the original input for specified types.           |
 | `SetIgnoredValuesForComplexTypes` | Remove selected strings when parsing multi-part values.    |
 
-`CommandArg.ResetParsingConfiguration()` restores all five collections. Play Mode initialization also restores defaults. Apply project-specific changes at the start of each
-session. See the [command lifetime guide](lifecycle.md) for the shared session's startup order.
+`CommandArg.ResetParsingConfiguration()` restores the five collections. At the start of each Play Mode session, DxTerminal also removes custom parsers, even when domain reload is
+disabled.
+
+Register custom parsers and apply your parsing settings in `Awake` or a `RuntimeInitializeOnLoadMethod` hook at `BeforeSplashScreen` or later. Avoid `SubsystemRegistration` for
+this work. DxTerminal resets parsing in that phase and can run after your hook, erasing your changes. See [Command lifetime](lifecycle.md) for the startup order.
+
+## Where next
+
+- [Registering commands](commands.md) - the three registration forms.
+- [Completion](completion.md) - Tab completion for argument values.
+- [`CommandArg`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArg.html) parses a value and registers parsers.
+- [`CommandArgParsers`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParsers.html) lists the built-in parsers.
+- [`CommandArgParser<T>`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParser-1.html) defines the parser signature.
