@@ -330,7 +330,8 @@
         [UnityTest]
         public IEnumerator CompletionListScrollsPastSixRowsAndShowsDescriptions()
         {
-            yield return SpawnOpenTerminal();
+            // The shared terminal style sheet hides the two scroller buttons.
+            yield return SpawnOpenTerminal(loadBaseTheme: true);
             const string query = "virtualrow";
             for (int index = 0; index < 8; ++index)
             {
