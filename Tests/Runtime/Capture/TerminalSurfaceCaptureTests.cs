@@ -1157,10 +1157,11 @@
 
             Assert.That(stable, Is.True, $"A fully visible log field holds its text. {LogViewportProbe.Describe(logView)}");
             Assert.That(selectedText, Does.StartWith("capture-scroll line "));
-            selected.Focus();
+            yield return LogViewportProbe.FocusText(logView, selected, FrameBudget);
+            TextSelectionFixture.PrepareCaret(selected);
             selected.SelectRange(0, Math.Min(20, selected.value.Length));
             yield return null;
-            Assert.That(_terminal.LogOwnsFocus, Is.True);
+            Assert.That(_terminal.LogOwnsFocus, Is.True, $"A selected log row owns focus. {LogViewportProbe.Describe(logView)}");
             Assert.That(selected.value, Is.EqualTo(selectedText));
             Assert.That(selected.cursorIndex, Is.Not.EqualTo(selected.selectIndex));
             Button jump = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
@@ -3009,13 +3010,17 @@
             _terminal.SetCursorBlinkPaused(true);
             _terminal.SetTheme(theme);
             Terminal.Buffer.Clear();
-            Terminal.Log(TerminalLogType.Error, message);
+            // A test-runner stack trace pushes the selected message above the viewport.
+            Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
             _terminal.RefreshUI();
             yield return SettleRenders();
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             TextField field = _terminal._uiDocument.rootVisualElement.Q<TextField>(className: "terminal-output-label--error");
             Assert.That(field, Is.Not.Null);
             Assert.That(field.value, Is.EqualTo(message));
+            ScrollView log = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView");
+            Assert.That(field.worldBound.height, Is.GreaterThan(0f));
+            Assert.That(log.contentViewport.worldBound.Contains(field.worldBound.center), Is.True, "The selected message must be on screen");
             VisualElement textInput = field.Q("unity-text-input");
             Assert.That(textInput.customStyle.TryGetValue(new CustomStyleProperty<Color>("--unity-selection-color"), out Color resolved), Is.True);
             Assert.That((Color32)resolved, Is.EqualTo(textSelection));

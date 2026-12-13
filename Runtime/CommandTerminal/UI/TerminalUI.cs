@@ -3509,8 +3509,17 @@
                 return;
             }
 
-            root.style.unityFontDefinition = new StyleFontDefinition(font);
-            _glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null);
+            StyleFontDefinition definition = new(font);
+            root.style.unityFontDefinition = definition;
+            if (_watchesView != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
+            if (_glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null))
+            {
+                // A pack swap can change fallback coverage without changing the primary font.
+                ++_logPaletteVersion;
+            }
         }
 
         private int NormalizeCaret(int caret)
@@ -4458,6 +4467,13 @@
             ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             LegacyThemeStyles.Register(hudRoot);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
+            // The separate HUD document cannot inherit a font resolved before its creation.
+            Font font = CurrentFont;
+            if (font != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            }
+
             SyncHudTheme();
         }
 
@@ -6193,7 +6209,11 @@
 
         private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+#if UNITY_6000_0_OR_NEWER
+            logText.UseSymbolFont(_glyphFallback.ObserveText(_terminalContainer, logItem.message));
+#else
             _glyphFallback.ObserveText(_terminalContainer, logItem.message);
+#endif
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (_logFilter.HasQuery && logItem.type != TerminalLogType.Input)
             {
@@ -6438,6 +6458,10 @@
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
             private StyleColor _logInk = StyleKeyword.Null;
+#if UNITY_6000_0_OR_NEWER
+            private StyleEnum<TextGeneratorType> _originalGenerator;
+            private bool _usingSymbols;
+#endif
             private Label _echoHighlight;
             private VisualElement _helpCardRoot;
             private VisualElement _helpCardBody;
@@ -6648,6 +6672,34 @@
                 _echoHighlight.style.width = content.width;
                 _echoHighlight.style.height = content.height;
             }
+
+#if UNITY_6000_0_OR_NEWER
+            public void UseSymbolFont(bool needed)
+            {
+                if (needed == _usingSymbols)
+                {
+                    return;
+                }
+
+                EnsureTextInputReferences();
+                if (_nativeText == null)
+                {
+                    return;
+                }
+
+                // Advanced text skips the private symbol face when the platform lacks the glyph.
+                if (needed)
+                {
+                    _originalGenerator = _nativeText.style.unityTextGenerator;
+                    _nativeText.style.unityTextGenerator = TextGeneratorType.Standard;
+                }
+                else
+                {
+                    _nativeText.style.unityTextGenerator = _originalGenerator;
+                }
+                _usingSymbols = needed;
+            }
+#endif
 
             private void EnsureTextInputReferences()
             {

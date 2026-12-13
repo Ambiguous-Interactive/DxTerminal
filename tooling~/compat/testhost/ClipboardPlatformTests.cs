@@ -75,6 +75,9 @@ namespace WallstopStudios.DxCommandTerminal.TestHost
             Assert.That(field.value, Is.EqualTo("example"));
             Assert.That(field.cursorIndex, Is.EqualTo(1));
             Assert.That(field.selectIndex, Is.EqualTo(5));
+            Assert.That(Terminal.Buffer.TryGetLast(out LogItem last), Is.True);
+            Assert.That(last.type, Is.EqualTo(TerminalLogType.Warning));
+            Assert.That(last.message, Is.EqualTo(BuiltInCommands.ClipboardRefusalMessage));
             Assert.That(GUIUtility.systemCopyBuffer, Is.EqualTo("unchanged"));
         }
     }

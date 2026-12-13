@@ -209,6 +209,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void PointerInputCancelsTheOldOffsetWhileTheListIsStillBinding()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(200f, Extent);
+            Assert.That(follower.TryRestoreOffset(0f, out _), Is.False);
+            follower.CancelRowRequest();
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False, "A wheel or scrollbar drag must win over the old view");
+            Assert.That(follower.Observe(80f, Extent, true), Is.False);
+            Assert.That(follower.Detached, Is.True);
+            Assert.That(follower.Observe(Extent, Extent, false), Is.False);
+            Assert.That(follower.Detached, Is.False);
+        }
+
+        [Test]
         public void APageKeyCancelsTheOutstandingRowRequest()
         {
             LogTailFollower follower = new();

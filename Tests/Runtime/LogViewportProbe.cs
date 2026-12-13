@@ -1,5 +1,6 @@
 ﻿namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
+    using System.Collections;
     using NUnit.Framework;
     using UnityEngine;
     using UnityEngine.UIElements;
@@ -42,6 +43,25 @@
                 }
             }
             return null;
+        }
+
+        internal static IEnumerator FocusText(ScrollView view, TextField field, int frameBudget)
+        {
+            VisualElement input = field.Q("unity-text-input");
+            Assert.That(input, Is.Not.Null, "Log rows use the native text input");
+            input.Focus();
+            VisualElement focused = null;
+            do
+            {
+                yield return null;
+                focused = view.panel?.focusController?.focusedElement as VisualElement;
+                if (focused == field || (focused != null && field.Contains(focused)))
+                {
+                    yield break;
+                }
+            } while (0 < --frameBudget);
+
+            Assert.Fail($"Log input lost focus to {focused?.name}. {Describe(view)}");
         }
 
         internal static string Describe(ScrollView view, int index = -1)

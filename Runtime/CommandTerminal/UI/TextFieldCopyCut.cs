@@ -28,7 +28,7 @@
         /*
             Returns true when the key is a copy or a cut this class answers,
             so the caller consumes it. `caret` reports where a cut left the
-            caret - null after a copy, which changes no text, so a caller
+            caret - null after a copy or a failed cut, so a caller
             that ranks against a caret (the palette) re-derives only when the
             value actually moved.
          */
@@ -71,6 +71,11 @@
 
             if (!TerminalClipboard.TryWrite(value.Substring(start, end - start)))
             {
+                if (isCut)
+                {
+                    Terminal.Log(TerminalLogType.Warning, BuiltInCommands.ClipboardRefusalMessage);
+                }
+
                 caret = null;
                 return isCut;
             }

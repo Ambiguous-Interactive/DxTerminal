@@ -159,14 +159,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 stableFrames = followed ? stableFrames + 1 : 0;
             }
             Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), "The inline log has finished following before selection");
-            const float parked = 8f;
-            LogScroller().value = parked;
+            LogScroller().value = 0f;
             yield return Settle();
             TextField first = original.contentContainer[0].Q<TextField>();
             first.Focus();
             yield return null;
+            TextSelectionFixture.PrepareCaret(first);
             first.SelectRange(11, 7);
             yield return Settle();
+
+            // Focusing a clipped field can scroll it into view. Park after the focus pass.
+            const float parked = 8f;
+            LogScroller().value = parked;
+            yield return Settle();
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), "The inline selection starts eight points down");
             Assert.That(first.value, Is.EqualTo(text + "0"));
             Assert.That(first.cursorIndex, Is.EqualTo(11));
             Assert.That(first.selectIndex, Is.EqualTo(7));
@@ -192,6 +198,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(list.itemsSource.Count, Is.EqualTo(17));
             Assert.That(LogView(), Is.Not.SameAs(original));
             Assert.That(current, Is.Not.Null, "The first row must remain visible");
+            yield return Settle();
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), $"Switching views keeps the offset. {LogViewportProbe.Describe(LogView(), 0)}");
             Terminal.Log("another message after the switch");
             yield return Settle();
             Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));

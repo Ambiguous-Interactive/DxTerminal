@@ -24,8 +24,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private Font _fallback;
         private FontAsset _composite;
         private VisualElement _scope;
+        private StyleFontDefinition _original;
         private string _lastInput;
         private bool _attempted;
+        private bool _enabled;
 #if !UNITY_2022_2_OR_NEWER
         private uint[] _scalar;
 #endif
@@ -93,26 +95,24 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return composite;
         }
 
-        internal void SetFonts(Font primary, Font fallback)
+        internal bool SetFonts(Font primary, Font fallback)
         {
             if (_primary == primary && _fallback == fallback)
             {
-                return;
+                return false;
             }
 
-            VisualElement scope = _scope;
+            bool wasEnabled = _enabled;
             Clear();
             _primary = primary;
             _fallback = fallback;
-            if (scope != null)
-            {
-                Attach(scope);
-            }
+            _enabled = primary != null && fallback != null && fallback != primary;
+            return wasEnabled || _enabled;
         }
 
         internal void ObserveInput(VisualElement scope, string value)
         {
-            if ((!_attempted || ReferenceEquals(scope, _scope)) && string.Equals(value, _lastInput, StringComparison.Ordinal))
+            if (!_enabled || (ReferenceEquals(scope, _scope) || !_attempted) && string.Equals(value, _lastInput, StringComparison.Ordinal))
             {
                 return;
             }
@@ -120,13 +120,14 @@ namespace WallstopStudios.DxCommandTerminal.UI
             ObserveText(scope, value);
         }
 
-        internal void ObserveText(VisualElement scope, string value)
+        internal bool ObserveText(VisualElement scope, string value)
         {
-            if (scope == null || _fallback == null || string.IsNullOrEmpty(value))
+            if (!_enabled || scope == null || string.IsNullOrEmpty(value))
             {
-                return;
+                return false;
             }
 
+            bool found = false;
             for (int i = 0; i < value.Length; ++i)
             {
                 char ch = value[i];
@@ -135,7 +136,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     continue;
                 }
                 bool pair = char.IsSurrogatePair(value, i);
-                if (!pair && char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol)
+                if (!pair && (char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol || (_primary != null && _primary.HasCharacter(ch))))
                 {
                     continue;
                 }
@@ -146,7 +147,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
                 if (_composite == null)
                 {
-                    return;
+                    return false;
                 }
 
                 uint codePoint = pair ? (uint)char.ConvertToUtf32(value, i) : ch;
@@ -157,7 +158,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 // Warm the complete Unicode scalar before UI Toolkit schedules the text job.
                 FontAsset symbols = _composite.fallbackFontAssetTable[0];
 #if UNITY_2022_2_OR_NEWER
-                symbols.HasCharacter(codePoint, searchFallbacks: false, tryAddCharacter: true);
+                found |= symbols.HasCharacter(codePoint, searchFallbacks: false, tryAddCharacter: true);
 #else
                 if (!symbols.HasCharacter((int)codePoint))
                 {
@@ -165,8 +166,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     _scalar[0] = codePoint;
                     symbols.TryAddCharacters(_scalar);
                 }
+                found |= symbols.HasCharacter((int)codePoint);
 #endif
             }
+            return found;
         }
 
         internal void Clear()
@@ -177,15 +180,17 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _composite = null;
             _lastInput = null;
             _attempted = false;
+            _enabled = false;
         }
 
         private void Detach()
         {
             if (_scope != null && _scope.style.unityFontDefinition.value.fontAsset == _composite)
             {
-                _scope.style.unityFontDefinition = StyleKeyword.Null;
+                _scope.style.unityFontDefinition = _original;
             }
             _scope = null;
+            _original = default;
         }
 
         private void Attach(VisualElement scope)
@@ -203,6 +208,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             if (_composite != null)
             {
                 Detach();
+                _original = scope.style.unityFontDefinition;
                 scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
                 _scope = scope;
             }

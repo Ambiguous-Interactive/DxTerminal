@@ -1481,7 +1481,10 @@
 
             _paletteRoot.style.unityFontDefinition = new StyleFontDefinition(font);
             TerminalUI active = TerminalUI.Instance;
-            _glyphFallback.SetFonts(font, active != null && active._fontPack != null ? active._fontPack._emojiFallback : null);
+            if (_glyphFallback.SetFonts(font, active != null && active._fontPack != null ? active._fontPack._emojiFallback : null))
+            {
+                _glyphFallback.ObserveInput(_panel, _input?.value);
+            }
         }
 
         private void ApplyTextSize()

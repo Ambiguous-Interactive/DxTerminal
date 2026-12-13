@@ -154,6 +154,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         public void CancelRowRequest()
         {
             _rowPasses = 0;
+            _restorePasses = 0;
         }
 
         /*

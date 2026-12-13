@@ -134,12 +134,11 @@
                 Is.True
             );
             DefaultTerminalInput.Instance.CommandText = draft;
-            yield return null;
-            yield return null;
+            yield return WaitForLogAtEnd(FillMarker, "The draft and its completion hints have finished resizing the log");
 
-            float atEnd = LogScroller().value;
+            float target = LogScroller().value - LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "Paging away shows the jump control");
+            yield return WaitForLogValue(target, "Paging away shows the jump control");
             Button button = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
             Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             button.Focus();
@@ -180,22 +179,16 @@
             yield return WaitForLogAtEnd(FillMarker, "The log starts at the end");
             const string draft = "unfinished command";
             DefaultTerminalInput.Instance.CommandText = draft;
-            yield return null;
-            yield return null;
+            // Completing a draft can resize the viewport and replace the last realized row.
+            yield return WaitForLogAtEnd(FillMarker, "The final line is still visible after editing the draft");
 
             TextField row = LogViewportProbe.LastRow(LogView());
-            Assert.That(row, Is.Not.Null, "Select the visible final line");
-            row.Focus();
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && !_terminal.LogOwnsFocus)
-            {
-                yield return null;
-            }
-
+            Assert.That(row, Is.Not.Null, LogViewportProbe.Describe(LogView()));
+            yield return LogViewportProbe.FocusText(LogView(), row, FrameBudget);
             Assert.That(_terminal.LogOwnsFocus, Is.True, "A selected log row owns panel focus");
-            float atEnd = LogScroller().value;
+            float target = LogScroller().value - LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "Page Up still scrolls when a log row owns focus");
+            yield return WaitForLogValue(target, "Page Up still scrolls when a log row owns focus");
             yield return SendKey(KeyCode.Home, EventModifiers.Control);
             yield return WaitForLogValue(0f, "Control Home reaches the oldest line from a log row");
             yield return SendKey(KeyCode.End, EventModifiers.Control);
@@ -216,7 +209,7 @@
             controller.Pressed = "escape";
             Assert.That(controller.ShouldHandleInputThisFrame, Is.True, "Close remains available while selecting a log line");
             controller.Tick();
-            frameBudget = FrameBudget;
+            int frameBudget = FrameBudget;
             while (0 < frameBudget-- && !_terminal.IsClosed)
             {
                 yield return null;
@@ -441,12 +434,18 @@
         {
             int stableFrames = 0;
             int frameBudget = FrameBudget;
+            float lastHeight = -1f;
+            float lastRange = -1f;
             while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
                 yield return null;
                 Scroller scroller = LogScroller();
+                float height = LogView().contentViewport.layout.height;
+                bool sized = 0f < height && Mathf.Abs(lastHeight - height) < Tolerance && Mathf.Abs(lastRange - scroller.highValue) < Tolerance;
                 bool atEnd = 0f < scroller.highValue && Mathf.Abs(scroller.highValue - scroller.value) < Tolerance;
-                stableFrames = atEnd && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal) ? stableFrames + 1 : 0;
+                stableFrames = sized && atEnd && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal) ? stableFrames + 1 : 0;
+                lastHeight = height;
+                lastRange = scroller.highValue;
             }
 
             Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
