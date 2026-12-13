@@ -501,14 +501,16 @@
                 Assert.That(message.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(expected) + ">"), theme);
                 Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-bg"), out Color card), Is.True);
                 Assert.AreEqual((Color32)card, (Color32)bar.resolvedStyle.backgroundColor, theme);
-                Assert.That(suggestion.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-text"), out Color fix), Is.True);
+                Assert.That(suggestion.panel, Is.SameAs(root.panel), theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-bg"), out Color selected), Is.True, theme);
+                Assert.AreEqual((Color32)selected, (Color32)suggestion.resolvedStyle.backgroundColor, theme);
                 Color32 expectedFix = theme switch
                 {
                     "berry-smoothie-theme" => new Color32(230, 220, 240, 255),
                     "slime-theme" => Color.black,
                     _ => Color.white,
                 };
-                Assert.AreEqual(expectedFix, (Color32)fix, theme);
+                Assert.AreEqual(expectedFix, (Color32)suggestion.resolvedStyle.color, theme);
             }
         }
 
