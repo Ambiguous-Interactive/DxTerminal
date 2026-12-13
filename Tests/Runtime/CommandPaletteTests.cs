@@ -105,6 +105,17 @@
         }
 
 #if UNITY_EDITOR
+        private static void AssertSelectedInk(VisualElement root, Color32 name, Color32 detail)
+        {
+            root.panel.Pick(Vector2.zero);
+            root.panel.Pick(Vector2.zero);
+            VisualElement row = root.Q(className: "palette-row-selected");
+            Assert.That(row, Is.Not.Null);
+            Assert.AreEqual(name, (Color32)row.Q<Label>(className: "palette-row-name").resolvedStyle.color, "Selected command");
+            Assert.AreEqual(detail, (Color32)row.Q<Label>(className: "palette-row-help").resolvedStyle.color, "Selected help");
+            Assert.AreEqual(detail, (Color32)row.Q<Label>(className: "palette-row-hint").resolvedStyle.color, "Selected hint");
+        }
+
         private static void AssertSelectionColor(VisualElement root, VisualElement selected, Color32 expected)
         {
             IPanel panel = selected.panel;
@@ -262,6 +273,43 @@
         }
 
 #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator QuickLaunchContrastFollowsSelectionAndThemeChanges()
+        {
+            yield return SpawnPalette(theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            RegisterPair();
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            foreach (
+                string sheet in new[] { "Styles/Themes/DarkTheme.uss", "Styles/Themes/SlimeTheme.uss", "Styles/Themes/DxThemes.uss", "Tests/Runtime/PaletteColorOverrides.uss" }
+            )
+            {
+                StyleSheet colors = LoadPack<StyleSheet>(sheet);
+                Assert.That(colors != null, sheet);
+                root.styleSheets.Add(colors);
+            }
+            root.AddToClassList("dark-theme");
+            _palette.SetQuery("paletteping");
+            VisualElement results = root.Q(className: "palette-results");
+            AssertSelectedInk(root, Color.white, Color.white);
+            Assert.That(_palette.MoveSelection(1), Is.True);
+            AssertSelectedInk(root, Color.white, Color.white);
+            Assert.That(_palette._rows[1].ClassListContains("palette-row-selected"), Is.True);
+
+            root.RemoveFromClassList("dark-theme");
+            root.AddToClassList("slime-theme");
+            AssertSelectedInk(root, Color.black, Color.black);
+            Assert.AreEqual(new Color32(0, 116, 188, 255), (Color32)results.resolvedStyle.backgroundColor);
+            Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-text"), out Color original), Is.True);
+            Assert.AreEqual(new Color32(0, 116, 188, 255), (Color32)original, "The original theme stays intact outside the results.");
+
+            root.AddToClassList("dx-dark-theme");
+            AssertSelectedInk(root, new Color32(230, 237, 243, 255), new Color32(154, 163, 175, 255));
+            Assert.That(results.style.backgroundColor.keyword, Is.EqualTo(StyleKeyword.Null));
+            root.RemoveFromClassList("dx-dark-theme");
+            AssertSelectedInk(root, Color.black, Color.black);
+        }
+
         [UnityTest]
         public IEnumerator PartialLegacyPaletteColorsYieldToSemanticRoles()
         {

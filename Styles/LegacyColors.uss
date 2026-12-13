@@ -384,13 +384,44 @@
     color: var(--button-hover-text);
 }
 
-.dxt-legacy .palette-row-selected .palette-row-name {
+.dxt-legacy .palette-row-selected .palette-row-name,
+.dxt-legacy .palette-row-selected:hover .palette-row-name {
     color: var(--button-selected-text);
 }
 
+/* Keep readable muted text. Otherwise share the corrected name color for this state. */
 .dxt-legacy .palette-row-help,
 .dxt-legacy .palette-row-hint {
     color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-strong-detail .palette-row-help,
+.dxt-legacy.dxt-strong-detail .palette-row-hint {
+    color: var(--button-text);
+}
+
+.dxt-legacy .palette-row:hover .palette-row-help,
+.dxt-legacy .palette-row:hover .palette-row-hint {
+    color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-hover-detail .palette-row:hover .palette-row-help,
+.dxt-legacy.dxt-hover-detail .palette-row:hover .palette-row-hint {
+    color: var(--button-hover-text);
+}
+
+.dxt-legacy .palette-row-selected .palette-row-help,
+.dxt-legacy .palette-row-selected .palette-row-hint,
+.dxt-legacy .palette-row.palette-row-selected:hover .palette-row-help,
+.dxt-legacy .palette-row.palette-row-selected:hover .palette-row-hint {
+    color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-selected-detail .palette-row-selected .palette-row-help,
+.dxt-legacy.dxt-selected-detail .palette-row-selected .palette-row-hint,
+.dxt-legacy.dxt-selected-detail .palette-row-selected:hover .palette-row-help,
+.dxt-legacy.dxt-selected-detail .palette-row-selected:hover .palette-row-hint {
+    color: var(--button-selected-text);
 }
 
 .dxt-legacy .palette-output {
@@ -469,12 +500,14 @@
     background-color: var(--button-selected-text);
 }
 
-/* Replace only the foreground that misses the text minimum, inside Actions. */
-.dxt-legacy.dxt-card-black .terminal-actions {
+/* Correct only the failing foreground in the affected subtree. */
+.dxt-legacy.dxt-card-black .terminal-actions,
+.dxt-legacy.dxt-card-black .palette-results {
     --button-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-card-white .terminal-actions {
+.dxt-legacy.dxt-card-white .terminal-actions,
+.dxt-legacy.dxt-card-white .palette-results {
     --button-text: rgba(255, 255, 255, 1);
 }
 
@@ -486,19 +519,23 @@
     --input-text-color: rgba(255, 255, 255, 1);
 }
 
-.dxt-legacy.dxt-choice-black .terminal-actions {
+.dxt-legacy.dxt-choice-black .terminal-actions,
+.dxt-legacy.dxt-choice-black .palette-results {
     --button-selected-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-choice-white .terminal-actions {
+.dxt-legacy.dxt-choice-white .terminal-actions,
+.dxt-legacy.dxt-choice-white .palette-results {
     --button-selected-text: rgba(255, 255, 255, 1);
 }
 
-.dxt-legacy.dxt-hover-black .terminal-actions {
+.dxt-legacy.dxt-hover-black .terminal-actions,
+.dxt-legacy.dxt-hover-black .palette-results {
     --button-hover-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-hover-white .terminal-actions {
+.dxt-legacy.dxt-hover-white .terminal-actions,
+.dxt-legacy.dxt-hover-white .palette-results {
     --button-hover-text: rgba(255, 255, 255, 1);
 }
 
