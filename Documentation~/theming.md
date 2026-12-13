@@ -36,7 +36,9 @@ terminal.SetMotionPreset(TerminalMotionPreset.Off);
 
 ## Choose a font for your game
 
-Try **JetBrains Mono** for the command line and **IBM Plex Sans** for proportional text. Both packs ship in `Packs/Fonts`. Changing the terminal font affects the whole terminal.
+New **Terminal UI** components use **JetBrains Mono**. Existing components keep their assigned font packs. For proportional text, choose **IBM Plex Sans**. Both packs ship in
+`Packs/Fonts`. Changing the font affects the whole terminal.
+
 For additional scripts, the larger packs include these fonts.
 
 - `MPLUS1Code-Regular` covers many CJK characters and kana. Find it in `Large`, `Everything-Basic`, and `Everything-All`.
