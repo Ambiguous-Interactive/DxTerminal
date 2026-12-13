@@ -52,17 +52,41 @@ namespace FirstRun
             Record("migrated");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Type setup = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
-            if (!EditorApplication.ExecuteMenuItem("Tools/DxTerminal/Setup..."))
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo open = setup.GetMethod("Open", BindingFlags.Static | BindingFlags.NonPublic);
+            MenuItem menu = open?.GetCustomAttribute<MenuItem>();
+            if (menu == null || menu.validate || !string.Equals(menu.menuItem, "Tools/DxTerminal/Setup...", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("The setup menu is missing.");
             }
-            EditorWindow window = (EditorWindow)Resources.FindObjectsOfTypeAll(setup)[0];
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            setup.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
-            setup.GetMethod("SelectTheme", flags).Invoke(window, new object[] { 2 });
-            setup.GetMethod("SelectAnchor", flags).Invoke(window, new object[] { TerminalAnchor.Bottom });
-            setup.GetMethod("CreateTerminal", flags).Invoke(window, Array.Empty<object>());
+
+            // The CI desktop cannot create a native window. Run the command behind the button offscreen.
+            EditorWindow window = (EditorWindow)ScriptableObject.CreateInstance(setup);
+            TerminalUI created;
+            try
+            {
+                setup.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
+                if (window.rootVisualElement.Q<Button>("CreateTerminal") == null)
+                {
+                    throw new InvalidOperationException("The setup action is missing.");
+                }
+                Record("setup-offscreen");
+                setup.GetMethod("SelectTheme", flags).Invoke(window, new object[] { 2 });
+                setup.GetMethod("SelectAnchor", flags).Invoke(window, new object[] { TerminalAnchor.Bottom });
+                created = (TerminalUI)setup.GetMethod("CreateTerminal", flags).Invoke(window, Array.Empty<object>());
+            }
+            finally
+            {
+                if (window != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(window);
+                }
+            }
             GameObject owner = Selection.activeGameObject;
+            if (created == null || owner != created.gameObject)
+            {
+                throw new InvalidOperationException("Setup did not select its new terminal.");
+            }
             TerminalUI terminal = owner.GetComponent<TerminalUI>();
             if (
                 owner.GetComponent<CommandPaletteUI>() == null

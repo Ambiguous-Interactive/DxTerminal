@@ -583,6 +583,16 @@ def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
             copy_text(file, evidence / file.name)
 
 
+def verify_upgrade_steps(path: Path) -> None:
+    expected = ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"]
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if len(lines) != len(expected) or any(
+        not re.fullmatch(r"[0-9]+ " + stage, line)
+        for stage, line in zip(expected, lines)
+    ):
+        raise ValueError(f"Incomplete setup or first command: {lines!r}")
+
+
 def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
     source = ROOT / "tooling~/compat/setup-trial"
@@ -641,6 +651,7 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
             raise ValueError(f"{label} editor failed while testing the saved rc25 project, exit {code}")
     if not (project / "result.png").exists() or not (project / "migrated.json").exists():
         raise ValueError("No first-command result or upgrade evidence")
+    verify_upgrade_steps(project / "steps.txt")
 
 
 def verify_pipeline(unity: Path, project: Path, raw: Path, out: Path) -> None:
