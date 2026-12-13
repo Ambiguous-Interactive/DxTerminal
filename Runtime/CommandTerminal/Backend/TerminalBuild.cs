@@ -35,6 +35,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return settings != null ? settings.buildProfile : null;
         }
 
+        internal static void LoadEditorProfile()
+        {
+            TerminalBuildProfile profile = ProjectProfile();
+            TerminalBuildProfile.Current = profile != null ? profile.Editor : TerminalBuildOptions.Unrestricted;
+        }
+
         internal static TerminalBuildProfile Selected()
         {
             return _next != null ? _next : ProjectProfile();

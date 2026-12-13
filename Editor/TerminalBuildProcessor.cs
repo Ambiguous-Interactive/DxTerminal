@@ -46,17 +46,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             {
                 if (state == PlayModeStateChange.ExitingEditMode || state == PlayModeStateChange.EnteredEditMode)
                 {
-                    LoadEditorProfile();
+                    TerminalBuild.LoadEditorProfile();
                 }
             };
-            EditorApplication.delayCall += LoadEditorProfile;
-        }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void LoadEditorProfile()
-        {
-            TerminalBuildProfile profile = TerminalBuild.ProjectProfile();
-            TerminalBuildProfile.Current = profile != null ? profile.Editor : TerminalBuildOptions.Unrestricted;
+            EditorApplication.delayCall += TerminalBuild.LoadEditorProfile;
         }
 
         private static void Remove<T>(GameObject root)

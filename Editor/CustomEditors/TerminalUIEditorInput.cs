@@ -19,7 +19,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     {
         internal static void AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
         {
-            TerminalSettings settings = TerminalSettings.Resolve(palette._settings);
+            TerminalSettings settings = palette.ResolveShortcutSettings();
             _ = new TerminalShortcutField(
                 parent,
                 label,

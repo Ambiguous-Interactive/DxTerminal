@@ -19,10 +19,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 palette._uiDocument = palette.TryGetComponent(out UIDocument document) ? document : Undo.AddComponent<UIDocument>(palette.gameObject);
             }
-            if (palette._uiDocument.panelSettings == null)
+            if (palette._uiDocument.panelSettings == null && TerminalUIEditor.TryLoadDefault(TerminalUIEditor.DefaultPanelGuid, out PanelSettings settings))
             {
                 Undo.RecordObject(palette._uiDocument, label);
-                palette._uiDocument.panelSettings = TerminalUIEditor.LoadDefault<PanelSettings>(TerminalUIEditor.DefaultPanelGuid);
+                palette._uiDocument.panelSettings = settings;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(palette._uiDocument);
             }
             PrefabUtility.RecordPrefabInstancePropertyModifications(palette);

@@ -1,8 +1,9 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+#if UNITY_EDITOR
     using System;
     using System.IO;
+    using DxCommandTerminal.Editor.CustomEditors;
     using DxCommandTerminal.Editor.Helper;
     using Input;
     using NUnit.Framework;
@@ -63,6 +64,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 }
                 Selection.activeObject = previous;
             }
+        }
+
+        [Test]
+        public void MissingOrIncompatibleDefaultsLeaveTheSlotEmpty()
+        {
+            string missing = Guid.NewGuid().ToString("N");
+            Assert.That(TerminalUIEditor.TryLoadDefault(missing, out PanelSettings absent), Is.False);
+            Assert.That(absent == null, Is.True);
+
+            string panel = AssetDatabase.AssetPathToGUID(PackagePath + "/Styles/TerminalSettings.asset");
+            Assert.That(panel, Is.Not.Null.And.Not.Empty);
+            Assert.That(TerminalUIEditor.TryLoadDefault(panel, out Font wrongType), Is.False);
+            Assert.That(wrongType == null, Is.True);
         }
 
         [Test]
@@ -172,5 +186,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(DirectoryHelper.TryGetAssetFolder(string.Empty, out _), Is.False);
         }
     }
-}
 #endif
+}

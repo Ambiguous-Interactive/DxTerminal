@@ -66,15 +66,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         {
             CheckForUIDocumentProblems(terminal);
 
-            if (terminal._themePack == null)
+            if (terminal._themePack == null && TryLoadDefault(DefaultThemePackGuid, out TerminalThemePack themePack))
             {
-                terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
+                terminal._themePack = themePack;
                 TrySetupDefaultTheme(terminal);
             }
 
-            if (terminal._fontPack == null)
+            if (terminal._fontPack == null && TryLoadDefault(DefaultFontPackGuid, out TerminalFontPack fontPack))
             {
-                terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
+                terminal._fontPack = fontPack;
                 TrySetupDefaultFont(terminal);
             }
 
@@ -135,11 +135,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private const int MissingController = 2;
         private const int MissingAssets = 4;
 
-        internal static T LoadDefault<T>(string guid)
+        internal static bool TryLoadDefault<T>(string guid, out T asset)
             where T : Object
         {
             string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-            return string.IsNullOrWhiteSpace(assetPath) ? null : AssetDatabase.LoadAssetAtPath<T>(assetPath);
+            asset = string.IsNullOrWhiteSpace(assetPath) ? default : AssetDatabase.LoadAssetAtPath<T>(assetPath);
+            return asset != null;
         }
 
         private static void HandleComponentAdded(Component component)
@@ -154,11 +155,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 case TerminalUI added:
                     ConfigureTerminal(added);
                     break;
-                case TerminalKeyboardController keyboard:
+                case TerminalKeyboardController keyboard when keyboard.terminal == null:
                     keyboard.terminal = terminal;
                     EditorUtility.SetDirty(keyboard);
                     break;
-                case TerminalThemePersister persistence:
+                case TerminalThemePersister persistence when persistence.terminal == null:
                     persistence.terminal = terminal;
                     EditorUtility.SetDirty(persistence);
                     break;
@@ -184,8 +185,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return anyChanged;
             }
 
-            PanelSettings settings = LoadDefault<PanelSettings>(DefaultPanelGuid);
-            if (settings == null)
+            if (!TryLoadDefault(DefaultPanelGuid, out PanelSettings settings))
             {
                 return anyChanged;
             }
@@ -427,13 +427,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 TerminalEditorControls.Warning(parent, "A theme, font pack or font is missing.", "Restore missing assets", "FixAppearance", () =>
                 {
                     Undo.RecordObject(terminal, "Repair terminal appearance");
-                    if (terminal._themePack == null)
+                    if (terminal._themePack == null && TryLoadDefault(DefaultThemePackGuid, out TerminalThemePack themePack))
                     {
-                        terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
+                        terminal._themePack = themePack;
                     }
-                    if (terminal._fontPack == null)
+                    if (terminal._fontPack == null && TryLoadDefault(DefaultFontPackGuid, out TerminalFontPack fontPack))
                     {
-                        terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
+                        terminal._fontPack = fontPack;
                     }
                     TrySetupDefaultFont(terminal);
                     TrySetupDefaultTheme(terminal);

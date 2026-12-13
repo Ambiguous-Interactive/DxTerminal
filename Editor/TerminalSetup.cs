@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor
 {
+#if UNITY_EDITOR
     using System;
     using CustomEditors;
     using Input;
@@ -102,8 +102,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 #if ENABLE_INPUT_SYSTEM
         private static void SetDefaultActions(PlayerInput player)
         {
-            InputActionAsset actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(AssetDatabase.GUIDToAssetPath(DefaultActionsGuid));
-            if (actions == null || actions.FindActionMap("DxTerminal") == null)
+            if (!TerminalUIEditor.TryLoadDefault(DefaultActionsGuid, out InputActionAsset actions) || actions.FindActionMap("DxTerminal") == null)
             {
                 throw new InvalidOperationException("DxTerminal could not load the default input actions. Reimport DxTerminal.inputactions and try again.");
             }
@@ -119,5 +118,5 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             Create(command.context as GameObject);
         }
     }
-}
 #endif
+}

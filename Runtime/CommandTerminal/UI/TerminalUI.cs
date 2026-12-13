@@ -656,6 +656,27 @@
             _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
         }
 
+        /*
+            Shared settings asset wins over the serialized component values
+            (issue #72 option B). Runs at wake and before every UI build;
+            idempotent. Lists are copied so a scripted mutation of the
+            component fields can never edit the shared asset.
+         */
+        internal void ApplySharedSettings()
+        {
+            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
+            if (_settings == null && !_appliedSessionAsset && HasLegacySessionValues)
+            {
+                return;
+            }
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            if (settings != null)
+            {
+                _appliedSessionAsset = true;
+                LoadSessionValues(settings);
+            }
+        }
+
         private void Awake()
         {
             if (!TerminalBuildProfile.Current.IncludeTerminalUI)
@@ -986,27 +1007,6 @@
             _commandIssuedThisFrame = false;
         }
 
-        /*
-            Shared settings asset wins over the serialized component values
-            (issue #72 option B). Runs at wake and before every UI build;
-            idempotent. Lists are copied so a scripted mutation of the
-            component fields can never edit the shared asset.
-         */
-        private void ApplySharedSettings()
-        {
-            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
-            if (_settings == null && !_appliedSessionAsset && HasLegacySessionValues)
-            {
-                return;
-            }
-            TerminalSettings settings = TerminalSettings.Resolve(_settings);
-            if (settings != null)
-            {
-                _appliedSessionAsset = true;
-                LoadSessionValues(settings);
-            }
-        }
-
         private void RefreshStaticState(bool force)
         {
             bool shellReconfigured = TerminalSession.Current.Apply(
@@ -1250,8 +1250,7 @@
             LiveTerminals.Clear();
             CommandPaletteUI.ResetForNextPlaySession();
             CommandArg.ResetForNextPlaySession();
-            TerminalSession.Current.ResetState();
-            TerminalSession.Current.Apply(TerminalSession.Config.Default, force: true, markConfigured: false);
+            TerminalSession.Current.BeginPlaySession();
 
             /*
                 No live component exists here (scene Awake has not run and the
@@ -3792,9 +3791,9 @@
             if (_cornerButton != null)
             {
                 _cornerButton.style.left = safeArea.xMin * scaleX + 12f;
-                bool top = watchesHudEnabled && watchesHudCorner == TerminalHudCorner.BottomLeft;
-                _cornerButton.style.bottom = top ? new StyleLength(StyleKeyword.Auto) : new StyleLength(safeArea.yMin * scaleY + 12f);
-                _cornerButton.style.top = top ? new StyleLength((screenSize.y - safeArea.yMax) * scaleY + 12f) : new StyleLength(StyleKeyword.Auto);
+                bool topCorner = watchesHudEnabled && watchesHudCorner == TerminalHudCorner.BottomLeft;
+                _cornerButton.style.bottom = topCorner ? new StyleLength(StyleKeyword.Auto) : new StyleLength(safeArea.yMin * scaleY + 12f);
+                _cornerButton.style.top = topCorner ? new StyleLength((screenSize.y - safeArea.yMax) * scaleY + 12f) : new StyleLength(StyleKeyword.Auto);
             }
             bool bottom = windowAnchor == TerminalAnchor.Bottom || (windowAnchor == TerminalAnchor.Auto && narrow);
             documentRoot.style.position = Position.Absolute;

@@ -19,8 +19,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private void BuildAppearance(VisualElement parent, TerminalUI terminal)
         {
-            TerminalThemePack dx = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
-            TerminalThemePack classic = LoadDefault<TerminalThemePack>(ClassicGuid);
+            TryLoadDefault(DefaultThemePackGuid, out TerminalThemePack dx);
+            TryLoadDefault(ClassicGuid, out TerminalThemePack classic);
             Dictionary<string, string> verdicts = ClassicThemeContrast.ReadDxVerdicts();
             DropdownField themes = new() { name = "Theme" };
             DropdownField fonts = new() { name = "Font" };

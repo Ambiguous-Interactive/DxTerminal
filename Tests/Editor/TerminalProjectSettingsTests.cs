@@ -1,5 +1,6 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+    using Backend;
     using NUnit.Framework;
     using UI;
     using UnityEngine;
@@ -8,8 +9,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using System;
     using DxCommandTerminal.Editor;
     using UnityEditor;
+    using UnityEditor.SceneManagement;
+    using UnityEngine.SceneManagement;
 #endif
-
 
     public sealed class TerminalProjectSettingsTests
     {
@@ -57,6 +59,115 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(TerminalSettings.Resolve(null) == null, Is.True);
         }
 #else
+        [Test]
+        public void SessionKeepsLocalButtonValuesUntilTheUserAssignsAnAsset()
+        {
+            Object[] previous = PlayerSettings.GetPreloadedAssets();
+            string path = $"Assets/DxTerminal-Test-{Guid.NewGuid():N}.asset";
+            Scene scene = EditorSceneManager.NewPreviewScene();
+            TerminalSettings assigned = ScriptableObject.CreateInstance<TerminalSettings>();
+            try
+            {
+                PlayerSettings.SetPreloadedAssets(Array.Empty<Object>());
+                TerminalSettings project = TerminalSettingsProvider.GetOrCreate(path);
+                project.showGUIButtons = true;
+                project.runButtonText = "Project";
+                project.closeButtonText = "Hide";
+
+                GameObject owner = new("Session");
+                owner.SetActive(false);
+                SceneManager.MoveGameObjectToScene(owner, scene);
+                TerminalUI terminal = owner.AddComponent<TerminalUI>();
+                Assert.That(terminal.HasLegacySessionValues, Is.False);
+                terminal.runButtonText = "Send";
+                Assert.That(terminal.HasLegacySessionValues, Is.True);
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.runButtonText, Is.EqualTo("Send"));
+                Assert.That(terminal.showGUIButtons, Is.False);
+
+                terminal.runButtonText = "run";
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.showGUIButtons, Is.True);
+                Assert.That(terminal.runButtonText, Is.EqualTo("Project"));
+                Assert.That(terminal.closeButtonText, Is.EqualTo("Hide"));
+                project.runButtonText = "Run again";
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.runButtonText, Is.EqualTo("Run again"));
+
+                assigned.showGUIButtons = false;
+                assigned.runButtonText = "Go";
+                terminal._settings = assigned;
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.showGUIButtons, Is.False);
+                Assert.That(terminal.runButtonText, Is.EqualTo("Go"));
+                Assert.That(terminal.closeButtonText, Is.EqualTo("close"));
+                terminal._settings = null;
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.runButtonText, Is.EqualTo("Run again"));
+
+                GameObject launcher = new("Quick launch");
+                launcher.SetActive(false);
+                SceneManager.MoveGameObjectToScene(launcher, scene);
+                CommandPaletteUI palette = launcher.AddComponent<CommandPaletteUI>();
+                project.paletteToggleHotkey = "ctrl+p";
+                palette.toggleHotkey = "ctrl+t";
+                Assert.That(palette.ResolveShortcutSettings() == null, Is.True);
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+t"));
+                palette.toggleHotkey = "ctrl+space";
+                Assert.That(palette.ResolveShortcutSettings() == project, Is.True);
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+p"));
+                palette._settings = assigned;
+                Assert.That(palette.ResolveShortcutSettings() == assigned, Is.True);
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+space"));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+                PlayerSettings.SetPreloadedAssets(previous);
+                Object.DestroyImmediate(assigned);
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [Test]
+        public void SessionReadsTheEditorProfileBeforeItCreatesTheShell()
+        {
+            Object[] previous = PlayerSettings.GetPreloadedAssets();
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            string path = $"Assets/DxTerminal-Test-{Guid.NewGuid():N}.asset";
+            TerminalBuildProfile profile = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                PlayerSettings.SetPreloadedAssets(Array.Empty<Object>());
+                TerminalSettings project = TerminalSettingsProvider.GetOrCreate(path);
+                profile.Editor.EnabledTiers = CommandTiers.Player;
+                project.buildProfile = profile;
+                TerminalBuildProfile.Current = TerminalBuildOptions.Unrestricted;
+
+                TerminalSession session = new();
+                session.BeginPlaySession();
+                session.Shell.ActiveTier = CommandTier.Developer;
+                Assert.That(session.Shell.ActiveTier, Is.EqualTo(CommandTier.Player));
+                Assert.That(session.Shell.AllowsTier(CommandTier.Tester), Is.False);
+                Assert.That(session.HasComponentConfiguration, Is.False);
+
+                project.buildProfile = null;
+                session.BeginPlaySession();
+                Assert.That(session.Shell.AllowsTier(CommandTier.Developer), Is.True);
+                Assert.That(session.Shell.ActiveTier, Is.EqualTo(CommandTier.Developer));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+                PlayerSettings.SetPreloadedAssets(previous);
+                AssetDatabase.DeleteAsset(path);
+                Object.DestroyImmediate(profile);
+            }
+        }
+
         [Test]
         public void VisitingProjectSettingsCreatesOnePreloadAndPreservesOtherAssets()
         {

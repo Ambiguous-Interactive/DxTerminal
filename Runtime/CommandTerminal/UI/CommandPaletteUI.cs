@@ -1055,6 +1055,25 @@
             }
         }
 
+        internal TerminalSettings ResolveShortcutSettings()
+        {
+            if (_settings == null && !string.Equals(toggleHotkey, "ctrl+space", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return TerminalSettings.Resolve(_settings);
+        }
+
+        internal void ApplyShortcut()
+        {
+            TerminalSettings settings = ResolveShortcutSettings();
+            if (settings != null)
+            {
+                toggleHotkey = settings.paletteToggleHotkey;
+            }
+        }
+
         private void RefreshQuery(string query, int caretIndex)
         {
             if (!_isOpen)
@@ -1098,11 +1117,7 @@
                 return;
             }
 
-            TerminalSettings settings = TerminalSettings.Resolve(_settings);
-            if (settings != null)
-            {
-                toggleHotkey = settings.paletteToggleHotkey;
-            }
+            ApplyShortcut();
         }
 
         private void OnEnable()
