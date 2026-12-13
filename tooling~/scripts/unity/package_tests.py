@@ -818,6 +818,78 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
     media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
 
 
+def check_screen(evidence: Path, dest: Path, version: str, run_id: str) -> None:
+    report = json.loads((dest / "screen.json").read_text(encoding="utf-8-sig"))
+    if (report.get("token") != run_id or report.get("version") != version or report.get("platform") != "WindowsPlayer"
+            or report.get("graphics") not in ("Direct3D11", "Direct3D12", "Vulkan")):
+        raise ValueError("Screen trial identity or graphics mismatch")
+    size = report.get("width", 0), report.get("height", 0)
+    if not (640 <= size[0] <= 1920 and 480 <= size[1] <= 1440):
+        raise ValueError(f"Unexpected rendered player dimensions {size}")
+    fields = ("focus", "drag", "range", "line", "trace", "filters", "search", "narrow", "restored", "passed")
+    missing = [key for key in fields if report.get(key) is not True]
+    if (report.get("phase") != "done" or report.get("failure") != "" or report.get("presses", 0) < 10
+            or report.get("releases") != report.get("presses") or report.get("keys") != 1 or report.get("characterEvents") != 6):
+        missing.append("input delivery")
+    if missing:
+        raise ValueError(f"Missing {missing} after {report.get('phase')}")
+    hashes = {}
+    for name in ("initial", "selection", "expanded", "filters", "matches", "narrow"):
+        png = (dest / f"{name}.png").read_bytes()
+        scanlines = media_frames.pixels(png, size)
+        if len(set(scanlines)) < 12:
+            raise ValueError(f"Blank screenshot for {name}")
+        hashes[name] = hashlib.sha256(png).hexdigest()
+    if len(set(hashes.values())) != len(hashes):
+        raise ValueError("Some player screenshots are identical")
+    (evidence / "screen-hashes.json").write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    dest = raw / "screen"
+    dest.mkdir()
+    evidence = out / "screen"
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    run_id = os.urandom(16).hex()
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Win64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        player = dest / "Player/Game.exe"
+        if code or not player.is_file() or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        game = dest / "Player/Game_Data/Managed"
+        payload = [player, game / "Assembly-CSharp.dll", game / "WallstopStudios.DxCommandTerminal.dll"]
+        hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in payload}
+        (evidence / "player-hashes.json").write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
+        code = run_process([str(player), "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "720",
+                            "-dxScreen", str(dest), "-dxToken", run_id, "-logFile", str(dest / "player.log")],
+                           100, dest / "player-console.log")
+        check_screen(evidence, dest, version, run_id)
+        if code:
+            raise ValueError(f"Screen player exited {code}")
+        if any(hashes[p.name] != hashlib.sha256(p.read_bytes()).hexdigest() for p in payload):
+            raise ValueError("The player changed during the trial")
+    finally:
+        for filename in ("build.log", "build-console.log", "player.log", "player-console.log", "screen.json", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+        for name in ("initial", "selection", "expanded", "filters", "matches", "search-failure", "narrow"):
+            frame = dest / f"{name}.png"
+            if frame.is_file():
+                shutil.copyfile(frame, evidence / frame.name)
+
+
 def verify_pipeline(unity: Path, project: Path, raw: Path, out: Path) -> None:
     evidence = out / "pipeline"
     evidence.mkdir()
@@ -965,6 +1037,7 @@ def main() -> int:
                     ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
                     ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
+                    ("Windows screen", lambda: verify_screen(unity, project, raw, out, args.version)),
                 ):
                     try:
                         action()

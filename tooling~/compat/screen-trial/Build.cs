@@ -1,0 +1,80 @@
+namespace DxTerminalScreenTrial
+{
+    using System;
+    using System.IO;
+    using UnityEditor;
+    using UnityEditor.Build;
+    using UnityEditor.Build.Reporting;
+    using UnityEditor.SceneManagement;
+    using UnityEngine;
+    using UnityEngine.UIElements;
+    using WallstopStudios.DxCommandTerminal.UI;
+
+    public static class Build
+    {
+        public static void Run()
+        {
+            try
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                string output = args[Array.IndexOf(args, "-dxOutput") + 1];
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                Selection.activeGameObject = null;
+                if (!EditorApplication.ExecuteMenuItem("GameObject/DxTerminal/Terminal"))
+                {
+                    throw new BuildFailedException("Terminal menu missing");
+                }
+                GameObject owner = Selection.activeGameObject;
+                if (
+                    owner == null
+                    || !owner.TryGetComponent(out TerminalUI terminal)
+                    || !owner.TryGetComponent(out UIDocument document)
+                    || document.panelSettings == null
+                    || document.panelSettings.themeStyleSheet == null
+                    || terminal.windowAnchor != TerminalAnchor.Auto
+                )
+                {
+                    throw new BuildFailedException("The menu must select an automatically anchored terminal with a panel and theme");
+                }
+
+                Camera camera = new GameObject("Game camera").AddComponent<Camera>();
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color32(33, 48, 60, 255);
+                ScreenTrial screen = new GameObject("Input trial").AddComponent<ScreenTrial>();
+                screen.terminal = terminal;
+                const string scene = "Assets/ScreenTrial.unity";
+                if (!EditorSceneManager.SaveScene(owner.scene, scene))
+                {
+                    throw new BuildFailedException("Scene was not saved");
+                }
+
+                NamedBuildTarget target = NamedBuildTarget.Standalone;
+                PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
+                PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Low);
+                PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+                PlayerSettings.runInBackground = true;
+                PlayerSettings.companyName = "DxTerminalTests";
+                PlayerSettings.productName = "InputTrial";
+                BuildPlayerOptions options = new()
+                {
+                    target = BuildTarget.StandaloneWindows64,
+                    locationPathName = Path.Combine(output, "Player", "Game.exe"),
+                    scenes = new[] { scene },
+                    options = BuildOptions.None,
+                };
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors != 0)
+                {
+                    throw new BuildFailedException("Screen trial build failed");
+                }
+                File.WriteAllText(Path.Combine(output, "screen-build.txt"), $"WindowsPlayer Mono Low {report.summary.totalTime} {report.summary.totalSize}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorApplication.Exit(2);
+            }
+        }
+    }
+}

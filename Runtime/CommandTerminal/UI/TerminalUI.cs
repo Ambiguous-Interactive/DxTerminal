@@ -3947,6 +3947,8 @@
             _logCopyStatus.style.display = DisplayStyle.None;
             _terminalContainer.Add(_logCopyStatus);
 
+            _runButtonLabel = null;
+            _runButton = null;
             _inputContainer = new VisualElement { name = "InputContainer" };
             _inputContainer.AddToClassList("input-container");
             _terminalContainer.Add(_inputContainer);
