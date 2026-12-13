@@ -230,6 +230,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(current.value, Is.EqualTo(text + "0"));
             Assert.That(current.cursorIndex, Is.EqualTo(11));
             Assert.That(current.selectIndex, Is.EqualTo(7));
+
+            _terminal._commandInput.Focus();
+            yield return Settle();
+            Assert.That(_terminal.LogOwnsFocus, Is.False);
+            Terminal.Log("keep the user's new focus");
+            yield return Settle();
+            Assert.That(_terminal.LogOwnsFocus, Is.False, "Rebinding a recycled row must not reclaim focus from the draft");
+            Assert.That(_terminal.InputOwnsFocus, Is.True);
         }
 
         [UnityTest]

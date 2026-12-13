@@ -483,6 +483,7 @@
         private ScrollView _logScrollView;
         private VisualElement _logHost;
         private ListView _logList;
+        private LogTextField _focusedLogField;
         private readonly List<LogItem> _logItems = new();
         private readonly List<int> _logRepeats = new();
         private int _highlightedIndex = -1;
@@ -2588,6 +2589,7 @@
             _logScrollView = null;
             _pendingLogSelection = null;
             _logHost = null;
+            _focusedLogField = null;
             _logList = null;
             _logItems.Clear();
             _logRepeats.Clear();
@@ -4793,12 +4795,25 @@
                 .Every(_cursorBlinkRateMilliseconds);
         }
 
+        /*
+            The panel reports the enclosing ListView when a child field owns
+            focus. Keep the actual field only while it belongs to this view.
+         */
+        private LogTextField FocusedLogField(VisualElement focused)
+        {
+            if (_logList != null && ReferenceEquals(focused, _logList))
+            {
+                return _focusedLogField != null && _logScrollView.Contains(_focusedLogField) ? _focusedLogField : null;
+            }
+            return focused as LogTextField ?? focused?.GetFirstAncestorOfType<LogTextField>();
+        }
+
         private bool IsLogFocusTarget(VisualElement focused)
         {
             return focused != null
                 && (
-                    focused == _logScrollView
-                    || (_logScrollView != null && _logScrollView.Contains(focused))
+                    focused == _logHost
+                    || (_logHost != null && _logHost.Contains(focused))
                     || (_logToolbar != null && _logToolbar.Contains(focused))
                     || focused == _jumpLatestButton
                     || (_jumpLatestButton != null && _jumpLatestButton.Contains(focused))
@@ -4952,6 +4967,7 @@
             }
 
             _logHost?.RemoveFromHierarchy();
+            _focusedLogField = null;
             _highlightedLogRow = null;
             _logItems.Clear();
             _logRepeats.Clear();
@@ -5056,6 +5072,25 @@
                     }
 
                     terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.Field.RegisterCallback<FocusInEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    terminal._focusedLogField = evt.currentTarget as LogTextField;
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.Field.RegisterCallback<FocusOutEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (ReferenceEquals(terminal._focusedLogField, evt.currentTarget))
+                    {
+                        terminal._focusedLogField = null;
+                    }
                 },
                 this,
                 TrickleDown.TrickleDown
@@ -5318,7 +5353,7 @@
             {
                 bool virtualize = InlineLogLimit < logCount;
                 VisualElement focused = _logScrollView.panel?.focusController?.focusedElement as VisualElement;
-                LogTextField field = focused as LogTextField ?? focused?.GetFirstAncestorOfType<LogTextField>();
+                LogTextField field = FocusedLogField(focused);
                 bool restoring = field != null && (virtualize || _logList != null) && _logScrollView.Contains(field);
                 long selected = restoring ? field.Sequence : 0;
                 int cursor = restoring ? field.cursorIndex : 0;

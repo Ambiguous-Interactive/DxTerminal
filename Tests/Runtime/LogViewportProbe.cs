@@ -52,23 +52,44 @@
             ListView list = RequireList(view);
             Assert.That(list.tabIndex, Is.LessThan(0), "The list itself must stay out of the tab order");
             Assert.That(field.canGrabFocus, Is.True, $"The visible row must be able to take focus. {Describe(view)}");
-            // Let TextField choose its native focus target on each supported Editor.
-            field.Focus();
+            // The panel can report the outer ListView. Verify that this exact field also took focus.
+            bool fieldFocused = false;
             VisualElement focused = null;
-            do
+            field.RegisterCallback<FocusInEvent>(OnFocus, TrickleDown.TrickleDown);
+            field.RegisterCallback<FocusOutEvent>(OnBlur, TrickleDown.TrickleDown);
+            try
             {
-                yield return null;
-                focused = view.panel?.focusController?.focusedElement as VisualElement;
-                if (focused == field || (focused != null && field.Contains(focused)))
+                field.Focus();
+                do
                 {
-                    yield break;
-                }
-            } while (0 < --frameBudget);
+                    yield return null;
+                    focused = view.panel?.focusController?.focusedElement as VisualElement;
+                    if (fieldFocused && field.panel != null && (focused == list || focused == field || (focused != null && field.Contains(focused))))
+                    {
+                        yield break;
+                    }
+                } while (0 < --frameBudget);
+            }
+            finally
+            {
+                field.UnregisterCallback<FocusInEvent>(OnFocus, TrickleDown.TrickleDown);
+                field.UnregisterCallback<FocusOutEvent>(OnBlur, TrickleDown.TrickleDown);
+            }
 
             Assert.Fail(
-                $"Log input lost focus to {focused?.GetType().Name} [{focused?.name}]. Attached {field.panel != null}, "
+                $"Field focused {fieldFocused}. Panel reports {focused?.GetType().Name} [{focused?.name}]. Attached {field.panel != null}, "
                     + $"focusable {field.canGrabFocus}, input {input.canGrabFocus}, field {field.worldBound}. {Describe(view)}"
             );
+
+            void OnFocus(FocusInEvent evt)
+            {
+                fieldFocused = true;
+            }
+
+            void OnBlur(FocusOutEvent evt)
+            {
+                fieldFocused = false;
+            }
         }
 
         internal static string Describe(ScrollView view, int index = -1)
