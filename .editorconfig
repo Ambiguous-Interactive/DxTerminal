@@ -199,6 +199,10 @@ max_line_length = 180
 [*.md]
 max_line_length = 180
 
+# Keep each release note on one line (issue #535).
+[/CHANGELOG.md]
+max_line_length = off
+
 # LLM context and tooling: UTF-8 without BOM + LF for byte-stable cross-OS
 # generation (enforced by tooling~/scripts/lint-llm-instructions.ps1). Overrides the
 # repo-wide BOM/CRLF defaults, which remain for C# assets.
