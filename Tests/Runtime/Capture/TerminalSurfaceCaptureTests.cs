@@ -1026,7 +1026,16 @@
                 }
                 Assert.That(root.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(100), "Search keeps room for a query");
                 Assert.That(root.Q("InputContainer").layout.height, Is.EqualTo(44f).Within(0.5f), "The bordered input row stays as tall as its 44 px controls");
-                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(60), "A narrow search keeps at least two rows of output");
+                Assert.That(root.Q<ScrollView>("LogScrollView").layout.height, Is.GreaterThanOrEqualTo(108), "A three-row toolbar leaves room for wrapped text");
+                Button jump = root.Q<Button>("JumpToLatestButton");
+                if (jump.resolvedStyle.display == DisplayStyle.Flex)
+                {
+                    Assert.That(jump.worldBound.width, Is.InRange(44f, 68f));
+                    Assert.That(jump.worldBound.height, Is.GreaterThanOrEqualTo(44f));
+                    Assert.That(jump.Q("TerminalControlText").worldBound.height, Is.InRange(24f, 28f));
+                    Assert.That(jump.tooltip, Is.EqualTo("Jump to latest"));
+                }
+                Assert.That(root.Q("CommandInput").worldBound.width, Is.GreaterThanOrEqualTo(200f), "A draft has room beside the jump control");
                 VisualElement thumb = root.Q("TerminalLogThumb");
                 Assert.That(thumb != null, Is.True);
                 Assert.That(thumb.parent.layout.width, Is.GreaterThanOrEqualTo(44), "The thumb has a full touch target");
