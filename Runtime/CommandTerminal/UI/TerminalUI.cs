@@ -5795,15 +5795,20 @@
                 return;
             }
 
-            // ListView can replay ScrollToItem after the next layout, undoing a page or a search.
+            /*
+                A pending ScrollToItem can force the last item back into view
+                on the next Page Up. Drive the scroller alone. After a resize
+                its value can already be at the end with the wrong rows bound.
+                In that case a one-point change and restore in the same pass
+                lets the list observe the offset again before the next paint.
+             */
             bool awaitingRow = !IsTailRowReady();
-            if (awaitingRow)
+            if (awaitingRow && highValue - LogTailFollower.EndTolerance <= scroller.value)
             {
-                // A scroller offset alone does not tell a resizing dynamic list which item to realize.
-                _logList.ScrollToItem(_logItems.Count - 1);
+                scroller.value = Math.Max(0f, highValue - 1f);
             }
 
-            scroller.value = scroller.highValue;
+            scroller.value = highValue;
             /*
                 Read the value back rather than assuming the write landed on
                 the high value: the scroller clamps to the extent it holds

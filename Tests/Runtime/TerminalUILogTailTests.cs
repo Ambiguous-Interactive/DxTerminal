@@ -145,7 +145,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.That(original.contentContainer.childCount, Is.EqualTo(16));
             Assert.That(LogScroller().highValue, Is.GreaterThanOrEqualTo(32f));
-            yield return WaitForLogAtEnd("sixth15", "The original log has finished following before selection");
+            // These first 16 entries still use the inline view. The next log creates the list.
+            Assert.That(original.GetFirstAncestorOfType<ListView>(), Is.Null);
+            VisualElement last = original.contentContainer[15];
+            int stableFrames = 0;
+            budget = FrameBudget;
+            while (0 < budget-- && stableFrames < StableLayoutFrames)
+            {
+                yield return null;
+                Scroller bar = original.verticalScroller;
+                TextField visible = LogViewportProbe.VisibleField(original, last);
+                bool followed = bar.highValue - bar.value < Tolerance && visible != null && string.Equals(visible.value, text + "15", StringComparison.Ordinal);
+                stableFrames = followed ? stableFrames + 1 : 0;
+            }
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), "The inline log has finished following before selection");
             const float parked = 8f;
             LogScroller().value = parked;
             yield return Settle();

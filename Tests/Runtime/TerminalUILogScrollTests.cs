@@ -90,6 +90,17 @@
 
             yield return WaitForLogValue(expected: atEnd - LogView().contentViewport.layout.height, message: "Page Up moves the log back by what one viewport shows");
             Assert.That(LogScroller().value, Is.LessThan(atEnd), "A key the log answered moved it, so the route is not just a consumed key");
+            int budget = FrameBudget;
+            TextField visible = null;
+            while (0 < budget-- && visible == null)
+            {
+                yield return null;
+                visible = LogViewportProbe.FirstFullyVisibleField(LogView());
+            }
+
+            Assert.That(visible, Is.Not.Null, LogViewportProbe.Describe(LogView()));
+            Assert.That(visible.value, Does.Contain("fill line"));
+            Assert.That(LogScroller().value, Is.EqualTo(atEnd - LogView().contentViewport.layout.height).Within(Tolerance));
             _terminal.keyBindings.pageUp = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F6) };
             float before = LogScroller().value;
             yield return SendKey(KeyCode.F6);
@@ -453,7 +464,7 @@
                 yield return null;
             }
 
-            Assert.That(LogScroller().value, Is.EqualTo(expected).Within(Tolerance), message);
+            Assert.That(LogScroller().value, Is.EqualTo(expected).Within(Tolerance), $"{message}. {LogViewportProbe.Describe(LogView())}");
         }
 
         private string LastLogText()
