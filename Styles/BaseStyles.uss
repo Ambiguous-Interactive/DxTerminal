@@ -2493,6 +2493,75 @@
     white-space: normal;
 }
 
+/* Keep the same card bounds when the pad focus moves between cards. */
+.terminal-root--gamepad .terminal-actions-card--pad {
+    border-width: 2px;
+    border-color: var(--dxt-accent);
+    padding: 9px 11px;
+}
+
+.terminal-root--narrow.terminal-root--gamepad .terminal-actions-card--pad {
+    padding: 7px 5px;
+}
+
+.terminal-pad-hints {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 3px 4px;
+    background-color: var(--dxt-surface-raised);
+    border-top-width: 1px;
+    border-top-color: var(--dxt-line);
+}
+
+.terminal-pad-hint {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    max-width: 100%;
+    margin: 2px 4px;
+}
+
+.terminal-pad-key {
+    margin: 0 4px 0 0;
+    padding: 1px 4px;
+    min-width: 20px;
+    min-height: 20px;
+    border-radius: 5px;
+    background-color: var(--dxt-selection);
+    border-color: var(--dxt-selection-line);
+    border-width: 1px;
+    color: var(--dxt-ink);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.terminal-pad-action,
+.terminal-pad-chord {
+    margin: 0;
+    color: var(--dxt-ink-body);
+    white-space: normal;
+}
+
+.terminal-pad-chord {
+    margin: 2px 4px;
+}
+
+.terminal-pad-hints .unity-text-element {
+    font-size: 11px;
+}
+
+.terminal-text-size--medium .terminal-pad-hints .unity-text-element {
+    font-size: 12px;
+}
+
+.terminal-text-size--large .terminal-pad-hints .unity-text-element {
+    font-size: 14px;
+}
+
 /* Reverse the primary fill so the accent ring stays visible. */
 .terminal-actions .terminal-actions-run:focus {
     background-color: var(--dxt-on-accent);
