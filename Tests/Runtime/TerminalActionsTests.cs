@@ -156,6 +156,27 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(preview.enableRichText, Is.True, "The preview line enables rich text for syntax colors.");
                 Assert.That(preview.text, Does.Contain("heal"));
 
+                Toggle full = card.Q<Toggle>("ActionField-full");
+                Assert.That(full.label, Is.EqualTo("full"));
+                Assert.That(full.tooltip, Is.EqualTo("Restore to maximum."));
+                Assert.That(full.value, Is.False);
+                VisualElement track = full.Q(className: "unity-toggle__input");
+                VisualElement thumb = track.Q(className: "unity-toggle__checkmark");
+                Assert.That(track.layout.width, Is.EqualTo(44f).Within(1f));
+                Assert.That(track.layout.height, Is.EqualTo(26f).Within(1f));
+                Assert.That(thumb.layout.width, Is.EqualTo(20f).Within(1f));
+                Assert.That(thumb.layout.height, Is.EqualTo(20f).Within(1f));
+                Assert.That(thumb.worldBound.center.x, Is.LessThan(track.worldBound.center.x));
+                Submit(full);
+                yield return Settle();
+                Assert.That(full.value, Is.True);
+                Assert.That(thumb.worldBound.center.x, Is.GreaterThan(track.worldBound.center.x));
+                Assert.That(preview.text, Does.Contain("true"));
+                Submit(full);
+                yield return Settle();
+                Assert.That(full.value, Is.False);
+                Assert.That(thumb.worldBound.center.x, Is.LessThan(track.worldBound.center.x));
+
                 Button runButton = card.Q<Button>("ActionRunButton");
                 Assert.That(runButton != null, "The card has a Run button.");
                 Assert.That(runButton.enabledSelf, Is.True, "Run is enabled when defaults satisfy required fields.");
