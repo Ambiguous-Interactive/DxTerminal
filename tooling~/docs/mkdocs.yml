@@ -40,6 +40,9 @@ theme:
     - content.code.copy
     - content.tabs.link
 
+extra_javascript:
+  - assets/search.js
+
 extra_css:
   - assets/extra.css
   - assets/home.css

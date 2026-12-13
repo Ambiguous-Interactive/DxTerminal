@@ -175,8 +175,8 @@ Install the SDK selected by root `global.json` before running .NET tooling. CI a
 
 ### Command Registration (Quick Reference)
 
-- `[RegisterCommand(Help = "...", MinArgCount = 2, MaxArgCount = 2)]` on a static method; command name is inferred from the method name (`COMMAND` infix/suffix/prefix stripped),
-  overridable via `Name = "..."`.
+- Apply `[RegisterCommand("add")]` to a static `void` method with typed parameters. For a raw `CommandArg[]` handler, set `MinArgCount` and `MaxArgCount` and validate each value
+  with `TryGet`.
 - Non-static commands register manually: `Terminal.Shell.AddCommand(name, handler, min, max, help)`.
 - Builder commands: `CommandBuilder.Create(...)` with `.Arg<T>`, `.Subcommand`, and disposable handles. Definition-time misconfiguration throws `CommandConfigurationException` (an
   `InvalidOperationException` subclass carrying `CommandName`, a `CommandConfigurationFailure` kind, and the argument/subcommand/type scope; wrong-type `Get<T>` reads throw
@@ -217,7 +217,7 @@ and wait for wallstop. Review feedback lags the head (Bugbot names the commit it
 
 - `args[i].TryGet<T>(out T value)` returns `false` on failure instead of silently defaulting.
 - Built-in support covers primitives, `DateTime`/`Guid`, enums, Unity math types (`Vector2`, `Color`, `Quaternion`, ...), plus named-constant matching (`"red"`, `"MaxValue"`).
-- Custom parsers: `CommandArgParser.RegisterParser<T>(parser, force)`; per-call overload `TryGet<T>(out T, parser)`. Details:
+- Custom parsers: `CommandArg.RegisterParser<T>(parser, force)`; per-call overload `TryGet<T>(out T, parser)`. Details:
   [custom-argument-parsing](./skills/custom-argument-parsing/SKILL.md).
 
 ## Testing

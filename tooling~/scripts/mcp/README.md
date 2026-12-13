@@ -91,6 +91,10 @@ The first token decides the state, so a refusal never reads as patience and a ru
 which the command writes before it asks for a run: every line of one run carries the token it started with, so a late callback from an earlier run cannot be read as this run's
 result. The command removes the request again once the editor acknowledges the token, so a run nobody asked for cannot adopt it later.
 
+The reporter has one request and one result file per project. The CLI creates the directory `test-run-request.txt.lock` before it writes a request and keeps it until the result,
+refusal or timeout. A second CLI stops before sending a start request. Retry after the first run finishes. If an interrupted process left the directory behind, confirm that no CLI
+or Unity test run is active for this project before removing the empty lock directory.
+
 `failed-names` is the full name of every failed test case, up to the cap, absent on a green run. It is what makes a red run name itself: the counters alone leave the reader to dig
 through the editor console for the names. The reporter percent-encodes every UTF-8 byte outside `A-Z a-z 0-9 . ( ) [ ] _` as `%XX`, so a name with a space, a quote, a comma, an `=`
 or a non-ASCII character survives the space-separated, `key=value` claim line intact - a parameterized test whose cases differ only in a quoted argument stays three names. The
@@ -108,8 +112,9 @@ A filter that matches no tests produces no run claim. Pipeline clears the previo
 `test_status` for the exact empty discovery result while the owner request is pending. An arriving claim takes priority. A lost reply never triggers a second start. A zero-match
 leg fails the command only when every leg matches zero tests.
 
-Without the reporter compiled in the editor, the command falls back to polling the bridge (`test_status` plus a run key). The claim path replaces that poll, not the `run_tests`
-request.
+Without the reporter, the command reads the previous `test_status` within the overall deadline. The 25 s startup window begins when the CLI sends `run_tests`. It compares run keys
+to reject a repeated result. A matching Pipeline receipt or a running status allows the full leg deadline. Only a poll that sees `started`, `in_progress` or `running` lets an
+identical result count again. A stale reply or a `not_started` status alone cannot extend the 25 s startup window.
 
 ## Tests
 

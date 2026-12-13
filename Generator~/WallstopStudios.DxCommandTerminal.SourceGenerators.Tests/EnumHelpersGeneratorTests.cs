@@ -166,7 +166,13 @@ namespace Fixtures
 }";
             Assembly assembly = CompileFixture(fixture);
             Assert.Equal(true, Invoke(assembly, "Fixtures.Original", "Check"));
-            Assert.NotNull(assembly.GetType("Fixtures.ModeHelpers", throwOnError: true).GetMethod("HasFlagNoAlloc"));
+            Type extension = typeof(System.Runtime.CompilerServices.ExtensionAttribute);
+            MethodInfo staticMethod = assembly.GetType("Fixtures.ModeHelpers", throwOnError: true).GetMethod("HasFlagNoAlloc");
+            MethodInfo defaultMethod = assembly.GetType("Fixtures.OtherHelpers", throwOnError: true).GetMethod("HasFlagNoAlloc");
+            Assert.NotNull(staticMethod);
+            Assert.NotNull(defaultMethod);
+            Assert.False(staticMethod.IsDefined(extension, false));
+            Assert.True(defaultMethod.IsDefined(extension, false));
         }
 
         [Fact]

@@ -69,10 +69,7 @@
             */
             CommandCatalogGenerator catalogGenerator = new CommandCatalogGenerator();
             EnumHelpersGenerator enumGenerator = new EnumHelpersGenerator();
-            GeneratorDriver driver = CSharpGeneratorDriver.Create(
-                new ISourceGenerator[] { catalogGenerator, enumGenerator },
-                parseOptions: (CSharpParseOptions)compilation.SyntaxTrees.Last().Options
-            );
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new ISourceGenerator[] { catalogGenerator, enumGenerator });
             driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out ImmutableArray<Diagnostic> generatorDiagnostics);
 
             List<Diagnostic> errors = generatorDiagnostics

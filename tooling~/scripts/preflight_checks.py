@@ -13,6 +13,7 @@ NODE_TOOLING_TESTS = (
     'tooling~/scripts/mcp/__tests__/env-and-capture.test.mjs',
     'tooling~/scripts/mcp/__tests__/ports.test.mjs',
     'tooling~/scripts/mcp/__tests__/tests-command.test.mjs',
+    'tooling~/scripts/tests/demo.test.mjs',
     'tooling~/scripts/tests/t4-capture.test.mjs',
 )
 
@@ -23,7 +24,7 @@ def build_checks() -> tuple[Check, ...]:
             'node-tests-tooling',
             'node --test ' + ' '.join(f'"{file}"' for file in NODE_TOOLING_TESTS),
             runtime_environment=True,
-            paths=('tooling~', '.github/workflows', '.llm'),
+            paths=('tooling~', 'Documentation~/assets/demo-commands.mjs', '.github/workflows', '.llm'),
             runtimes=('uv', 'bash', 'python'),
             inputs=('npm_config', 'dependencies'),
         ),
@@ -210,7 +211,7 @@ def build_checks() -> tuple[Check, ...]:
         ),
         Check(
             'docs-guides',
-            'uv run --project tooling~ python tooling~/docs/build.py --guides-only',
+            'uv run --project tooling~ python tooling~/docs/build.py --check-guides',
             runtime_environment=True,
             paths=(
                 'CHANGELOG.md',
@@ -219,6 +220,7 @@ def build_checks() -> tuple[Check, ...]:
                 'Tests/Runtime/Capture/Baselines~',
                 'tooling~/docs/build.py',
                 'tooling~/docs/mkdocs.yml',
+                'tooling~/docs/api_nav.py',
                 'tooling~/docs/overrides',
                 'Fonts/IBM_Plex_Sans',
                 'Fonts/JetBrains_Mono',

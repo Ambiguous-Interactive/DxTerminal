@@ -20,6 +20,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandSetTheme(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandSetTheme(RequiredFirst(args).contents);
         }
 
@@ -40,6 +45,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandSetFont(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandSetFont(RequiredFirst(args).contents);
         }
 
@@ -75,6 +85,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandFind(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandFind(ArgumentStrings(args));
         }
 
@@ -95,6 +110,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandTimeScale(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             if (Terminal.Shell == null)
             {
                 return;
@@ -112,11 +132,21 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandLogTerminal(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandLogTerminal(ArgumentStrings(args));
         }
 
         public static void CommandLog(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandLog(ArgumentStrings(args));
         }
 
@@ -127,6 +157,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandClearVariable(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandClearVariable(RequiredFirst(args).contents);
         }
 
@@ -152,6 +187,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public static void CommandGetVariable(CommandArg[] args)
         {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
             CommandGetVariable(RequiredFirst(args).contents);
         }
 
@@ -172,11 +212,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private static CommandArg RequiredFirst(CommandArg[] args)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-
             if (args.Length < 1)
             {
                 throw new ArgumentException("Expected at least 1 argument.", nameof(args));
@@ -187,11 +222,6 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private static string[] ArgumentStrings(CommandArg[] args, int start = 0)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-
             if (args.Length == start)
             {
                 return Array.Empty<string>();

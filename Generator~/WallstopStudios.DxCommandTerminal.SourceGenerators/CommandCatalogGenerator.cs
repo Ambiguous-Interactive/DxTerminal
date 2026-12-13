@@ -46,29 +46,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
 
         private const string GeneratedHintName = "DxCommandTerminalCommandCatalog.g.cs";
 
-        /*
-            Read the same symbols as #if before building the catalog. An
-            emitted branch around Add alone would leave typed factories,
-            partial companions and indexed binders rooting excluded handlers.
-         */
-        private static bool IncludeInPlayer(CommandAttributeData attribute, HashSet<string> symbols)
-        {
-            const int playerContext = 4;
-            if (attribute.EditorOnly || (attribute.Contexts & playerContext) == 0)
-            {
-                return false;
-            }
-
-            int tier = attribute.DevelopmentOnly ? DefaultCommandTier : attribute.Tier;
-            string symbol = tier switch
-            {
-                1 => "DXTERMINAL_STRIP_PLAYER",
-                2 => "DXTERMINAL_STRIP_TESTER",
-                _ => "DXTERMINAL_STRIP_DEVELOPER",
-            };
-            return !symbols.Contains(symbol);
-        }
-
         private static bool IsRegisterCommand(INamedTypeSymbol attributeClass)
         {
             if (attributeClass == null)
@@ -218,8 +195,6 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             WatchCatalogEmitter.Emit(context, receiver.WatchCandidates);
 #pragma warning disable RS1035
             Compilation compilation = context.Compilation;
-            HashSet<string> symbols = new HashSet<string>(context.ParseOptions.PreprocessorSymbolNames, StringComparer.Ordinal);
-            bool player = symbols.Contains("UNITY_5_3_OR_NEWER") && !symbols.Contains("UNITY_EDITOR");
 #pragma warning restore RS1035
 
             /*
@@ -289,7 +264,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 {
                     continue;
                 }
-                if (!TryParseAttribute(method, out CommandAttributeData attribute) || !method.IsStatic || (player && !IncludeInPlayer(attribute, symbols)))
+                if (!TryParseAttribute(method, out CommandAttributeData attribute) || !method.IsStatic)
                 {
                     continue;
                 }

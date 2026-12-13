@@ -14,6 +14,11 @@
     using UnityEngine;
     using Debug = UnityEngine.Debug;
 
+    /// <summary>
+    ///     Registers commands, resolves arguments and dispatches handlers.
+    ///     Use <see cref="Terminal.Shell"/> for the current session. Calling
+    ///     <see cref="RunCommand(string)"/> directly leaves input echo and error display to the caller.
+    /// </summary>
     public sealed class CommandShell
     {
         /* Internal for the player compatibility bake, which probes candidate
@@ -32,6 +37,7 @@
 
         private const BindingFlags ReflectedMethodBindingFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
+        /// <summary>Lazily discovers methods marked for registration. Use <see cref="Commands"/> for the commands in this shell.</summary>
         public static readonly Lazy<(MethodInfo method, RegisterCommandAttribute attribute)[]> RegisteredCommands = new(static () =>
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -123,6 +129,7 @@
             threaded caller never sees a half-initialized catalog. Concurrent
             callers are out of contract, like all shell command state.
          */
+        /// <summary>Maps names to live registrations. Reading this property completes deferred discovery.</summary>
         public IReadOnlyDictionary<string, CommandInfo> Commands
         {
             get
@@ -132,6 +139,7 @@
             }
         }
 
+        /// <summary>Maps variable names to the argument values stored in this shell.</summary>
         public IReadOnlyDictionary<string, CommandArg> Variables
         {
             get { return _variables; }
@@ -146,8 +154,10 @@
         /// </summary>
         public ReadOnlyHashSet<string> AutoRegisteredCommands { get; private set; } = ReadOnlyHashSet<string>.Empty;
 
+        /// <summary>Names excluded from automatic registration in this shell.</summary>
         public ReadOnlyHashSet<string> IgnoredCommands { get; private set; } = ReadOnlyHashSet<string>.Empty;
 
+        /// <summary>Whether automatic registration skips the built-in commands.</summary>
         public bool IgnoringDefaultCommands { get; private set; }
 
         /// <summary>
@@ -158,6 +168,7 @@
         /// </summary>
         public bool AutoCommandsRegistered { get; private set; }
 
+        /// <summary>Whether an error is waiting for <see cref="TryConsumeErrorMessage"/>.</summary>
         public bool HasErrors
         {
             get { return 0 < _errorMessages.Count; }
@@ -265,6 +276,7 @@
 
         private int _dispatchDepth;
 
+        /// <summary>Creates a shell that records command lines in the supplied history.</summary>
         public CommandShell(CommandHistory history)
             : this(history, TerminalBuildProfile.Current) { }
 
@@ -324,6 +336,10 @@
            Internal for test coverage of the discovery filter (see
            WallstopStudios.DxCommandTerminal.Tests.Runtime).
         */
+        /// <summary>
+        ///     Reads the first argument and advances <paramref name="stringValue"/> past it.
+        ///     Quotes can group words into one argument. Returns <c>false</c> when the input is empty after trimming.
+        /// </summary>
         public static bool TryEatArgument(ref string stringValue, out CommandArg arg)
         {
             stringValue = stringValue.TrimStart();
@@ -1085,11 +1101,13 @@
             }
         }
 
+        /// <summary>Removes the oldest queued error. Returns <c>false</c> if the queue is empty.</summary>
         public bool TryConsumeErrorMessage(out string errorMessage)
         {
             return _errorMessages.TryDequeue(out errorMessage);
         }
 
+        /// <summary>Removes all registered commands and returns the number removed.</summary>
         public int ClearAllCommands()
         {
             return ClearCustomCommands();
@@ -1254,6 +1272,10 @@
             }
         }
 
+        /// <summary>
+        ///     Runs a command with arguments that the caller has already split into tokens.
+        ///     Pass only the arguments after the command name. Check <see cref="HasErrors"/> for handler errors.
+        /// </summary>
         public bool RunCommand(string commandName, CommandArg[] arguments)
         {
             /*
@@ -1454,6 +1476,9 @@
         }
 
         // ReSharper disable once MemberCanBePrivate.Global
+        /// <summary>
+        ///     Registers an existing command description. An invalid or duplicate name queues an error and returns <c>false</c>.
+        /// </summary>
         public bool AddCommand(string name, CommandInfo info)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -1478,6 +1503,10 @@
         }
 
         // ReSharper disable once MemberCanBePrivate.Global
+        /// <summary>
+        ///     Registers a callback that receives the argument tokens after the command name.
+        ///     Set <paramref name="maxArgs"/> to <c>null</c> to leave the upper limit open.
+        /// </summary>
         public bool AddCommand(string name, Action<CommandArg[]> proc, int minArgs = 0, int? maxArgs = null, string help = "", string hint = null, bool addToHistory = true)
         {
             CommandInfo info = new(proc, minArgs, maxArgs, help, hint, addToHistory);
@@ -1561,12 +1590,14 @@
             return true;
         }
 
+        /// <summary>Stores text in a shell variable. A null value becomes an empty string.</summary>
         public bool SetVariable(string name, string value)
         {
             value ??= string.Empty;
             return SetVariable(name, new CommandArg(value));
         }
 
+        /// <summary>Removes one variable. Returns <c>true</c> if the name was present.</summary>
         public bool ClearVariable(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -1595,6 +1626,7 @@
             the shell is iterating) never allocate; dictionary keys cannot be
             enumerated while entries are being removed.
          */
+        /// <summary>Removes all shell variables and returns the number removed.</summary>
         public int ClearVariables()
         {
             _variableClearBuffer.Clear();
@@ -1618,6 +1650,7 @@
         }
 
         // ReSharper disable once MemberCanBePrivate.Global
+        /// <summary>Stores a token with its quote information. Returns <c>false</c> for a blank name.</summary>
         public bool SetVariable(string name, CommandArg value)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -1641,6 +1674,7 @@
         }
 
         // ReSharper disable once UnusedMember.Global
+        /// <summary>Looks up a variable and returns <c>false</c> if the name is blank or absent.</summary>
         public bool TryGetVariable(string name, out CommandArg variable)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -1657,6 +1691,7 @@
             return _variables.TryGetValue(name, out variable);
         }
 
+        /// <summary>Queues an error for the caller to retrieve with <see cref="TryConsumeErrorMessage"/>.</summary>
         public void IssueErrorMessage(string format, params object[] parameters)
         {
             string formattedMessage = (parameters is { Length: > 0 } ? string.Format(format, parameters) : format) ?? string.Empty;

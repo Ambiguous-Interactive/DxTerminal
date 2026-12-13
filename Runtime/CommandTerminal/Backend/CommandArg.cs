@@ -18,6 +18,11 @@
         in place; the play-session reset restores all of them from the
         defaults snapshotted below.
      */
+    /// <summary>
+    ///     Holds one argument and its optional opening and closing quotes.
+    ///     Use <c>arg.TryGet(out int count)</c> for a typed value. Read <see cref="contents"/>
+    ///     when spaces or punctuation in the token matter.
+    /// </summary>
     public readonly struct CommandArg : IEquatable<CommandArg>
     {
         // Public to allow custom-mutation, if desired
@@ -41,10 +46,23 @@
             get { return _parserVersion; }
         }
 
+        /// <summary>Characters that split components of a value such as a vector. Use <see cref="SetDelimiters"/> to replace them.</summary>
         public static readonly HashSet<char> Delimiters = new() { ',', ';', ':', '_', '/', '\\' };
+
+        /// <summary>Characters that can group words into a single argument. Use <see cref="SetQuotes"/> to replace them.</summary>
         public static readonly List<char> Quotes = new() { '"', '\'' };
+
+        /// <summary>
+        ///     Fragments removed from <see cref="CleanedContents"/>. Use <see cref="SetIgnoredValuesForCleanedTypes"/> to update them.
+        /// </summary>
         public static readonly HashSet<string> IgnoredValuesForCleanedTypes = new(StringComparer.Ordinal) { "\r", "\n" };
+
+        /// <summary>Types whose parsers receive the original token. Use <see cref="SetDoNotCleanTypes"/> to change this set.</summary>
         public static readonly HashSet<Type> DoNotCleanTypes = new() { typeof(string), typeof(char), typeof(DateTime), typeof(DateTimeOffset) };
+
+        /// <summary>
+        ///     Fragments skipped when parsing components of a value. Configure them with <see cref="SetIgnoredValuesForComplexTypes"/>.
+        /// </summary>
         public static readonly HashSet<string> IgnoredValuesForComplexTypes = new(StringComparer.Ordinal) { "(", ")", "[", "]", "'", "`", "|", "{", "}", "<", ">" };
 
         /*
@@ -334,6 +352,7 @@
             [typeof(Complex)] = (CommandArgParser<Complex>)CommandArgParsers.Complex,
         };
 
+        /// <summary>The token after removing each configured fragment, ignoring case.</summary>
         public string CleanedContents
         {
             get
@@ -351,10 +370,16 @@
             }
         }
 
+        /// <summary>The text of the argument without the surrounding quote marks.</summary>
         public readonly string contents;
+
+        /// <summary>The opening quote character, or <c>null</c> for an unquoted argument.</summary>
         public readonly char? startQuote;
+
+        /// <summary>The closing quote character, or <c>null</c> if there was none.</summary>
         public readonly char? endQuote;
 
+        /// <summary>Creates a token with optional quote characters. Null text becomes an empty string.</summary>
         public CommandArg(string contents, char? startQuote = null, char? endQuote = null)
         {
             this.contents = contents ?? string.Empty;
@@ -362,16 +387,22 @@
             this.endQuote = endQuote;
         }
 
+        /// <summary>Checks whether the token text and both quote characters match exactly.</summary>
         public static bool operator ==(CommandArg left, CommandArg right)
         {
             return left.Equals(right);
         }
 
+        /// <summary>Checks whether the token text or either quote character differs.</summary>
         public static bool operator !=(CommandArg left, CommandArg right)
         {
             return !left.Equals(right);
         }
 
+        /// <summary>
+        ///     Installs a parser for <typeparamref name="T"/>. Pass <c>force: true</c> to replace an existing registration.
+        ///     Returns <c>false</c> for a null parser or a duplicate registration without replacement.
+        /// </summary>
         public static bool RegisterParser<T>(CommandArgParser<T> parser, bool force = false)
         {
             if (parser == null)
@@ -404,6 +435,7 @@
             return true;
         }
 
+        /// <summary>Looks up a custom parser registered for <typeparamref name="T"/>.</summary>
         public static bool TryGetParser<T>(out CommandArgParser<T> parser)
         {
             if (RegisteredParsers.TryGetValue(typeof(T), out object untypedParser))
@@ -416,11 +448,13 @@
             return false;
         }
 
+        /// <summary>Removes the custom parser for <typeparamref name="T"/> and reports whether one existed.</summary>
         public static bool UnregisterParser<T>()
         {
             return UnregisterParser(typeof(T));
         }
 
+        /// <summary>Removes the custom parser for the specified type and reports whether one existed.</summary>
         public static bool UnregisterParser(Type type)
         {
             RegisteredUntypedParsers.Remove(type);
@@ -433,6 +467,7 @@
             return true;
         }
 
+        /// <summary>Clears all custom parsers and returns the number removed. The built-in parsers remain available.</summary>
         public static int UnregisterAllParsers()
         {
             int parserCount = RegisteredParsers.Count;
@@ -770,6 +805,7 @@
             return HashCode.Combine(contents, startQuote, endQuote);
         }
 
+        /// <summary>Converts the argument to a type selected at runtime. Read the output only on success.</summary>
         public bool TryGet(Type type, out object parsed)
         {
             if (type == null)
@@ -833,16 +869,19 @@
             return false;
         }
 
+        /// <summary>Tries to convert the argument to <typeparamref name="T"/> using the configured parsing rules.</summary>
         public bool TryGet<T>(out T parsed)
         {
             return TryGet(out parsed, parserOverride: null);
         }
 
+        /// <summary>Uses the supplied parser for this conversion. Pass <c>null</c> to use the configured parser.</summary>
         public bool TryGet<T>(out T parsed, CommandArgParser<T> parserOverride)
         {
             return TryGet(out parsed, parserOverride, out _);
         }
 
+        /// <summary>Passes the original token to a parser without cleaning the text. A null parser returns <c>false</c>.</summary>
         public bool TryGetRaw<T>(out T parsed, CommandArgParser<T> parser)
         {
             if (parser == null)

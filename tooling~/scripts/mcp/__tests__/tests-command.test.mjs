@@ -1,4 +1,5 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import {
   DEFAULT_TEST_RUN_TIMEOUT,
@@ -71,6 +72,12 @@ test("run_tests status decoding is data-driven across bridge generations", () =>
     ['{"summary":{"total":3,"passed":2,"failed":1,"skipped":0},"status":"Completed"}', false, true, false, 3],
     ['{"status":"in_progress"}', false, false, true, null],
     ['{"status":"Running"}', false, false, true, null],
+    ['{"status":"Started"}', false, false, true, null],
+    ['{"Status":"Running","Summary":{"total":20}}', false, false, true, 20],
+    ['{"Status":"not_started","Summary":{"total":20}}', false, false, false, 20],
+    ['{"Status":"Completed","Summary":{"total":0}}', false, true, false, 0],
+    ['{"status":"not_started","summary":{"total":1}}', false, false, false, 1],
+    ['{"status":"not_in_progress","summary":{"total":1}}', true, false, false, 1],
     // Idle before the run starts must never end the poll - the summary may
     // be a stale previous run (the false-green trap).
     ['{"summary":{"total":0},"status":"idle"}', false, false, false, 0],
@@ -1616,6 +1623,209 @@ test("consuming a claim must leave a concurrent request intact", async () => {
   });
 });
 
+function startOtherProcess(reporter) {
+  const cli = new URL("../unity-mcp.mjs", import.meta.url).href;
+  const other = `
+    import { runTestLeg } from ${JSON.stringify(cli)};
+    const client = { callTool: async () => {
+      console.log("started");
+      return { content: [{ text: ${JSON.stringify(emptyReply)} }] };
+    } };
+    try {
+      await runTestLeg(client, undefined, "editmode", "gone", Date.now() + 5000, ${JSON.stringify(reporter)});
+    } catch (error) {
+      console.log(error.message);
+    }
+  `;
+  return spawnSync(process.execPath, ["--input-type=module", "-e", other], {
+    encoding: "utf8", timeout: 10_000
+  });
+}
+
+test("the reporter belongs to one process from publication until a result", async (t) => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    let pending;
+    let running;
+    const write = fs.writeFileSync;
+    const remove = fs.rmSync;
+    let token;
+    t.mock.method(fs, "rmSync", (file, ...args) => {
+      const result = remove(file, ...args);
+      if (file === reporter.request && !running) {
+        running = startOtherProcess(reporter);
+        write(reporter.claim, `pass=1 fail=0 token=${token} mode=PlayMode`);
+      }
+      return result;
+    });
+    const client = { callTool: async ({ name }) => {
+      assert.equal(name, "run_tests");
+      const request = fs.readFileSync(reporter.request, "utf8");
+      token = request.split(" ")[0].slice(6);
+      pending = startOtherProcess(reporter);
+      assert.equal(fs.readFileSync(reporter.request, "utf8"), request);
+      write(reporter.claim, `running token=${token} mode=PlayMode started=now`);
+      return { content: [{ text: "running" }] };
+    } };
+    const result = await runTestLeg(client, undefined, "playmode", "mine", Date.now() + 10_000, reporter);
+    assert.equal(result.passed, 1);
+    for (const other of [pending, running]) {
+      assert.equal(other.status, 0, other.stderr);
+      assert.match(other.stdout, /another process.*request/iu);
+      assert.doesNotMatch(other.stdout, /started/u);
+    }
+    assert.equal(startOtherProcess(reporter).stdout.trim(), "started");
+  });
+});
+
+test("an already aborted start leaves the previous request untouched", async () => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    const client = { callTool: () => assert.fail("unexpected start") };
+    const signal = AbortSignal.abort();
+    await assert.rejects(runTestLeg(client, signal, "playmode", "mine", Date.now() + 5000, reporter),
+      { name: "AbortError" });
+    assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
+    assert.equal(fs.readFileSync(reporter.request, "utf8"), "token=mine mode=playmode");
+  });
+});
+
+test("an editor refusal or a run past its deadline releases the reporter", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  for (const refused of [true, false]) {
+    await checkOwnerRun({}, async ({ reporter }) => {
+      const client = { callTool: async () => {
+        const tag = fs.readFileSync(reporter.request, "utf8").split(" ")[0];
+        fs.writeFileSync(reporter.claim, refused
+          ? `did-not-run ${tag} mode=PlayMode reason=editor is busy`
+          : `running ${tag} mode=PlayMode started=now`);
+        if (!refused) time += 60_000;
+        return { content: [{ text: "running" }] };
+      } };
+      await assert.rejects(runTestLeg(client, undefined, "playmode", "mine", time + 60_000, reporter),
+        refused ? /refused by the editor: editor is busy/u : /never reported finished/u);
+      assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
+      assert.equal(fs.existsSync(reporter.request), false);
+      assert.equal(fs.existsSync(reporter.claim), true);
+    });
+  }
+});
+
+test("a failed publication releases the reporter without sending a start", async () => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    fs.mkdirSync(reporter.claim);
+    let calls = 0;
+    const client = { callTool: async () => { calls++; return { content: [] }; } };
+    await assert.rejects(runTestLeg(client, undefined, "playmode", "mine", Date.now() + 5000, reporter));
+    assert.equal(calls, 0);
+    fs.rmdirSync(reporter.claim);
+    assert.equal(startOtherProcess(reporter).stdout.trim(), "started");
+  });
+});
+
+test("a second process cannot publish between checking ownership and removing the request", async (t) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 10_000 }, async (options) => {
+    const { reporter } = options;
+    const remove = fs.rmSync;
+    let overlap;
+    t.mock.method(fs, "rmSync", (file, ...args) => {
+      if (file === reporter.request && !overlap) overlap = startOtherProcess(reporter);
+      return remove(file, ...args);
+    });
+
+    const reply = await awaitTestRunResult(options);
+    assert.deepEqual(reply.summary, noMatches);
+    assert.equal(overlap.status, 0, overlap.stderr);
+    assert.match(overlap.stdout, /another process.*request/iu);
+    assert.doesNotMatch(overlap.stdout, /started/u);
+    assert.equal(fs.existsSync(reporter.request), false);
+
+    const next = startOtherProcess(reporter);
+    assert.equal(next.status, 0, next.stderr);
+    assert.equal(next.stdout.trim(), "started");
+    assert.equal(fs.existsSync(reporter.request), false);
+  });
+});
+
+test("a late empty status cannot take the request but an arriving claim still wins", async () => {
+  for (const deadline of [50, 500]) {
+    for (const offset of [-1, 0, 1]) {
+      for (const claimed of [false, true]) {
+        const until = Math.min(100, deadline);
+        let clock = until - 2;
+        let claim = "";
+        let consumed = 0;
+        const result = await awaitRunClaim({
+          claim: "claim",
+          request: "request",
+          token: "mine",
+          expectMode: "playmode",
+          requestedAt: 0,
+          startGraceMs: 100,
+          deadline,
+          now: () => clock,
+          read: () => claim,
+          pollNoMatch: async (end) => {
+            assert.equal(end, until);
+            clock = end + offset;
+            if (claimed) claim = "pass=1 fail=0 token=mine mode=PlayMode";
+            return noMatches;
+          },
+          consume: () => ++consumed,
+          sleep: async () => assert.fail("the poll has already answered")
+        });
+        assert.equal(consumed, claimed || offset < 0 ? 1 : 0);
+        if (claimed || offset < 0) {
+          assert.equal(result.summary.total, claimed ? 1 : 0);
+        } else {
+          assert.equal(result.state, deadline < 100 ? "no-claim" : "no-start");
+        }
+      }
+    }
+  }
+});
+
+test("a replacement before cleanup prevents an empty result from counting", async () => {
+  let clock = 0;
+  let checks = 0;
+  const result = await awaitRunClaim({
+    claim: "claim",
+    request: "request",
+    token: "mine",
+    expectMode: "playmode",
+    read: (file) => file === "request" ? "token=mine mode=playmode" : "",
+    pollNoMatch: async () => noMatches,
+    consume: () => {
+      // Another process published its request before this one obtained the lock.
+      checks++;
+      return false;
+    },
+    startGraceMs: 100,
+    deadline: 1000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; }
+  });
+  assert.equal(checks, 1);
+  assert.equal(result.state, "no-start");
+});
+
+test("a failed removal does not leave the update locked", async (t) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 5_000 }, async (options) => {
+    const { reporter } = options;
+    const original = fs.rmSync;
+    const mock = t.mock.method(fs, "rmSync", (file, ...args) => {
+      if (file === reporter.request) throw new Error("request held open");
+      return original(file, ...args);
+    });
+    const first = await awaitTestRunResult(options);
+    assert.deepEqual(first.summary, noMatches);
+    assert.equal(fs.existsSync(reporter.request), true);
+    mock.mock.restore();
+    const second = await awaitTestRunResult(options);
+    assert.deepEqual(second.summary, noMatches);
+    assert.equal(fs.existsSync(reporter.request), false);
+  });
+});
+
 test("expired and rejected starts retire only their own pending request", async (t) => {
   let time = Date.now();
   t.mock.method(Date, "now", () => time);
@@ -1636,6 +1846,7 @@ test("expired and rejected starts retire only their own pending request", async 
         await assert.rejects(runTestLeg(client, undefined, "playmode", "gone", Date.now() + 60_000, reporter),
           rejected ? /No backend tool variant/u : /produced no result/u);
         assert.equal(count, rejected ? 2 : 1);
+        assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
         if (replaced) {
           assert.equal(fs.readFileSync(reporter.request, "utf8"), "token=next mode=editmode");
         } else {
@@ -1659,26 +1870,119 @@ test("a run claim arriving during an empty status takes priority", async () => {
   });
 });
 
-test("without a reporter, discovery and the start use a shorter deadline than the session", async (t) => {
+test("the previous status uses the leg deadline and leaves the full startup window", async (t) => {
   const session = new AbortController();
-  const start = new AbortController();
+  let time = 1_000;
+  const deadline = time + 90_000;
   const windows = [];
   const attempts = [];
+  t.mock.method(Date, "now", () => time);
   t.mock.method(AbortSignal, "timeout", (ms) => {
-    windows.push(ms);
-    return start.signal;
+    const timer = new AbortController();
+    windows.push({ ms, timer });
+    return timer.signal;
   });
   const client = {
     callTool: async ({ name }, schema, options) => {
       attempts.push([name, options.signal]);
+      if (name === "test_status") {
+        time += RUN_START_GRACE_MS + 1;
+        for (const { ms, timer } of windows) {
+          if (ms <= RUN_START_GRACE_MS) timer.abort();
+        }
+      }
       return { content: [{ text: name === "test_status" ? "idle" : emptyReply }] };
     }
   };
-  const result = await runTestLeg(client, session.signal, "playmode", "gone", Date.now() + 600_000);
+  const result = await runTestLeg(client, session.signal, "playmode", "gone", deadline);
   assert.equal(result.total, 0);
   assert.deepEqual(attempts.map(([name]) => name), ["test_status", "run_tests"]);
-  assert.ok(windows.length > 0 && windows.every((ms) => ms > 0 && ms <= RUN_START_GRACE_MS));
-  start.abort();
-  assert.ok(attempts.every(([, signal]) => signal.aborted));
+  assert.equal(windows[0].ms, 90_000);
+  assert.equal(windows[1].ms, RUN_START_GRACE_MS);
+  windows[1].timer.abort();
+  assert.equal(attempts[1][1].aborted, true);
+  assert.equal(attempts[0][1].aborted, false);
   assert.equal(session.signal.aborted, false);
+});
+
+test("a previous status that arrives at the leg deadline cannot launch a run", async (t) => {
+  let time = 1_000;
+  const deadline = time + 10_000;
+  t.mock.method(Date, "now", () => time);
+  const attempts = [];
+  const client = {
+    callTool: async ({ name }) => {
+      attempts.push(name);
+      time = deadline;
+      return { content: [{ text: "idle" }] };
+    }
+  };
+  await assert.rejects(runTestLeg(client, undefined, "playmode", "gone", deadline), /deadline.*before.*run_tests/u);
+  assert.deepEqual(attempts, ["test_status"]);
+});
+
+test("the fallback stops polling stale results at the original start deadline", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  let clock = 9_000;
+  let idleWaits = 0;
+  const result = await awaitRunResult({
+    initial: previous,
+    previousKey: readSummaryKey(previous),
+    requestedAt: 0,
+    deadline: 600_000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; },
+    beforePoll: async () => { idleWaits += 1; },
+    read: async () => previous
+  });
+  assert.equal(result, null);
+  assert.equal(clock, RUN_START_GRACE_MS);
+  assert.equal(idleWaits, 0);
+});
+
+test("a fallback poll that sees a live run unlocks its full deadline and repeated result", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  let clock = 0;
+  const result = await awaitRunResult({
+    initial: previous,
+    previousKey: readSummaryKey(previous),
+    requestedAt: 0,
+    deadline: 600_000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; },
+    read: async () => clock < 60_000 ? '{"status":"running"}' : previous
+  });
+  assert.equal(result.passed, 1);
+  assert.equal(clock, 60_000);
+});
+
+test("a delayed fallback does not poll the editor after the start deadline", async () => {
+  const result = await awaitTestRunResult({
+    initial: '{"status":"idle"}',
+    previousKey: null,
+    requestedAt: Date.now() - RUN_START_GRACE_MS - 1,
+    deadline: Date.now() + 2_000,
+    client: { callTool: async () => assert.fail("expired start polled the bridge") },
+    beforePoll: async () => assert.fail("expired start waited for idle")
+  });
+  assert.equal(result.summary, null);
+  assert.match(result.detail, /start/u);
+});
+
+test("a negative start status cannot authorize the previous run's result", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  for (const status of ["not_started", "not_in_progress"]) {
+    let clock = 0;
+    let polls = 0;
+    const summary = await awaitRunResult({
+      initial: previous,
+      previousKey: readSummaryKey(previous),
+      deadline: 600_000,
+      now: () => clock,
+      sleep: async (ms) => { clock += ms; },
+      read: async () => ++polls === 1 ? JSON.stringify({ status }) : previous
+    });
+    assert.equal(summary, null, status);
+    assert.equal(clock, RUN_START_GRACE_MS);
+  }
 });

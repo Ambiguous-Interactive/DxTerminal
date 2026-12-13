@@ -885,7 +885,56 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
-        public void OriginalFlagClassAndGeneratedExtensionAgree()
+        public void DirectCallsRejectMissingArgumentsBeforeShellAccess()
+        {
+            Action<CommandArg[]>[] handlers =
+            {
+                BuiltInCommands.CommandSetTheme,
+                BuiltInCommands.CommandSetFont,
+                BuiltInCommands.CommandCopyLog,
+                BuiltInCommands.CommandFind,
+                BuiltInCommands.CommandHelp,
+                BuiltInCommands.CommandTimeScale,
+                BuiltInCommands.CommandLogTerminal,
+                BuiltInCommands.CommandLog,
+                BuiltInCommands.CommandClearVariable,
+                BuiltInCommands.CommandSetVariable,
+                BuiltInCommands.CommandGetVariable,
+            };
+            Terminal.Shell = null;
+            try
+            {
+                foreach (Action<CommandArg[]> handler in handlers)
+                {
+                    ArgumentNullException error = Assert.Throws<ArgumentNullException>(
+                        () =>
+                        {
+                            handler(null);
+                        },
+                        handler.Method.Name
+                    );
+                    Assert.That(error.ParamName, Is.EqualTo("args"), handler.Method.Name);
+                }
+            }
+            finally
+            {
+                Terminal.Shell = _shell;
+            }
+        }
+
+        [Test]
+        public void TypedHelpSupportsBothOmittedAndExplicitStringArguments()
+        {
+            BuiltInCommands.CommandHelp();
+            string lastCommand = Newest(1)[0].message;
+            Assert.That(lastCommand, Is.Not.Empty);
+            BuiltInCommands.CommandClearConsole();
+            BuiltInCommands.CommandHelp((string)null);
+            Assert.That(Newest(1)[0].message, Is.EqualTo(lastCommand));
+        }
+
+        [Test]
+        public void OriginalAndGeneratedFlagMethodsTestEveryBitInTheMask()
         {
             System.Reflection.MethodInfo original = typeof(CommandExecutionContextsExtensions).GetMethod(nameof(CommandExecutionContextsExtensions.HasFlagNoAlloc));
             Assert.That(original.IsDefined(typeof(System.Runtime.CompilerServices.ExtensionAttribute), false), Is.True);
@@ -893,7 +942,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 foreach (CommandExecutionContexts mask in new[] { default, CommandExecutionContexts.Player, CommandExecutionContextSets.Gameplay })
                 {
-                    Assert.That(CommandExecutionContextsExtensions.HasFlagNoAlloc(value, mask), Is.EqualTo(value.HasFlagNoAlloc(mask)));
+                    bool expected = (value & mask) == mask;
+                    Assert.That(CommandExecutionContextsExtensions.HasFlagNoAlloc(value, mask), Is.EqualTo(expected));
+                    Assert.That(value.HasFlagNoAlloc(mask), Is.EqualTo(expected));
+                    Assert.That(CommandExecutionContextsHelpers.HasFlagNoAlloc(value, mask), Is.EqualTo(expected));
                 }
             }
         }
