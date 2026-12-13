@@ -18,7 +18,7 @@ Inside a builder handler, parsed values come typed and validated:
 
 [ArgumentKinds.cs](../Samples~/TerminalCommands/ArgumentKinds.cs)
 
-`god` uses bool choices, `weather` completes and validates enum names, `timescale` clamps rejection to a 0-10 range. Out-of-range or unparsable input stops the command with a
+`god` uses bool choices, `weather` completes and validates enum names, `timescale` accepts values from 0 to 10. Out-of-range or unparsable input stops the command with a
 descriptive shell error.
 
 ## Separators
@@ -39,8 +39,8 @@ Both quote characters open a quoted argument, a quoted value keeps its whitespac
 
 ## Custom parsers
 
-Call `CommandArg.RegisterParser<T>` once per session. Builder arguments and `[RegisterCommand]` methods both use the parser. This example assumes your game defines
-`AccountId.TryCreate(long, out AccountId)` and imports `WallstopStudios.DxCommandTerminal.Backend`.
+Call `CommandArg.RegisterParser<T>` once per session [after the Play Mode reset](#configure-parsing). Builder arguments and `[RegisterCommand]` methods both use the parser. This
+example assumes your game defines `AccountId.TryCreate(long, out AccountId)` and imports `WallstopStudios.DxCommandTerminal.Backend`.
 
 ```csharp
 CommandArg.RegisterParser<AccountId>(
@@ -54,6 +54,24 @@ CommandArg.RegisterParser<AccountId>(
 
 `force: true` replaces an existing parser. For one-off parsing, `TryGet<T>(out T value, parser)` takes a parser per call. The culture-invariant built-in parsers are also public
 (`CommandArgParsers.Float`, `.Int`, `.DateTime`, ...).
+
+## Configure parsing
+
+Configure the shared `CommandArg` collections before handling commands. The setters replace the contents in place.
+
+| Method                            | Effect                                                     |
+| --------------------------------- | ---------------------------------------------------------- |
+| `SetDelimiters`                   | Choose separators within a complex value such as a vector. |
+| `SetQuotes`, `AddQuote`           | Replace the quote characters or add one more.              |
+| `SetIgnoredValuesForCleanedTypes` | Remove selected strings during cleaning.                   |
+| `SetDoNotCleanTypes`              | Preserve the original input for specified types.           |
+| `SetIgnoredValuesForComplexTypes` | Remove selected strings when parsing multi-part values.    |
+
+`CommandArg.ResetParsingConfiguration()` restores the five collections. At the start of each Play Mode session, DxTerminal also removes custom parsers, even when domain reload is
+disabled.
+
+Register custom parsers and apply your parsing settings in `Awake` or a `RuntimeInitializeOnLoadMethod` hook at `BeforeSplashScreen` or later. Avoid `SubsystemRegistration` for
+this work. DxTerminal resets parsing in that phase and can run after your hook, erasing your changes. See [Command lifetime](lifecycle.md) for the startup order.
 
 ## Where next
 

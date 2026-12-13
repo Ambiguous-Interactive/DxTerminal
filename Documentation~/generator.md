@@ -81,3 +81,9 @@ same alias contract; custom watch formats keep `IFormattable.ToString`.
 - [Registering commands](commands.md) - attribute, manual, and builder forms.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute.html) - the attribute and its
   options.
+
+## Discovery exclusions
+
+By default, discovery skips dynamic assemblies and assemblies whose metadata has no reference to DxTerminal. To opt in a plugin assembly, keep a handle to
+`CommandShell.IncludeDiscoveryAssembly(myPluginAssembly)`. Call it before the first command request. Dispose the handle when the assembly no longer needs to participate in
+discovery. If the shell already registered its commands, changes apply on the next registration cycle.
