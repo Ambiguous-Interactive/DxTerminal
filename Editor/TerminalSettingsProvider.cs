@@ -2,6 +2,7 @@
 namespace WallstopStudios.DxCommandTerminal.Editor
 {
     using System;
+    using CustomEditors;
     using UI;
     using UnityEditor;
     using UnityEditor.UIElements;
@@ -25,7 +26,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             return new TerminalSettingsProvider();
         }
 
-        internal static TerminalSettings GetOrCreate(string preferredPath)
+        internal static TerminalSettings GetOrCreate(string preferredPath = AssetPath)
         {
             Object[] preloaded = PlayerSettings.GetPreloadedAssets();
             TerminalSettings settings = TerminalSettings.FindProjectDefault(preloaded);
@@ -83,18 +84,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             };
             select.style.alignSelf = Align.FlexStart;
             content.Add(select);
-            using (SerializedProperty property = _serialized.GetIterator())
-            {
-                bool enterChildren = true;
-                while (property.NextVisible(enterChildren))
-                {
-                    enterChildren = false;
-                    if (!string.Equals(property.propertyPath, "m_Script", StringComparison.Ordinal))
-                    {
-                        content.Add(new PropertyField(property.Copy()));
-                    }
-                }
-            }
+            content.Add(TerminalSettingsEditor.Fields(_serialized));
             rootElement.Add(content);
             content.Bind(_serialized);
             _content = content;

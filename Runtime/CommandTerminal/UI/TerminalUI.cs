@@ -267,9 +267,11 @@
 
         /// <summary>Controls when the command input shows hints.</summary>
         [Header("Hints")]
+        [HideInInspector]
         public HintDisplayMode hintDisplayMode = HintDisplayMode.AutoCompleteOnly;
 
         /// <summary>Allows the user to select a hint with the pointer.</summary>
+        [HideInInspector]
         public bool makeHintsClickable = true;
 
         // Keep these field names for scenes and settings serialized by DxCommandTerminal 1.0.x.
@@ -291,20 +293,24 @@
         /// <summary>Shows pinned watches in a corner of the screen while the terminal is closed.</summary>
         [Header("Watches")]
         [Tooltip("Show the corner HUD with the pinned watches while the terminal is closed.")]
+        [HideInInspector]
         public bool watchesHudEnabled = true;
 
         /// <summary>Screen corner for the pinned watches display.</summary>
         [Tooltip("Screen corner the Watches HUD anchors to.")]
+        [HideInInspector]
         public TerminalHudCorner watchesHudCorner = TerminalHudCorner.BottomRight;
 
         /// <summary>Maximum number of rows in the corner display. The Watches tab retains all pins.</summary>
         [Tooltip("Maximum rows the Watches HUD shows; extra pinned watches stay in the tab.")]
         [Min(1)]
+        [HideInInspector]
         public int watchesHudMaxRows = 6;
 
         /// <summary>Number of times per second the main thread samples watch getters. The range is 0.5 to 30.</summary>
         [Tooltip("Times per second watch getters run on the main thread; clamped to 0.5-30 Hz.")]
         [Min(0.5f)]
+        [HideInInspector]
         public float watchesSampleRate = 4f;
 
         /// <summary>Input bindings for terminal shortcuts and navigation.</summary>
@@ -339,6 +345,7 @@
 
         [Header("System")]
         [SerializeField]
+        [HideInInspector]
         internal int _logBufferSize = TerminalSession.Config.DefaultLogBufferSize;
 
         /*
@@ -346,6 +353,7 @@
             WallstopStudios.DxCommandTerminal.Tests.Runtime).
          */
         [SerializeField]
+        [HideInInspector]
         internal int _historyBufferSize = TerminalSession.Config.DefaultHistoryBufferSize;
 
         /*
@@ -353,10 +361,12 @@
             WallstopStudios.DxCommandTerminal.Tests.Runtime).
          */
         [SerializeField]
+        [HideInInspector]
         internal string _inputCaret = "›";
 
         [Header("System")]
         [SerializeField]
+        [HideInInspector]
         internal int _cursorBlinkRateMilliseconds = 666;
 
 #if UNITY_EDITOR
@@ -368,19 +378,24 @@
 
         /// <summary>Refreshes shared command state when the component initializes. This can replace the session shell.</summary>
         [Tooltip("Will reset static command state in OnEnable and Start when set to true")]
+        [HideInInspector]
         public bool resetStateOnInit;
 
         /// <summary>Skips consecutive copies of the same command when moving through history.</summary>
+        [HideInInspector]
         public bool skipSameCommandsInHistory = true;
 
         /// <summary>Skips built-in commands during automatic registration.</summary>
         [SerializeField]
+        [HideInInspector]
         public bool ignoreDefaultCommands;
 
         [SerializeField]
+        [HideInInspector]
         internal List<TerminalLogType> _ignoredLogTypes = new();
 
         [SerializeField]
+        [HideInInspector]
         internal List<string> _disabledCommands = new();
 
         [SerializeField]
@@ -390,12 +405,15 @@
         internal TerminalThemePack _themePack;
 
         [SerializeField]
+        [HideInInspector]
         internal bool _logUnityMessages;
 
         [SerializeField]
         [Tooltip("Which entries capture a caller stack trace. ErrorsAndWarnings and Disabled skip the per-log extraction cost for routine messages.")]
+        [HideInInspector]
         internal TerminalStackTraceMode _stackTraceMode = TerminalStackTraceMode.All;
 
+        [Header("Session")]
         [SerializeField]
         [Tooltip("An assigned asset overrides local settings. Leave empty to keep customized session values or use the project default.")]
         internal TerminalSettings _settings;
