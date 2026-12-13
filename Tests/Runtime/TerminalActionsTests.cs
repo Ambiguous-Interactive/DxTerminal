@@ -60,6 +60,56 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #endif
         }
 
+        private static void CheckSelection(Button button, string background, string foreground)
+        {
+            // Resolve the style during the submit flash, before the next frame clears it.
+            button.panel.Pick(button.worldBound.center);
+            Assert.AreEqual(ThemeColor.Read(button, background), (Color32)button.resolvedStyle.backgroundColor, button.name);
+            Assert.AreEqual(ThemeColor.Read(button, foreground), (Color32)button.resolvedStyle.color, button.name);
+        }
+
+        private static void CheckRunFocus(Button run, string background, string foreground)
+        {
+            CheckSelection(run, background, foreground);
+            Assert.That(run.panel.focusController.focusedElement, Is.SameAs(run));
+            Assert.AreEqual(2f, run.resolvedStyle.borderTopWidth);
+            Assert.AreEqual(ThemeColor.Read(run, foreground), (Color32)run.resolvedStyle.borderTopColor);
+        }
+
+        private static void AssertRangeColors(VisualElement range, string handleRole, string trackRole)
+        {
+            VisualElement handle = range.Q(className: "unity-base-slider__dragger");
+            VisualElement track = range.Q(className: "unity-base-slider__tracker");
+            Assert.That(handle != null && track != null, range.name);
+            Assert.AreEqual(ThemeColor.Read(handle, handleRole), (Color32)handle.resolvedStyle.backgroundColor, range.name);
+            Assert.AreEqual(ThemeColor.Read(track, trackRole), (Color32)track.resolvedStyle.backgroundColor, range.name);
+            Assert.That(handle.worldBound.width, Is.InRange(15f, 17f), range.name);
+            Assert.That(handle.worldBound.height, Is.InRange(15f, 17f), range.name);
+            Assert.That(handle.worldBound.center.y, Is.EqualTo(track.worldBound.center.y).Within(1f), range.name);
+        }
+
+        private static void CheckActionText(ScrollView groups, VisualElement card, float primary, float detail)
+        {
+            foreach (string role in new[] { "card-title", "field-label", "segment", "menu", "preview", "run" })
+            {
+                Assert.That(card.Q(className: $"terminal-actions-{role}").resolvedStyle.fontSize, Is.EqualTo(primary), role);
+            }
+            Assert.That(card.Q(className: "unity-toggle__label").resolvedStyle.fontSize, Is.EqualTo(primary), "toggle");
+            Assert.That(card.Q(className: "terminal-actions-field-type").resolvedStyle.fontSize, Is.EqualTo(detail), "type");
+            Assert.That(groups.Q(className: "terminal-actions-group-title").resolvedStyle.fontSize, Is.EqualTo(detail), "Groups");
+            Assert.That(groups.Q<Button>("ActionGroup-Layout").resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            foreach (string kind in new[] { "number", "component-input", "text" })
+            {
+                VisualElement input = card.Q(className: $"terminal-actions-{kind}").Q("unity-text-input");
+                Assert.That(input.resolvedStyle.fontSize, Is.EqualTo(primary), kind);
+                TextElement inner = input.Q<TextElement>();
+                if (inner != null)
+                {
+                    Assert.That(inner.resolvedStyle.fontSize, Is.EqualTo(primary), kind);
+                }
+            }
+        }
+
         private static void AssertVisibleFocus(VisualElement root, string message)
         {
             VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
@@ -351,7 +401,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [UnityTest]
         public IEnumerator ActionCardsWrapWithoutLosingEditsOrTheArgumentRange()
         {
-            yield return SpawnTerminal(open: true);
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
+            _terminal.SetTheme("dx-dark-theme");
             CommandBuilder heal = CommandBuilder
                 .Create("restore")
                 .Group("First aid")
@@ -372,7 +423,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 root.style.width = 1280f;
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
-                Submit(root.Q<Button>("ActionGroup-First aid"));
+                Button group = root.Q<Button>("ActionGroup-First aid");
+                Submit(group);
+                CheckSelection(group, "--dxt-selection", "--dxt-ink");
                 yield return Settle();
                 VisualElement restore = root.Q("ActionCard-restore");
                 VisualElement revive = root.Q("ActionCard-revive");
@@ -382,10 +435,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(restore.Q<Label>("ActionType-target").text, Is.EqualTo("choice"));
 
                 TextField amount = restore.Q<TextField>("ActionField-amount");
-                amount.value = "50";
-                Submit(restore.Q<Button>("ActionField-target-ally"));
+                SliderInt slider = restore.Q<SliderInt>("ActionSlider-amount");
+                AssertRangeColors(slider, "--dxt-accent", "--dxt-ink-muted");
+                slider.Focus();
                 yield return Settle();
-                Assert.That(restore.Q<Button>("ActionField-target-ally").ClassListContains("terminal-actions-segment--selected"), Is.True);
+                Assert.That(slider.panel.focusController.focusedElement, Is.SameAs(slider));
+                Assert.AreEqual((Color32)slider.Q(className: "unity-base-slider__dragger").resolvedStyle.backgroundColor, (Color32)slider.resolvedStyle.borderTopColor);
+                slider.value = 64;
+                Assert.That(amount.value, Is.EqualTo("64"));
+                amount.value = "50";
+                Assert.That(slider.value, Is.EqualTo(50));
+                Button choice = restore.Q<Button>("ActionField-target-ally");
+                Submit(choice);
+                CheckSelection(choice, "--dxt-selection", "--dxt-ink");
+                yield return Settle();
+                Assert.That(choice.ClassListContains("terminal-actions-segment--selected"), Is.True);
+                Button run = restore.Q<Button>("ActionRunButton");
+                run.Focus();
+                yield return Settle();
+                CheckRunFocus(run, "--dxt-on-accent", "--dxt-accent");
                 root.style.width = 390f;
                 yield return Settle();
                 Assert.That(restore.worldBound.yMax, Is.LessThan(revive.worldBound.yMin));
@@ -481,21 +549,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 VisualElement panel = root.Q("TerminalRoot");
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
-                Submit(root.Q<Button>("ActionGroup-Layout"));
+                Button group = root.Q<Button>("ActionGroup-Layout");
+                Submit(group);
+                CheckSelection(group, "--button-selected-bg", "--button-selected-text");
                 yield return Settle();
                 ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
                 ScrollView cards = root.Q<ScrollView>("ActionsCardsScroll");
                 VisualElement card = root.Q("ActionCard-arrange");
                 Assert.That(card, Is.Not.Null);
-                foreach (int width in new[] { 300, 390, 479 })
+                Button option = card.Q<Button>("ActionField-side-middle");
+                Submit(option);
+                CheckSelection(option, "--button-selected-bg", "--button-selected-text");
+                Button run = card.Q<Button>("ActionRunButton");
+                run.Focus();
+                yield return Settle();
+                CheckRunFocus(run, "--button-bg", "--button-text");
+                foreach (
+                    (int width, TerminalTextSize size, float primary, float detail) in new[]
+                    {
+                        (390, TerminalTextSize.Small, 13f, 11f),
+                        (479, TerminalTextSize.Medium, 15f, 13f),
+                        (300, TerminalTextSize.Large, 18f, 15f),
+                        (300, TerminalTextSize.Small, 13f, 11f),
+                    }
+                )
                 {
                     panel.style.width = width;
+                    _terminal.SetTextSize(size);
                     yield return Settle();
                     Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True);
+                    CheckActionText(groups, card, primary, detail);
                     Assert.That(groups.layout.width, Is.LessThan(170f));
                     CheckTargets(groups, groups, "terminal-actions-group", width);
                     CheckTargets(cards, card, "terminal-actions-run", width);
                     CheckTargets(cards, card, "terminal-actions-slider", width);
+                    AssertRangeColors(card.Q(className: "terminal-actions-slider"), "--button-text", "--button-text");
                     CheckTargets(cards, card, "terminal-actions-number", width);
                     CheckTargets(cards, card, "terminal-actions-segment", width, 3);
                     CheckTargets(cards, card, "terminal-actions-menu", width);
@@ -509,6 +597,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return Settle();
                 Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.False);
                 Assert.That(groups.layout.width, Is.EqualTo(170f).Within(1f));
+                _terminal.SetTextSize(TerminalTextSize.Large);
+                yield return Settle();
+                CheckActionText(groups, card, 18f, 15f);
                 Assert.That(card.Q(className: "terminal-actions-range").resolvedStyle.flexDirection, Is.EqualTo(FlexDirection.Row));
             }
             finally
@@ -520,12 +611,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [UnityTest]
         public IEnumerator UnavailableCommandShowsReasonAndDisablesRun()
         {
-            yield return SpawnTerminal(open: true);
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
+            _terminal.SetTheme("dx-dark-theme");
 
             CommandTier originalTier = Terminal.Shell.ActiveTier;
             Terminal.Shell.ActiveTier = CommandTier.Player;
             Terminal.Shell.AddCommand(
-                CommandBuilder.Create("godmode").Help("Toggles invulnerability.").Group("Cheats").Tier(CommandTier.Tester).Handler((_, _) => { }),
+                CommandBuilder
+                    .Create("godmode")
+                    .Help("Toggles invulnerability.")
+                    .Group("Cheats")
+                    .Tier(CommandTier.Tester)
+                    .Arg<bool>("enabled", value =>
+                    {
+                        return value.BoolChoices().Default(true);
+                    })
+                    .Handler((_, _) => { }),
                 out CommandRegistrationHandle handle
             );
 
@@ -549,7 +650,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(reason != null);
                 Assert.That(card.resolvedStyle.opacity, Is.EqualTo(1f), "Keep the reason readable when Run is disabled.");
                 Assert.That(reason.text, Is.EqualTo("Unavailable in Player tier builds. Tester and Developer only."));
-                Assert.That(card.Q<Button>("ActionRunButton").enabledSelf, Is.False);
+                Button run = card.Q<Button>("ActionRunButton");
+                Toggle field = card.Q<Toggle>("ActionField-enabled");
+                Label label = field.Q<Label>(className: "unity-toggle__label");
+                VisualElement track = field.Q(className: "unity-toggle__input");
+                foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme", "phosphor-theme", "dx-high-contrast-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Assert.That(run.enabledInHierarchy, Is.False, theme);
+                    Assert.That(field.enabledInHierarchy, Is.False, theme);
+                    Assert.That(field.value, Is.True, theme);
+                    Assert.That(run.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Assert.That(field.parent.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Assert.That(field.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Color32 muted = ThemeColor.Read(card, "--dxt-ink-muted");
+                    Assert.AreEqual(muted, (Color32)run.resolvedStyle.color, theme);
+                    Assert.AreEqual(muted, (Color32)label.resolvedStyle.color, theme);
+                    Assert.That(run.resolvedStyle.backgroundColor.a, Is.Zero, theme);
+                    Assert.That(track.worldBound.center.x, Is.LessThan(track.Q(className: "unity-toggle__checkmark").worldBound.center.x), theme);
+                }
             }
             finally
             {
