@@ -32,9 +32,12 @@ restores earlier files from the same operation.
 | Set      | Destination                                     | Output for each of s, m and l                                           |
 | -------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
 | baseline | `Tests/Runtime/Capture/Baselines~/publication/` | S1 to S6 and E1 to E4 at 397 × 489 and 640 × 360                        |
-| docs     | `Documentation~/images/captures/`               | The same ten views at 1600 × 900                                        |
+| docs     | `Documentation~/images/captures/`               | The ten views and a filtered log at 1600 × 900                          |
 | store    | `Media~/store/`                                 | Six 2400 × 1300 frames under `raw/` plus six captioned 2400 × 1600 PNGs |
-| all      | All three destinations                          | 108 source frames and 18 captioned copies                               |
+| all      | All three destinations                          | 111 source frames and 18 captioned copies                               |
+
+In each text size, `S1.png` shows a command, its output, an expanded stack trace and a draft with argument hints. `Search.png` shows the same log tools with an active filter,
+grouped repeats and a match marker. Store frame 03 uses this search view.
 
 ## Caption assets
 
