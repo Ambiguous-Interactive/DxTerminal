@@ -135,6 +135,7 @@
 .terminal-header-size,
 .terminal-header-close {
     flex-shrink: 0;
+    max-width: 120px;
     min-height: 28px;
     padding: 0 8px;
 }
@@ -517,6 +518,15 @@
     min-height: 45px;
 }
 
+/* At 300 points, three 60 point tabs still fit beside two 56 point saved captions. */
+.terminal-toolbar--compact.terminal-toolbar--custom-captions .terminal-header-tabs {
+    padding-right: 112px;
+}
+
+.terminal-root--narrow .terminal-toolbar--compact.terminal-toolbar--custom-captions .terminal-header-controls .terminal-button {
+    width: 56px;
+}
+
 /* The counters fit alongside an idle search and move below its navigation when active. */
 .terminal-toolbar--compact .terminal-header .terminal-search {
     flex-basis: 84px;
@@ -575,6 +585,7 @@
 }
 
 .terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
+.terminal-root--narrow .terminal-button-run .terminal-control-text,
 .terminal-root--narrow .terminal-button-jump-latest .terminal-control-text {
     background-color: var(--dxt-surface-raised);
     border-color: var(--dxt-line);
@@ -681,6 +692,11 @@
 .terminal-root--narrow.terminal-root--wide-glyphs .terminal-search-hint,
 .terminal-root--narrow.terminal-root--wide-glyphs .terminal-search-count {
     font-size: 10px;
+}
+
+/* Unity 2021 and 2022 measure five square glyphs at 41 px inside a 44 px target. */
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-inset-button .terminal-control-text {
+    margin: 0;
 }
 
 .terminal-root--narrow.terminal-root--square-glyphs .terminal-control-text,
@@ -1330,12 +1346,31 @@
     border-width: 0;
 }
 
+.terminal-header-controls .terminal-control-text,
+.terminal-button-run .terminal-control-text {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.input-container .terminal-button-run {
+    min-width: 44px;
+    max-width: 32%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.input-container .terminal-button-run,
 .input-container .terminal-button-jump-latest {
     flex-shrink: 0;
     background-color: var(--dxt-surface-raised);
     color: var(--dxt-ink-body);
 }
 
+.input-container .terminal-button-run:hover,
 .input-container .terminal-button-jump-latest:hover {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);

@@ -418,6 +418,85 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ExistingButtonsRetainLabelsAndRunTheCurrentCommand()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Button size = root.Q<Button>("TerminalSizeButton");
+            Button close = root.Q<Button>("TerminalCloseButton");
+            Assert.That(root.Q<Button>("RunCommandButton"), Is.Null);
+
+            root.Q("TerminalRoot").style.width = 300;
+            _terminal.showGUIButtons = true;
+            _terminal.runButtonText = "Send";
+            _terminal.closeButtonText = "Hide";
+            _terminal.smallButtonText = "Shrink";
+            _terminal.fullButtonText = "Grow";
+            _terminal._commandInput.value = "help";
+            yield return WaitForRefresh();
+
+            yield return WaitForRefresh();
+            Button run = root.Q<Button>("RunCommandButton");
+            Assert.That(run, Is.Not.Null);
+            Assert.That(run.Q<Label>("TerminalControlText").text, Is.EqualTo("Send"));
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(close.Q<Label>("TerminalControlText").text, Is.EqualTo("Hide"));
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Shrink"));
+            AssertButtonFitsText(size, "TerminalControlText");
+            AssertButtonFitsText(close, "TerminalControlText");
+            AssertButtonFitsText(run, "TerminalControlText");
+            Submit(run);
+            yield return WaitForRefresh();
+            Assert.That(_terminal._commandInput.value, Is.Empty);
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForRefresh();
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Grow"));
+            _terminal.showGUIButtons = false;
+            yield return WaitForRefresh();
+            Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Full"));
+            Assert.That(close.Q<Label>("TerminalControlText").text, Is.EqualTo("×"));
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
+        public IEnumerator SavedCaptionsStayInsideNarrowControls()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = 300;
+            _terminal.showGUIButtons = true;
+            _terminal.runButtonText = "Run the current command";
+            _terminal.closeButtonText = "Dismiss this terminal";
+            _terminal.smallButtonText = "Reduce terminal height";
+            _terminal._commandInput.value = "help";
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+
+            CheckCaption("TerminalSizeButton", _terminal.smallButtonText);
+            CheckCaption("TerminalCloseButton", _terminal.closeButtonText);
+            CheckCaption("RunCommandButton", _terminal.runButtonText);
+            Assert.That(_terminal._commandInput.value, Is.EqualTo("help"));
+            Assert.That(_terminal._commandInput.worldBound.width, Is.GreaterThanOrEqualTo(44f));
+            _terminal.showGUIButtons = false;
+            yield return WaitForRefresh();
+            Assert.That(root.Q<Button>("TerminalSizeButton").tooltip, Is.EqualTo("Toggle small and full height."));
+            Assert.That(root.Q<Button>("TerminalCloseButton").tooltip, Is.Not.EqualTo(_terminal.closeButtonText));
+
+            void CheckCaption(string name, string caption)
+            {
+                Button button = root.Q<Button>(name);
+                AssertCompactFace(button, "TerminalControlText");
+                Label face = button.Q<Label>("TerminalControlText");
+                Assert.That(face.text, Is.EqualTo(caption), name);
+                Assert.That(face.enableRichText, Is.False, name);
+                Assert.That(button.tooltip, Is.EqualTo(caption), name);
+                Assert.That(face.resolvedStyle.textOverflow, Is.EqualTo(TextOverflow.Ellipsis), name);
+                Assert.That(button.worldBound.width, Is.GreaterThanOrEqualTo(44f), name);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HeaderBuildsTabsChipsAndControls()
         {
             yield return SpawnOpenTerminal();

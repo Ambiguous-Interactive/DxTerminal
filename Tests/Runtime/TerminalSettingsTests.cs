@@ -98,6 +98,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void LegacyButtonSettingsSurviveTheAssetRoundTrip()
+        {
+            TerminalSettings settings = CreateSettings();
+            settings.showGUIButtons = true;
+            settings.runButtonText = "Send";
+            settings.closeButtonText = "Hide";
+            settings.smallButtonText = "Shrink";
+            settings.fullButtonText = "Grow";
+
+            TerminalUI terminal = SpawnTerminal(settings);
+
+            Assert.That(terminal.showGUIButtons, Is.True);
+            Assert.That(terminal.runButtonText, Is.EqualTo("Send"));
+            Assert.That(terminal.closeButtonText, Is.EqualTo("Hide"));
+            Assert.That(terminal.smallButtonText, Is.EqualTo("Shrink"));
+            Assert.That(terminal.fullButtonText, Is.EqualTo("Grow"));
+        }
+
+        [Test]
         public void EmptySettingsSlotLeavesComponentValuesUntouched()
         {
             TerminalUI terminal = SpawnTerminal(null);
