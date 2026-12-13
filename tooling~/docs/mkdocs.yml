@@ -83,7 +83,7 @@ nav:
   - Reference:
       - Built-in commands: builtins.md
       - Settings: settings.md
-      - Migrating to 1.0: migration.md
+      - Migration: migration.md
       - Performance: performance.md
       - Lifetime: lifecycle.md
       - Source generator: generator.md
