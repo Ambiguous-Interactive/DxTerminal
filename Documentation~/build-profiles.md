@@ -15,6 +15,14 @@ settings asset assigned to one scene cannot change the build.
 Configure opening gestures separately for each build. The profile controls whether keyboard, touch and gamepad bindings may open the terminal. Turning off these bindings still lets
 a player close an open terminal.
 
+## Open the terminal on a touch screen
+
+Both presets enable the three-finger tap in Development builds. Place three fingers on the screen and lift them within 350 ms. Dragging or adding a fourth finger cancels the tap.
+Enable **Corner button** in Development to show an opener at the lower left of the safe area. It moves up when the Watches HUD uses that corner. Without a profile, both gestures
+stay off. **Touch bindings** controls your own Input System actions independently.
+
+On a narrow screen, the terminal sits above the reported keyboard area. Tap **Tab** to complete, **↑** or **↓** to recall a command and **Esc** to close.
+
 ## Describe the audience
 
 | Tier      | Typical use                                                                                   |
