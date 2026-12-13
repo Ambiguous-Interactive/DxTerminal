@@ -13,6 +13,7 @@ NODE_TOOLING_TESTS = (
     'tooling~/scripts/mcp/__tests__/env-and-capture.test.mjs',
     'tooling~/scripts/mcp/__tests__/ports.test.mjs',
     'tooling~/scripts/mcp/__tests__/tests-command.test.mjs',
+    'tooling~/scripts/tests/demo.test.mjs',
     'tooling~/scripts/tests/t4-capture.test.mjs',
 )
 
@@ -23,7 +24,7 @@ def build_checks() -> tuple[Check, ...]:
             'node-tests-tooling',
             'node --test ' + ' '.join(f'"{file}"' for file in NODE_TOOLING_TESTS),
             runtime_environment=True,
-            paths=('tooling~', '.github/workflows', '.llm'),
+            paths=('tooling~', 'Documentation~/assets/demo-commands.mjs', '.github/workflows', '.llm'),
             runtimes=('uv', 'bash', 'python'),
             inputs=('npm_config', 'dependencies'),
         ),

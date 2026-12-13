@@ -12,7 +12,7 @@
   {% if page and page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url | e }}">{% endif %}
   {% if page and page.is_homepage %}
     <link rel="preload" href="assets/fonts/Space_Grotesk/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
-    <script defer src="assets/demo.js"></script>
+    <script type="module" src="assets/demo.js"></script>
   {% endif %}
 {% endblock %}
 
@@ -79,14 +79,14 @@
           <button type="submit">Run heal</button>
         </form>
         <div id="dx-watches" hidden>
-          <strong>Watches</strong>
+          <strong>Watches</strong><span class="dx-range">1 reading</span>
           <dl>
             <dt>health.self</dt><dd>100</dd>
             <dt>health.ally</dt><dd>20</dd>
             <dt>health.enemy</dt><dd>0</dd>
             <dt>spawn.count</dt><dd>3</dd>
           </dl>
-          <p>Run a command to update these values.</p>
+          <p>Run <b>heal</b> or <b>spawn</b> to update these values.</p>
         </div>
       </section>
       <p class="dx-tip">Try <button type="button" data-cmd="heal 50 ally">heal 50 ally</button>
