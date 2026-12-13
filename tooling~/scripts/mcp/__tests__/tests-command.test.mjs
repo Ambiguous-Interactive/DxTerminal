@@ -1623,11 +1623,9 @@ test("consuming a claim must leave a concurrent request intact", async () => {
   });
 });
 
-test("a second process cannot publish between checking ownership and removing the request", async (t) => {
-  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 10_000 }, async (options) => {
-    const { reporter } = options;
-    const cli = new URL("../unity-mcp.mjs", import.meta.url).href;
-    const other = `
+function startOtherProcess(reporter) {
+  const cli = new URL("../unity-mcp.mjs", import.meta.url).href;
+  const other = `
       import { runTestLeg } from ${JSON.stringify(cli)};
       const client = { callTool: async () => {
         console.log("started");
@@ -1639,13 +1637,65 @@ test("a second process cannot publish between checking ownership and removing th
         console.log(error.message);
       }
     `;
-    const launch = () => spawnSync(process.execPath, ["--input-type=module", "-e", other], {
-      encoding: "utf8", timeout: 10_000
+  return spawnSync(process.execPath, ["--input-type=module", "-e", other], {
+    encoding: "utf8", timeout: 10_000
+  });
+}
+
+test("the reporter belongs to one process from publication until a result", async (t) => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    let pending;
+    let running;
+    const write = fs.writeFileSync;
+    const remove = fs.rmSync;
+    let token;
+    t.mock.method(fs, "rmSync", (file, ...args) => {
+      const result = remove(file, ...args);
+      if (file === reporter.request && !running) {
+        running = startOtherProcess(reporter);
+        write(reporter.claim, `pass=1 fail=0 token=${token} mode=PlayMode`);
+      }
+      return result;
     });
+    const client = { callTool: async ({ name }) => {
+      assert.equal(name, "run_tests");
+      const request = fs.readFileSync(reporter.request, "utf8");
+      token = request.split(" ")[0].slice(6);
+      pending = startOtherProcess(reporter);
+      assert.equal(fs.readFileSync(reporter.request, "utf8"), request);
+      write(reporter.claim, `running token=${token} mode=PlayMode started=now`);
+      return { content: [{ text: "running" }] };
+    } };
+    const result = await runTestLeg(client, undefined, "playmode", "mine", Date.now() + 10_000, reporter);
+    assert.equal(result.passed, 1);
+    for (const other of [pending, running]) {
+      assert.equal(other.status, 0, other.stderr);
+      assert.match(other.stdout, /another process.*request/iu);
+      assert.doesNotMatch(other.stdout, /started/u);
+    }
+    assert.equal(startOtherProcess(reporter).stdout.trim(), "started");
+  });
+});
+
+test("a failed publication releases the reporter without sending a start", async () => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    fs.mkdirSync(reporter.claim);
+    let calls = 0;
+    const client = { callTool: async () => { calls++; return { content: [] }; } };
+    await assert.rejects(runTestLeg(client, undefined, "playmode", "mine", Date.now() + 5000, reporter));
+    assert.equal(calls, 0);
+    fs.rmdirSync(reporter.claim);
+    assert.equal(startOtherProcess(reporter).stdout.trim(), "started");
+  });
+});
+
+test("a second process cannot publish between checking ownership and removing the request", async (t) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 10_000 }, async (options) => {
+    const { reporter } = options;
     const remove = fs.rmSync;
     let overlap;
     t.mock.method(fs, "rmSync", (file, ...args) => {
-      if (file === reporter.request && !overlap) overlap = launch();
+      if (file === reporter.request && !overlap) overlap = startOtherProcess(reporter);
       return remove(file, ...args);
     });
 
@@ -1656,7 +1706,7 @@ test("a second process cannot publish between checking ownership and removing th
     assert.doesNotMatch(overlap.stdout, /started/u);
     assert.equal(fs.existsSync(reporter.request), false);
 
-    const next = launch();
+    const next = startOtherProcess(reporter);
     assert.equal(next.status, 0, next.stderr);
     assert.equal(next.stdout.trim(), "started");
     assert.equal(fs.existsSync(reporter.request), false);
@@ -1725,6 +1775,7 @@ test("expired and rejected starts retire only their own pending request", async 
         await assert.rejects(runTestLeg(client, undefined, "playmode", "gone", Date.now() + 60_000, reporter),
           rejected ? /No backend tool variant/u : /produced no result/u);
         assert.equal(count, rejected ? 2 : 1);
+        assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
         if (replaced) {
           assert.equal(fs.readFileSync(reporter.request, "utf8"), "token=next mode=editmode");
         } else {
