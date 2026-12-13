@@ -8,6 +8,9 @@ legacy Input Manager uses keyboard shortcuts.
 Hold View and Menu together for one second to toggle the terminal. Move with the D-pad or left stick. The shoulder buttons switch tabs. In Actions, use the north face button to
 edit values, the south button to confirm and the east button to cancel.
 
+When you use a pad in **Actions**, the strip below the cards shows the bound buttons. Follow the outline to the active card. The south button selects a group, flips a switch or
+runs the command when **Run** has focus. The strip hides when you type or use a pointer. A disabled action has no prompt.
+
 The same map supports backtick, Shift + backtick, Tab, Shift + Tab, Up, Down, Enter and Escape.
 
 ## Connect PlayerInput

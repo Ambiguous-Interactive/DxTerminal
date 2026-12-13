@@ -21,7 +21,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Highlight each matching phrase in log search while keeping the original text selectable ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add API search, member links and copyable C# signatures to the documentation ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
-- Add keyboard and gamepad actions, including a one-second View and Menu hold to open or close the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Show bound gamepad buttons in Actions and add keyboard and gamepad shortcuts, including a one-second View and Menu hold to open or close the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add a browser demo of commands, Actions and Watches to the docs home page ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Add searchable guides in dark and light themes with links to the generated API reference ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Add `[assembly: EnumHelpersFor(typeof(MyEnum))]` to generate helpers for enums in source or referenced assemblies ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).

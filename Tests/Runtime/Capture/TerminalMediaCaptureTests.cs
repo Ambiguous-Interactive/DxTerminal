@@ -18,6 +18,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
     using Random = System.Random;
+#if ENABLE_INPUT_SYSTEM
+    using UnityEngine.InputSystem;
+    using UnityEngine.InputSystem.LowLevel;
+#endif
 
     /// <summary>Real package surfaces. Opt in with unity:mcp:capture or capture_graphics on CI.</summary>
     public sealed class TerminalMediaCaptureTests
@@ -40,6 +44,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private CommandWatchRegistry _watches;
         private GameObject _host;
         private PanelSettings _panel;
+#if ENABLE_INPUT_SYSTEM
+        private Gamepad _pad;
+        private InputActionAsset _padActions;
+#endif
         private TerminalUI _terminal;
         private CommandPaletteUI _palette;
         private DateTime _now;
@@ -197,6 +205,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._persistedMotionPreset = TerminalMotionPreset.Off;
             _terminal.maxHeight = 1f;
             _terminal.smallTerminalRatio = 1f;
+#if ENABLE_INPUT_SYSTEM
+            if (string.Equals(scenario, nameof(S6Gamepad), StringComparison.Ordinal))
+            {
+                _pad = InputSystem.AddDevice<Gamepad>();
+                _padActions = Object.Instantiate(Load<InputActionAsset>("Runtime/CommandTerminal/Input/DxTerminal.inputactions"));
+                PlayerInput player = _host.AddComponent<PlayerInput>();
+                player.actions = _padActions;
+                player.defaultActionMap = "DxTerminal";
+                player.notificationBehavior = PlayerNotifications.InvokeCSharpEvents;
+                _host.AddComponent<TerminalPlayerInputController>();
+            }
+#endif
             _host.SetActive(true);
             yield return Settle();
 
@@ -259,6 +279,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Object.Destroy(_host);
             }
             yield return null;
+#if ENABLE_INPUT_SYSTEM
+            if (_pad != null)
+            {
+                InputSystem.RemoveDevice(_pad);
+                _pad = null;
+            }
+            if (_padActions != null)
+            {
+                Object.Destroy(_padActions);
+                _padActions = null;
+            }
+#endif
             if (_panel != null)
             {
                 Object.Destroy(_panel);
@@ -511,8 +543,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(_content.Q(className: "terminal-log-row--expanded"), Is.Not.Null);
                     break;
                 case "S2":
-                case "S6":
                     yield return ShowActions();
+                    break;
+                case "S6":
+                    yield return ShowActions(gamepad: true);
                     break;
                 case "S3":
                     foreach (string name in new[] { "fps", "player.hp", "enemies.alive" })
@@ -553,20 +587,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
-        private IEnumerator ShowActions()
+        private IEnumerator ShowActions(bool gamepad = false)
         {
-            _terminal.SelectTab(TerminalTab.Actions);
+            if (gamepad)
+            {
+#if ENABLE_INPUT_SYSTEM
+                Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+                InputSystem.QueueStateEvent(_pad, new GamepadState(GamepadButton.RightShoulder));
+                yield return Settle();
+                InputSystem.QueueStateEvent(_pad, default(GamepadState));
+#else
+                Assert.Ignore("The S6 capture requires the Input System.");
+#endif
+            }
+            else
+            {
+                _terminal.SelectTab(TerminalTab.Actions);
+            }
             yield return Settle();
             Assert.That(Terminal.Shell.AutoRegisteredCommands.Count, Is.Zero, "Only the sample and the capture commands belong in the sidebar");
             Assert.That(_content.Q<Button>("ActionGroup-Spawning"), Is.Not.Null);
-            Submit(_content.Q<Button>("ActionGroup-Combat"));
+            _content.Q<Button>("ActionGroup-Combat").Focus();
+            _terminal.SubmitNavigation();
             yield return Settle();
             VisualElement heal = _content.Q("ActionCard-heal");
             Assert.That(heal, Is.Not.Null);
             heal.Q<TextField>("ActionField-amount").value = "50";
-            Submit(heal.Q<Button>("ActionField-target-ally"));
-            heal.Q<Button>("ActionRunButton").Focus();
+            heal.Q<Button>("ActionField-target-ally").Focus();
+            _terminal.SubmitNavigation();
+            Button run = heal.Q<Button>("ActionRunButton");
+            run.Focus();
             yield return Settle();
+            Assert.That(heal.Q<Label>("ActionPreviewLine").text, Does.Contain("ally"));
+            Assert.That(_content.panel.focusController.focusedElement, Is.SameAs(run));
+            VisualElement hints = _content.Q("ActionPadHints");
+            if (gamepad)
+            {
+                Assert.That(hints, Is.Not.Null);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hints.Q<Label>("PadSubmitAction").text, Is.EqualTo("Run"));
+                Assert.That(heal.ClassListContains("terminal-actions-card--pad"), Is.True);
+            }
+            else
+            {
+                Assert.That(hints, Is.Null);
+            }
         }
 
         private void ShowEditor(string state)
@@ -616,7 +681,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminal.SelectTab(TerminalTab.Log);
                 yield return Settle();
                 yield return Draw("S5", $"parts/{key}/touch", 780, 1300, 2f, combined);
-                yield return ShowActions();
+                yield return ShowActions(gamepad: true);
                 yield return Draw("S6", $"parts/{key}/pad", 1620, 1300, 2f, combined, 780);
                 combined.Apply(false, false);
                 string directory = Path.Combine(_output, "store", key);

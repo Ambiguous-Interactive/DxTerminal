@@ -83,6 +83,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
         internal string _fullOverride;
 
         private VisualElement _navigationRoot;
+        private TerminalGamepadHints _padHints;
         private Vector2 _navigationDirection;
         private float? _nextNavigationRepeat;
         private long _navigationCancellationVersion;
@@ -233,6 +234,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 return;
             }
             terminal.ToggleSmall();
+            UpdatePadHints(toggleSmallActionName);
         }
 
         protected virtual void ToggleFull()
@@ -242,6 +244,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 return;
             }
             terminal.ToggleFull();
+            UpdatePadHints(toggleFullActionName);
         }
 
         protected virtual void CompleteCommand()
@@ -281,6 +284,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 return;
             }
             terminal.NextTab();
+            UpdatePadHints(nextTabActionName);
         }
 
         protected virtual void PreviousTab()
@@ -290,6 +294,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 return;
             }
             terminal.PreviousTab();
+            UpdatePadHints(previousTabActionName);
         }
 
         protected virtual void EditValues()
@@ -299,6 +304,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 return;
             }
             terminal.EditActionsValues();
+            UpdatePadHints(editValuesActionName);
         }
 
         protected virtual void Awake()
@@ -372,6 +378,17 @@ namespace WallstopStudios.DxCommandTerminal.Input
         protected virtual void LateUpdate()
         {
             PrepareNavigation();
+            if (_padHints != null)
+            {
+                if (terminal != null && terminal.ActiveTab == TerminalTab.Actions && terminal.State is TerminalState.OpenSmall or TerminalState.OpenFull)
+                {
+                    _padHints.RefreshBindings();
+                }
+                else
+                {
+                    _padHints.Hide();
+                }
+            }
         }
 
         protected virtual void Navigate(Vector2 value)
@@ -403,6 +420,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
             _navigationDirection = direction;
             terminal.Navigate(direction);
+            UpdatePadHints(navigateActionName);
             _nextNavigationRepeat = NavigationTime + 0.5f;
         }
 
@@ -412,6 +430,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
             {
                 PrepareNavigation();
                 terminal.SubmitNavigation();
+                UpdatePadHints(submitActionName);
             }
         }
 
@@ -421,6 +440,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
             {
                 PrepareNavigation();
                 terminal.CancelNavigation();
+                UpdatePadHints(cancelActionName);
             }
         }
 
@@ -592,8 +612,43 @@ namespace WallstopStudios.DxCommandTerminal.Input
             _navigationRoot?.RegisterCallback<NavigationCancelEvent>(HandleNativeCancel, TrickleDown.TrickleDown);
         }
 
+        private void UpdatePadHints(string actionName)
+        {
+            if (
+                terminal.ActiveTab != TerminalTab.Actions
+                || terminal.State is not (TerminalState.OpenSmall or TerminalState.OpenFull)
+                || !TryGetDrivingControl(actionName, out InputControl control)
+                || control?.device is not Gamepad pad
+            )
+            {
+                _padHints?.Hide();
+                return;
+            }
+            PrepareNavigation();
+            if (_padHints == null)
+            {
+                VisualElement actions = _navigationRoot?.Q("TerminalActionsView");
+                if (actions == null || actions.parent == null)
+                {
+                    return;
+                }
+                _padHints = new TerminalGamepadHints(_navigationRoot, actions);
+            }
+            _padHints.Show(
+                pad,
+                FindAction(submitActionName),
+                FindAction(cancelActionName),
+                FindAction(editValuesActionName),
+                FindAction(previousTabActionName),
+                FindAction(nextTabActionName),
+                FindAction(toggleSmallActionName)
+            );
+        }
+
         private void ReleaseNavigation()
         {
+            _padHints?.Dispose();
+            _padHints = null;
             _navigationRoot?.UnregisterCallback<NavigationMoveEvent>(HandleNativeMove, TrickleDown.TrickleDown);
             _navigationRoot?.UnregisterCallback<NavigationSubmitEvent>(HandleNativeSubmit, TrickleDown.TrickleDown);
             _navigationRoot?.UnregisterCallback<NavigationCancelEvent>(HandleNativeCancel, TrickleDown.TrickleDown);
