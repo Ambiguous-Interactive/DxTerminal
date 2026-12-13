@@ -158,6 +158,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return input;
         }
 
+        private static void CheckResponsiveControl(VisualElement panel, VisualElement container, Button button, int width)
+        {
+            Assert.That(button, Is.Not.Null);
+            string context = $"{button.name} at {width} px";
+            Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), context);
+            if (width < 480)
+            {
+                Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True, context);
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f), context);
+                Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(44f), context);
+                Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(container.worldBound.xMin - 1f), context);
+                Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(container.worldBound.xMax + 1f), context);
+            }
+            else
+            {
+                Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.False, context);
+                Assert.That(button.layout.height, Is.LessThan(44f), context);
+            }
+        }
+
         private static void Submit(Button button)
         {
             using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
@@ -761,6 +781,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 ResolveStyles(terminalRoot);
                 Assert.That(terminalRoot.ClassListContains("dxt-legacy"), Is.True, theme);
+                Assert.That(terminalRoot.Q("TerminalMark").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
+                Assert.That(terminalRoot.Q<Label>(className: "terminal-header-title").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--button-bg"), (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: an on chip is raised, not selected");
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-error"), (Color32)errors.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-warning"), (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
@@ -831,6 +853,45 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             border on all four sides, and the current tab is ink over a 2 px
             accent indicator drawn as a child, not a one-sided border (#371).
          */
+        [UnityTest]
+        public IEnumerator HeaderMarkLeavesRoomForSearchAndTheNarrowFontProbe()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            VisualElement header = root.Q("TerminalHeader");
+            VisualElement mark = header.Q("TerminalMark");
+            Label title = header.Q<Label>(className: "terminal-header-title");
+            Assert.That(mark, Is.Not.Null);
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme", "phosphor-theme", "dx-high-contrast-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
+                Assert.That(title.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
+                string texture = string.Equals(theme, "dx-paper-theme", System.StringComparison.Ordinal) ? "TerminalMarkPaper" : "TerminalMark";
+                Assert.That(mark.resolvedStyle.backgroundImage.texture.name, Is.EqualTo(texture), theme);
+                Assert.That(mark.layout.width, Is.EqualTo(22f).Within(0.5f), theme);
+                Assert.That(mark.worldBound.xMax, Is.LessThanOrEqualTo(header.Q("TerminalTabs").worldBound.xMin), theme);
+                Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), theme);
+            }
+
+            root.style.width = 390f;
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(title.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+            Assert.That(title.layout.width, Is.GreaterThan(0f), "The title still measures the active font at touch sizes.");
+            AssertHeaderLayoutClean(header);
+
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(title.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
         [UnityTest]
         public IEnumerator DxDarkHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
         {
@@ -1169,6 +1230,39 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowTraceActionsHaveRoomToTap()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("A test error", "  at Test.Site () (at Assets/S.cs:1)", TerminalLogType.Error);
+            yield return WaitForRows(1);
+            ScrollView log = panel.Q<ScrollView>("LogScrollView");
+            log.Q(className: "terminal-log-row--error").Q<TextField>().Focus();
+            yield return WaitForRefresh();
+
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyLine"), width);
+                CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyTrace"), width);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TraceButtonsKeepTheirSizeAndShowTheDxFocusRing()
+        {
+            yield return AssertTraceFocus("Packs/Themes/Dx.asset", "dx-dark-theme", true);
+        }
+
+        [UnityTest]
+        public IEnumerator TraceButtonsUseReadableClassicTextAndFocusRings()
+        {
+            yield return AssertTraceFocus("Packs/Themes/ClassicThemes.asset", "berry-smoothie-theme", false);
+        }
+
+        [UnityTest]
         public IEnumerator SelectingAnErrorExpandsItsTraceWithCopyActions()
         {
             yield return SpawnOpenTerminal();
@@ -1307,6 +1401,38 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Assert.Fail($"The log view never drew {expected} rows; it held {log.contentContainer.childCount}");
+        }
+
+        private IEnumerator AssertTraceFocus(string pack, string theme, bool semantic)
+        {
+            yield return SpawnOpenTerminal(pack);
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("failed", "  at Test.Site ()", TerminalLogType.Error);
+            yield return WaitForRows(1);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement row = root.Q(className: "terminal-log-row--error");
+            row.Q<TextField>().Focus();
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+            foreach (string name in new[] { "TerminalLogCopyLine", "TerminalLogCopyTrace" })
+            {
+                Button button = row.Q<Button>(name);
+                Rect before = button.layout;
+                button.Focus();
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(button.panel.focusController.focusedElement, Is.SameAs(button), name);
+                Assert.That(button.layout, Is.EqualTo(before), name);
+                Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), name);
+                Color32 ink = button.resolvedStyle.color;
+                Color32 normal = semantic ? ReadThemeColor(root, "--dxt-ink-body") : (Color32)Color.black;
+                Color32 hover = ThemeColor.Read(button, semantic ? "--dxt-ink" : "--button-hover-text");
+                Assert.That(ink, Is.EqualTo(normal).Or.EqualTo(hover), name);
+                Color32 accent = semantic ? ReadThemeColor(root, "--dxt-accent") : ink;
+                AssertUniformBorder(button, 1f, accent, name);
+            }
         }
 
         private IEnumerator AssertHeaderChrome(string theme, HeaderRoles roles)

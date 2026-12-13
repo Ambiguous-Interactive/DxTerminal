@@ -48,7 +48,7 @@ LEGACY_CLASS = ".dxt-legacy "
 # Classic sheets reach these widgets only through LegacyColors.uss (#475, #493).
 LEGACY_PARITY_SCOPE = re.compile(
     r"^\.(?:palette-|terminal-header|terminal-search|terminal-severities|terminal-input|input-container"
-    r"|completion-signature|completion-argument)"
+    r"|completion-signature|completion-argument|terminal-log-row|terminal-output-label)"
 )
 COMBINATOR = re.compile(rf"{WHITESPACE}*>{WHITESPACE}*")
 PROPERTY = re.compile(rf"(?:^|;){WHITESPACE}*(-{{0,2}}[A-Za-z][\w-]*){WHITESPACE}*:([^;]*)")
