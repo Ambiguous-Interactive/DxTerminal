@@ -171,7 +171,7 @@ class PackageTests(unittest.TestCase):
                 for name in files:
                     self.assertEqual((package / "Tests/Runtime" / name).is_file(), expected)
 
-    def test_reader_trial_cannot_pass_if_the_test_did_not_run(self) -> None:
+    def test_graphics_requires_each_rendered_check_to_pass(self) -> None:
         assembly = runner.ASSEMBLIES["PlayMode"]
         cases = [runner.INPUT_TEST, runner.PAD_TEST]
         with TemporaryDirectory() as directory:
@@ -191,7 +191,35 @@ class PackageTests(unittest.TestCase):
                 runner.read_results(path, assembly, reader=True)
             cases.append(f"{assembly}.TerminalActionsTests.ScreenReaderTrialMapsVisibleControls")
             save()
-            self.assertEqual(runner.read_results(path, assembly, reader=True)["passed"], 3)
+            names = (
+                "RenderedDeviceChecks.PointerSelectsCharactersAndCopiesToSystemClipboard",
+                "RenderedDeviceChecks.PointerExpandsTheErrorAndCopiesTheTrace",
+                "RenderedDeviceChecks.PointerFiltersAndCollapsesWithoutLosingSeverity",
+                "RenderedDeviceChecks.PointerAndNativeTextFindTheSameMatchesAsTheCommand",
+                "RenderedDeviceChecks.NarrowPanelIsBottomAnchoredWithLargeControls",
+                "TerminalUILifecycleTests.EmojiFallbackLoadsOnDemandAndLeavesTheSourceFontAndTextIntact",
+                "TerminalSurfaceCaptureTests.CapturesEmojiAbsentFromPlatform",
+                "TerminalSurfaceCaptureTests.CapturesEmojiGlyphFallback",
+                "TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget",
+            )
+            for name in names:
+                with self.subTest(missing=name):
+                    with self.assertRaisesRegex(ValueError, name):
+                        runner.read_results(path, assembly, reader=True)
+                cases.append(f"{assembly}.{name}")
+                save()
+            self.assertEqual(runner.read_results(path, assembly, reader=True)["passed"], len(cases))
+            report = path.read_text(encoding="utf-8")
+            for name in names:
+                with self.subTest(skipped=name):
+                    path.write_text(
+                        report.replace(f'passed="{len(cases)}"', f'passed="{len(cases) - 1}"')
+                        .replace('skipped="0"', 'skipped="1"')
+                        .replace(name + '" result="Passed"', name + '" result="Skipped"'),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaisesRegex(ValueError, name):
+                        runner.read_results(path, assembly, reader=True)
 
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [

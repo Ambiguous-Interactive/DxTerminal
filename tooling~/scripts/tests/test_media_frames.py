@@ -8,7 +8,7 @@ import unittest
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from unity import media_frames as media
+from unity import media_frames as media, package_tests as runner
 
 
 def sample(width: int, height: int, *, color: int = 2) -> bytes:
@@ -21,6 +21,31 @@ def sample(width: int, height: int, *, color: int = 2) -> bytes:
 
 
 class FrameTests(unittest.TestCase):
+    def test_device_evidence_checks_every_frame_and_its_source_size(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = ("selection", "expanded", "triage", "severity", "matches", "narrow")
+            for name in names:
+                (root / (name + ".png")).write_bytes(sample(20, 10))
+            log = root / "devices.txt"
+            log.write_text("start Check graphics=Direct3D11 screen=20x10 safe=20x10\n", encoding="utf-8")
+            self.assertEqual(runner.verify_devices(root), 6)
+            for name in names:
+                frame = root / (name + ".png")
+                with self.subTest(frame=name):
+                    frame.unlink()
+                    with self.assertRaisesRegex(ValueError, name):
+                        runner.verify_devices(root)
+                    for damaged in (sample(20, 10)[:-4], sample(12, 10), sample(20, 10, color=6)):
+                        frame.write_bytes(damaged)
+                        with self.assertRaisesRegex(ValueError, name):
+                            runner.verify_devices(root)
+                    frame.write_bytes(sample(20, 10))
+            for bad in ("", "start Check graphics=Null screen=20x10 ", "start Check graphics=Direct3D11 screen=0x1 "):
+                log.write_text(bad, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "devices.txt"):
+                    runner.verify_devices(root)
+
     def test_complete_matrix(self) -> None:
         frames = media.expected("all")
         self.assertEqual(len(frames), 108)
