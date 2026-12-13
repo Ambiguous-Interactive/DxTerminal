@@ -249,16 +249,16 @@
                     Rgb? layer = fill == null ? null : colors[fill];
                     Rgb original = colors[text];
                     double before = CardContrast(original, terminal, card, layer);
-                    ThemeContrast.ActionInk ink = ThemeContrast.ChooseActionInk(original.ToColor(), terminal.ToColor(), card.ToColor(), layer?.ToColor());
-                    Assert.That(ink == ThemeContrast.ActionInk.Theme, Is.EqualTo(4.5 <= before), theme.Key + " " + text);
-                    if (ink != ThemeContrast.ActionInk.Theme)
+                    ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(original.ToColor(), terminal.ToColor(), card.ToColor(), layer?.ToColor());
+                    Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= before), theme.Key + " " + text);
+                    if (ink != ThemeContrast.TextInk.Theme)
                     {
                         ++corrections;
                     }
                     Rgb result = ink switch
                     {
-                        ThemeContrast.ActionInk.Black => new Rgb(0),
-                        ThemeContrast.ActionInk.White => new Rgb(0xFFFFFF),
+                        ThemeContrast.TextInk.Black => new Rgb(0),
+                        ThemeContrast.TextInk.White => new Rgb(0xFFFFFF),
                         _ => original,
                     };
                     if (CardContrast(result, terminal, card, layer) < 4.5)
@@ -270,6 +270,66 @@
             Assert.That(count, Is.EqualTo(124));
             TestContext.WriteLine($"{text} changed for {corrections} of {count} Classic sheets.");
             Assert.That(failures, Is.Empty, string.Join(", ", failures));
+        }
+
+        [TestCase("button-text", null)]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        [TestCase("button-selected-text", "button-selected-bg")]
+        public void ClassicQuickLaunchKeepsLegibleNamesHelpAndHints(string text, string fill)
+        {
+            int count = 0;
+            int opacityChanges = 0;
+            List<string> failures = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++count;
+                    Rgb terminal = colors["terminal-bg"];
+                    Rgb? layer = fill == null ? null : colors[fill];
+                    Rgb name = colors[text];
+                    Rgb detail = colors["text-shell"];
+                    Rgb clear = new(0, 0);
+                    Color panel = terminal.ToColor();
+                    Color result = ThemeContrast.ResultSurface(panel, colors["button-hover-bg"].ToColor(), colors["button-selected-bg"].ToColor());
+                    Assert.That(result.r, Is.EqualTo(panel.r));
+                    Assert.That(result.g, Is.EqualTo(panel.g));
+                    Assert.That(result.b, Is.EqualTo(panel.b));
+                    if (panel.a != result.a)
+                    {
+                        ++opacityChanges;
+                        Assert.That(result.a, Is.EqualTo(1f));
+                    }
+                    Rgb surface = new(result.r, result.g, result.b, result.a);
+                    ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(name.ToColor(), result, layer?.ToColor());
+                    Rgb label = ink switch
+                    {
+                        ThemeContrast.TextInk.Black => new Rgb(0),
+                        ThemeContrast.TextInk.White => new Rgb(0xFFFFFF),
+                        _ => name,
+                    };
+                    bool keepDetail = ThemeContrast.IsReadable(detail.ToColor(), result, layer?.ToColor());
+                    Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= CardContrast(name, surface, clear, layer)), theme.Key + " name");
+                    Assert.That(keepDetail, Is.EqualTo(4.5 <= CardContrast(detail, surface, clear, layer)), theme.Key + " detail");
+                    Rgb note = keepDetail ? detail : label;
+                    if (CardContrast(label, surface, clear, layer) < 4.5)
+                    {
+                        failures.Add(theme.Key + " name");
+                    }
+                    if (CardContrast(note, surface, clear, layer) < 4.5)
+                    {
+                        failures.Add(theme.Key + " detail");
+                    }
+                }
+            }
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
+            Assert.That(opacityChanges, Is.EqualTo(6));
         }
 
         [Test]

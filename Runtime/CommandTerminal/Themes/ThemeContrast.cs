@@ -21,9 +21,12 @@
                 ("ink-body", "surface-raised", TextMinimum),
                 ("ink-muted", "surface", TextMinimum),
                 ("ink-muted", "input", TextMinimum),
+                ("ink-muted", "selection", TextMinimum),
+                ("ink-muted", "hover", TextMinimum),
                 ("accent", "input", TextMinimum),
                 ("accent-soft", "surface", TextMinimum),
                 ("accent-soft", "selection", TextMinimum),
+                ("accent-soft", "hover", TextMinimum),
                 ("on-accent", "accent", TextMinimum),
                 ("warning", "surface", TextMinimum),
                 ("warning", "surface-raised", TextMinimum),
@@ -66,20 +69,40 @@
             return Measure(foreground, surface, backdropLayer, null);
         }
 
-        internal static ActionInk ChooseActionInk(Color foreground, Color terminal, Color card, Color? control)
+        internal static Color ResultSurface(Color terminal, Color? hover, Color? selected)
         {
-            if (TextMinimum <= Measure(foreground, terminal, card, control).Ratio)
+            if (terminal.a < 1f && (NeedsSolidSurface(terminal, null) || NeedsSolidSurface(terminal, hover) || NeedsSolidSurface(terminal, selected)))
             {
-                return ActionInk.Theme;
+                // A single foreground cannot span both the brightest and the darkest game scenes.
+                terminal.a = 1f;
+            }
+            return terminal;
+        }
+
+        internal static bool IsReadable(Color foreground, Color terminal, Color? surface, Color? control = null)
+        {
+            return TextMinimum <= Measure(foreground, terminal, surface, control).Ratio;
+        }
+
+        internal static TextInk ChooseInk(Color foreground, Color terminal, Color? card, Color? control = null)
+        {
+            if (IsReadable(foreground, terminal, card, control))
+            {
+                return TextInk.Theme;
             }
             double dark = Measure(Color.black, terminal, card, control).Ratio;
             double light = Measure(Color.white, terminal, card, control).Ratio;
-            return dark < light ? ActionInk.White : ActionInk.Black;
+            return dark < light ? TextInk.White : TextInk.Black;
         }
 
         internal static double Linearize(double channel)
         {
             return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        private static bool NeedsSolidSurface(Color terminal, Color? fill)
+        {
+            return !IsReadable(Color.black, terminal, fill) && !IsReadable(Color.white, terminal, fill);
         }
 
         private static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control)
@@ -122,7 +145,7 @@
             return 0.2126 * Linearize(color.r) + 0.7152 * Linearize(color.g) + 0.0722 * Linearize(color.b);
         }
 
-        internal enum ActionInk
+        internal enum TextInk
         {
             [Obsolete("Use Theme for the original foreground.")]
             Unknown = 0,

@@ -6,6 +6,7 @@
     internal static class LegacyThemeStyles
     {
         private const string LegacyClass = "dxt-legacy";
+        private const string SolidResults = "dxt-solid-results";
 
         private static readonly CustomStyleProperty<Color>[] SemanticColors =
         {
@@ -27,12 +28,16 @@
         private static readonly CustomStyleProperty<Color> TerminalFill = new("--terminal-bg");
         private static readonly CustomStyleProperty<Color> CardFill = new("--button-bg");
 
-        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] ActionColors =
+        private static readonly CustomStyleProperty<Color> Detail = new("--text-shell");
+        private static readonly CustomStyleProperty<Color> HoverFill = new("--button-hover-bg");
+        private static readonly CustomStyleProperty<Color> SelectedFill = new("--button-selected-bg");
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White, string StrongDetail)[] ControlColors =
         {
-            (new("--button-text"), null, "dxt-card-black", "dxt-card-white"),
-            (new("--input-text-color"), new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white"),
-            (new("--button-selected-text"), new CustomStyleProperty<Color>("--button-selected-bg"), "dxt-choice-black", "dxt-choice-white"),
-            (new("--button-hover-text"), new CustomStyleProperty<Color>("--button-hover-bg"), "dxt-hover-black", "dxt-hover-white"),
+            (new("--button-text"), null, "dxt-card-black", "dxt-card-white", "dxt-strong-detail"),
+            (new("--input-text-color"), new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white", null),
+            (new("--button-selected-text"), SelectedFill, "dxt-choice-black", "dxt-choice-white", "dxt-selected-detail"),
+            (new("--button-hover-text"), HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
         };
 
         private static readonly CustomStyleProperty<Color>[] LegacyColors =
@@ -40,8 +45,8 @@
             TerminalFill,
             CardFill,
             new("--input-field-bg"),
-            new("--button-selected-bg"),
-            new("--button-hover-bg"),
+            SelectedFill,
+            HoverFill,
             new("--scroll-bg"),
             new("--scroll-inverse-bg"),
             new("--scroll-active-bg"),
@@ -52,7 +57,7 @@
             new("--text-message"),
             new("--text-warning"),
             new("--text-input-echo"),
-            new("--text-shell"),
+            Detail,
             new("--text-error"),
             new("--scroll-color"),
             new("--caret-color"),
@@ -72,10 +77,7 @@
             ICustomStyle styles = evt.customStyle;
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
-            if (root.ClassListContains("terminal-root"))
-            {
-                ApplyActionContrast(root, styles, semantic);
-            }
+            ApplyControlContrast(root, styles, semantic);
             if (semantic || _reportedLegacyTheme)
             {
                 return;
@@ -92,26 +94,71 @@
             }
         }
 
-        private static void ApplyActionContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic)
         {
             /*
-                Resolve original values on the terminal. The overrides live on its Actions
-                child so another style pass never measures our replacement as the original.
+                Measure original tokens on the root. Scope corrections to the Actions
+                or Quick launch subtree so a later style pass reads the same inputs.
              */
+            bool palette = root.ClassListContains("palette-root");
             Color terminal = default;
             Color card = default;
-            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card);
-            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in ActionColors)
+            Color detail = default;
+            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal);
+            if (palette)
             {
-                ThemeContrast.ActionInk ink = ThemeContrast.ActionInk.Theme;
+                available = available && styles.TryGetValue(Detail, out detail);
+                terminal = ApplyResultSurface(root, styles, terminal, available);
+            }
+            else
+            {
+                available = available && styles.TryGetValue(CardFill, out card);
+            }
+
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white, string strongDetail) in ControlColors)
+            {
+                if (palette && strongDetail == null)
+                {
+                    continue;
+                }
+
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                bool useName = false;
                 if (available && styles.TryGetValue(text, out Color foreground))
                 {
                     Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
-                    ink = ThemeContrast.ChooseActionInk(foreground, terminal, card, layer);
+                    ink = ThemeContrast.ChooseInk(foreground, terminal, palette ? null : card, layer);
+                    useName = palette && !ThemeContrast.IsReadable(detail, terminal, layer);
                 }
-                root.EnableInClassList(black, ink == ThemeContrast.ActionInk.Black);
-                root.EnableInClassList(white, ink == ThemeContrast.ActionInk.White);
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
+                if (palette)
+                {
+                    root.EnableInClassList(strongDetail, useName);
+                }
             }
+        }
+
+        private static Color ApplyResultSurface(VisualElement root, ICustomStyle styles, Color terminal, bool available)
+        {
+            Color result = terminal;
+            if (available)
+            {
+                styles.TryGetValue(HoverFill, out Color hover);
+                styles.TryGetValue(SelectedFill, out Color selected);
+                result = ThemeContrast.ResultSurface(terminal, hover, selected);
+            }
+            bool solid = terminal.a != result.a;
+            if (solid || root.ClassListContains(SolidResults))
+            {
+                VisualElement results = root.Q(className: "palette-results");
+                if (results != null)
+                {
+                    results.style.backgroundColor = solid ? new StyleColor(result) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(SolidResults, solid);
+                }
+            }
+            return result;
         }
 
         private static bool HasSemanticColors(ICustomStyle styles)
