@@ -106,6 +106,12 @@
   align-items: center;
 }
 
+/* Apply inline code padding only at the ends of the entire example. */
+.md-typeset .dx-api code {
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
+
 .md-typeset .dx-api a {
   text-decoration: underline;
   text-underline-offset: .17em;
