@@ -3526,6 +3526,19 @@
             been cleared; the stale detached elements must not be mistaken
             for a built tree by EnsureUI.
          */
+        private void RememberLogPosition()
+        {
+            if (_logScrollView == null || _pendingFindScroll.HasValue || !ReferenceEquals(_lastSeenBuffer, Terminal.Buffer))
+            {
+                _logTail.Attach();
+                return;
+            }
+
+            Scroller previous = _logScrollView.verticalScroller;
+            _logTail.ReplaceView(previous.value, previous.highValue);
+            _needsScrollToEnd &= !_logTail.Detached;
+        }
+
         private void SetupUI()
         {
             /*
@@ -3557,6 +3570,7 @@
                 definition is written after InitializeFont below.
              */
             SetFont(_persistedFont != null ? _persistedFont : CurrentFont);
+            RememberLogPosition();
             // An Inspector document change can rebuild the tree without first calling TeardownUI.
             if (_syntaxStyleRoot != null)
             {
@@ -3634,6 +3648,22 @@
             InitializeScrollView(_logScrollView);
             _logScrollView.name = "LogScrollView";
             _logScrollView.AddToClassList("log-scroll-view");
+            _logScrollView.RegisterCallback<WheelEvent, TerminalUI>(
+                static (_, context) =>
+                {
+                    context._logTail.CancelRowRequest();
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            _logScrollView.RegisterCallback<PointerDownEvent, TerminalUI>(
+                static (_, context) =>
+                {
+                    context._logTail.CancelRowRequest();
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
             _logScrollView.RegisterCallback<KeyDownEvent, TerminalUI>(
                 static (evt, context) =>
                 {
@@ -3646,8 +3676,6 @@
                 TrickleDown.TrickleDown
             );
             _terminalContainer.Add(_logScrollView);
-            /* A fresh view starts at zero, so no earlier pin describes it. */
-            _logTail.Attach();
 
             EnsureWatchesView();
             _watchesView?.AttachTabTo(_terminalContainer);
@@ -5252,6 +5280,15 @@
                 return false;
             }
 
+            if (_logScrollView.style.display == DisplayStyle.None)
+            {
+                // Hidden tabs cannot lay out their rows. Keep the restore budget until Log is visible.
+                return false;
+            }
+            if (_logTail.TryRestoreOffset(scroller.value, scroller.highValue, out float offset))
+            {
+                scroller.value = offset;
+            }
             return _logTail.Observe(scroller.value, scroller.highValue, newLogs);
         }
 

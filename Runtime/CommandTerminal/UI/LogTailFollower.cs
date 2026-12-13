@@ -42,6 +42,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
         public void ReplaceView(float value, float highValue)
         {
             _rowPasses = 0;
+            if (0 < _restorePasses)
+            {
+                // An intermediate view can still report zero while the next document loads.
+                _stablePasses = 0;
+                _restorePasses = RestoreFrameBudget;
+                return;
+            }
             // Read a scroll that arrived on the same frame as the new line.
             Observe(value, highValue, false);
             _pinned = null;
