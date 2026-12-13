@@ -66,6 +66,7 @@
     border-left-color: var(--caret-color);
 }
 
+.dxt-legacy .terminal-log-list .unity-collection-view__item.terminal-log-row--expanded,
 .dxt-legacy .terminal-log-row--expanded {
     background-color: var(--button-bg);
     border-top-color: var(--button-hover-bg);

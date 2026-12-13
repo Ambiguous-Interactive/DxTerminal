@@ -429,7 +429,7 @@
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
         private bool _checkTailAfterResize;
-        private (int Index, long Sequence, int Cursor, int Anchor)? _pendingLogSelection;
+        private (int Index, long Sequence, int Cursor, int Anchor, bool PlainText)? _pendingLogSelection;
         private int _logSelectionPasses;
         private CommandLog _lastSeenBuffer;
         private long? _lastSeenBufferVersion;
@@ -486,7 +486,7 @@
         private LogTextField _focusedLogField;
         private readonly List<LogItem> _logItems = new();
         private readonly List<int> _logRepeats = new();
-        private int _highlightedIndex = -1;
+        private int? _highlightedIndex;
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
         private Label _logSearchHint;
@@ -2593,7 +2593,7 @@
             _logList = null;
             _logItems.Clear();
             _logRepeats.Clear();
-            _highlightedIndex = -1;
+            _highlightedIndex = null;
             _logToolbar = null;
             _logSearchInput = null;
             _logSearchHint = null;
@@ -5025,6 +5025,7 @@
             _logScrollView.RegisterCallback<WheelEvent, TerminalUI>(
                 static (_, context) =>
                 {
+                    context.DropFindScroll();
                     context._logTail.CancelRowRequest();
                 },
                 this,
@@ -5033,6 +5034,7 @@
             _logScrollView.RegisterCallback<PointerDownEvent, TerminalUI>(
                 static (_, context) =>
                 {
+                    context.DropFindScroll();
                     context._logTail.CancelRowRequest();
                 },
                 this,
@@ -5214,7 +5216,7 @@
             }
         }
 
-        private void RestoreLogSelection(LogItem[] rendered, int count, long sequence, int cursor, int selection)
+        private void RestoreLogSelection(LogItem[] rendered, int count, long sequence, int cursor, int selection, bool plainText)
         {
             for (int i = 0; i < count; ++i)
             {
@@ -5226,12 +5228,11 @@
                 TerminalLogRow current = RealizedLogRow(i);
                 if (current != null && current.Sequence == sequence)
                 {
-                    current.Field.Focus();
-                    current.Field.SelectRange(cursor, selection);
+                    current.Field.RestoreSelection(cursor, selection, plainText);
                 }
-                else if (_logList != null && _logTail.Detached)
+                else if (_logList != null)
                 {
-                    _pendingLogSelection = (i, sequence, cursor, selection);
+                    _pendingLogSelection = (i, sequence, cursor, selection, plainText);
                     _logSelectionPasses = LogTailFollower.RestoreFrameBudget;
                 }
                 return;
@@ -5246,13 +5247,10 @@
             }
 
             // The first layout can create the row after the old field has lost its panel.
-            (int index, long sequence, int cursor, int anchor) = _pendingLogSelection.Value;
+            (int index, long sequence, int cursor, int anchor, bool plainText) = _pendingLogSelection.Value;
             if (
                 _logSelectionPasses-- <= 0
-                || !_logTail.Detached
                 || _logList == null
-                || _logItems.Count <= index
-                || _logItems[index].Sequence != sequence
                 || _needsFocus
                 || _pendingFindScroll.HasValue
                 || !IsOpenState(_state)
@@ -5265,12 +5263,27 @@
                 return;
             }
 
+            // New output can rotate the ring before the first layout realizes this row.
+            if (_logItems.Count <= index || _logItems[index].Sequence != sequence)
+            {
+                index = 0;
+                while (index < _logItems.Count && _logItems[index].Sequence != sequence)
+                {
+                    ++index;
+                }
+                if (index == _logItems.Count)
+                {
+                    _pendingLogSelection = null;
+                    return;
+                }
+                _pendingLogSelection = (index, sequence, cursor, anchor, plainText);
+            }
+
             TerminalLogRow current = RealizedLogRow(index);
             if (current != null && current.Sequence == sequence)
             {
                 _pendingLogSelection = null;
-                current.Field.Focus();
-                current.Field.SelectRange(cursor, anchor);
+                current.Field.RestoreSelection(cursor, anchor, plainText);
             }
         }
 
@@ -5362,8 +5375,9 @@
             int? currentMatch = _logFilter.HasQuery ? _logFilter.CurrentMatch : null;
             int sourceIndex = currentMatch.GetValueOrDefault() - 1;
             int activeIndex = 0 <= sourceIndex && sourceIndex < _logWindowCache.SourceCount ? _logWindowCache.GetRenderedIndex(sourceIndex) : -1;
-            bool matchChanged = activeIndex != _highlightedIndex;
-            _highlightedIndex = activeIndex;
+            int? highlight = 0 <= activeIndex ? activeIndex : null;
+            bool matchChanged = highlight != _highlightedIndex;
+            _highlightedIndex = highlight;
             if (dirty)
             {
                 bool virtualize = InlineLogLimit < logCount;
@@ -5373,6 +5387,7 @@
                 long selected = restoring ? field.Sequence : 0;
                 int cursor = restoring ? field.cursorIndex : 0;
                 int selection = restoring ? field.selectIndex : 0;
+                bool plainText = restoring && field.HelpPlainText;
                 if (virtualize != (_logList != null))
                 {
                     SetUpLogView(virtualize);
@@ -5387,9 +5402,9 @@
                     BindInlineLogs(rendered, logCount, echoMonoTag);
                 }
 
-                if (restoring && (field.Sequence != selected || field.panel == null))
+                if (restoring && (field.Sequence != selected || field.panel == null || (plainText && !field.HelpPlainText)))
                 {
-                    RestoreLogSelection(rendered, logCount, selected, cursor, selection);
+                    RestoreLogSelection(rendered, logCount, selected, cursor, selection, plainText);
                 }
 
                 _lastSeenBuffer = buffer;
@@ -6174,6 +6189,11 @@
         {
             public long Sequence { get; set; }
 
+            public bool HelpPlainText
+            {
+                get { return _helpPlainTextMode; }
+            }
+
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
             private Label _echoHighlight;
@@ -6258,6 +6278,17 @@
                 PlaceEchoHighlight();
                 // SetValueWithoutNotify avoids bubbling a Label ChangeEvent into this TextField.
                 ((INotifyValueChanged<string>)_echoHighlight).SetValueWithoutNotify(richText);
+            }
+
+            public void RestoreSelection(int cursor, int anchor, bool plainText)
+            {
+                if (plainText)
+                {
+                    _helpPlainTextMode = true;
+                    ApplyHelpCardSelectionMode();
+                }
+                Focus();
+                SelectRange(cursor, anchor);
             }
 
             public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette)

@@ -158,6 +158,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Terminal.Log(TerminalLogType.Warning, "last warning");
+            yield return null;
             yield return WaitForLogAtEnd("last warning", "The virtual log starts at its end");
             ScrollView original = LogView();
             const float parked = 24f;
@@ -190,6 +191,55 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
+        public IEnumerator ASelectedHelpCardStaysInTextModeAtTheLiveTail()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 15; ++i)
+            {
+                Terminal.Log("tall line\nsecond\nthird\nfourth\nfifth " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            CommandShell shell = Terminal.Shell;
+            Terminal.Buffer.HandleHelpCard(CommandHelpCard.Create("help", shell.Commands["help"], shell));
+            int budget = FrameBudget;
+            while (0 < budget-- && (LogView().contentContainer.childCount != 16 || LogScroller().highValue <= 0f))
+            {
+                yield return null;
+            }
+
+            TextField field = LogView().contentContainer[15].Q<TextField>();
+            Button toggle = field.Q<Button>("HelpCardSelectButton");
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = toggle;
+                toggle.SendEvent(evt);
+            }
+            yield return Settle();
+            field.Focus();
+            yield return null;
+            TextSelectionFixture.PrepareCaret(field);
+            field.SelectRange(4, 0);
+            yield return Settle();
+            LogScroller().value = LogScroller().highValue;
+            yield return Settle();
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(field.cursorIndex, Is.EqualTo(4));
+            Assert.That(field.selectIndex, Is.Zero);
+
+            Terminal.Log("after help");
+            yield return null;
+            yield return WaitForLogAtEnd("after help", "The new log follows output with a selected help card");
+            VisualElement row = LogView().GetFirstAncestorOfType<ListView>().GetRootElementForIndex(15);
+            TextField restored = LogViewportProbe.VisibleField(LogView(), row);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.value, Is.EqualTo(field.value));
+            Assert.That(restored.Q("unity-text-input").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(restored.cursorIndex, Is.EqualTo(4));
+            Assert.That(restored.selectIndex, Is.Zero);
+            Assert.That(_terminal.LogOwnsFocus, Is.True);
         }
 
         [UnityTest]
