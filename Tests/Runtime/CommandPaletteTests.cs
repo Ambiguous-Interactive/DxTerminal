@@ -340,6 +340,11 @@
                     Assert.That(footer.text, Does.Contain("Tab accept"), scenario);
                     Assert.That(footer.text, Does.Contain("↑↓ select"), scenario);
                     Assert.That(footer.resolvedStyle.whiteSpace, Is.EqualTo(WhiteSpace.Normal), scenario);
+                    foreach (string line in footer.text.Split('\n'))
+                    {
+                        Vector2 natural = footer.MeasureTextSize(line, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+                        Assert.That(natural.x, Is.LessThanOrEqualTo(footer.contentRect.width + 1f), $"{scenario} did not fit {line}");
+                    }
                     Vector2 wrapped = footer.MeasureTextSize(footer.text, footer.contentRect.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined);
                     Assert.That(wrapped.y, Is.LessThanOrEqualTo(footer.contentRect.height + 1f), scenario);
                     Assert.That(footer.worldBound.xMax, Is.LessThanOrEqualTo(panel.worldBound.xMax + 1f), scenario);

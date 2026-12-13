@@ -1571,6 +1571,8 @@
 /* -- Command palette -- */
 
 .palette-panel {
+    flex-shrink: 0;
+    max-height: 100%;
     background-color: var(--dxt-surface);
     border-color: var(--dxt-line);
     border-width: 1px;
@@ -1579,6 +1581,7 @@
 }
 
 .palette-input-container {
+    flex-shrink: 0;
     flex-direction: row;
     align-items: center;
     height: 44px;
@@ -1668,6 +1671,8 @@
 }
 
 .palette-results {
+    min-height: 0;
+    flex-shrink: 1;
     margin-top: 4px;
     background-color: transparent;
 }
@@ -1828,6 +1833,8 @@
 }
 
 .palette-footer {
+    white-space: normal;
+    flex-shrink: 0;
     min-height: 24px;
     margin: 6px 0 0 0;
     padding: 0 2px;
