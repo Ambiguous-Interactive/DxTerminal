@@ -30,6 +30,7 @@ SAMPLE_ASSEMBLY = "WallstopStudios.DxCommandTerminal.Samples.TerminalCommands.dl
 ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
               "PlayMode": "WallstopStudios.DxCommandTerminal.Tests.Runtime"}
 
+CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDeviceTests.ModifierChordsRequireTheModifierHeld"
 
 T13_LEGS = {
@@ -118,6 +119,41 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
 
 
+def needs_panel_clipboard(version: str, graphics: bool) -> bool:
+    return graphics and version.startswith("6000.")
+
+
+def verify_panel_clipboard(detached: Path, panel: Path) -> int:
+    """Compare parameterized identities across assemblies, including ignored Edit Mode cases."""
+    names = {ASSEMBLIES["PlayMode"] + "." + name for name in CLIPBOARD_CLASSES}
+
+    def collect(path: Path, require_pass: bool) -> set[str]:
+        seen: set[str] = set()
+        classes: set[str] = set()
+        try:
+            tests = ET.parse(path).iter("test-case")
+        except ET.ParseError as exc:
+            raise ValueError(f"Cannot read clipboard cases from {path.name}") from exc
+        for test in tests:
+            owner = test.get("classname", "")
+            if owner not in names:
+                continue
+            case = test.get("fullname", "")
+            if not case.startswith(owner + ".") or case in seen or (require_pass and test.get("result") != "Passed"):
+                raise ValueError(f"Invalid, duplicate or unverified clipboard case in {path.name}: {case}")
+            seen.add(case)
+            classes.add(owner)
+        if classes != names:
+            raise ValueError(f"Missing clipboard fixture in {path.name}")
+        return seen
+
+    expected = collect(detached, False)
+    played = collect(panel, True)
+    if expected != played:
+        raise ValueError(f"Different clipboard cases in Edit and Play Mode: {sorted(played ^ expected)}")
+    return len(played)
+
+
 def fixture_dependencies(version: str) -> dict[str, str]:
     editor = [int(part) for part in version.split(".")[:2]]
     profiles = json.loads((ROOT / "tooling~/compat/fixture-packages.json").read_text(encoding="utf-8"))
@@ -127,7 +163,7 @@ def fixture_dependencies(version: str) -> dict[str, str]:
     raise ValueError(f"No fixture package versions for Unity {version}")
 
 
-def create_project(project: Path, version: str, revision: str) -> Path:
+def create_project(project: Path, version: str, revision: str, *, graphics: bool = False) -> Path:
     package = project / "Packages" / PACKAGE
     package.mkdir(parents=True)
     # Embedded staging also supports tests that read package-relative files
@@ -139,6 +175,13 @@ def create_project(project: Path, version: str, revision: str) -> Path:
                    cwd=ROOT, check=True, timeout=90)
     with zipfile.ZipFile(archive) as source:
         source.extractall(package)
+    if needs_panel_clipboard(version, graphics):
+        # Compile the same cases in Play Mode with a live panel. Leave the Edit Mode cases in place.
+        runtime = package / "Tests/Runtime"
+        shutil.copyfile(runtime / "Fixture~/PanelClipboard.cs", runtime / "PanelClipboard.cs")
+        for fixture in CLIPBOARD_CLASSES:
+            name = fixture + ".cs"
+            shutil.copyfile(package / "Tests/Editor" / name, runtime / name)
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     (project / "ProjectSettings").mkdir(exist_ok=True)
@@ -257,6 +300,8 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
                                1200, raw / (mode + "-console.log"))
             phase["exitCode"] = code
             phase.update(read_results(xml, assembly))
+            if mode == "PlayMode" and needs_panel_clipboard(report.get("editorVersion", ""), graphics):
+                phase["panelClipboardCases"] = verify_panel_clipboard(raw / "EditMode.xml", xml)
             if code != 0:
                 raise ValueError(f"{mode} Editor exited {code}")
             if not log.is_file() or not log.stat().st_size:
@@ -357,7 +402,7 @@ def main() -> int:
         with temporary_workspace(prefix="dxt-", directory=os.getenv("RUNNER_TEMP")) as raw:
             project = prepare_profile(unity, raw / "p", raw, out)
             report["inputProfile"] = "both"
-            package = create_project(project, args.version, revision)
+            package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
