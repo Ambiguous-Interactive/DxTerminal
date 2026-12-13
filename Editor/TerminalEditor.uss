@@ -303,6 +303,57 @@
     padding: 2px 4px;
 }
 
+.dx-inspector .unity-object-field__input,
+.dx-inspector .unity-object-field-display {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+}
+
+.dx-inspector .unity-object-field-display {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+.dx-inspector .unity-object-field-display__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+}
+
+.dx-inspector .unity-object-field-display__label {
+    color: var(--editor-ink);
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.dx-inspector .unity-object-field__selector {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.dx-inspector .unity-base-text-field__input,
+.dx-inspector .unity-list-view__size-field .unity-base-field__input {
+    background-color: var(--editor-input);
+    color: var(--editor-ink);
+    border-color: var(--editor-line);
+}
+
+.dx-inspector .unity-base-text-field__input .unity-text-element {
+    color: var(--editor-ink);
+}
+
+.dx-inspector .unity-base-text-field__input:focus,
+.dx-inspector .unity-object-field__input:focus {
+    border-color: var(--editor-accent);
+}
+
 .dx-inspector .dx-height {
     margin: 0;
     min-height: 18px;

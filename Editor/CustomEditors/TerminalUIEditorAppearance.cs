@@ -120,7 +120,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 }
             );
 
-            Foldout sources = new() { text = "Packs and preview", value = false };
+            Foldout sources = new()
+            {
+                name = "PacksAndPreview",
+                text = "Packs and preview",
+                value = false,
+            };
             parent.Add(sources);
             TerminalEditorControls.Field(sources, "Theme pack", themePack);
             TerminalEditorControls.Field(sources, "Font pack", fontPack);
