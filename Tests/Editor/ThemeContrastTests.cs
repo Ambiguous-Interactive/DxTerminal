@@ -68,16 +68,20 @@
             ),
         };
 
-        private static Dictionary<string, Dictionary<string, Rgb>> LoadThemes()
+        private static string ReadSheet(string relativePath)
         {
 #if UNITY_EDITOR
-            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + ThemeSheet);
-            string sheet = File.ReadAllText(Path.Combine(package.resolvedPath, ThemeSheet));
+            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + relativePath);
+            return File.ReadAllText(Path.Combine(package.resolvedPath, relativePath));
 #else
-            using StreamReader reader = new(typeof(ThemeContrastTests).Assembly.GetManifestResourceStream(ThemeSheet));
-            string sheet = reader.ReadToEnd();
+            using StreamReader reader = new(typeof(ThemeContrastTests).Assembly.GetManifestResourceStream(relativePath));
+            return reader.ReadToEnd();
 #endif
-            Dictionary<string, Dictionary<string, Rgb>> themes = ParseThemes(sheet);
+        }
+
+        private static Dictionary<string, Dictionary<string, Rgb>> LoadThemes()
+        {
+            Dictionary<string, Dictionary<string, Rgb>> themes = ParseThemes(ReadSheet(ThemeSheet));
             Assert.That(themes.Keys, Is.EquivalentTo(ThemeClasses));
             return themes;
         }
@@ -586,15 +590,13 @@
             TerminalUIEditor.FriendlyThemeNames(dx);
             Assert.That(TerminalUIEditor.FriendlyThemeNames(classic), Is.SameAs(labels));
         }
+#endif
 
         [TestCase("DimmedTheme.uss", "dimmed-theme")]
         [TestCase("EldritchHorrorTheme.uss", "eldritch-horror-theme")]
         public void RepairedClassicSheetsMeetEverySemanticContrastGate(string filename, string theme)
         {
-            string relativePath = $"Styles/Themes/{filename}";
-            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + relativePath);
-            string source = File.ReadAllText(Path.Combine(package.resolvedPath, relativePath));
-            Dictionary<string, Rgb> colors = ParseThemes(source)[theme];
+            Dictionary<string, Rgb> colors = ParseThemes(ReadSheet($"Styles/Themes/{filename}"))[theme];
             foreach ((string foreground, string background, double minimum) in ThemeContrast.Pairs)
             {
                 Color? layer = string.Equals(background, "surface", StringComparison.Ordinal) ? null : colors["dxt-" + background].ToColor();
@@ -603,6 +605,7 @@
             }
         }
 
+#if UNITY_EDITOR
         [Test]
         public void DxPackReferencesTheMeasuredStylesheet()
         {
