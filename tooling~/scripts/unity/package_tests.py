@@ -818,9 +818,27 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
     media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
 
 
-def check_screen(evidence: Path, dest: Path, version: str, run_id: str) -> None:
+def windows_session_id() -> int:
+    import ctypes
+    import ctypes.wintypes as win
+    query = ctypes.WinDLL("kernel32", use_last_error=True).ProcessIdToSessionId
+    query.argtypes = (win.DWORD, ctypes.POINTER(win.DWORD))
+    query.restype = win.BOOL
+    session = win.DWORD()
+    if not query(os.getpid(), ctypes.byref(session)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return session.value
+
+
+def screen_flags() -> list[str]:
+    # A Windows service has no interactive desktop. Keep the GPU enabled.
+    return ["-batchmode", "-force-d3d11"] if windows_session_id() == 0 else []
+
+
+def check_screen(evidence: Path, dest: Path, version: str, run_id: str, batch_mode: bool) -> None:
     report = json.loads((dest / "screen.json").read_text(encoding="utf-8-sig"))
     if (report.get("token") != run_id or report.get("version") != version or report.get("platform") != "WindowsPlayer"
+            or report.get("batchMode") is not batch_mode
             or report.get("graphics") not in ("Direct3D11", "Direct3D12", "Vulkan")):
         raise ValueError("Screen trial identity or graphics mismatch")
     size = report.get("width", 0), report.get("height", 0)
@@ -873,10 +891,18 @@ def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str
         payload = [player, game / "Assembly-CSharp.dll", game / "WallstopStudios.DxCommandTerminal.dll"]
         hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in payload}
         (evidence / "player-hashes.json").write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
-        code = run_process([str(player), "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "720",
+        flags = screen_flags()
+        launch = {"mode": "service" if flags else "desktop", "flags": flags}
+        record = evidence / "launch.json"
+        record.write_text(json.dumps(launch, indent=2) + "\n", encoding="utf-8")
+        code = run_process([str(player), *flags, "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "720",
                             "-dxScreen", str(dest), "-dxToken", run_id, "-logFile", str(dest / "player.log")],
                            100, dest / "player-console.log")
-        check_screen(evidence, dest, version, run_id)
+        launch["exit"] = code
+        record.write_text(json.dumps(launch, indent=2) + "\n", encoding="utf-8")
+        if not (dest / "screen.json").is_file():
+            raise ValueError(f"No backbuffer report from the {launch['mode']} player, exit {code}")
+        check_screen(evidence, dest, version, run_id, bool(flags))
         if code:
             raise ValueError(f"Screen player exited {code}")
         if any(hashes[p.name] != hashlib.sha256(p.read_bytes()).hexdigest() for p in payload):

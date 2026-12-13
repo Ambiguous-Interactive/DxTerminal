@@ -42,6 +42,7 @@ namespace DxTerminalScreenTrial
             public int releases;
             public int keys;
             public int characterEvents;
+            public bool batchMode;
             public bool focus;
             public bool drag;
             public bool range;
@@ -75,7 +76,9 @@ namespace DxTerminalScreenTrial
             _report.graphics = SystemInfo.graphicsDeviceType.ToString();
             _report.width = Screen.width;
             _report.height = Screen.height;
+            _report.batchMode = Application.isBatchMode;
             _report.phase = "boot";
+            Save();
             _clipboard = GUIUtility.systemCopyBuffer;
             Stack<IEnumerator> tasks = new();
             tasks.Push(Exercise());
@@ -167,7 +170,7 @@ namespace DxTerminalScreenTrial
 
         private IEnumerator Exercise()
         {
-            Check(!Application.isEditor && !Application.isBatchMode && !Debug.isDebugBuild, "Expected graphical release player");
+            Check(!Application.isEditor && !Debug.isDebugBuild, "Expected release player");
             Check(SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null, "The player needs a renderer");
             Check(terminal != null && terminal.isActiveAndEnabled, "The built terminal is inactive");
             UIDocument document = terminal.GetComponent<UIDocument>();
@@ -199,6 +202,8 @@ namespace DxTerminalScreenTrial
             terminal.SetState(TerminalState.OpenFull);
             yield return Frames();
             _report.focus = Application.isFocused;
+            _report.phase = "initial";
+            Save();
             _settings.scaleMode = PanelScaleMode.ConstantPixelSize;
             _settings.scale = Mathf.Min(Screen.width / 1240f, Screen.height / 660f);
             Terminal.Buffer.Clear();
