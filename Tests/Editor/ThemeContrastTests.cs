@@ -229,6 +229,37 @@
             return worst;
         }
 
+        [TestCase("ink-body", false, 4.5)]
+        [TestCase("ink-muted", false, 4.5)]
+        [TestCase("ink", true, 4.5)]
+        [TestCase("accent", false, 3.0)]
+        [TestCase("accent", true, 3.0)]
+        public void SemanticTraceActionsAndTimestampsStayReadableOnRaisedRows(string role, bool hover, double minimum)
+        {
+            int count = 0;
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (!colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++count;
+                    double required = minimum;
+                    if (string.Equals(theme.Key, HighContrastTheme, StringComparison.Ordinal))
+                    {
+                        required = minimum < HighContrastOutlineMinimum ? HighContrastOutlineMinimum : HighContrastTextMinimum;
+                    }
+                    Rgb? fill = hover ? colors["dxt-hover"] : null;
+                    double ratio = CardContrast(colors["dxt-" + role], colors["dxt-surface"], colors["dxt-surface-raised"], fill);
+                    Assert.That(ratio, Is.GreaterThanOrEqualTo(required), theme.Key);
+                }
+            }
+            Assert.That(count, Is.EqualTo(6));
+        }
+
         [TestCase("text-message", false)]
         [TestCase("text-shell", false)]
         [TestCase("text-error", false)]
