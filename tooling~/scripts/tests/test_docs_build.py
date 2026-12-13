@@ -1,4 +1,4 @@
-"""Exercise DocFX staging and failure handling in a scratch checkout."""
+"""Exercise strict guide builds and the DocFX handoff in a scratch checkout."""
 
 from __future__ import annotations
 
@@ -27,12 +27,20 @@ class DocsBuildTests(unittest.TestCase):
         self.api = self.obj / "api"
         self.refs = self.obj / "unity-refs"
         self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
-        self.toc = b"- name: API Reference\r\n  href: ../api/toc.yml\r\n- name: Guide\r\n"
+        self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
+        for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
+            self.write(f"Fonts/IBM_Plex_Sans/{font}.ttf", b"plex")
+        for font in ("JetBrainsMono-Regular", "JetBrainsMono-Bold"):
+            self.write(f"Fonts/JetBrains_Mono/static/{font}.ttf", b"mono")
+        for family in ("IBM_Plex_Sans", "JetBrains_Mono"):
+            self.write(f"Fonts/{family}/OFL.txt", b"OFL")
         self.write("Documentation~/assets/brand/dxterminal-mark.svg", b"<svg/>")
         self.write("Documentation~/assets/brand/dxterminal-banner.png", b"\x89PNG\r\n\x1a\n")
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
-        self.write("tooling~/docs/toc.yml", self.toc)
+        self.write("Documentation~/index.md", b"# Start here")
+        self.write("Documentation~/sample.md", b"[!code-csharp[Example](samples/Example.cs)]")
+        self.write("CHANGELOG.md", b"# Changelog\n\n[Guide](Documentation~/guide.md)")
 
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
         self.write_json("tooling~/scripts/t11/scenario-catalog.json", {
@@ -73,20 +81,40 @@ class DocsBuildTests(unittest.TestCase):
         if command == ["dotnet", "tool", "restore"]:
             self.assertEqual(cwd, self.root)
             return
-        self.assertEqual(command, ["dotnet", "docfx", "build", "docfx.json"])
         self.assertEqual(cwd, self.docs)
+        if command == ["dotnet", "docfx", "build", "docfx.json"]:
+            self.write("tooling~/docs/obj/guides/api/manifest.json", b'{"source_base_path":"/home/user"}')
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+                self.write(f"tooling~/docs/obj/guides/api/{name}.html", b"api")
+            return
+
+        self.assertEqual(command[0:2], ["uv", "run"])
+        self.assertIn("--isolated", command)
+        self.assertEqual(command[-5:], ["mkdocs", "build", "--strict", "--config-file", "mkdocs.yml"])
         self.assertFalse(self.refs.exists())
         self.assertFalse((self.obj / "_site").exists())
-        self.write("tooling~/docs/obj/_site/guide.html", b"<html></html>")
+        self.assertFalse((self.guides / "api/manifest.json").exists())
+        self.write("tooling~/docs/obj/_site/index.html", b"<html></html>")
+        if (self.guides / "api/Terminal.html").exists():
+            for name in docs_build.REQUIRED_API_PAGES:
+                self.write(f"tooling~/docs/obj/_site/api/{name}.html", b"api")
 
     def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
         self.write("tooling~/docs/obj/_site/stale.html", b"stale")
+        self.write("tooling~/docs/obj/api/toc.yml", b"stale")
         with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
             docs_build.build(self.docs, guides_only=True)
         self.assertEqual(
             (self.guides / "guide.md").read_bytes(), b"See Terminal (`Terminal`) and `CommandArg`.\r\n"
         )
-        self.assertEqual((self.guides / "toc.yml").read_bytes(), b"- name: Guide\r\n")
+        fonts = self.guides / "assets/fonts"
+        self.assertEqual((fonts / "IBM_Plex_Sans/IBMPlexSans-Regular.ttf").read_bytes(), b"plex")
+        self.assertEqual((fonts / "JetBrains_Mono/JetBrainsMono-Bold.ttf").read_bytes(), b"mono")
+        for family in ("IBM_Plex_Sans", "JetBrains_Mono"):
+            self.assertEqual((fonts / family / "OFL.txt").read_bytes(), b"OFL")
+        self.assertNotIn("stale", (self.guides / "api/index.md").read_text(encoding="utf-8"))
+        self.assertIn("```csharp\n// sample\n```", (self.guides / "sample.md").read_text(encoding="utf-8"))
+        self.assertIn("[Guide](guide.md)", (self.guides / "changelog.md").read_text(encoding="utf-8"))
         self.assertEqual((self.guides / "samples/Example.cs").read_bytes(), b"// sample\r\n")
         self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
         self.assertEqual((self.guides / "images/Variant.png").read_bytes(), b"variant.png")
@@ -136,7 +164,25 @@ class DocsBuildTests(unittest.TestCase):
                             docs_build.build(self.docs, guides_only=False)
                     else:
                         docs_build.build(self.docs, guides_only=False)
-                        self.assertEqual((self.guides / "guide.md").read_bytes(), self.guide)
-                        self.assertEqual((self.guides / "toc.yml").read_bytes(), self.toc)
-                self.assertEqual(child.call_count, 2 if failure else 3)
+                        guide = (self.guides / "guide.md").read_text(encoding="utf-8")
+                        self.assertIn("[Terminal](api/Terminal.html)", guide)
+                        self.assertIn("[`CommandArg`](api/CommandArg.html)", guide)
+                        self.assertIn("Terminal.html", (self.guides / "api/index.md").read_text(encoding="utf-8"))
+                self.assertEqual(child.call_count, 2 if failure else 4)
                 self.assertFalse(self.refs.exists())
+
+    def test_strict_build_failure_propagates(self) -> None:
+        def reject(command: list[str], *, cwd: Path, check: bool) -> None:
+            self.assertTrue(check)
+            if "mkdocs" in command:
+                raise subprocess.CalledProcessError(2, command)
+
+        with patch.object(docs_build.subprocess, "run", side_effect=reject):
+            with self.assertRaises(subprocess.CalledProcessError):
+                docs_build.build(self.docs, guides_only=True)
+
+    def test_missing_example_is_an_error(self) -> None:
+        (self.root / "Samples~/TerminalCommands/Example.cs").unlink()
+        with patch.object(docs_build.subprocess, "run"):
+            with self.assertRaisesRegex(ValueError, r"Example\.cs"):
+                docs_build.build(self.docs, guides_only=True)
