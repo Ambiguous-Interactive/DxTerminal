@@ -525,9 +525,6 @@
         private Button _watchesTabButton;
         private Label _watchesTabCount;
         private int? _lastWatchesTabCount;
-        private long _lastWatchesVersion = -1;
-        private CommandTier _lastWatchesTabTier;
-        private readonly List<CommandWatchRegistry.WatchEntry> _watchesVisibleBuffer = new();
         private float _watchesSampleInterval = 0.25f;
         private float _lastWatchesSampleTime;
         private string _lastHudTheme;
@@ -2564,7 +2561,6 @@
             EnsureWatchesView();
             RefreshWatchesView();
             _watchesView?.RefreshValues();
-            RefreshWatchesTabCount(watches);
         }
 
         internal void EnsureUI()
@@ -2622,7 +2618,6 @@
             _watchesTabButton = null;
             _watchesTabCount = null;
             _lastWatchesTabCount = null;
-            _lastWatchesVersion = -1;
             _watchesView = null;
             if (_watchesHudDocument != null && _watchesHudDocument.rootVisualElement != null)
             {
@@ -3328,7 +3323,12 @@
                 return;
             }
 
-            root.style.unityFontDefinition = new StyleFontDefinition(font);
+            StyleFontDefinition definition = new(font);
+            root.style.unityFontDefinition = definition;
+            if (_watchesView != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
         }
 
         private int NormalizeCaret(int caret)
@@ -3520,10 +3520,16 @@
             bool bottom = windowAnchor == TerminalAnchor.Bottom || (windowAnchor == TerminalAnchor.Auto && narrow);
             documentRoot.style.position = Position.Absolute;
             documentRoot.style.width = StyleKeyword.Auto;
-            documentRoot.style.left = safeArea.xMin * scaleX;
-            documentRoot.style.right = (screenSize.x - safeArea.xMax) * scaleX;
-            documentRoot.style.top = bottom ? new StyleLength(StyleKeyword.Auto) : new StyleLength((screenSize.y - safeArea.yMax) * scaleY);
-            documentRoot.style.bottom = bottom ? new StyleLength(safeArea.yMin * scaleY) : new StyleLength(StyleKeyword.Auto);
+            float left = safeArea.xMin * scaleX;
+            float right = (screenSize.x - safeArea.xMax) * scaleX;
+            float top = (screenSize.y - safeArea.yMax) * scaleY;
+            float lower = safeArea.yMin * scaleY;
+            documentRoot.style.left = left;
+            documentRoot.style.right = right;
+            documentRoot.style.top = bottom ? new StyleLength(StyleKeyword.Auto) : new StyleLength(top);
+            documentRoot.style.bottom = bottom ? new StyleLength(lower) : new StyleLength(StyleKeyword.Auto);
+            float occupied = Math.Max(_currentWindowHeight, _targetWindowHeight);
+            _watchesView?.SetHudInsets(new Vector4(left, bottom ? top : top + occupied, right, bottom ? lower + occupied : lower));
             _terminalContainer?.parent?.EnableInClassList("terminal-root--bottom", bottom);
         }
 
@@ -4139,28 +4145,15 @@
             CommandShell shell = Terminal.Shell;
             CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
             SyncHudTheme();
-            _watchesView?.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
-        }
-
-        private void RefreshWatchesTabCount(CommandWatchRegistry watches)
-        {
-            if (_watchesTabCount == null)
+            if (_watchesView == null)
             {
                 return;
             }
 
-            CommandShell shell = Terminal.Shell;
-            CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
-            if (watches.Version == _lastWatchesVersion && tier == _lastWatchesTabTier)
-            {
-                return;
-            }
-
-            _lastWatchesVersion = watches.Version;
-            _lastWatchesTabTier = tier;
-            watches.CollectVisibleEntries(tier, _watchesVisibleBuffer);
-            int visibleCount = _watchesVisibleBuffer.Count;
-            if (_lastWatchesTabCount != visibleCount)
+            _watchesView.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
+            // The grid and counter share the same tier filter, even between samples or with the HUD off.
+            int visibleCount = _watchesView.VisibleCount;
+            if (_watchesTabCount != null && _lastWatchesTabCount != visibleCount)
             {
                 _watchesTabCount.text = visibleCount.ToString(CultureInfo.InvariantCulture);
                 _lastWatchesTabCount = visibleCount;
@@ -4202,6 +4195,13 @@
 
             hudRoot.pickingMode = PickingMode.Ignore;
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
+            // The separate HUD document cannot inherit a font resolved before its creation.
+            Font font = CurrentFont;
+            if (font != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            }
+
             SyncHudTheme();
         }
 
