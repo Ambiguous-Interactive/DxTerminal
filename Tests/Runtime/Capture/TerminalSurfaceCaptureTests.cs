@@ -1031,27 +1031,30 @@
 
             ScrollView logView = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView");
             logView.verticalScroller.value = logView.verticalScroller.highValue / 2f;
-            yield return null;
-            yield return null;
-            VisualElement content = logView.contentContainer;
             TextField selected = null;
-            int rowCount = content.childCount;
-            for (int index = 0; index < rowCount; ++index)
+            string selectedText = null;
+            int framesLeft = FrameBudget;
+            bool stable = false;
+            while (0 < framesLeft--)
             {
-                VisualElement rowContainer = content[index];
-                TextField row = rowContainer.Q<TextField>();
-                if (row != null && logView.scrollOffset.y <= rowContainer.layout.y && rowContainer.layout.yMax <= logView.scrollOffset.y + logView.contentViewport.layout.height)
+                yield return null;
+                TextField field = LogViewportProbe.FirstFullyVisibleField(logView);
+                if (field != null && field == selected && string.Equals(field.value, selectedText, StringComparison.Ordinal))
                 {
-                    selected = row;
+                    stable = true;
                     break;
                 }
+                selected = field;
+                selectedText = field?.value;
             }
 
-            Assert.That(selected, Is.Not.Null, "A fully visible log row can be selected");
+            Assert.That(stable, Is.True, $"A fully visible log field holds its text. {LogViewportProbe.Describe(logView)}");
+            Assert.That(selectedText, Does.StartWith("capture-scroll line "));
             selected.Focus();
             selected.SelectRange(0, Math.Min(20, selected.value.Length));
             yield return null;
             Assert.That(_terminal.LogOwnsFocus, Is.True);
+            Assert.That(selected.value, Is.EqualTo(selectedText));
             Assert.That(selected.cursorIndex, Is.Not.EqualTo(selected.selectIndex));
             Button jump = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
             Assert.That(jump.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));

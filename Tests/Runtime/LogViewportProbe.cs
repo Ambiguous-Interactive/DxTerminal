@@ -1,6 +1,7 @@
 ﻿namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
     using NUnit.Framework;
+    using UnityEngine;
     using UnityEngine.UIElements;
 
     internal static class LogViewportProbe
@@ -19,6 +20,28 @@
                 return null;
             }
             return field;
+        }
+
+        internal static TextField FirstFullyVisibleField(ScrollView view)
+        {
+            // A recycled list offsets its realized rows with padding and transforms. Compare panel coordinates.
+            Rect viewport = view.contentViewport.worldBound;
+            VisualElement content = view.contentContainer;
+            for (int index = 0; index < content.childCount; ++index)
+            {
+                TextField field = VisibleField(view, content[index]);
+                if (field == null || string.IsNullOrEmpty(field.value))
+                {
+                    continue;
+                }
+
+                Rect bounds = field.worldBound;
+                if (0f < bounds.height && viewport.yMin <= bounds.yMin && bounds.yMax <= viewport.yMax)
+                {
+                    return field;
+                }
+            }
+            return null;
         }
 
         internal static string Describe(ScrollView view, int index = -1)
