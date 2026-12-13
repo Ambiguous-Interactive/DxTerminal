@@ -525,9 +525,6 @@
         private Button _watchesTabButton;
         private Label _watchesTabCount;
         private int? _lastWatchesTabCount;
-        private long _lastWatchesVersion = -1;
-        private CommandTier _lastWatchesTabTier;
-        private readonly List<CommandWatchRegistry.WatchEntry> _watchesVisibleBuffer = new();
         private float _watchesSampleInterval = 0.25f;
         private float _lastWatchesSampleTime;
         private string _lastHudTheme;
@@ -2564,7 +2561,6 @@
             EnsureWatchesView();
             RefreshWatchesView();
             _watchesView?.RefreshValues();
-            RefreshWatchesTabCount(watches);
         }
 
         internal void EnsureUI()
@@ -2622,7 +2618,6 @@
             _watchesTabButton = null;
             _watchesTabCount = null;
             _lastWatchesTabCount = null;
-            _lastWatchesVersion = -1;
             _watchesView = null;
             if (_watchesHudDocument != null && _watchesHudDocument.rootVisualElement != null)
             {
@@ -4125,28 +4120,15 @@
             CommandShell shell = Terminal.Shell;
             CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
             SyncHudTheme();
-            _watchesView?.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
-        }
-
-        private void RefreshWatchesTabCount(CommandWatchRegistry watches)
-        {
-            if (_watchesTabCount == null)
+            if (_watchesView == null)
             {
                 return;
             }
 
-            CommandShell shell = Terminal.Shell;
-            CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
-            if (watches.Version == _lastWatchesVersion && tier == _lastWatchesTabTier)
-            {
-                return;
-            }
-
-            _lastWatchesVersion = watches.Version;
-            _lastWatchesTabTier = tier;
-            watches.CollectVisibleEntries(tier, _watchesVisibleBuffer);
-            int visibleCount = _watchesVisibleBuffer.Count;
-            if (_lastWatchesTabCount != visibleCount)
+            _watchesView.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
+            // The grid and counter share the same tier filter, even between samples or with the HUD off.
+            int visibleCount = _watchesView.VisibleCount;
+            if (_watchesTabCount != null && _lastWatchesTabCount != visibleCount)
             {
                 _watchesTabCount.text = visibleCount.ToString(CultureInfo.InvariantCulture);
                 _lastWatchesTabCount = visibleCount;
