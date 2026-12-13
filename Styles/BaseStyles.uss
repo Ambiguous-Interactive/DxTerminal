@@ -486,6 +486,7 @@
 }
 
 .terminal-root--narrow .terminal-search-count {
+    flex-basis: 0;
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
@@ -497,6 +498,50 @@
     min-width: 44px;
     margin: 0;
     padding: 0;
+    font-size: 12px;
+}
+
+/* Allow for panel rounding at fractional scale once the tabs have room. */
+.terminal-toolbar--compact .terminal-header-tabs {
+    padding-right: 90px;
+}
+
+.terminal-root--narrow .terminal-toolbar--compact .terminal-header .terminal-button,
+.terminal-toolbar--compact .terminal-header-tab,
+.terminal-toolbar--compact .terminal-search-field {
+    min-width: 45px;
+    min-height: 45px;
+}
+
+/* The counters fit alongside an idle search and move below its navigation when active. */
+.terminal-toolbar--compact .terminal-header .terminal-search {
+    flex-basis: 90px;
+    width: auto;
+    flex-wrap: nowrap;
+}
+
+.terminal-toolbar--compact .terminal-header .terminal-severities {
+    flex-basis: auto;
+    width: auto;
+}
+
+.terminal-toolbar--compact.terminal-toolbar--filtering .terminal-header .terminal-severities,
+.terminal-toolbar--compact.terminal-toolbar--filtering .terminal-header .terminal-search {
+    flex-basis: 100%;
+    width: 100%;
+}
+
+.terminal-toolbar--compact .terminal-header .terminal-search-field {
+    flex-basis: 0;
+    flex-shrink: 1;
+    width: auto;
+}
+
+.terminal-root--narrow .terminal-toolbar--compact .terminal-header .terminal-search-field > .unity-base-field__label {
+    display: none;
+}
+
+.terminal-toolbar--compact .terminal-search-field > .terminal-search-hint {
     font-size: 12px;
 }
 
@@ -1404,12 +1449,46 @@
     display: flex;
 }
 
-.terminal-root--narrow .terminal-severities .terminal-type-chip {
-    flex-grow: 1;
+.terminal-type-chip__face {
+    display: none;
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 50%;
+    margin-top: -13px;
+    height: 26px;
+    border-width: 1px;
+    border-radius: 5px;
+}
+
+.terminal-root--narrow .terminal-header .terminal-severities .terminal-type-chip {
+    flex-grow: 0;
     justify-content: center;
-    margin: 0 1px;
-    padding: 0 2px;
+    margin: 0;
+    padding: 0 6px;
     font-size: 12px;
+    border-color: transparent;
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
+    display: flex;
+    background-color: var(--dxt-surface-raised);
+    border-color: var(--dxt-line);
+}
+
+.terminal-root--narrow .terminal-type-chip--excluded .terminal-type-chip__face,
+.terminal-root--narrow .terminal-type-chip--off .terminal-type-chip__face {
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-type-chip:hover .terminal-type-chip__face,
+.terminal-root--narrow .terminal-type-chip:active .terminal-type-chip__face {
+    background-color: var(--dxt-hover);
+}
+
+.terminal-root--narrow .terminal-type-chip:focus .terminal-type-chip__face {
+    border-color: var(--dxt-accent);
 }
 
 .terminal-root--narrow .terminal-severities .terminal-type-chip__glyph {

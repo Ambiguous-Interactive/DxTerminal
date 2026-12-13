@@ -1170,6 +1170,14 @@
             return false;
         }
 
+        private static void AddChipFace(Button button)
+        {
+            // The touch target stays large while the background hugs its label.
+            VisualElement face = new() { name = "TerminalChipFace", pickingMode = PickingMode.Ignore };
+            face.AddToClassList("terminal-type-chip__face");
+            button.Add(face);
+        }
+
         /*
             The header chips draw their off state with a strike overlay (a
             USS strikethrough is not portable across the 2021.3 floor), so
@@ -3761,6 +3769,9 @@
 
         private void SetupLogToolbar()
         {
+            // Inspector document swaps can rebuild the toolbar without tearing down the old one.
+            _narrowHeader = false;
+            _shortTabLabels = false;
             _lastSearchCount = null;
             _lastSearchTotal = null;
             _lastTabCount = null;
@@ -3800,6 +3811,7 @@
                 DropFindScroll();
             });
             _collapseButton.AddToClassList("terminal-type-chip");
+            AddChipFace(_collapseButton);
             _collapseButton.tooltip = "Group consecutive entries with the same message, type, and trace.";
             Label collapseText = new("Collapse") { name = "TerminalChipText", pickingMode = PickingMode.Ignore };
             collapseText.AddToClassList("terminal-type-chip__text");
@@ -4195,9 +4207,9 @@
             _logSearchInput.SetValueWithoutNotify(_logFilter.Query ?? string.Empty);
             /*
                 A sibling of the text input, so the input keeps its own text
-                measuring. It follows the input box, not the field: the narrow
-                header shows the field's label. Position is set in code for
-                fixtures that load no base sheet.
+                measuring. It follows the input box even when the field
+                shows its label. Set the position here for fixtures that
+                load no base sheet.
              */
             _logSearchHint = new Label("Filter log") { name = "LogSearchHint", pickingMode = PickingMode.Ignore };
             _logSearchHint.AddToClassList("terminal-search-hint");
@@ -4285,6 +4297,7 @@
                 DropFindScroll();
             });
             button.AddToClassList("terminal-type-chip");
+            AddChipFace(button);
             button.tooltip = severity switch
             {
                 TerminalLogType.Error => "Toggle errors, assertions, and exceptions. Count includes all retained entries.",
@@ -4338,6 +4351,7 @@
                 _watchesTabButton.Q<Label>("TerminalWatchesTabText").text = shortLabels ? "Watch" : "Watches";
             }
             _logToolbar.EnableInClassList("terminal-toolbar--stacked", narrow && width < 5 * 44);
+            _logToolbar.EnableInClassList("terminal-toolbar--compact", narrow && 300 <= width);
         }
 
         private void RefreshLogSeverities(CommandLog buffer)
@@ -4454,6 +4468,14 @@
 
         private void RefreshLogSearch(int renderedCount)
         {
+            // Move the count outside the geometry callback. A query and three touch targets need the whole row.
+            bool compact = _logToolbar.ClassListContains("terminal-toolbar--compact");
+            VisualElement group = compact ? _collapseButton.parent : _logSearchInput.parent;
+            if (!ReferenceEquals(_logSearchCount.parent, group))
+            {
+                group.Insert(compact ? 0 : 1, _logSearchCount);
+            }
+
             /*
                 The line count lives on the Log tab while the search is idle
                 (direction 1a); the search field speaks only when it is
@@ -4471,6 +4493,7 @@
             int? position = _logFilter.HasQuery ? _logFilter.CurrentMatch : null;
             if (_lastSearchCount != count || _lastSearchTotal != total || _lastSearchPosition != position || _lastSearchActive != active)
             {
+                _logToolbar.EnableInClassList("terminal-toolbar--filtering", active);
                 _logSearchCount.text = active
                     ? position.HasValue
                         ? $"{count} of {total} ({position}/{count})"
