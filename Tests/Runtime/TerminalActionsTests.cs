@@ -97,6 +97,46 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator OtherTabsDoNotBuildTheActionsView()
+        {
+            yield return SpawnTerminal(open: true);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Assert.That(root.Q("TerminalActionsView"), Is.Null);
+            _terminal.SelectTab(TerminalTab.Watches);
+            yield return Settle();
+            Assert.That(root.Q("TerminalActionsView"), Is.Null);
+
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return Settle();
+            VisualElement view = root.Q("TerminalActionsView");
+            Assert.That(view, Is.Not.Null);
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            _terminal.SelectTab(TerminalTab.Log);
+            yield return Settle();
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return Settle();
+            Assert.That(root.Q("TerminalActionsView"), Is.SameAs(view));
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
+        public IEnumerator SelectingActionsBeforeTheFirstOpenBuildsTheViewOnOpen()
+        {
+            yield return SpawnTerminal(open: false);
+            _terminal.SelectTab(TerminalTab.Actions);
+            Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalActionsView"), Is.Null);
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return Settle();
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement view = root.Q("TerminalActionsView");
+            Assert.That(view, Is.Not.Null);
+            Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q("InputContainer").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
         public IEnumerator ActionsTabRunsCommandWithSameResultLogAndHistoryAsTypedLine()
         {
             yield return SpawnTerminal(open: true);
