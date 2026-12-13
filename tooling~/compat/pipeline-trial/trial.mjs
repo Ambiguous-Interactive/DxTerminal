@@ -9,6 +9,14 @@ import {
   projectPort, startBridge, withMcpSession, runTestLeg, runClaimPaths
 } from "../../scripts/mcp/unity-mcp.mjs";
 
+// Load the trial's actual module graph before taking the Unity lock.
+if (process.argv[2] === "--check-imports") {
+  for (const fn of [projectPort, startBridge, withMcpSession, runTestLeg, runClaimPaths]) {
+    assert.equal(typeof fn, "function");
+  }
+  process.exit(0);
+}
+
 const project = process.argv[2];
 const trial = path.join(project, "Library", "trial");
 const reporter = runClaimPaths(path.join(project, "Packages", "com.wallstop-studios.dxcommandterminal", ".artifacts", "unity-state"));
