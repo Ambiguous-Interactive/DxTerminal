@@ -2061,6 +2061,45 @@
     padding: 8px;
 }
 
+.terminal-text-size--small .terminal-actions .unity-text-element,
+.terminal-text-size--small .terminal-actions .unity-base-text-field__input {
+    font-size: 13px;
+}
+
+.terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 11px;
+}
+
+.terminal-text-size--medium .terminal-actions .unity-text-element,
+.terminal-text-size--medium .terminal-actions .unity-base-text-field__input {
+    font-size: 15px;
+}
+
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 13px;
+}
+
+.terminal-text-size--large .terminal-actions .unity-text-element,
+.terminal-text-size--large .terminal-actions .unity-base-text-field__input {
+    font-size: 18px;
+}
+
+.terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 15px;
+}
+
 .terminal-actions-sidebar {
     min-height: 0;
     width: 170px;
@@ -2191,7 +2230,6 @@
 
 .terminal-actions-field-desc {
     margin: 2px 0 0 0;
-    font-size: 11px;
     color: var(--dxt-ink-body);
     white-space: normal;
 }
@@ -2407,11 +2445,6 @@
 
 .terminal-root--narrow .terminal-actions-group-title {
     padding: 4px 0;
-    font-size: 11px;
-}
-
-.terminal-root--narrow .terminal-actions-group {
-    font-size: 12px;
 }
 
 .terminal-root--narrow .terminal-actions-card {

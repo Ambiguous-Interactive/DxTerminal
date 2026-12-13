@@ -25,6 +25,8 @@ Return to the default with `set-theme dx-dark`. Try the result with the log, a s
 
 Watch names and values use the log font size. Sources and pinned readings use 12, 14 and 16 px at Small, Medium and Large. On narrow screens, Large uses 15 px for sources.
 
+Actions uses the same sizes for group names, command names, controls and previews. Descriptions and type labels use 11, 13 and 15 px for Small, Medium and Large.
+
 These sizes are UI Toolkit points at 1x scale. Wrapped text can increase row height. Narrow windows use a larger minimum for the smaller log rows.
 
 **None** removes motion. **Subtle** opens in 120 ms and closes in 100 ms. **Snappy** opens in 60 ms and closes in 50 ms. Use **None** for an immediate transition. The runtime name
