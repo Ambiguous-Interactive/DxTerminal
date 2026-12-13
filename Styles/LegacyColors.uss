@@ -209,6 +209,36 @@
     color: var(--text-message);
 }
 
+.dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
+.dxt-legacy.terminal-root--narrow .terminal-button-jump-latest .terminal-control-text {
+    background-color: var(--button-bg);
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-inset-button:hover .terminal-control-text,
+.dxt-legacy.terminal-root--narrow .terminal-inset-button:active .terminal-control-text {
+    background-color: var(--button-hover-bg);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-inset-button:focus .terminal-control-text {
+    border-color: var(--caret-color);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-search-face,
+.dxt-legacy.terminal-root--narrow .terminal-input-face {
+    background-color: var(--input-field-bg);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-search-field--focused .terminal-search-face,
+.dxt-legacy.terminal-root--narrow .input-container--focused .terminal-input-face {
+    border-color: var(--caret-color);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-container .input-container {
+    background-color: var(--terminal-bg);
+}
+
 .dxt-legacy.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
     background-color: var(--button-bg);
     border-color: var(--button-hover-bg);

@@ -26,6 +26,7 @@ Enter. The command draft stays intact. The search remains active when you close 
 - Toggle **Errors**, **Warnings** or **Messages** to narrow the results. The counts describe the whole retained buffer. Errors include exceptions and assertions.
 - Erasing the search text preserves your severity choices. **Clear** or `clear-filter` restores all groups.
 - Choose **Collapse** to group consecutive repeats. The badge counts the originals.
+- On a narrow screen, **Filter** and **Latest** keep their full touch areas.
 - Scroll up to read older output. New messages leave the view where you put it. **Jump to latest** resumes following the tail.
 
 The timestamp shows UTC. Select text in a row and copy it with Ctrl + C or Command + C. For a whole transcript run `copy-log`. Use `copy-log 10` for the last ten lines. See
