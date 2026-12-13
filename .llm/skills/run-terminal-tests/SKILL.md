@@ -51,9 +51,9 @@ metadata:
    - A leg that matched no test is reported, and only a zero total across legs fails, so a mode-specific `--filter` is not an error.
 
    The CLI writes a token and mode to `test-run-request.txt` before calling `run_tests`. The reporter echoes the token in `test-run.txt`. Only the owner's claim can report test
-   results. The CLI consumes its own request on acknowledgment. A refusal names the reason and path. Allow 25 s for startup. A running claim keeps the full leg deadline. A filter
-   matching no tests starts no Unity job. For a matching Pipeline start receipt only, check `test_status` for its empty discovery result while our request is pending. Prefer an
-   arriving claim. Never replay a lost start. A reporter predating the name field and the bridge fallback supply no failure names, and the leg says so.
+   results. The CLI clears its own request on acknowledgment or exit. A refusal names the reason and path. Allow 25 s for startup. A running claim keeps the full leg deadline. A
+   filter matching no tests starts no Unity job. For a matching Pipeline start receipt only, check `test_status` for its empty discovery result while our request is pending. Prefer
+   an arriving claim. Never replay a lost start. A reporter predating the name field and the bridge fallback supply no failure names, and the leg says so.
 
 3. Unity Test Runner: Window > General > Test Runner -> PlayMode tab -> Run All.
 4. Unity CLI (CI-style): `Unity -batchmode -projectPath <proj> -runTests -testPlatform PlayMode -testResults results.xml` (requires a valid Unity license). Omit `-quit`: Test

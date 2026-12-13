@@ -21,6 +21,7 @@ import {
   readSummaryKey,
   resolveTestRunOptions,
   runClaimPaths,
+  runTestLeg,
   sessionSignalBudgetMs,
   summaryIsFresh,
   summaryKey,
@@ -1613,4 +1614,71 @@ test("consuming a claim must leave a concurrent request intact", async () => {
     assert.equal((await awaitTestRunResult(options)).summary.total, 1);
     assert.equal(fs.readFileSync(request, "utf8"), "token=new mode=editmode");
   });
+});
+
+test("expired and rejected starts retire only their own pending request", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  for (const rejected of [false, true]) {
+    for (const replaced of [false, true]) {
+      await checkOwnerRun({}, async ({ reporter }) => {
+        let count = 0;
+        const client = {
+          callTool: async ({ name }) => {
+            assert.equal(name, "run_tests");
+            count++;
+            if (replaced) fs.writeFileSync(reporter.request, "token=next mode=editmode");
+            if (rejected) throw Object.assign(new Error("Unknown method"), { code: -32601 });
+            time += RUN_START_GRACE_MS;
+            throw new Error("Connection lost");
+          }
+        };
+        await assert.rejects(runTestLeg(client, undefined, "playmode", "gone", Date.now() + 60_000, reporter),
+          rejected ? /No backend tool variant/u : /produced no result/u);
+        assert.equal(count, rejected ? 2 : 1);
+        if (replaced) {
+          assert.equal(fs.readFileSync(reporter.request, "utf8"), "token=next mode=editmode");
+        } else {
+          assert.equal(fs.existsSync(reporter.request), false);
+        }
+      });
+    }
+  }
+});
+
+test("a run claim arriving during an empty status takes priority", async () => {
+  await checkOwnerRun({ deadline: Date.now() + 5000 }, async (options) => {
+    options.client = { callTool: async () => {
+      fs.writeFileSync(options.reporter.claim, "pass=1 fail=0 skipped=0 inconclusive=0 token=mine mode=PlayMode");
+      return { content: [{ text: emptyReply }] };
+    } };
+    const reply = await awaitTestRunResult(options);
+    assert.equal(reply.summary.total, 1);
+    assert.equal(fs.existsSync(options.reporter.request), false);
+    assert.match(fs.readFileSync(options.reporter.claim, "utf8"), /pass=1/u);
+  });
+});
+
+test("without a reporter, discovery and the start use a shorter deadline than the session", async (t) => {
+  const session = new AbortController();
+  const start = new AbortController();
+  const windows = [];
+  const attempts = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    windows.push(ms);
+    return start.signal;
+  });
+  const client = {
+    callTool: async ({ name }, schema, options) => {
+      attempts.push([name, options.signal]);
+      return { content: [{ text: name === "test_status" ? "idle" : emptyReply }] };
+    }
+  };
+  const result = await runTestLeg(client, session.signal, "playmode", "gone", Date.now() + 600_000);
+  assert.equal(result.total, 0);
+  assert.deepEqual(attempts.map(([name]) => name), ["test_status", "run_tests"]);
+  assert.ok(windows.length > 0 && windows.every((ms) => ms > 0 && ms <= RUN_START_GRACE_MS));
+  start.abort();
+  assert.ok(attempts.every(([, signal]) => signal.aborted));
+  assert.equal(session.signal.aborted, false);
 });

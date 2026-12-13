@@ -99,6 +99,8 @@ override in a name can neither split its own line nor reorder one. The list is c
 so the cap cannot be read as a test name. A reporter that predates the field, and the bridge fallback, name nothing; the leg then says so instead of printing counters alone, which
 is the output this replaced.
 
+The CLI removes its pending request after acknowledgment, rejection or timeout. It preserves the result file and leaves a newer request alone.
+
 Allow 25 s for Unity to acknowledge a request. A running claim keeps the full `--run-timeout` deadline. A refusal names its reason and the request path. A `token=none` claim on the
 first leg can indicate that the editor and CLI resolved different claim directories.
 
