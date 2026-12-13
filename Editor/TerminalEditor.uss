@@ -404,6 +404,50 @@
     white-space: normal;
 }
 
+.dx-inspector .dx-role-picker {
+    width: 24px;
+    min-width: 0;
+    height: 24px;
+    flex-shrink: 0;
+    margin: 0 3px 0 0;
+    padding: 0;
+}
+
+.dx-inspector .dx-role-picker > .unity-base-field__input {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    overflow: hidden;
+}
+
+.dx-inspector .dx-role-swatch {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    left: 1px;
+    border-radius: 5px;
+    border-color: var(--editor-line);
+    border-width: 1px;
+}
+
+.dx-inspector .dx-role-picker:hover .dx-role-swatch,
+.dx-inspector .dx-role-picker:focus .dx-role-swatch {
+    border-color: var(--editor-ink);
+    border-width: 2px;
+}
+
+.dx-inspector .dx-hex {
+    min-width: 0;
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 10px;
+    color: var(--editor-ink);
+}
+
 .dx-inspector .dx-metric {
     width: 46px;
     margin: 0;

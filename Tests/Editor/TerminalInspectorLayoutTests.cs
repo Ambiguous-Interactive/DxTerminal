@@ -331,6 +331,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                                 Assert.That(contents.Q<ColorField>("accent-picker").bindingPath, Does.EndWith("._accent"));
                             }
                         }
+                        if (item == theme)
+                        {
+                            ColorField picker = contents.Q<ColorField>("accent-picker");
+                            Label hex = contents.Q<Label>("accent-hex");
+                            picker.value = new Color32(18, 52, 86, 120);
+                            int framesLeft = 120;
+                            while (0 < framesLeft-- && !string.Equals(hex.text, "#12345678", System.StringComparison.Ordinal))
+                            {
+                                yield return null;
+                            }
+                            Assert.That(hex.text, Is.EqualTo("#12345678"));
+                            Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)));
+                            yield return null;
+                            Assert.That((Color32)contents.Q("accent-swatch").resolvedStyle.backgroundColor, Is.EqualTo(new Color32(18, 52, 86, 255)));
+                        }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
                     }
                     finally

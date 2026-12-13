@@ -66,6 +66,21 @@
             return !File.Exists(path) && string.Equals(path, AssetDatabase.GenerateUniqueAssetPath(path), StringComparison.Ordinal);
         }
 
+        private static (VisualElement Swatch, Label Hex) AddRolePicker(VisualElement row, string role, ColorField picker)
+        {
+            // Keep the bound ColorField as the input target across both IMGUI and UI Toolkit implementations.
+            picker.showEyeDropper = false;
+            picker.AddToClassList("dx-role-picker");
+            VisualElement swatch = new() { name = $"{role}-swatch", pickingMode = PickingMode.Ignore };
+            swatch.AddToClassList("dx-role-swatch");
+            picker.hierarchy.Add(swatch);
+            row.Add(picker);
+            Label hex = TerminalEditorStyles.Text(string.Empty, "dx-hex");
+            hex.name = $"{role}-hex";
+            row.Add(hex);
+            return (swatch, hex);
+        }
+
         public override VisualElement CreateInspectorGUI()
         {
             TerminalThemeAsset asset = (TerminalThemeAsset)target;
@@ -106,6 +121,7 @@
             Foldout table = TerminalEditorControls.Section(root, "Color roles");
             bool single = !serializedObject.isEditingMultipleObjects;
             Dictionary<string, (Label Wcag, Label Apca)> cells = new(StringComparer.Ordinal);
+            Dictionary<string, (VisualElement Swatch, Label Hex)> values = new(StringComparer.Ordinal);
             if (single)
             {
                 VisualElement header = TerminalEditorControls.Row(table, "Role");
@@ -127,19 +143,26 @@
                 }
                 string role = TerminalThemeAsset.KebabCase(field.name);
                 VisualElement row = TerminalEditorControls.Row(table, role);
-                ColorField color = new() { bindingPath = field.propertyPath, tooltip = field.tooltip };
-                color.AddToClassList("dx-field");
-                row.Add(color);
-                if (single)
+                ColorField color = new()
                 {
-                    Label wcag = TerminalEditorStyles.Text("—", "dx-metric");
-                    Label apca = TerminalEditorStyles.Text("—", "dx-metric");
-                    wcag.name = $"{role}-wcag";
-                    apca.name = $"{role}-apca";
-                    row.Add(wcag);
-                    row.Add(apca);
-                    cells.Add(role, (wcag, apca));
+                    name = $"{role}-picker",
+                    bindingPath = field.propertyPath,
+                    tooltip = field.tooltip,
+                };
+                if (!single)
+                {
+                    color.AddToClassList("dx-field");
+                    row.Add(color);
+                    continue;
                 }
+                values.Add(role, AddRolePicker(row, role, color));
+                Label wcag = TerminalEditorStyles.Text("—", "dx-metric");
+                Label apca = TerminalEditorStyles.Text("—", "dx-metric");
+                wcag.name = $"{role}-wcag";
+                apca.name = $"{role}-apca";
+                row.Add(wcag);
+                row.Add(apca);
+                cells.Add(role, (wcag, apca));
             }
 
             if (!single)
@@ -171,8 +194,19 @@
 
             void Refresh(SerializedObject current)
             {
+                IReadOnlyDictionary<string, Color> colors = asset.ReadRoleColors();
+                foreach (KeyValuePair<string, Color> pair in colors)
+                {
+                    (VisualElement swatch, Label hex) = values[pair.Key];
+                    Color color = pair.Value;
+                    hex.text = "#" + (color.a < 1f ? ColorUtility.ToHtmlStringRGBA(color) : ColorUtility.ToHtmlStringRGB(color));
+                    // Show the source RGB independent of the editor skin. Translucent roles include alpha in the value.
+                    color.a = 1f;
+                    swatch.style.backgroundColor = color;
+                }
+
                 int failures = 0;
-                foreach (KeyValuePair<string, RoleContrast> pair in RoleContrast.Measure(asset.ReadRoleColors()))
+                foreach (KeyValuePair<string, RoleContrast> pair in RoleContrast.Measure(colors))
                 {
                     RoleContrast result = pair.Value;
                     (Label wcag, Label apca) = cells[pair.Key];
