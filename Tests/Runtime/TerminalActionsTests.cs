@@ -60,6 +60,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #endif
         }
 
+        private static void CheckTargets(ScrollView scroll, VisualElement parent, string className, int width, int minimum = 1)
+        {
+            List<VisualElement> controls = parent.Query(className: className).ToList();
+            Assert.That(controls.Count, Is.GreaterThanOrEqualTo(minimum), className);
+            Rect bounds = scroll.contentViewport.worldBound;
+            foreach (VisualElement control in controls)
+            {
+                Rect hit = control.worldBound;
+                string name = $"{className} {control.name} at {width} px. Target {hit}, viewport {bounds}";
+                Assert.That(hit.height, Is.GreaterThanOrEqualTo(43.99f), name);
+                Assert.That(hit.width, Is.GreaterThanOrEqualTo(43.99f), name);
+                Assert.That(hit.xMin, Is.GreaterThanOrEqualTo(bounds.xMin - 1f), name);
+                Assert.That(hit.xMax, Is.LessThanOrEqualTo(bounds.xMax + 1f), name);
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {
@@ -173,6 +189,81 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(logs[0].type, Is.EqualTo(TerminalLogType.Input));
                 Assert.That(logs[0].message, Is.EqualTo("heal 50 false"));
                 Assert.That(Terminal.History.Previous(false), Is.EqualTo("heal 50 false"), "Actions Run records the command line in history.");
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NarrowActionsKeepTouchTargetsInsideTheCards()
+        {
+            yield return SpawnTerminal(open: true);
+            CommandBuilder setup = CommandBuilder
+                .Create("arrange")
+                .Group("Layout")
+                .Arg<int>("count", arg =>
+                {
+                    return arg.Range(1, 10).Default(2);
+                })
+                .Arg<string>("side", arg =>
+                {
+                    return arg.Choices("left", "middle", "right").Default("left");
+                })
+                .Arg<string>("unit", arg =>
+                {
+                    return arg.Choices("a", "b", "c", "d", "e").Default("a");
+                })
+                .Arg<bool>("snap", arg =>
+                {
+                    return arg.BoolChoices().Default(false);
+                })
+                .Arg<Vector3>("at", arg =>
+                {
+                    return arg.Default(Vector3.zero);
+                })
+                .Arg<string>("label", arg =>
+                {
+                    return arg.Default("line");
+                })
+                .Handler((_, _) => { });
+            Assert.That(Terminal.Shell.AddCommand(setup, out CommandRegistrationHandle handle), Is.True);
+            try
+            {
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement panel = root.Q("TerminalRoot");
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Layout"));
+                yield return Settle();
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                ScrollView cards = root.Q<ScrollView>("ActionsCardsScroll");
+                VisualElement card = root.Q("ActionCard-arrange");
+                Assert.That(card, Is.Not.Null);
+                foreach (int width in new[] { 300, 390, 479 })
+                {
+                    panel.style.width = width;
+                    yield return Settle();
+                    Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True);
+                    Assert.That(groups.layout.width, Is.LessThan(170f));
+                    CheckTargets(groups, groups, "terminal-actions-group", width);
+                    CheckTargets(cards, card, "terminal-actions-run", width);
+                    CheckTargets(cards, card, "terminal-actions-slider", width);
+                    CheckTargets(cards, card, "terminal-actions-number", width);
+                    CheckTargets(cards, card, "terminal-actions-segment", width, 3);
+                    CheckTargets(cards, card, "terminal-actions-menu", width);
+                    CheckTargets(cards, card, "terminal-actions-toggle", width);
+                    CheckTargets(cards, card, "terminal-actions-component-input", width, 3);
+                    CheckTargets(cards, card, "terminal-actions-text", width);
+                    CheckTargets(cards, card, "unity-base-text-field__input", width, 5);
+                }
+
+                panel.style.width = 480;
+                yield return Settle();
+                Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.False);
+                Assert.That(groups.layout.width, Is.EqualTo(170f).Within(1f));
+                Assert.That(card.Q(className: "terminal-actions-range").resolvedStyle.flexDirection, Is.EqualTo(FlexDirection.Row));
             }
             finally
             {
