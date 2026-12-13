@@ -2037,6 +2037,45 @@
     padding: 8px;
 }
 
+.terminal-text-size--small .terminal-actions .unity-text-element,
+.terminal-text-size--small .terminal-actions .unity-base-text-field__input {
+    font-size: 13px;
+}
+
+.terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 11px;
+}
+
+.terminal-text-size--medium .terminal-actions .unity-text-element,
+.terminal-text-size--medium .terminal-actions .unity-base-text-field__input {
+    font-size: 15px;
+}
+
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 13px;
+}
+
+.terminal-text-size--large .terminal-actions .unity-text-element,
+.terminal-text-size--large .terminal-actions .unity-base-text-field__input {
+    font-size: 18px;
+}
+
+.terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 15px;
+}
+
 .terminal-actions-sidebar {
     min-height: 0;
     width: 170px;
@@ -2066,12 +2105,14 @@
     -unity-text-align: middle-left;
 }
 
-.terminal-actions-group:hover {
+/* Keep the theme while a keyboard or gamepad submit holds the button down. */
+.terminal-actions .terminal-actions-group:hover,
+.terminal-actions .terminal-actions-group:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
-.terminal-actions-group--active {
+.terminal-actions .terminal-actions-group.terminal-actions-group--active {
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
@@ -2167,7 +2208,6 @@
 
 .terminal-actions-field-desc {
     margin: 2px 0 0 0;
-    font-size: 11px;
     color: var(--dxt-ink-body);
     white-space: normal;
 }
@@ -2274,22 +2314,59 @@
     color: var(--dxt-ink-body);
 }
 
-.terminal-actions-segment:hover,
-.terminal-actions-menu:hover {
+.terminal-actions .terminal-actions-segment:hover,
+.terminal-actions .terminal-actions-segment:active,
+.terminal-actions .terminal-actions-menu:hover,
+.terminal-actions .terminal-actions-menu:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
-.terminal-actions-segment--selected {
+.terminal-actions .terminal-actions-segment.terminal-actions-segment--selected {
     -unity-font-style: bold;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
 }
 
+/* The track and thumb fit inside the field, which keeps the keyboard focus ring and touch target. */
 .terminal-actions-slider {
     flex-grow: 1;
+    min-height: 28px;
     margin-right: 8px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: transparent;
+}
+
+.terminal-actions-slider .unity-base-slider__tracker {
+    height: 4px;
+    min-height: 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-image: none;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.terminal-actions-slider .unity-base-slider__dragger {
+    top: 50%;
+    margin-top: -8px;
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+    border-radius: 8px;
+    border-color: var(--dxt-surface-raised);
+    background-image: none;
+    background-color: var(--dxt-accent);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger:hover,
+.terminal-actions-slider .unity-base-slider__dragger:active {
+    border-color: var(--dxt-ink);
 }
 
 .terminal-actions-number {
@@ -2330,13 +2407,15 @@
     flex-shrink: 0;
     padding: 4px 14px;
     border-radius: 6px;
-    background-color: var(--dxt-accent);
-    color: var(--dxt-on-accent);
+    border-width: 2px;
+    border-color: transparent;
 }
 
-.terminal-actions-run:focus {
-    border-width: 2px;
-    border-color: var(--dxt-on-accent);
+.terminal-actions .terminal-actions-run,
+.terminal-actions .terminal-actions-run:hover,
+.terminal-actions .terminal-actions-run:active {
+    background-color: var(--dxt-accent);
+    color: var(--dxt-on-accent);
 }
 
 /* Leave space for a full touch target in both scroll views. */
@@ -2346,12 +2425,17 @@
 
 .terminal-root--narrow .terminal-actions-sidebar {
     width: 30%;
-    min-width: 84px;
+    min-width: 104px;
     margin-right: 4px;
     padding-right: 4px;
 }
 
+.terminal-root--narrow .terminal-actions-group-title {
+    padding: 4px 0;
+}
+
 .terminal-root--narrow .terminal-actions-card {
+    margin: 0 0 8px 0;
     padding: 8px 6px;
 }
 
@@ -2409,14 +2493,38 @@
     white-space: normal;
 }
 
-.terminal-actions-group:focus,
-.terminal-actions-segment:focus,
-.terminal-actions-menu:focus,
+/* Reverse the primary fill so the accent ring stays visible. */
+.terminal-actions .terminal-actions-run:focus {
+    background-color: var(--dxt-on-accent);
+    color: var(--dxt-accent);
+    border-color: var(--dxt-accent);
+}
+
+.terminal-actions .terminal-actions-group:focus,
+.terminal-actions .terminal-actions-segment:focus,
+.terminal-actions .terminal-actions-menu:focus,
 .terminal-actions-toggle:focus,
 .terminal-actions-slider:focus,
 .terminal-header-tab:focus {
     border-width: 2px;
     border-color: var(--dxt-accent);
+}
+
+.terminal-actions .terminal-actions-run:disabled,
+.terminal-actions-field:disabled,
+.terminal-actions-field:disabled .terminal-actions-toggle {
+    opacity: 1;
+}
+
+.terminal-actions .terminal-actions-run:disabled {
+    color: var(--dxt-ink-muted);
+    background-color: transparent;
+    border-color: var(--dxt-line);
+}
+
+.terminal-actions-field:disabled .terminal-actions-toggle > .unity-toggle__label,
+.terminal-actions-field:disabled .terminal-actions-field-label {
+    color: var(--dxt-ink-muted);
 }
 
 .terminal-motion--snappy .log-scroll-view .unity-scroller .unity-base-slider__tracker,
