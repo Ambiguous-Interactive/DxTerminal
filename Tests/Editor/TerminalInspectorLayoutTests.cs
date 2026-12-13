@@ -430,7 +430,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         public void SceneRemovalFindsInactiveChildrenAndPreservesSharedComponents()
         {
             Scene original = SceneManager.GetActiveScene();
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            Scene scene = EditorSceneManager.NewPreviewScene();
             try
             {
                 Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
@@ -439,6 +439,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 SceneManager.MoveGameObjectToScene(root, scene);
                 GameObject child = new("Shared UI");
                 child.SetActive(false);
+                SceneManager.MoveGameObjectToScene(child, scene);
                 child.transform.SetParent(root.transform, false);
                 UIDocument shared = child.AddComponent<UIDocument>();
                 child.AddComponent<TerminalUI>();
@@ -452,8 +453,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
             finally
             {
-                SceneManager.SetActiveScene(original);
-                EditorSceneManager.CloseScene(scene, true);
+                Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
             }
         }
 
