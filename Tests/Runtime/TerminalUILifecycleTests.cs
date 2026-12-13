@@ -562,6 +562,42 @@
             Assert.That(_terminal._uiDocument.rootVisualElement.Q("TerminalHeader") != null, "The first open builds the header");
         }
 
+        [UnityTest]
+        public IEnumerator RunButtonFollowsTheDocumentAfterAnInspectorSwap()
+        {
+            yield return SpawnTerminalWithDocument();
+            _terminal.showGUIButtons = true;
+            _terminal.runButtonText = "Send";
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForInputVisible("Open the terminal before replacing its document");
+            _terminal._commandInput.value = "help";
+            yield return null;
+            yield return null;
+            Button previous = _terminal._uiDocument.rootVisualElement.Q<Button>("RunCommandButton");
+            Assert.That(previous, Is.Not.Null);
+
+            GameObject swapObject = new("TerminalRunButtonSwapDocument");
+            _spawnedSwapObjects.Add(swapObject);
+            UIDocument replacement = swapObject.AddComponent<UIDocument>();
+            replacement.panelSettings = _panelSettings;
+            SwapDocumentInInspector(replacement);
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && replacement.rootVisualElement.Q<TextField>("CommandInput") == null)
+            {
+                yield return null;
+            }
+
+            TextField input = replacement.rootVisualElement.Q<TextField>("CommandInput");
+            Assert.That(input, Is.Not.Null);
+            input.value = "help h";
+            yield return null;
+            yield return null;
+            Button current = replacement.rootVisualElement.Q<Button>("RunCommandButton");
+            Assert.That(current, Is.Not.Null.And.Not.SameAs(previous));
+            Assert.That(current.Q<Label>("TerminalControlText").text, Is.EqualTo("Send"));
+            Assert.That(current.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
         /*
             An out-of-band rebuild while closed (the editor change hook) can
             leave stale heights and a visible input; the idle gate owes one
