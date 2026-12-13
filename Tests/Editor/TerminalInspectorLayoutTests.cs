@@ -329,6 +329,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                                 {
                                     Assert.That(preview.worldBound.yMax, Is.LessThanOrEqualTo(table.worldBound.yMin));
                                 }
+                                Assert.That(preview.Q<Button>("RepairContrast"), Is.Not.Null);
+                                Assert.That(contents.Q("ink-hex").worldBound.yMax, Is.LessThanOrEqualTo(contents.Q("surface-hex").worldBound.yMin));
                                 Assert.That(contents.Q<Label>("ink-body-result").text, Is.EqualTo("Pass"));
                                 Assert.That(contents.Q<Label>("ink-body-result").resolvedStyle.display, Is.EqualTo(640 <= width ? DisplayStyle.Flex : DisplayStyle.None));
                                 Assert.That((Color32)contents.Q<Label>("PreviewError").resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["error-text"]));

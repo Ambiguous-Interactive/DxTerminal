@@ -118,16 +118,37 @@
                 return root;
             }
 
-            Foldout table = TerminalEditorControls.Section(root, "Color roles");
             bool single = !serializedObject.isEditingMultipleObjects;
-            Dictionary<string, (Label Wcag, Label Apca)> cells = new(StringComparer.Ordinal);
-            Dictionary<string, (VisualElement Swatch, Label Hex)> values = new(StringComparer.Ordinal);
+            VisualElement layout = new();
+            layout.AddToClassList("dx-theme-layout");
+            root.Add(layout);
+            TerminalThemePreview preview = null;
             if (single)
             {
+                preview = new TerminalThemePreview();
+                layout.Add(preview);
+                layout.RegisterCallback<GeometryChangedEvent>(evt =>
+                {
+                    layout.EnableInClassList("dx-theme-layout--wide", 640f <= evt.newRect.width);
+                });
+            }
+
+            Foldout table = TerminalEditorControls.Section(layout, "Color roles");
+            Dictionary<string, (Label Wcag, Label Apca, Label Status)> cells = new(StringComparer.Ordinal);
+            Dictionary<string, (VisualElement Swatch, Label Hex)> values = new(StringComparer.Ordinal);
+            HashSet<string> measured = new(StringComparer.Ordinal);
+            List<VisualElement> backgrounds = new();
+            if (single)
+            {
+                foreach ((string foreground, _, _) in ThemeContrast.Pairs)
+                {
+                    measured.Add(foreground);
+                }
                 VisualElement header = TerminalEditorControls.Row(table, "Role");
                 header.Add(TerminalEditorStyles.Text("Color", "dx-field"));
                 header.Add(TerminalEditorStyles.Text("WCAG", "dx-metric"));
                 header.Add(TerminalEditorStyles.Text("APCA", "dx-metric"));
+                header.Add(TerminalEditorStyles.Text("Result", "dx-result"));
             }
 
             SerializedProperty roles = serializedObject.FindProperty(TerminalThemeAsset.RolesPropertyName);
@@ -155,6 +176,10 @@
                     row.Add(color);
                     continue;
                 }
+                if (!measured.Contains(role))
+                {
+                    backgrounds.Add(row);
+                }
                 values.Add(role, AddRolePicker(row, role, color));
                 Label wcag = TerminalEditorStyles.Text("—", "dx-metric");
                 Label apca = TerminalEditorStyles.Text("—", "dx-metric");
@@ -162,7 +187,10 @@
                 apca.name = $"{role}-apca";
                 row.Add(wcag);
                 row.Add(apca);
-                cells.Add(role, (wcag, apca));
+                Label status = TerminalEditorStyles.Text("—", "dx-result");
+                status.name = $"{role}-result";
+                row.Add(status);
+                cells.Add(role, (wcag, apca, status));
             }
 
             if (!single)
@@ -170,11 +198,16 @@
                 table.Add(TerminalEditorStyles.Text("Select one theme to check contrast.", "dx-detail"));
                 return root;
             }
+            foreach (VisualElement row in backgrounds)
+            {
+                row.BringToFront();
+            }
+
             table.Add(
                 TerminalEditorStyles.Text("Lowest WCAG result relative to its threshold. APCA shows lightness contrast (Lc) for the same pair. Hover for details.", "dx-detail")
             );
             Label verdict = TerminalEditorStyles.Text(string.Empty, "dx-status");
-            root.Add(verdict);
+            preview.Add(verdict);
             Button repair = new() { name = "RepairContrast", text = "Repair failing roles" };
             repair.clicked += () =>
             {
@@ -187,7 +220,7 @@
                     verdict.text = "No colors changed. Adjust the backgrounds, opacity or saturation and try again.";
                 }
             };
-            root.Add(repair);
+            preview.Add(repair);
             Refresh(serializedObject);
             verdict.TrackSerializedObjectValue(serializedObject, Refresh);
             return root;
@@ -195,6 +228,7 @@
             void Refresh(SerializedObject current)
             {
                 IReadOnlyDictionary<string, Color> colors = asset.ReadRoleColors();
+                preview.Apply(colors);
                 foreach (KeyValuePair<string, Color> pair in colors)
                 {
                     (VisualElement swatch, Label hex) = values[pair.Key];
@@ -209,16 +243,22 @@
                 foreach (KeyValuePair<string, RoleContrast> pair in RoleContrast.Measure(colors))
                 {
                     RoleContrast result = pair.Value;
-                    (Label wcag, Label apca) = cells[pair.Key];
+                    (Label wcag, Label apca, Label status) = cells[pair.Key];
                     bool fails = result.Ratio < result.Minimum;
                     if (fails)
                     {
                         ++failures;
                     }
+                    status.text = fails ? "Fail" : "Pass";
+                    status.EnableInClassList("dx-pass", !fails);
+                    status.EnableInClassList("dx-fail", fails);
                     wcag.EnableInClassList("dx-fail", fails);
                     wcag.text = FormattableString.Invariant($"{result.Ratio:F2}");
                     apca.text = FormattableString.Invariant($"{result.Lightness:+0;-0;0}");
-                    apca.tooltip = wcag.tooltip = FormattableString.Invariant($"{pair.Key} on {result.Background} over {result.Backdrop}. Minimum {result.Minimum:F1}:1.");
+                    status.tooltip =
+                        apca.tooltip =
+                        wcag.tooltip =
+                            FormattableString.Invariant($"{pair.Key} on {result.Background} over {result.Backdrop}. Minimum {result.Minimum:F1}:1.");
                 }
 
                 verdict.text = failures switch
