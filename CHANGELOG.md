@@ -107,6 +107,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Show an Actions card for a parent command that can run without a subcommand ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions controls at least 44 px wide and tall on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).

@@ -420,7 +420,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     CollectRouteCards(children[i], groupName, unavailableReason, output, cardsByPath);
                 }
 
-                return;
+                if (route.Fallback == null)
+                {
+                    return;
+                }
             }
 
             CommandArgument[] specs = route.Specs ?? Array.Empty<CommandArgument>();
