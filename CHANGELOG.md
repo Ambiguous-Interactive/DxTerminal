@@ -23,6 +23,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
@@ -101,6 +103,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Keep Actions controls at least 44 px wide and tall on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Move through Actions fields in order with the gamepad and scroll the focused control into view ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Show runnable parent commands such as `game` and `inventory` in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep the trace copy buttons readable and easy to tap on narrow screens ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
