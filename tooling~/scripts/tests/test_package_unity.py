@@ -138,6 +138,77 @@ class PackageTests(unittest.TestCase):
             compiled.write_bytes(b"compiled sample")
             self.assertEqual(runner.verify_sample_assembly(project), compiled.name)
 
+    def test_only_the_unity_six_graphics_project_gets_the_panel_clipboard_cases(self) -> None:
+        for version, graphics, expected in (("2021.3.45f1", True, False), ("2022.3.45f1", True, False),
+                                            ("6000.5.2f1", False, False), ("6000.5.2f1", True, True)):
+            with self.subTest(version=version, graphics=graphics), TemporaryDirectory() as directory:
+                raw = Path(directory)
+                names = ("TextFieldPasteTests.cs", "TextFieldCopyCutTests.cs")
+                with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                    archive.writestr("Samples~/TerminalCommands/SimpleCommands.cs", "class Commands {}")
+                    archive.writestr("Tests/Runtime/Fixture~/PanelClipboard.cs", "class PanelClipboard {}")
+                    for name in names:
+                        archive.writestr("Tests/Editor/" + name, "detached " + name)
+                with patch.object(runner.subprocess, "run"):
+                    package = runner.create_project(raw / "p", version, "test", graphics=graphics)
+                for name in (*names, "PanelClipboard.cs"):
+                    staged = package / "Tests/Runtime" / name
+                    self.assertEqual(staged.is_file(), expected)
+                    if expected:
+                        source = "Runtime/Fixture~" if name == "PanelClipboard.cs" else "Editor"
+                        self.assertEqual(staged.read_bytes(), (package / "Tests" / source / name).read_bytes())
+
+    def test_graphics_report_includes_the_panel_clipboard_verdict(self) -> None:
+        for error in (None, ValueError("Missing clipboard case")):
+            with self.subTest(failure=bool(error)), TemporaryDirectory() as directory:
+                raw = Path(directory)
+                out = raw / "evidence"
+                out.mkdir()
+
+                def simulate(command: list[str], timeout: int, console: Path) -> int:
+                    self.assertNotIn("-nographics", command)
+                    Path(command[command.index("-logFile") + 1]).write_text("Editor diagnostics")
+                    return 0
+
+                report = {"editorVersion": "6000.5.2f1", "suites": {}, "errors": []}
+                with (
+                    patch.object(runner, "run_process", side_effect=simulate),
+                    patch.object(runner, "read_results", return_value={"passed": 5}),
+                    patch.object(runner, "verify_panel_clipboard", return_value=4, side_effect=error) as verify,
+                ):
+                    runner.package_suites(Path("Unity"), raw, raw, out, True, report)
+                verify.assert_called_once_with(raw / "EditMode.xml", raw / "PlayMode.xml")
+                self.assertEqual(bool(report["errors"]), error is not None)
+                if error:
+                    self.assertIn("Missing clipboard case", str(report["errors"]))
+                else:
+                    self.assertIn("panelClipboardCases", report["suites"]["PlayMode"])
+                    self.assertEqual(report["suites"]["PlayMode"]["panelClipboardCases"], 4)
+
+    def test_panel_clipboard_requires_the_same_cases_and_no_skips(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            detached = root / "EditMode.xml"
+            panel = root / "PlayMode.xml"
+            simple = "WallstopStudios.DxCommandTerminal.Tests.Runtime.TextFieldCopyCutTests"
+            paste = "WallstopStudios.DxCommandTerminal.Tests.Runtime.TextFieldPasteTests"
+            first = f'<test-case classname="{simple}" fullname="{simple}.Copy" result="Passed"/>'
+            second = f'<test-case classname="{paste}" fullname="{paste}.Paste(1)" result="Passed"/>'
+            block = "<test-run>{}</test-run>"
+            detached.write_text(block.format(first + second.replace("Passed", "Skipped")), encoding="utf-8")
+            for body in ("", first, first * 2, first + second * 2, first + second.replace("Passed", "Skipped"),
+                         first + second.replace("Paste(1)", "Paste(2)")):
+                with self.subTest(body=body):
+                    panel.write_text(block.format(body), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "clipboard"):
+                        runner.verify_panel_clipboard(detached, panel)
+            panel.write_text(block.format(second + first), encoding="utf-8")
+            self.assertEqual(2, runner.verify_panel_clipboard(detached, panel))
+            detached.write_text(block.format(first), encoding="utf-8")
+            panel.write_text(block.format(first), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "clipboard"):
+                runner.verify_panel_clipboard(detached, panel)
+
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [
             ("2021.3.45f1", "1.15.0", "1.4.6"),
