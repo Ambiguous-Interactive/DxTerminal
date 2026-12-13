@@ -98,6 +98,69 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(follower.Detached, Is.False);
         }
 
+        [TestCase(0f)]
+        [TestCase(200f)]
+        public void AReplacementViewWaitsForItsScrollRange(float parked)
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(parked, Extent);
+            Assert.That(follower.Detached, Is.True, "The scroll and the new message can arrive together");
+
+            for (int pass = 0; pass < 3; ++pass)
+            {
+                Assert.That(follower.TryRestoreOffset(0f, out _), Is.False);
+                Assert.That(follower.Observe(0f, 0f, pass == 0), Is.False);
+                Assert.That(follower.Detached, Is.True);
+            }
+
+            Assert.That(follower.TryRestoreOffset(Extent, out float value), Is.True);
+            Assert.That(value, Is.EqualTo(parked));
+            Assert.That(follower.Observe(value, Extent, true), Is.False);
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False, "Restore only once");
+            Assert.That(follower.Observe(Extent, Extent, false), Is.False);
+            Assert.That(follower.Detached, Is.False);
+        }
+
+        [Test]
+        public void AReplacementViewKeepsFollowingAtTheEnd()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(Extent, Extent);
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False);
+            Assert.That(follower.Observe(0f, Extent, false), Is.True);
+        }
+
+        [Test]
+        public void AReplacementThatNeverOverflowsReleasesItsSavedPosition()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(200f, Extent);
+            for (int i = 0; i < LogTailFollower.RestoreFrameBudget; ++i)
+            {
+                Assert.That(follower.TryRestoreOffset(0f, out _), Is.False);
+                follower.Observe(0f, 0f, false);
+            }
+
+            Assert.That(follower.Detached, Is.False);
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False);
+            Assert.That(follower.Observe(0f, Extent, true), Is.True);
+        }
+
+        [Test]
+        public void UserNavigationCancelsThePendingScroll()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(200f, Extent);
+            follower.Detach(100f, Extent);
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False);
+            Assert.That(follower.Observe(100f, Extent, false), Is.False);
+
+            follower.ReplaceView(100f, Extent);
+            follower.Attach();
+            Assert.That(follower.TryRestoreOffset(Extent, out _), Is.False);
+            Assert.That(follower.Observe(0f, Extent, false), Is.True);
+        }
+
         [Test]
         public void ScrollingUpDetachesTheTail()
         {

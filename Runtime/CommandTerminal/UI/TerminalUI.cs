@@ -452,6 +452,8 @@
         private bool _needsFocus;
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
+        private (int Index, long Sequence, int Cursor, int Anchor)? _pendingLogSelection;
+        private int _logSelectionPasses;
         private CommandLog _lastSeenBuffer;
         private long? _lastSeenBufferVersion;
         private long? _lastSeenFilterGeneration;
@@ -2582,6 +2584,7 @@
             _glyphFallback.Clear();
             _terminalContainer = null;
             _logScrollView = null;
+            _pendingLogSelection = null;
             _logHost = null;
             _logList = null;
             _logItems.Clear();
@@ -5000,6 +5003,18 @@
         {
             int position = _logHost == null ? _terminalContainer.childCount : _terminalContainer.IndexOf(_logHost);
             DisplayStyle display = _logHost?.style.display.value ?? DisplayStyle.Flex;
+            _pendingLogSelection = null;
+            if (virtualize && _logScrollView != null && !_pendingFindScroll.HasValue)
+            {
+                Scroller previous = _logScrollView.verticalScroller;
+                _logTail.ReplaceView(previous.value, previous.highValue);
+                _needsScrollToEnd &= !_logTail.Detached;
+            }
+            else
+            {
+                _logTail.Attach();
+            }
+
             _logHost?.RemoveFromHierarchy();
             _highlightedLogRow = null;
             _logItems.Clear();
@@ -5049,7 +5064,6 @@
 
             _logHost.style.display = display;
             _terminalContainer.Insert(position, _logHost);
-            _logTail.Attach();
         }
 
         private void AddLogThumb()
@@ -5192,7 +5206,48 @@
                     current.Field.Focus();
                     current.Field.SelectRange(cursor, selection);
                 }
+                else if (_logList != null && _logTail.Detached)
+                {
+                    _pendingLogSelection = (i, sequence, cursor, selection);
+                    _logSelectionPasses = LogTailFollower.RestoreFrameBudget;
+                }
                 return;
+            }
+        }
+
+        private void ApplyPendingLogSelection()
+        {
+            if (!_pendingLogSelection.HasValue)
+            {
+                return;
+            }
+
+            // The first layout can create the row after the old field has lost its panel.
+            (int index, long sequence, int cursor, int anchor) = _pendingLogSelection.Value;
+            if (
+                _logSelectionPasses-- <= 0
+                || !_logTail.Detached
+                || _logList == null
+                || _logItems.Count <= index
+                || _logItems[index].Sequence != sequence
+                || _needsFocus
+                || _pendingFindScroll.HasValue
+                || !IsOpenState(_state)
+                || IsPaletteSurfaceOpen()
+                || _logHost.style.display == DisplayStyle.None
+                || _logScrollView.panel?.focusController?.focusedElement != null
+            )
+            {
+                _pendingLogSelection = null;
+                return;
+            }
+
+            TerminalLogRow current = RealizedLogRow(index);
+            if (current != null && current.Sequence == sequence)
+            {
+                _pendingLogSelection = null;
+                current.Field.Focus();
+                current.Field.SelectRange(cursor, anchor);
             }
         }
 
@@ -5335,6 +5390,7 @@
             }
 
             _needsScrollToEnd |= ObserveLogTail(newLogs);
+            ApplyPendingLogSelection();
             ApplyPendingFindScroll(logCount);
             _jumpLatestButton.style.display = _logTail.Detached ? DisplayStyle.Flex : DisplayStyle.None;
             return;
@@ -5489,6 +5545,11 @@
             if (scroller == null)
             {
                 return false;
+            }
+
+            if (_logTail.TryRestoreOffset(scroller.highValue, out float offset))
+            {
+                scroller.value = offset;
             }
 
             return _logTail.Observe(scroller.value, scroller.highValue, newLogs);

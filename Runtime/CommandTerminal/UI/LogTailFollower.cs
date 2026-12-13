@@ -24,10 +24,41 @@ namespace WallstopStudios.DxCommandTerminal.UI
             scroll they make.
          */
         public const float EndTolerance = 0.5f;
+        public const int RestoreFrameBudget = 8;
 
         public bool Detached { get; private set; }
 
         private float? _pinned;
+        private float _savedOffset;
+        private int _restorePasses;
+
+        public void ReplaceView(float value, float highValue)
+        {
+            // Read a scroll that arrived on the same frame as the new line.
+            Observe(value, highValue, false);
+            _pinned = null;
+            _savedOffset = value;
+            _restorePasses = Detached ? RestoreFrameBudget : 0;
+        }
+
+        public bool TryRestoreOffset(float highValue, out float offset)
+        {
+            offset = _savedOffset;
+            if (_restorePasses == 0)
+            {
+                return false;
+            }
+
+            // The new scroller can report an empty or partial range until layout.
+            --_restorePasses;
+            if (offset + EndTolerance < highValue || (_restorePasses == 0 && 0f < highValue))
+            {
+                _restorePasses = 0;
+                return true;
+            }
+
+            return false;
+        }
 
         /*
             A developer's scroll, or a request to pin the view to the end.
@@ -37,6 +68,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public bool Observe(float value, float highValue, bool newLogs)
         {
+            if (0 < _restorePasses)
+            {
+                return false;
+            }
+
             if (highValue - EndTolerance <= value)
             {
                 /*
@@ -73,6 +109,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Pin(float value)
         {
+            _restorePasses = 0;
             _pinned = value;
         }
 
@@ -85,6 +122,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Attach()
         {
+            _restorePasses = 0;
             Detached = false;
             _pinned = null;
         }
@@ -112,6 +150,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Detach(float value, float highValue)
         {
+            _restorePasses = 0;
             if (highValue - EndTolerance <= value)
             {
                 return;
