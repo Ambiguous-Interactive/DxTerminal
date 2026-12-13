@@ -63,11 +63,15 @@ CONTROL_CLASS = re.compile(
     r"(?:terminal-button|palette-input-container|input-container|terminal-search-field)(?:(?:--|__)[\w-]+)?"
     r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
 )
-TEXT_FIELDS = (
+NATIVE_FIELDS = (
+    ".terminal-output-label #unity-text-input",
     ".terminal-search-field > #unity-text-input",
+)
+TEXT_FIELDS = NATIVE_FIELDS + (
     ".terminal-input-field > #unity-text-input",
     ".palette-input > #unity-text-input",
 )
+OVERLAY = "--text-selection-overlay"
 TEXT_SELECTION = "var(--dxt-text-selection)"
 LEGACY_TEXT_SELECTION = "var(--button-hover-bg)"
 INPUT_FIELD_CLASS = re.compile(r"(?:palette-input|terminal-input-field)(?:(?:--|__)[\w-]+)?")
@@ -177,7 +181,7 @@ def legacy_parity_violations(base_text: str, legacy_text: str) -> list[Violation
     violations: list[Violation] = []
     reported: set[str] = set()
     for block in extract_blocks(text):
-        if not any(match[1].startswith("--dxt-") for match in VAR.finditer(block.contents)):
+        if not any(match[1].startswith("--dxt-") or match[1] == OVERLAY for match in VAR.finditer(block.contents)):
             continue
         line = text.count("\n", 0, block.start) + 1
         for part in selector_parts(block):
@@ -224,7 +228,10 @@ def selection_color_violations(raw_text: str) -> list[Violation]:
                 continue
             selected.add(selector)
             legacy = "dxt-legacy" in CLASS_NAME.findall(selector)
+            field = selector.removeprefix(LEGACY_CLASS)
             expected = LEGACY_TEXT_SELECTION if legacy else TEXT_SELECTION
+            if field in NATIVE_FIELDS:
+                expected = f"var({OVERLAY})"
             if any(INNER_SPACE.sub("", value) != expected for value in values):
                 violations.append(Violation(rule.line, selector, f"--unity-selection-color must be {expected}"))
     fields = {form for field in TEXT_FIELDS for form in (field, LEGACY_CLASS + field)}
@@ -322,7 +329,7 @@ def uss_violations(raw_text: str, file_name: str = "") -> list[Violation]:
         if semantic_base or legacy_colors:
             for match in VAR.finditer(block.contents):
                 token, comma = match.groups()
-                if token not in known:
+                if token != OVERLAY and token not in known:
                     reason = "unknown style token"
                 elif comma:
                     reason = "var() fallback breaks defined colors on older Unity"

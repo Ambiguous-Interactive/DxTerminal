@@ -259,6 +259,103 @@
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
         }
 
+        private static IEnumerator SelectTextRange(TextField field, int cursorIndex, int selectIndex)
+        {
+            TextSelectionFixture.PrepareCaret(field);
+            int frameBudget = FrameBudget;
+            do
+            {
+                field.SelectRange(cursorIndex, selectIndex);
+                yield return null;
+            } while (0 < --frameBudget && (field.cursorIndex != cursorIndex || field.selectIndex != selectIndex));
+
+            Assert.That(field.cursorIndex, Is.EqualTo(cursorIndex));
+            Assert.That(field.selectIndex, Is.EqualTo(selectIndex));
+        }
+
+        /*
+            A solid rectangle can cover every letter and still pass a check for
+            fill alone. Find the most common change, then check that the pixels
+            that contained ink still contrast with that fill.
+         */
+        private static void CheckSelectedInk(string scenario, Color32[] before, Color32[] after, double minimum)
+        {
+            Assert.That(after.Length, Is.EqualTo(before.Length));
+            Dictionary<int, int> histogram = new();
+            Color32 fill = default;
+            int backdrop = 0;
+            int most = 0;
+            for (int i = 0; i < after.Length; ++i)
+            {
+                Color32 pixel = after[i];
+                int key = (pixel.r << 16) | (pixel.g << 8) | pixel.b;
+                if (InkDelta(before[i], key) < 4)
+                {
+                    continue;
+                }
+                histogram.TryGetValue(key, out int count);
+                histogram[key] = ++count;
+                if (most < count)
+                {
+                    most = count;
+                    fill = new Color32(pixel.r, pixel.g, pixel.b, 255);
+                    backdrop = (before[i].r << 16) | (before[i].g << 8) | before[i].b;
+                }
+            }
+            Assert.That(most, Is.GreaterThanOrEqualTo(MinimumSelectionPixels), scenario + " needs a visible selection");
+            int letters = 0;
+            for (int i = 0; i < after.Length; ++i)
+            {
+                Color32 pixel = after[i];
+                int key = (pixel.r << 16) | (pixel.g << 8) | pixel.b;
+                if (InkDelta(before[i], key) < 2 || InkDelta(before[i], backdrop) < 64)
+                {
+                    continue;
+                }
+                Color32 ink = new(pixel.r, pixel.g, pixel.b, 255);
+                if (minimum <= ThemeContrast.Measure(ink, fill, null).Ratio)
+                {
+                    ++letters;
+                }
+            }
+            Assert.That(letters, Is.GreaterThanOrEqualTo(3), $"{scenario} lost the selected letters on {fill} at {minimum}:1");
+        }
+
+#if UNITY_6000_3_OR_NEWER
+        private static void AssertSelectionEdges(string scenario, Color32[] before, Color32[] after, int width, int minimumLines)
+        {
+            int lines = 0;
+            int lastRow = -1;
+            int run = 0;
+            for (int index = 0; index < after.Length; ++index)
+            {
+                if (index % width == 0)
+                {
+                    run = 0;
+                }
+                Color32 color = after[index];
+                Color32 background = before[index];
+                if (color.r == background.r && color.g == background.g && color.b == background.b)
+                {
+                    run = 0;
+                    continue;
+                }
+                background.a = 255;
+                if (ThemeContrast.Measure(color, background, null).Ratio < 3.0)
+                {
+                    run = 0;
+                    continue;
+                }
+                if (++run == 60 && index / width != lastRow)
+                {
+                    lastRow = index / width;
+                    ++lines;
+                }
+            }
+            Assert.That(lines, Is.GreaterThanOrEqualTo(minimumLines), scenario + " needs a contrasting edge below each selected line.");
+        }
+#endif
+
         private static int CountPixelsNear(Color32[] pixels, Color32 color)
         {
             int count = 0;
@@ -1390,6 +1487,42 @@
         }
 
         [UnityTest]
+        public IEnumerator SelectedErrorTextUsesTheLogTheme()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            yield return CaptureLogSelection("dx-dark-theme", new Color32(255, 255, 255, 31));
+            yield return CaptureLogSelection("dx-paper-theme", new Color32(0, 141, 255, 13));
+            yield return CaptureLogSelection("phosphor-theme", new Color32(207, 255, 255, 31));
+            yield return CaptureLogSelection("dx-high-contrast-theme", new Color32(255, 255, 255, 31));
+        }
+
+#if UNITY_6000_3_OR_NEWER
+        [UnityTest]
+        public IEnumerator EachSelectedLogLineHasAContrastingEdge()
+        {
+            const string message = "First selected line\nSecond selected line\nThird selected line\nLast selected line";
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme("dx-dark-theme");
+            Terminal.Buffer.Clear();
+            Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            TextField field = _terminal._uiDocument.rootVisualElement.Q<TextField>(className: "terminal-output-label--error");
+            Assert.That(field, Is.Not.Null);
+            Assert.That(field.value, Is.EqualTo(message));
+            yield return CaptureNativeSelection(field, "MultilineSelection", new Color32(255, 255, 255, 31), 4.5, minimumLines: 4);
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator SelectedErrorTextRemainsVisibleInClassic()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull);
+            yield return CaptureLogSelection("dark-theme", new Color32(124, 167, 225, 26));
+        }
+
+        [UnityTest]
         public IEnumerator CapturesClassicDarkLogRowBaselines()
         {
             yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
@@ -2420,12 +2553,63 @@
             Assert.That(paletteInput.ClassListContains("palette-input-container--failed"), Is.True, "The failed run marks the Quick launch input");
         }
 
-        /*
-            The same query captured with the caret collapsed, then with the
-            whole query selected: only the selection fill adds pixels of the
-            expected color, so a fill that resolves to any other color, or
-            draws nothing, fails.
-         */
+        private IEnumerator CaptureLogSelection(string theme, Color32 textSelection)
+        {
+            const string message = "Enemy target is missing";
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            // A test-runner stack trace pushes the selected message above the viewport.
+            Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            TextField field = _terminal._uiDocument.rootVisualElement.Q<TextField>(className: "terminal-output-label--error");
+            Assert.That(field, Is.Not.Null);
+            Assert.That(field.value, Is.EqualTo(message));
+            ScrollView log = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView");
+            Assert.That(field.worldBound.height, Is.GreaterThan(0f));
+            Assert.That(log.contentViewport.worldBound.Contains(field.worldBound.center), Is.True, "The selected message must be on screen");
+            double minimum = string.Equals(theme, "dx-high-contrast-theme", StringComparison.Ordinal) ? 7.0 : 4.5;
+            yield return CaptureNativeSelection(field, "LogSelection-" + theme, textSelection, minimum, minimumLines: 1);
+
+            TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
+            search.value = "Enemy";
+            yield return SettleRenders();
+            yield return CaptureNativeSelection(search, "SearchSelection-" + theme, textSelection, minimum);
+            _terminal.ClearLogFilter(report: false);
+        }
+
+        private IEnumerator CaptureNativeSelection(TextField field, string scenario, Color32 overlay, double minimum, int minimumLines = 0)
+        {
+            VisualElement input = field.Q("unity-text-input");
+            Assert.That(input.customStyle.TryGetValue(new CustomStyleProperty<Color>("--unity-selection-color"), out Color resolved), Is.True);
+            Color32 actual = resolved;
+            Assert.That(actual.r, Is.EqualTo(overlay.r));
+            Assert.That(actual.g, Is.EqualTo(overlay.g));
+            Assert.That(actual.b, Is.EqualTo(overlay.b));
+            Assert.That(actual.a, Is.EqualTo(overlay.a).Within(1));
+            int length = field.value.Length;
+            field.Focus();
+            yield return SelectTextRange(field, length, length);
+            yield return CaptureSurface(scenario + "-collapsed", CaptureBounds.Default(), Screen.width, Screen.height, keepFrame: true);
+            CaptureOutcome collapsed = _lastOutcome;
+            AssertAcceptable(collapsed);
+            Assert.That(field.selectIndex, Is.EqualTo(length));
+            yield return SelectTextRange(field, length, 0);
+            yield return CaptureSurface(scenario + "-selected", CaptureBounds.Default(), Screen.width, Screen.height, keepFrame: true);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(field.selectIndex, Is.Zero);
+            Assert.That(field.cursorIndex, Is.EqualTo(length));
+            CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, minimum);
+#if UNITY_6000_3_OR_NEWER
+            if (0 < minimumLines)
+            {
+                AssertSelectionEdges(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, _lastOutcome.Frame.Value.Width, minimumLines);
+            }
+#endif
+        }
+
         private IEnumerator CapturePaletteTextSelection(string scenario, Color32 textSelection)
         {
             RegisterFixtureCommands(CaptureCommandNames);
@@ -2448,6 +2632,11 @@
             AssertAcceptable(_lastOutcome);
             Assert.That(_palette._input.selectIndex, Is.Zero, "The query stayed selected through the capture");
 
+            AssertSelectionPixels(scenario, textSelection, collapsed);
+        }
+
+        private void AssertSelectionPixels(string scenario, Color32 textSelection, CaptureOutcome collapsed)
+        {
             int collapsedPixels = CountPixelsNear(collapsed.Frame.Value.Pixels, textSelection);
             int selectedPixels = CountPixelsNear(_lastOutcome.Frame.Value.Pixels, textSelection);
             Assert.That(
@@ -2468,16 +2657,7 @@
             }
 
             Assert.That(_palette._pendingCaretIndex.HasValue, Is.False, "The palette finished its own caret pass");
-            TextSelectionFixture.PrepareCaret(field);
-            frameBudget = FrameBudget;
-            do
-            {
-                field.SelectRange(cursorIndex, selectIndex);
-                yield return null;
-            } while (0 < --frameBudget && (field.cursorIndex != cursorIndex || field.selectIndex != selectIndex));
-
-            Assert.That(field.cursorIndex, Is.EqualTo(cursorIndex));
-            Assert.That(field.selectIndex, Is.EqualTo(selectIndex));
+            yield return SelectTextRange(field, cursorIndex, selectIndex);
         }
 
         /*

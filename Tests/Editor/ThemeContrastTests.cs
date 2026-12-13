@@ -86,7 +86,7 @@
         {
             sheet = Regex.Replace(sheet, @"/\*[\s\S]*?\*/", string.Empty);
             Dictionary<string, Dictionary<string, Rgb>> themes = new(StringComparer.Ordinal);
-            foreach (Match block in Regex.Matches(sheet, @"^\.([a-z-]+)\s*\{([^}]*)\}", RegexOptions.Multiline))
+            foreach (Match block in Regex.Matches(sheet, @"^\.([a-z0-9-]+)\s*\{([^}]*)\}", RegexOptions.Multiline))
             {
                 string themeClass = block.Groups[1].Value;
                 Dictionary<string, Rgb> roles = new(StringComparer.Ordinal);
@@ -187,6 +187,153 @@
             string result = FormattableString.Invariant($"{pair} on {worstBackdrop}: {worstRatio:F2}:1");
             TestContext.WriteLine(result);
             return (worstRatio, result);
+        }
+
+        private static IEnumerable<string> ClassicSheets()
+        {
+#if UNITY_EDITOR
+            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + ThemeSheet);
+            string folder = Path.Combine(package.resolvedPath, "Styles", "Themes");
+            foreach (string path in Directory.EnumerateFiles(folder, "*.uss"))
+            {
+                yield return File.ReadAllText(path);
+            }
+#else
+            System.Reflection.Assembly assembly = typeof(ThemeContrastTests).Assembly;
+            foreach (string name in assembly.GetManifestResourceNames())
+            {
+                if (name.StartsWith("Styles/Themes/", StringComparison.Ordinal) && name.EndsWith(".uss", StringComparison.Ordinal))
+                {
+                    using StreamReader reader = new(assembly.GetManifestResourceStream(name));
+                    yield return reader.ReadToEnd();
+                }
+            }
+#endif
+        }
+
+        private static double CardContrast(Rgb text, Rgb terminal, Rgb card, Rgb? layer, Rgb? selection = null)
+        {
+            double worst = double.PositiveInfinity;
+            foreach ((string _, Rgb game) in Backdrops)
+            {
+                Rgb surface = card.Over(terminal.Over(game));
+                Rgb background = layer?.Over(surface) ?? surface;
+                Rgb letters = text.Over(background);
+                Measure(letters, background);
+                if (selection is Rgb overlay)
+                {
+                    Measure(overlay.Over(letters), overlay.Over(background));
+                }
+            }
+
+            void Measure(Rgb ink, Rgb fill)
+            {
+                double back = fill.Luminance();
+                double front = ink.Luminance();
+                worst = Math.Min(worst, (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05));
+            }
+            return worst;
+        }
+
+        [TestCase("text-message", false)]
+        [TestCase("text-shell", false)]
+        [TestCase("text-error", false)]
+        [TestCase("text-warning", false)]
+        [TestCase("text-input-echo", false)]
+        [TestCase("caret-color", false)]
+        [TestCase("button-text", false)]
+        [TestCase("text-shell", true)]
+        [TestCase("text-error", true)]
+        [TestCase("text-message", true)]
+        [TestCase("caret-color", true)]
+        [TestCase("button-text", true)]
+        public void ClassicLogRowsStayReadableOnEveryBackdrop(string text, bool expanded)
+        {
+            int count = 0;
+            int changed = 0;
+            List<string> failures = new();
+            bool marker = string.Equals(text, "caret-color", StringComparison.Ordinal);
+            bool badge = string.Equals(text, "button-text", StringComparison.Ordinal);
+            double threshold = marker ? 3.0 : 4.5;
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color surface = ThemeContrast.ResultSurface(panel, colors["button-bg"].ToColor(), null);
+                    Assert.That(surface.a, Is.EqualTo(string.Equals(theme.Key, "slime-theme", StringComparison.Ordinal) ? 1f : panel.a), theme.Key);
+                    Rgb background = new(surface.r, surface.g, surface.b, surface.a);
+                    Rgb card = expanded ? colors["button-bg"] : new Rgb(0, 0);
+                    Rgb? badgeFill = badge ? colors["button-bg"] : null;
+                    Rgb original = colors[text];
+                    Rgb overlay = colors.TryGetValue("text-selection-overlay", out Rgb tint) ? tint : new Rgb(0x7CA7E1, 0.10);
+                    Rgb? selection = badge || marker ? null : overlay;
+                    double before = CardContrast(original, background, card, badgeFill, selection);
+                    Color result = ThemeContrast.LogInk(original.ToColor(), surface, expanded ? card.ToColor() : null, badgeFill?.ToColor(), marker, selection?.ToColor());
+                    Assert.That(result.Equals(original.ToColor()), Is.EqualTo(threshold <= before), theme.Key + " " + text);
+                    if (before < threshold)
+                    {
+                        ++changed;
+                    }
+
+                    Rgb actual = new(result.r, result.g, result.b, result.a);
+                    double after = CardContrast(actual, background, card, badgeFill, selection);
+                    if (after < threshold)
+                    {
+                        failures.Add($"{theme.Key} {text} ({before:F2} to {after:F2})");
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            TestContext.WriteLine($"{text} on expanded={expanded} changed for {changed} of {count} Classic sheets.");
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
+        }
+
+        [TestCase("dx-dark-theme")]
+        [TestCase("dx-paper-theme")]
+        [TestCase("phosphor-theme")]
+        [TestCase(HighContrastTheme)]
+        [TestCase("dimmed-theme")]
+        [TestCase("eldritch-horror-theme")]
+        public void NativeSelectionKeepsTheInkVisibleOverThePanelAndInput(string theme)
+        {
+            Dictionary<string, Rgb> colors = null;
+            foreach (string sheet in ClassicSheets())
+            {
+                if (ParseThemes(sheet).TryGetValue(theme, out colors))
+                {
+                    break;
+                }
+            }
+            Assert.That(colors, Is.Not.Null, theme);
+            Rgb overlay = colors["text-selection-overlay"];
+            double minimum = string.Equals(theme, HighContrastTheme, StringComparison.Ordinal) ? HighContrastTextMinimum : 4.5;
+            foreach ((string backdrop, Rgb game) in Backdrops)
+            {
+                Rgb panel = colors["dxt-surface"].Over(game);
+                foreach (Rgb surface in new[] { panel, colors["dxt-input"].Over(panel), colors["dxt-surface-raised"].Over(panel) })
+                {
+                    Rgb fill = overlay.Over(surface);
+                    foreach ((string foreground, string background, _) in ThemeContrast.Pairs)
+                    {
+                        if (!string.Equals(background, "text-selection", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+                        Rgb ink = overlay.Over(colors["dxt-" + foreground].Over(surface));
+                        (double ratio, _) = ThemeContrast.Measure(ink.ToColor(), fill.ToColor(), null);
+                        Assert.That(ratio, Is.GreaterThanOrEqualTo(minimum), $"{theme} {foreground} on {backdrop}");
+                    }
+                }
+            }
         }
 
         [Test]
@@ -477,6 +624,11 @@
             public Color ToColor()
             {
                 return new Color((float)_red, (float)_green, (float)_blue, (float)_alpha);
+            }
+
+            public double Luminance()
+            {
+                return 0.2126 * Linearize(_red) + 0.7152 * Linearize(_green) + 0.0722 * Linearize(_blue);
             }
 
             public double ApcaLuminance()

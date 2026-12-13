@@ -1,5 +1,6 @@
 .slime-theme {
     /* Backgrounds */
+    --text-selection-overlay: rgba(0, 0, 255, 0.05);
     --terminal-bg: rgba(0, 116, 188, 0.9);
     --button-bg: rgba(0, 90, 150, 1);
     --input-field-bg: rgba(0, 100, 165, 0.8);

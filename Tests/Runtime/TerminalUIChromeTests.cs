@@ -1002,6 +1002,84 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicLogInkTracksTheThemeAndExpandedError()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            Terminal.Buffer.Clear();
+            Terminal.Log("a plain line");
+            Terminal.Log(TerminalLogType.Input, EchoLine);
+            Terminal.Buffer.HandleLog("a failed operation", "  at Test.Site ()", TerminalLogType.Error);
+            yield return WaitForRows(3);
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement rows = root.Q<ScrollView>("LogScrollView").contentContainer;
+            VisualElement error = rows.Q(className: "terminal-log-row--error");
+            TextField field = error.Q<TextField>();
+            VisualElement input = field.Q("unity-text-input");
+            VisualElement native = input.Q<TextElement>(className: "unity-text-element") ?? input;
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme", "blueprint-theme", "dark-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--terminal-bg"), out Color terminal), Is.True);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-bg"), out Color card), Is.True);
+                if (!root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--text-selection-overlay"), out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
+
+                Color surface = ThemeContrast.ResultSurface(terminal, card, null);
+                Color ink = ReadThemeColor(root, "--text-error");
+                Color clock = ReadThemeColor(root, "--text-shell");
+                foreach (bool expanded in new[] { false, true, false })
+                {
+                    TextField target = expanded ? field : rows[0].Q<TextField>();
+                    target.Focus();
+                    yield return WaitForRefresh();
+                    ResolveStyles(root);
+                    Assert.That(error.ClassListContains("terminal-log-row--expanded"), Is.EqualTo(expanded), theme);
+                    Color? layer = expanded ? card : null;
+                    Color32 expected = ThemeContrast.LogInk(ink, surface, layer, selection: selection);
+                    Assert.AreEqual(expected, (Color32)error.Q<Label>("TerminalLogGlyph").resolvedStyle.color, theme);
+                    Assert.AreEqual(expected, (Color32)native.resolvedStyle.color, theme);
+                    Assert.AreEqual(
+                        (Color32)ThemeContrast.LogInk(clock, surface, layer, selection: selection),
+                        (Color32)error.Q<Label>("TerminalLogTime").resolvedStyle.color,
+                        theme
+                    );
+                    Label echo = rows[1].Q<Label>(EchoHighlightName);
+                    Color echoInk = ReadThemeColor(root, "--text-input-echo");
+                    Assert.AreEqual((Color32)ThemeContrast.LogInk(echoInk, surface, selection: selection), (Color32)echo.resolvedStyle.color, theme);
+                    MatchCollection tags = Regex.Matches(echo.text, @"<color=(#[a-fA-F0-9]{8})>");
+                    Assert.That(tags.Count, Is.Positive, theme);
+                    foreach (Match tag in tags)
+                    {
+                        Assert.That(ColorUtility.TryParseHtmlString(tag.Groups[1].Value, out Color token), Is.True, theme);
+                        Assert.That(ThemeContrast.Measure(token, surface, null, selection: selection).Ratio, Is.GreaterThanOrEqualTo(4.5), theme + " " + tag.Value);
+                    }
+
+                    Assert.That(field.value, Is.EqualTo("a failed operation"));
+                    if (expanded)
+                    {
+                        Color text = ReadThemeColor(root, "--text-message");
+                        Assert.AreEqual(
+                            (Color32)ThemeContrast.LogInk(text, surface, card, selection: selection),
+                            (Color32)error.Q<Label>("TerminalLogTraceText").resolvedStyle.color,
+                            theme
+                        );
+                        Assert.AreEqual((Color32)card, (Color32)error.resolvedStyle.backgroundColor, theme);
+                    }
+                    else
+                    {
+                        Assert.That(error.resolvedStyle.backgroundColor.a, Is.EqualTo(terminal.a < surface.a ? 1f : 0f), theme);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LogRowsShowTimeGlyphAndRepeatBadge()
         {
             yield return SpawnOpenTerminal();
