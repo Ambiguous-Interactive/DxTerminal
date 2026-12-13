@@ -5,27 +5,28 @@ and complete the same way.
 
 ## The attribute (static methods)
 
+Import `WallstopStudios.DxCommandTerminal.Attributes` and `WallstopStudios.DxCommandTerminal.Backend`. Put this method in a class in your game assembly.
+
 ```csharp
-[RegisterCommand(Help = "Adds 2 numbers", MinArgCount = 2, MaxArgCount = 2)]
-static void CommandAdd(CommandArg[] args)
+[RegisterCommand(Help = "Add two integers.")]
+public static void CommandAdd(int left, int right)
 {
-    int a = args[0].Int;
-    int b = args[1].Int;
-    Terminal.Log("{0} + {1} = {2}", a, b, a + b);
+    Terminal.Log("{0} + {1} = {2}", left, right, (long)left + right);
 }
 ```
 
-- The name is inferred from the method name (`Command` infix, suffix, or prefix stripped) - here `add`. Override with `Name = "..."`.
-- The source generator finds the method at compile time and emits a catalog, so the command survives managed code stripping (IL2CPP/WebGL).
-- The method must be static. `MinArgCount`/`MaxArgCount` let the shell reject wrong-arity input before the handler runs.
+Run `add 1 2`. The signature tells the shell to require two integers. A missing argument or invalid number stops the command before the method runs.
+
+The shell infers `add` from `CommandAdd`. Set an explicit name with `[RegisterCommand("sum")]`. For a raw `CommandArg[]` handler, use `MinArgCount` and `MaxArgCount` to limit the
+number of arguments. Check each conversion with `TryGet`.
 
 ## Manual (instance handlers)
 
 ```csharp
-Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Resets the score");
+bool added = Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Reset the score.");
 ```
 
-Use this for non-static handlers or registrations that need runtime state. Returns `false` (without throwing) when the name is taken.
+Use this for an instance method such as `void ResetScore(CommandArg[] args)`. If another command has that name, `added` is `false` and the original handler stays in place.
 
 ## The typed builder
 
