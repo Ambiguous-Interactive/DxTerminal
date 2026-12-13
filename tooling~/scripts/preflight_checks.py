@@ -211,7 +211,7 @@ def build_checks() -> tuple[Check, ...]:
         ),
         Check(
             'docs-guides',
-            'uv run --project tooling~ python tooling~/docs/build.py --guides-only',
+            'uv run --project tooling~ python tooling~/docs/build.py --check-guides',
             runtime_environment=True,
             paths=(
                 'CHANGELOG.md',
@@ -220,6 +220,7 @@ def build_checks() -> tuple[Check, ...]:
                 'Tests/Runtime/Capture/Baselines~',
                 'tooling~/docs/build.py',
                 'tooling~/docs/mkdocs.yml',
+                'tooling~/docs/api_nav.py',
                 'tooling~/docs/overrides',
                 'Fonts/IBM_Plex_Sans',
                 'Fonts/JetBrains_Mono',

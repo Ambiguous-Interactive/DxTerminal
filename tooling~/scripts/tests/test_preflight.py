@@ -67,6 +67,7 @@ class Gates(unittest.TestCase):
         self.assertIn("--check-guides", preview.command)
         self.assertNotIn("docs_api", preview.inputs)
         self.assertIn("tooling~/docs/mkdocs.yml", preview.paths)
+        self.assertIn("tooling~/docs/api_nav.py", preview.paths)
         self.assertIn("tooling~/docs/overrides", preview.paths)
         self.assertIn("Fonts/IBM_Plex_Sans", preview.paths)
         self.assertIn("Fonts/JetBrains_Mono", preview.paths)

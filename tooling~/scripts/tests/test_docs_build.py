@@ -118,6 +118,7 @@ class DocsBuildTests(unittest.TestCase):
 
     def test_preflight_keeps_the_previous_site_on_success_and_failure(self) -> None:
         self.write("tooling~/docs/overrides/main.html", b"template")
+        self.write("tooling~/docs/api_nav.py", b"# navigation hook")
         self.write("tooling~/docs/obj/_site/api/Terminal.html", b"published")
         self.write("tooling~/docs/obj/guides/api/Terminal.md", b"reference")
         builds: list[Path] = []
@@ -131,6 +132,7 @@ class DocsBuildTests(unittest.TestCase):
             self.assertNotEqual(cwd, self.docs)
             self.assertEqual((cwd / "mkdocs.yml").read_bytes(), (self.docs / "mkdocs.yml").read_bytes())
             self.assertEqual((cwd / "overrides/main.html").read_bytes(), b"template")
+            self.assertEqual((cwd / "api_nav.py").read_bytes(), b"# navigation hook")
             self.assertTrue((cwd / "obj/guides/screenshots.md").is_file())
             self.assertTrue((cwd / "obj/guides/guide.md").is_file())
             builds.append(cwd)
