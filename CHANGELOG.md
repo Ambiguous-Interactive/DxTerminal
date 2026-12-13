@@ -20,7 +20,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
-- Compact the tabs, window buttons, search and command row on narrow screens. Keep full touch targets and leave more room for typing beside Latest ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
+- Compact the tabs, window buttons, search and command row on narrow screens to leave more typing space while keeping full touch targets ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
 - Change the narrow terminal to share a row between tabs and window controls. Search navigation appears when available, leaving more space for output ([#515](https://github.com/Ambiguous-Interactive/DxTerminal/issues/515), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).

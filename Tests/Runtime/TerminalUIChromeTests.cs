@@ -491,7 +491,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             VisualElement header = root.Q("TerminalHeader");
             root.style.width = 220;
             TextField field = root.Q<TextField>("CommandInput");
-            field.SetValueWithoutNotify("a draft that must scroll inside the editor instead of growing another row");
+            const string Draft = "a draft that must scroll inside the editor instead of growing another row";
+            field.value = Draft;
             Label clear = header.Q("LogSearchClear").Q<Label>("TerminalControlText");
             Terminal.Buffer.HandleLog("check", string.Empty, TerminalLogType.Message);
             header.Q<TextField>("LogSearchInput").value = "check";
@@ -500,6 +501,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminal.SetFont(LoadAsset<Font>("Fonts/" + path + ".ttf"));
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
+                Assert.That(field.value, Is.EqualTo(Draft), path);
                 Assert.That(clear.resolvedStyle.fontSize, Is.EqualTo(path.StartsWith("Press", System.StringComparison.Ordinal) ? 8f : 11f), path);
                 AssertButtonFitsText(header.Q<Button>("TerminalWatchesTab"), "TerminalWatchesTabText");
                 AssertButtonFitsText(header.Q<Button>("LogSearchClear"), "TerminalControlText");
