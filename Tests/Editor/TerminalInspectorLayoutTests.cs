@@ -50,19 +50,56 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     Assert.That(text.worldBound.xMin, Is.GreaterThanOrEqualTo(root.worldBound.xMin - 1f), reason);
                 });
             Assert.That(measured, Is.GreaterThanOrEqualTo(minimum), "No inspector text was measured.");
+            root.Query<Image>(className: "unity-object-field-display__icon")
+                .ForEach(icon =>
+                {
+                    if (Visible(icon) && icon.image != null)
+                    {
+                        Assert.That(icon.worldBound.width, Is.InRange(1f, 17f), "Object icon width");
+                        Assert.That(icon.worldBound.height, Is.InRange(1f, 17f), "Object icon height");
+                    }
+                });
         }
 
         private static bool Visible(VisualElement element)
         {
+            VisualElement target = element;
             while (element != null)
             {
-                if (element.resolvedStyle.display == DisplayStyle.None || element.resolvedStyle.visibility == Visibility.Hidden)
+                // A closed foldout can have children without a resolved layout. Its header is still visible.
+                if (element is Foldout foldout && !foldout.value && foldout.contentContainer.Contains(target))
+                {
+                    return false;
+                }
+                if (element.style.display.value == DisplayStyle.None || element.resolvedStyle.display == DisplayStyle.None || element.resolvedStyle.visibility == Visibility.Hidden)
                 {
                     return false;
                 }
                 element = element.parent;
             }
             return true;
+        }
+
+        private static IEnumerator CheckExpansion(VisualElement root, int width, string section, string caption, int minimum)
+        {
+            Foldout foldout = root.Q<Foldout>(section);
+            Assert.That(foldout, Is.Not.Null, section);
+            Label label = foldout
+                .Query<Label>()
+                .Where(candidate =>
+                {
+                    return string.Equals(candidate.text, caption, System.StringComparison.Ordinal);
+                })
+                .First();
+            Assert.That(label, Is.Not.Null, caption);
+            Assert.That(Visible(label), Is.False, caption);
+            foldout.SetValueWithoutNotify(true);
+            yield return null;
+            yield return null;
+            Assert.That(Visible(label), Is.True, caption);
+            Assert.That(label.contentRect.width, Is.EqualTo(96f).Within(1f), caption);
+            AssertFits(root, width, minimum);
+            foldout.SetValueWithoutNotify(false);
         }
 
         [UnityTest]
@@ -144,6 +181,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     yield return null;
                     yield return null;
                     AssertFits(contents, width);
+                    yield return CheckExpansion(contents, width, "PacksAndPreview", "Theme pack", 16);
                 }
                 Undo.IncrementCurrentGroup();
                 int edit = Undo.GetCurrentGroup();
@@ -316,6 +354,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             yield return null;
                             yield return null;
                             AssertFits(contents, width, 6);
+                            if (item == palette)
+                            {
+                                yield return CheckExpansion(contents, width, "Session", "Override", 6);
+                            }
                             if (item == theme)
                             {
                                 VisualElement preview = contents.Q("RolePreview");
