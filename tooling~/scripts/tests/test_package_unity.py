@@ -23,6 +23,25 @@ def windows_error(code: int) -> OSError:
     return error
 
 
+class SetupTrialTests(unittest.TestCase):
+    def test_only_the_complete_offscreen_upgrade_and_first_command_count(self) -> None:
+        steps = ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"]
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "steps.txt"
+
+            def write(values: list[str]) -> None:
+                log.write_text("".join(f"{index + 1000} {value}\n" for index, value in enumerate(values)), encoding="utf-8")
+
+            for incomplete in [[], ["imported", "migrated", "error", "error"], steps + ["error"],
+                               steps[:3] + steps[4:], steps[:-1], steps[:-2] + ["visible", "submitted"]]:
+                with self.subTest(steps=incomplete):
+                    write(incomplete)
+                    with self.assertRaisesRegex(ValueError, "first command"):
+                        runner.verify_upgrade_steps(log)
+            write(steps)
+            runner.verify_upgrade_steps(log)
+
+
 class CompatibilityDocsTests(unittest.TestCase):
     def test_commands_share_editor_assemblies_and_stop_on_first_failure(self) -> None:
         editor = compatibility_docs.ROOT / "Unity 2021.3 & tools" / "Unity.exe"
