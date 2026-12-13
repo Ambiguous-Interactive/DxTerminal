@@ -202,6 +202,58 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ActionCardsWrapWithoutLosingEditsOrTheArgumentRange()
+        {
+            yield return SpawnTerminal(open: true);
+            CommandBuilder heal = CommandBuilder
+                .Create("restore")
+                .Group("First aid")
+                .Arg<int>("amount", arg =>
+                {
+                    return arg.Required().Range(1, 100);
+                })
+                .Arg<string>("target", arg =>
+                {
+                    return arg.Choices("self", "ally", "enemy").Default("self");
+                })
+                .Handler((_, _) => { });
+            Assert.That(Terminal.Shell.AddCommand(heal, out CommandRegistrationHandle first), Is.True);
+            Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("revive").Group("First aid").Handler((_, _) => { }), out CommandRegistrationHandle second), Is.True);
+            try
+            {
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 1280f;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-First aid"));
+                yield return Settle();
+                VisualElement restore = root.Q("ActionCard-restore");
+                VisualElement revive = root.Q("ActionCard-revive");
+                Assert.That(restore.worldBound.yMin, Is.EqualTo(revive.worldBound.yMin).Within(1f));
+                Assert.That(restore.worldBound.xMax, Is.LessThan(revive.worldBound.xMin));
+                Assert.That(restore.Q<Label>("ActionType-amount").text, Is.EqualTo("int 1–100"));
+                Assert.That(restore.Q<Label>("ActionType-target").text, Is.EqualTo("choice"));
+
+                TextField amount = restore.Q<TextField>("ActionField-amount");
+                amount.value = "50";
+                Submit(restore.Q<Button>("ActionField-target-ally"));
+                yield return Settle();
+                Assert.That(restore.Q<Button>("ActionField-target-ally").ClassListContains("terminal-actions-segment--selected"), Is.True);
+                root.style.width = 390f;
+                yield return Settle();
+                Assert.That(restore.worldBound.yMax, Is.LessThan(revive.worldBound.yMin));
+                Assert.That(root.Q<TextField>("ActionField-amount"), Is.SameAs(amount));
+                Assert.That(amount.value, Is.EqualTo("50"));
+                Assert.That(restore.Q<Label>("ActionPreviewLine").text, Does.Contain("ally"));
+            }
+            finally
+            {
+                second.Dispose();
+                first.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClassicActionTextFollowsTheThemeWithoutChangingOtherControls()
         {
             yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
