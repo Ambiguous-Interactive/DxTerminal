@@ -50,6 +50,7 @@
                 Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
                 yield return CaptureSelectedMessage(theme + "-selected-wide", 1280, 720, message);
                 yield return CaptureSelectedMessage(theme + "-selected-touch", 390, 844, message);
+                yield return CaptureHits(theme);
             }
 
             Terminal.Buffer.Clear();
@@ -133,7 +134,21 @@
                 Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
                 yield return CaptureComparison(theme + "-classic-wide", 1280, 720);
                 yield return CaptureComparison(theme + "-classic-touch", 390, 844);
+                yield return CaptureHits(theme);
             }
+        }
+
+        private IEnumerator CaptureHits(string theme)
+        {
+            TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
+            _terminal._commandInput.Focus();
+            search.value = "target";
+            yield return SettleRenders();
+            Assert.That(search.value, Is.EqualTo("target"));
+            yield return CaptureComparison(theme + "-hits-wide", 1280, 720);
+            yield return CaptureComparison(theme + "-hits-touch", 390, 844);
+            _terminal.ClearLogFilter(false);
+            yield return SettleRenders();
         }
 
         private IEnumerator CaptureComparison(string scenario, int width, int height)

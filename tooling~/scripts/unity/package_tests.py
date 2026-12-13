@@ -43,10 +43,12 @@ BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
 SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
 SETTINGS_CONTROL = "b2a189f5f61b00dd1d2c30abeb4a65e2ee8e6111"
 WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
-LIST_CONTROL = "cf48d3eb2cacbf206221b20a0cbf63e8057a00d1"
-COUNT_CONTROL = "a0499ebd2026e3961c1dad0e7118f3f9602c2bc5"
-HUD_CONTROL = "0dd18ed2c92da585870f66c77033b86ddd4a5a7c"
-INK_CONTROL = "a98c7afa282be60cfc35f64009abaf1c950ea56f"
+ROWS_CONTROL = "d54093ffc9fc6175f25653c3bd65d8350bc54135"
+LIST_CONTROL = "e8e17605dc83ef6fd6f3c549436bc4ae81fa9bb2"
+COUNT_CONTROL = "493cf196edb80ed9153791bf6da6377d12440a5e"
+HUD_CONTROL = "a6b63e2ad6f8949efca95f0cb23960fda68e1b76"
+INK_CONTROL = "944cbe4da847a9882bf83df11fe135e3b8b73d12"
+MATCH_CONTROL = "c26889d5ee3989ea294521d26dd038562711eceb"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
@@ -218,7 +220,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL):
+    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, ROWS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -552,13 +554,13 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8")
-    if revision == INK_CONTROL:
+    if revision in (INK_CONTROL, MATCH_CONTROL):
         check = "CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, 4.5);"
         method = method.replace("// Verify the selected ink.", check)
-    if revision in (COUNT_CONTROL, HUD_CONTROL, INK_CONTROL):
+    if revision in (COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
         check = "Assert.That(count.text, Is.EqualTo((previous + 1).ToString(CultureInfo.InvariantCulture)));"
         method = method.replace("// Verify the current count.", check)
-    if revision in (HUD_CONTROL, INK_CONTROL):
+    if revision in (HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
         method = method.replace("// Verify reserved space.", "Assert.That(overlap, Is.False, scenario);")
     sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
     cleanup = "            if (_renderTexturesBefore.HasValue)"
@@ -648,7 +650,7 @@ def compare_settings(unity: Path, raw: Path, out: Path, version: str) -> None:
 def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> None:
     hashes: dict[str, list[str]] = {}
     failures: list[str] = []
-    controls = {"before": BASE_CONTROL, "list": LIST_CONTROL, "count": COUNT_CONTROL, "hud": HUD_CONTROL, "ink": INK_CONTROL}
+    controls = {"before": ROWS_CONTROL, "list": LIST_CONTROL, "count": COUNT_CONTROL, "hud": HUD_CONTROL, "ink": INK_CONTROL, "hits": MATCH_CONTROL}
     for label, revision in controls.items():
         work = raw / "appearance" / label
         evidence = out / "appearance" / label
@@ -659,19 +661,22 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         console = work / "console.log"
         assembly = ASSEMBLIES["PlayMode"]
         names = [assembly + ".TerminalSurfaceCaptureTests." + action for action in ["CompareLogAndWatches", "CompareClassicLogs"]]
+        if revision == MATCH_CONTROL:
+            names.append(assembly + ".TerminalUIChromeTests.SearchKeepsTheRowInkAndAdaptsToClassicThemeChanges")
         test = ";".join(names)
         try:
             code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
                                 "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
                                 "-testResults", str(xml), "-logFile", str(log)], 600, console)
             tests = ET.parse(xml).findall(".//test-case")
-            if (code or len(tests) != 2 or sorted(t.get("fullname") for t in tests) != sorted(names)
+            if (code or len(tests) != len(names) or sorted(t.get("fullname") for t in tests) != sorted(names)
                     or any(t.get("result") != "Passed" for t in tests)):
                 raise ValueError(f"Log and pinned values failed at {revision} (exit {code})")
             for theme in ("dx-dark-theme", "dx-paper-theme", "berry-smoothie-theme", "slime-theme"):
                 layouts = ["selected-wide", "selected-touch", "pinned-wide", "pinned-touch", "count-wide"] if theme.startswith("dx-") else ["classic-wide", "classic-touch"]
                 if theme == "dx-dark-theme":
                     layouts.extend(["volume-wide", "volume-touch"])
+                layouts.extend(["hits-wide", "hits-touch"])
                 for layout in layouts:
                     size = (1280, 720) if layout.endswith("wide") else (390, 844)
                     name = f"{theme}-{layout}"
@@ -697,11 +702,11 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                     shutil.copyfile(file, evidence / file.name)
     if failures:
         raise ValueError(". ".join(failures))
-    if len(hashes) != 16 or any(len(series) != len(controls) for series in hashes.values()):
+    if len(hashes) != 24 or any(len(series) != len(controls) for series in hashes.values()):
         raise ValueError("Missing comparison frames")
     result = {"renders": list(controls.values()), "sha256": hashes}
     for name, series in hashes.items():
-        for token, i in (("-count-", 1), ("-pinned-", 2), ("-selected-", 3)):
+        for token, i in (("-count-", 1), ("-pinned-", 2), ("-selected-", 3), ("-hits-", 4)):
             if token in name and series[i] == series[i + 1]:
                 failures.append(f"No visible {token} change in {name}")
     (out / "appearance/control.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
