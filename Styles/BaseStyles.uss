@@ -891,10 +891,24 @@
     background-color: var(--dxt-ink);
 }
 
+.terminal-log-list,
 .log-scroll-view {
     flex-grow: 1;
     flex-shrink: 1;
     width: 100%;
+}
+
+.terminal-log-list {
+    background-color: transparent;
+    border-width: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.terminal-log-list .unity-collection-view__item,
+.terminal-log-list .unity-collection-view__item:hover,
+.terminal-log-list .unity-collection-view__item:focus {
+    background-color: transparent;
 }
 
 .log-scroll-view .unity-scroller--vertical {
