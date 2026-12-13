@@ -99,6 +99,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep pinned watches clear of the command line and use the selected terminal font ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the Watches count current when the HUD is off, the command tier changes, or the session resets ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the reading position and text selection when the log starts recycling rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
