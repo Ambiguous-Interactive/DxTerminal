@@ -177,11 +177,13 @@
     background-color: var(--terminal-bg);
 }
 
+.dxt-legacy .input-container .terminal-button-run,
 .dxt-legacy .input-container .terminal-button-jump-latest {
     background-color: var(--button-bg);
     color: var(--button-text);
 }
 
+.dxt-legacy .input-container .terminal-button-run:hover,
 .dxt-legacy .input-container .terminal-button-jump-latest:hover {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);

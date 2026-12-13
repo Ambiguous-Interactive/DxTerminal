@@ -522,6 +522,43 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #endif
 
         [UnityTest]
+        public IEnumerator ExistingButtonsRetainLabelsAndRunTheCurrentCommand()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Button size = root.Q<Button>("TerminalSizeButton");
+            Button close = root.Q<Button>("TerminalCloseButton");
+            Assert.That(root.Q<Button>("RunCommandButton"), Is.Null);
+
+            _terminal.showGUIButtons = true;
+            _terminal.runButtonText = "Send";
+            _terminal.closeButtonText = "Hide";
+            _terminal.smallButtonText = "Shrink";
+            _terminal.fullButtonText = "Grow";
+            _terminal._commandInput.value = "help";
+            yield return WaitForRefresh();
+
+            Button run = root.Q<Button>("RunCommandButton");
+            Assert.That(run, Is.Not.Null);
+            Assert.That(run.text, Is.EqualTo("Send"));
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(close.text, Is.EqualTo("Hide"));
+            Assert.That(size.text, Is.EqualTo("Shrink"));
+            Submit(run);
+            yield return WaitForRefresh();
+            Assert.That(_terminal._commandInput.value, Is.Empty);
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForRefresh();
+            Assert.That(size.text, Is.EqualTo("Grow"));
+            _terminal.showGUIButtons = false;
+            yield return WaitForRefresh();
+            Assert.That(size.text, Is.EqualTo("Full"));
+            Assert.That(close.text, Is.EqualTo("×"));
+            Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [UnityTest]
         public IEnumerator HeaderBuildsTabsChipsAndControls()
         {
             yield return SpawnOpenTerminal();

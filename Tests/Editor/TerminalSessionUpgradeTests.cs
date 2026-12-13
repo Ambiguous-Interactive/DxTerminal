@@ -57,6 +57,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 SceneManager.MoveGameObjectToScene(owner, scene);
                 TerminalUI terminal = owner.AddComponent<TerminalUI>();
                 EditorJsonUtility.FromJsonOverwrite(Rc25, terminal);
+                terminal.showGUIButtons = true;
+                terminal.runButtonText = "Send";
+                terminal.closeButtonText = "Hide";
+                terminal.smallButtonText = "Shrink";
+                terminal.fullButtonText = "Grow";
                 string id = terminal.id;
                 Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
                 Assert.That(terminal.HasLegacySessionValues, Is.True);
@@ -78,6 +83,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(settings.cursorBlinkRateMilliseconds, Is.EqualTo(721));
                 Assert.That(settings.hintDisplayMode, Is.EqualTo(HintDisplayMode.Never));
                 Assert.That(settings.makeHintsClickable, Is.False);
+                Assert.That(settings.showGUIButtons, Is.True);
+                Assert.That(settings.runButtonText, Is.EqualTo("Send"));
+                Assert.That(settings.closeButtonText, Is.EqualTo("Hide"));
+                Assert.That(settings.smallButtonText, Is.EqualTo("Shrink"));
+                Assert.That(settings.fullButtonText, Is.EqualTo("Grow"));
                 Assert.That(settings.resetStateOnInit, Is.True);
                 Assert.That(settings.skipSameCommandsInHistory, Is.False);
                 Assert.That(settings.ignoreDefaultCommands, Is.True);

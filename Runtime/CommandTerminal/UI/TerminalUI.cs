@@ -135,6 +135,11 @@
                     || _cursorBlinkRateMilliseconds != 666
                     || hintDisplayMode != HintDisplayMode.AutoCompleteOnly
                     || !makeHintsClickable
+                    || showGUIButtons
+                    || !string.Equals(runButtonText, "run", StringComparison.Ordinal)
+                    || !string.Equals(closeButtonText, "close", StringComparison.Ordinal)
+                    || !string.Equals(smallButtonText, "small", StringComparison.Ordinal)
+                    || !string.Equals(fullButtonText, "full", StringComparison.Ordinal)
                     || resetStateOnInit
                     || !skipSameCommandsInHistory
                     || ignoreDefaultCommands
@@ -237,6 +242,23 @@
         [HideInInspector]
         public bool makeHintsClickable = true;
 
+        // Keep these field names for scenes and settings serialized by DxCommandTerminal 1.0.x.
+        [HideInInspector]
+        public bool showGUIButtons;
+
+        [HideInInspector]
+        public string runButtonText = "run";
+
+        [HideInInspector]
+        public string closeButtonText = "close";
+
+        [HideInInspector]
+        public string smallButtonText = "small";
+
+        [HideInInspector]
+        public string fullButtonText = "full";
+
+        [Header("Watches")]
         [Tooltip("Show the corner HUD with the pinned watches while the terminal is closed.")]
         [HideInInspector]
         public bool watchesHudEnabled = true;
@@ -493,6 +515,8 @@
         private Button _logSearchNext;
         private Button _logSearchClear;
         private Button _sizeButton;
+        private Button _closeButton;
+        private Button _runButton;
         private readonly Dictionary<EventBase, bool> _queuedNavigationEvents = new();
         private EventBase _explicitNavigationEvent;
         private VisualElement _highlightedLogRow;
@@ -601,6 +625,11 @@
             _cursorBlinkRateMilliseconds = settings.cursorBlinkRateMilliseconds;
             hintDisplayMode = settings.hintDisplayMode;
             makeHintsClickable = settings.makeHintsClickable;
+            showGUIButtons = settings.showGUIButtons;
+            runButtonText = settings.runButtonText;
+            closeButtonText = settings.closeButtonText;
+            smallButtonText = settings.smallButtonText;
+            fullButtonText = settings.fullButtonText;
             resetStateOnInit = settings.resetStateOnInit;
             skipSameCommandsInHistory = settings.skipSameCommandsInHistory;
             ignoreDefaultCommands = settings.ignoreDefaultCommands;
@@ -2566,6 +2595,8 @@
             _logSearchNext = null;
             _logSearchClear = null;
             _sizeButton = null;
+            _closeButton = null;
+            _runButton = null;
             ReleaseNavigationEvents();
             _highlightedLogRow = null;
             _collapseButton = null;
@@ -2779,8 +2810,8 @@
                 _validationView?.UnclosedQuote
             );
             _commandInputCaret?.Refresh(inputOwnsFocus);
-            RefreshInputHints();
             RefreshHeaderState();
+            RefreshInputHints();
         }
 
         internal void ApplyHint(int index)
@@ -4012,11 +4043,13 @@
             });
             _sizeButton.AddToClassList("terminal-header-size");
             _sizeButton.tooltip = "Toggle small and full height.";
-            AddToolbarButton(controls, "TerminalCloseButton", "×", () =>
-                {
-                    SetState(TerminalState.Closed);
-                })
-                .AddToClassList("terminal-header-close");
+            _sizeButton.enableRichText = false;
+            _closeButton = AddToolbarButton(controls, "TerminalCloseButton", "×", () =>
+            {
+                SetState(TerminalState.Closed);
+            });
+            _closeButton.enableRichText = false;
+            _closeButton.AddToClassList("terminal-header-close");
         }
 
         private void SetupHeaderTabs(VisualElement header)
@@ -5675,7 +5708,8 @@
             }
 
             TryGetComponent(out TerminalKeyboardController keyboard);
-            _inputHints.Refresh(keyboard, _jumpLatestButton == null || _jumpLatestButton.resolvedStyle.display == DisplayStyle.None);
+            bool runHidden = _runButton == null || _runButton.style.display == DisplayStyle.None;
+            _inputHints.Refresh(keyboard, runHidden && (_jumpLatestButton == null || _jumpLatestButton.resolvedStyle.display == DisplayStyle.None));
         }
 
         private void RefreshValidation()
@@ -5723,7 +5757,26 @@
         {
             if (_sizeButton != null)
             {
-                _sizeButton.text = _state == TerminalState.OpenFull ? "Small" : "Full";
+                bool full = _state == TerminalState.OpenFull;
+                string legacySize = full ? smallButtonText : fullButtonText;
+                _sizeButton.text =
+                    showGUIButtons && !string.IsNullOrWhiteSpace(legacySize) ? legacySize
+                    : full ? "Small"
+                    : "Full";
+                _closeButton.text = showGUIButtons && !string.IsNullOrWhiteSpace(closeButtonText) ? closeButtonText : "×";
+            }
+
+            bool showRun = showGUIButtons && !string.IsNullOrWhiteSpace(runButtonText) && !string.IsNullOrWhiteSpace(_input.CommandText);
+            if (showRun && _runButton == null)
+            {
+                _runButton = AddToolbarButton(_inputContainer, "RunCommandButton", runButtonText, EnterCommand);
+                _runButton.enableRichText = false;
+                _runButton.AddToClassList("terminal-button-run");
+            }
+            if (_runButton != null)
+            {
+                _runButton.text = runButtonText;
+                _runButton.style.display = showRun ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             if (_inputCaretLabel != null)
