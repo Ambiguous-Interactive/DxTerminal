@@ -25,6 +25,9 @@ To configure an existing object or switch from the legacy Input Manager, follow 
 | Enter or keypad Enter      | Run the current line.                          |
 | Escape                     | Close the terminal.                            |
 
+In **Actions**, follow the outline to the active card. The strip below the cards shows the current gamepad bindings. The south button selects a group, changes a switch or runs the
+command when **Run** has focus. The strip hides when you type or use a pointer. Disabled actions have no prompt.
+
 ## Connect an existing map
 
 Assign your own actions asset and enable its console map. For **Send Messages**, use the default action names below on the same GameObject. For custom names, choose **Invoke C
