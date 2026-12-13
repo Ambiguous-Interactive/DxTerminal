@@ -195,7 +195,7 @@ class DocsBuildTests(unittest.TestCase):
         self.assertIn("## Methods", page)
         self.assertIn("#method", page)
         self.assertEqual(page.count('id="group"'), 1)
-        self.assertIn("#number", page)
+        self.assertIn("Get(<wbr>int) { #number", page)
         self.assertIn('href="CommandArg.html#type"', page)
         self.assertIn("```csharp\nGet<T>(int[] data)\n```", page)
         self.assertIn("Base.GetHashCode()", page)
