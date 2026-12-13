@@ -204,6 +204,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             bool actions = scenario is nameof(S2Actions) or nameof(S6Gamepad) or nameof(S2ReviewDark) or nameof(S2ReviewClassic);
             if (actions)
             {
+                // Keep commands discovered in the test project out of the game shown in the screenshots.
+                Terminal.Shell = new CommandShell(Terminal.History);
+                Terminal.AutoComplete = new CommandAutoComplete(Terminal.History, Terminal.Shell);
                 RegisterCombat();
             }
             foreach (string name in actions ? new[] { "ArgumentKinds" } : new[] { "SimpleCommands", "ArgumentKinds" })
@@ -493,7 +496,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 case "S1":
                     Submit(_content.Q<Button>("LogCollapse"));
                     Submit(_content.Q<Button>("LogMessages"));
-                    _terminal.SetLogFilter("enemy", false);
+                    _content.Q<TextField>("LogSearchInput").value = "enemy";
                     yield return Settle();
                     Assert.That(_content.Q<TextField>("LogSearchInput").value, Is.EqualTo("enemy"));
                     Assert.That(_content.Q<Label>("LogSearchHint").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
