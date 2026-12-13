@@ -37,6 +37,7 @@
     {
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 300;
+        private const float FullHeaderWidth = 1280f;
         private const float Tolerance = 0.5f;
 
         /*
@@ -289,37 +290,51 @@
             Assert.That(root.Q<TextField>("LogSearchInput").value, Is.EqualTo("alpha"));
             Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"));
 #if UNITY_EDITOR
+            const float compactWidth = 220f;
+            root.Q("TerminalRoot").style.width = compactWidth;
+            yield return Settle();
+            Assert.That(root.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Run"));
             UIDocument previousDocument = _terminal._uiDocument;
             TextField previousSearch = previousDocument.rootVisualElement.Q<TextField>("LogSearchInput");
             GameObject swapObject = new("TerminalRebuildSwapDocument");
             UIDocument swapDocument = swapObject.AddComponent<UIDocument>();
             swapDocument.panelSettings = previousDocument.panelSettings;
+            swapDocument.rootVisualElement.style.width = compactWidth;
             SerializedObject inspector = new(_terminal);
-            inspector.FindProperty(nameof(TerminalUI._uiDocument)).objectReferenceValue = swapDocument;
-            inspector.ApplyModifiedPropertiesWithoutUndo();
-            int attempts = FrameBudget;
-            while (0 < attempts-- && ReferenceEquals(_terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput"), previousSearch))
+            try
             {
-                yield return null;
+                inspector.FindProperty(nameof(TerminalUI._uiDocument)).objectReferenceValue = swapDocument;
+                inspector.ApplyModifiedPropertiesWithoutUndo();
+                int attempts = FrameBudget;
+                while (0 < attempts-- && swapDocument.rootVisualElement.Q<TextField>("LogSearchInput") == null)
+                {
+                    yield return null;
+                }
+                Assert.That(
+                    _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput"),
+                    Is.Not.Null.And.Not.SameAs(previousSearch),
+                    "The inspector rebuilt the toolbar in the swapped document"
+                );
+                root = _terminal._uiDocument.rootVisualElement;
+                root.Q("TerminalRoot").style.width = compactWidth;
+                yield return Settle();
+                Assert.That(root.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Run"), "The replacement toolbar also fits the same width");
+                Assert.That(root.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watch"));
+                Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"), "A new toolbar repopulates unchanged counts");
             }
-            Assert.That(
-                _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput"),
-                Is.Not.SameAs(previousSearch),
-                "The inspector rebuilt the toolbar in the swapped document"
-            );
-            yield return Settle();
-            root = _terminal._uiDocument.rootVisualElement;
-            Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"), "A new toolbar repopulates unchanged counts");
-            inspector.FindProperty(nameof(TerminalUI._uiDocument)).objectReferenceValue = previousDocument;
-            inspector.ApplyModifiedPropertiesWithoutUndo();
-            attempts = FrameBudget;
-            while (0 < attempts-- && ReferenceEquals(_terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput"), previousSearch))
+            finally
+            {
+                inspector.FindProperty(nameof(TerminalUI._uiDocument)).objectReferenceValue = previousDocument;
+                inspector.ApplyModifiedPropertiesWithoutUndo();
+                UnityEngine.Object.Destroy(swapObject);
+            }
+            int attemptsLeft = FrameBudget;
+            while (0 < attemptsLeft-- && ReferenceEquals(_terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput"), previousSearch))
             {
                 yield return null;
             }
             Assert.That(_terminal._uiDocument, Is.SameAs(previousDocument), "The swap-back restores the original document");
             root = previousDocument.rootVisualElement;
-            UnityEngine.Object.Destroy(swapObject);
 #endif
             _terminal.TeardownUI();
             _terminal.EnsureUI();
@@ -422,11 +437,13 @@
         public IEnumerator SeverityChipsRefreshWhenSessionReplacesAnEqualVersionBuffer()
         {
             yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
+            yield return Settle();
             TerminalSession.Current.Apply(TerminalSession.Config.Default, true);
             Terminal.Buffer.HandleLog("old message", string.Empty, TerminalLogType.Message);
             yield return Settle();
             long version = Terminal.Buffer.Version;
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
             Assert.That(root.Q<Button>("LogMessages").Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
             TerminalSession.Current.Apply(TerminalSession.Config.Default, true);
             Terminal.Buffer.HandleLog("new warning", string.Empty, TerminalLogType.Warning);
@@ -442,13 +459,15 @@
         public IEnumerator SeverityChipsCombineWithSearchAndSurviveRebuild()
         {
             yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
+            yield return Settle();
             Terminal.Buffer.Clear();
             Terminal.Buffer.HandleLog("alpha info", string.Empty, TerminalLogType.Message);
             Terminal.Buffer.HandleLog("alpha warning", string.Empty, TerminalLogType.Warning);
             Terminal.Buffer.HandleLog("alpha error", string.Empty, TerminalLogType.Error);
             Terminal.Buffer.HandleLog("beta exception", string.Empty, TerminalLogType.Exception);
             yield return Settle();
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
             Button errors = root.Q<Button>("LogErrors");
             Assert.That(errors, Is.Not.Null, "The header exposes severity filters");
             Assert.That(errors.Q<Label>("TerminalChipText").text, Is.EqualTo("2 Errors"));

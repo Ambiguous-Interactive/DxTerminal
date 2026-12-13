@@ -577,11 +577,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator SeverityChipsShowGlyphCountAndStrikeState()
         {
             yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
             Terminal.Buffer.Clear();
             Terminal.Log("one");
             yield return WaitForRefresh();
 
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
             VisualElement severities = root.Q("LogSeverities");
             Assert.That(severities != null, "The severity chip row exists");
 
@@ -1059,6 +1061,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Log(TerminalLogType.Warning, "chrome warning");
             Terminal.Log(TerminalLogType.Error, "chrome error");
             VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = FullHeaderWidth;
             root.Q<TextField>("LogSearchInput").value = "chrome";
             yield return WaitForRows(3);
             yield return WaitForRefresh();
