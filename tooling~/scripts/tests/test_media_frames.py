@@ -15,7 +15,7 @@ def sample(width: int, height: int, *, color: int = 2, seed: int = 0) -> bytes:
     def chunk(kind: bytes, payload: bytes) -> bytes:
         return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
 
-    pixels = (b"\0" + bytes(range(seed, seed + 3 * width))) * height
+    pixels = (b"\0" + bytes((seed + i) % 256 for i in range(3 * width))) * height
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
@@ -48,6 +48,29 @@ class FrameTests(unittest.TestCase):
                 log.write_text(bad, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "devices.txt"):
                     runner.verify_devices(root)
+
+    def test_action_review_needs_a_different_image_at_each_fixed_size(self) -> None:
+        with TemporaryDirectory() as directory:
+            before = Path(directory) / "before"
+            after = Path(directory) / "after"
+            before.mkdir()
+            after.mkdir()
+            for theme in ("dark", "classic"):
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    (before / name).write_bytes(sample(*size))
+                    (after / name).write_bytes(sample(*size, seed=1))
+            hashes = runner.compare_action_frames(before, after)
+            self.assertEqual(len(hashes), 4)
+            for name, (original, updated) in hashes.items():
+                self.assertNotEqual(original, updated, name)
+            last = "classic-touch.png"
+            (after / last).write_bytes((before / last).read_bytes())
+            with self.assertRaisesRegex(ValueError, last):
+                runner.compare_action_frames(before, after)
+            (after / last).write_bytes(sample(1280, 720))
+            with self.assertRaisesRegex(ValueError, "390x844"):
+                runner.compare_action_frames(before, after)
 
     def test_complete_matrix(self) -> None:
         frames = media.expected("all")
