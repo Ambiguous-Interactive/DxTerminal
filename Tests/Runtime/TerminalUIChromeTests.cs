@@ -1701,13 +1701,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(errors.worldBound.xMax, Is.LessThanOrEqualTo(warnings.worldBound.xMin + 0.5f), $"{theme}: Errors comes before Warnings\n{chips}");
             Assert.That(warnings.worldBound.xMax, Is.LessThanOrEqualTo(messages.worldBound.xMin + 0.5f), $"{theme}: Warnings comes before Messages\n{chips}");
 
-            /* The narrow header shows the field's label; the hint stays over the input box, clear of it. */
+            // With navigation beside the field, show just the hint and keep the field label for accessibility.
             terminalRoot.style.width = 300f;
             yield return WaitForRefresh();
             yield return WaitForRefresh();
             string narrowBoxes = DescribeLogRow(search);
             Label label = search.labelElement;
             Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.True, $"{theme}: 300 px is narrow");
+            Assert.AreEqual("Search", search.label);
+            Assert.AreEqual(DisplayStyle.None, label.resolvedStyle.display, $"{theme}: the compact row avoids a duplicate prompt\n{narrowBoxes}");
+            Assert.AreEqual(DisplayStyle.Flex, hint.resolvedStyle.display, $"{theme}: the empty field keeps its hint");
+            AssertCovers(hint, searchBox, $"{theme}: the compact hint covers the input box\n{narrowBoxes}");
+            Vector2 measuredHint = hint.MeasureTextSize(hint.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+            Assert.That(hint.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measuredHint.x), narrowBoxes);
+
+            // Below the compact row threshold the field has a row of its own, including its label.
+            terminalRoot.style.width = 220f;
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            narrowBoxes = DescribeLogRow(search);
             Assert.AreEqual(DisplayStyle.Flex, label.resolvedStyle.display, $"{theme}: the narrow header shows the search label\n{narrowBoxes}");
             AssertCovers(hint, searchBox, $"{theme}: the narrow hint covers the input box\n{narrowBoxes}");
             Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(hint.worldBound.xMin + 0.5f), $"{theme}: the hint starts after the label\n{narrowBoxes}");
