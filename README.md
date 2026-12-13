@@ -674,6 +674,8 @@ log search while one is set (see [Searching the log](#searching-the-log)).
 Paging back detaches the tail exactly as scrolling back does, so new output does not pull the view to the end while you are reading. Ctrl+End or **Jump to latest** resumes
 following. A log that has not been laid out - a headless editor, or a view with no rendered Game view - has nothing to page through and stays where it is.
 
+On narrow screens the button reads **Latest** and the search prompt reads **Filter**. The controls keep their full touch areas even where the labels look smaller.
+
 ## Searching the log
 
 Use the **Filter log** field in the terminal header to filter output. **Prev**, **Next**, Enter, and Shift+Enter step matches. **Clear** restores all lines. An empty field clears

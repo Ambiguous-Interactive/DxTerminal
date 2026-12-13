@@ -465,6 +465,7 @@
         private Button _logSearchNext;
         private Button _logSearchClear;
         private Button _sizeButton;
+        private Label _sizeButtonText;
         private readonly Dictionary<EventBase, bool> _queuedNavigationEvents = new();
         private EventBase _explicitNavigationEvent;
         private VisualElement _highlightedLogRow;
@@ -1231,6 +1232,7 @@
 
         private static void AddTabIndicator(Button tab)
         {
+            tab.AddToClassList("terminal-inset-button");
             VisualElement indicator = new() { name = "TerminalTabIndicator", pickingMode = PickingMode.Ignore };
             indicator.AddToClassList("terminal-header-tab__indicator");
             tab.Add(indicator);
@@ -1248,8 +1250,20 @@
 
         private static Button AddToolbarButton(VisualElement parent, string name, string text, Action action)
         {
-            Button button = new(action) { name = name, text = text };
+            Button button = new(action) { name = name };
             button.AddToClassList("terminal-button");
+            if (!string.IsNullOrEmpty(text))
+            {
+                button.AddToClassList("terminal-inset-button");
+                Label label = new(text)
+                {
+                    name = "TerminalControlText",
+                    pickingMode = PickingMode.Ignore,
+                    enableRichText = false,
+                };
+                label.AddToClassList("terminal-control-text");
+                button.Add(label);
+            }
             parent.Add(button);
             return button;
         }
@@ -2533,6 +2547,7 @@
             _logSearchNext = null;
             _logSearchClear = null;
             _sizeButton = null;
+            _sizeButtonText = null;
             ReleaseNavigationEvents();
             _highlightedLogRow = null;
             _collapseButton = null;
@@ -3606,6 +3621,9 @@
             _inputContainer = new VisualElement { name = "InputContainer" };
             _inputContainer.AddToClassList("input-container");
             _terminalContainer.Add(_inputContainer);
+            VisualElement inputFace = new() { name = "TerminalInputFace", pickingMode = PickingMode.Ignore };
+            inputFace.AddToClassList("terminal-input-face");
+            _inputContainer.Add(inputFace);
 
             _inputCaretLabel = new Label(_inputCaret) { name = "InputCaret" };
             _inputCaretLabel.AddToClassList("terminal-input-caret");
@@ -3804,11 +3822,10 @@
             );
 
             _inputContainer.Add(_commandInput);
-            _jumpLatestButton = new Button(JumpToLatest) { text = "Jump to latest", name = "JumpToLatestButton" };
-            _jumpLatestButton.AddToClassList("terminal-button");
+            _jumpLatestButton = AddToolbarButton(_inputContainer, "JumpToLatestButton", "Jump to latest", JumpToLatest);
+            _jumpLatestButton.tooltip = "Jump to latest";
             _jumpLatestButton.AddToClassList("terminal-button-jump-latest");
             _jumpLatestButton.style.display = DisplayStyle.None;
-            _inputContainer.Add(_jumpLatestButton);
             ResetTokenCompletion();
             _textInput = _commandInput.Q<VisualElement>("unity-text-input");
             _commandInputHighlight = new CommandInputHighlight(root, _textInput);
@@ -3844,6 +3861,19 @@
 
             Label title = new("DxTerminal");
             title.AddToClassList("terminal-header-title");
+            /*
+                In a narrow header the hidden ten-letter title measures the selected font at 11 px.
+                Respond only when its bounds change, including after a live font swap.
+             */
+            title.RegisterCallback<GeometryChangedEvent, VisualElement>(
+                static (evt, root) =>
+                {
+                    bool narrow = root.ClassListContains("terminal-root--narrow");
+                    root.EnableInClassList("terminal-root--wide-glyphs", narrow && 72f < evt.newRect.width);
+                    root.EnableInClassList("terminal-root--square-glyphs", narrow && 88f < evt.newRect.width);
+                },
+                _terminalContainer.parent
+            );
             header.Add(title);
             SetupHeaderTabs(header);
             VisualElement spacer = new() { name = "TerminalHeaderSpacer" };
@@ -3884,6 +3914,7 @@
             {
                 SetState(_state == TerminalState.OpenFull ? TerminalState.OpenSmall : TerminalState.OpenFull);
             });
+            _sizeButtonText = _sizeButton.Q<Label>("TerminalControlText");
             _sizeButton.AddToClassList("terminal-header-size");
             _sizeButton.tooltip = "Toggle small and full height.";
             AddToolbarButton(controls, "TerminalCloseButton", "×", () =>
@@ -3911,6 +3942,7 @@
             _logTabButton.EnableInClassList("terminal-header-tab--active", _activeTab == TerminalTab.Log);
             Label logTabText = new("Log") { name = "TerminalLogTabText", pickingMode = PickingMode.Ignore };
             logTabText.AddToClassList("terminal-header-tab-text");
+            logTabText.AddToClassList("terminal-control-text");
             _logTabButton.Add(logTabText);
             _logTabCount = new Label { name = "TerminalLogTabCount", pickingMode = PickingMode.Ignore };
             _logTabCount.AddToClassList("terminal-header-tab-count");
@@ -3930,6 +3962,7 @@
             _actionsTabButton.EnableInClassList("terminal-header-tab--active", _activeTab == TerminalTab.Actions);
             Label actionsTabText = new("Actions") { name = "TerminalActionsTabText", pickingMode = PickingMode.Ignore };
             actionsTabText.AddToClassList("terminal-header-tab-text");
+            actionsTabText.AddToClassList("terminal-control-text");
             _actionsTabButton.Add(actionsTabText);
             AddTabIndicator(_actionsTabButton);
             tabs.Add(_actionsTabButton);
@@ -3946,6 +3979,7 @@
             _watchesTabButton.EnableInClassList("terminal-header-tab--active", _activeTab == TerminalTab.Watches);
             Label watchesTabText = new("Watches") { name = "TerminalWatchesTabText", pickingMode = PickingMode.Ignore };
             watchesTabText.AddToClassList("terminal-header-tab-text");
+            watchesTabText.AddToClassList("terminal-control-text");
             _watchesTabButton.Add(watchesTabText);
             _watchesTabCount = new Label { name = "TerminalWatchesTabCount", pickingMode = PickingMode.Ignore };
             _watchesTabCount.AddToClassList("terminal-header-tab-count");
@@ -4262,6 +4296,10 @@
             header.Add(search);
             _logSearchInput = new TextField("Search") { name = "LogSearchInput", tooltip = "Search log output. Enter selects the next match. / focuses the field." };
             _logSearchInput.AddToClassList("terminal-search-field");
+            // Paint behind the editor so a tap above or below the face still places the caret.
+            VisualElement searchFace = new() { name = "TerminalSearchFace", pickingMode = PickingMode.Ignore };
+            searchFace.AddToClassList("terminal-search-face");
+            _logSearchInput.hierarchy.Insert(0, searchFace);
             _logSearchInput.SetValueWithoutNotify(_logFilter.Query ?? string.Empty);
             /*
                 A sibling of the text input, so the input keeps its own text
@@ -4384,6 +4422,8 @@
             if (narrow != _narrowHeader)
             {
                 _narrowHeader = narrow;
+                _jumpLatestButton.Q<Label>("TerminalControlText").text = narrow ? "Latest" : _jumpLatestButton.tooltip;
+                _logSearchHint.text = narrow ? "Filter" : "Filter log";
                 Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
                 if (narrow && _logScrollView != null)
                 {
@@ -5421,9 +5461,9 @@
          */
         private void RefreshHeaderState()
         {
-            if (_sizeButton != null)
+            if (_sizeButtonText != null)
             {
-                _sizeButton.text = _state == TerminalState.OpenFull ? "Small" : "Full";
+                _sizeButtonText.text = _state == TerminalState.OpenFull ? "Small" : "Full";
             }
 
             if (_inputCaretLabel != null)

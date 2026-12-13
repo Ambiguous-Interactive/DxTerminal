@@ -248,7 +248,17 @@
 }
 
 /* Reserve two touch targets at the right edge of the tab row. */
-.terminal-root--narrow .terminal-header-title,
+.terminal-root--narrow .terminal-header-title {
+    position: absolute;
+    visibility: hidden;
+    top: 0;
+    left: 0;
+    white-space: nowrap;
+    font-size: 11px;
+    margin: 0;
+    padding: 0;
+}
+
 .terminal-root--narrow .terminal-header-spacer,
 .terminal-root--narrow .terminal-header-tab-count,
 .terminal-root--narrow .terminal-header-divider,
@@ -272,7 +282,7 @@
     justify-content: center;
     padding: 0;
     margin: 0;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .terminal-root--narrow .terminal-header-controls {
@@ -285,7 +295,7 @@
     width: 44px;
     padding: 0;
     margin: 0;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .terminal-root--narrow .terminal-toolbar--stacked .terminal-header-tabs {
@@ -468,13 +478,7 @@
     flex-basis: 100%;
     flex-wrap: wrap;
     flex-shrink: 0;
-    padding: 2px;
-}
-
-.terminal-root--narrow .terminal-header .terminal-search-field > .unity-base-field__label {
-    display: flex;
-    width: 56px;
-    -unity-text-align: middle-left;
+    padding: 0 2px;
 }
 
 .terminal-root--narrow .terminal-search-field {
@@ -537,12 +541,154 @@
     width: auto;
 }
 
-.terminal-root--narrow .terminal-toolbar--compact .terminal-header .terminal-search-field > .unity-base-field__label {
-    display: none;
+/* A button owns the full touch target. Its label carries the visible face. */
+.terminal-control-text {
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
 }
 
-.terminal-toolbar--compact .terminal-search-field > .terminal-search-hint {
+.terminal-root--narrow .terminal-header .terminal-inset-button,
+.terminal-root--narrow .input-container .terminal-inset-button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    font-size: 11px;
+}
+
+.terminal-root--narrow .terminal-toolbar .terminal-header .terminal-inset-button,
+.terminal-root--narrow .input-container .terminal-inset-button.terminal-button {
+    border-width: 0;
+    background-color: transparent;
+}
+
+.terminal-root--narrow .terminal-inset-button .terminal-control-text {
+    flex-grow: 1;
+    min-width: 0;
+    height: 26px;
+    margin: 0 3px;
+    border-width: 1px;
+    border-color: transparent;
+    border-radius: 5px;
+}
+
+.terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
+.terminal-root--narrow .terminal-button-jump-latest .terminal-control-text {
+    background-color: var(--dxt-surface-raised);
+    border-color: var(--dxt-line);
+}
+
+.terminal-root--narrow .terminal-inset-button:hover .terminal-control-text,
+.terminal-root--narrow .terminal-inset-button:active .terminal-control-text {
+    background-color: var(--dxt-hover);
+}
+
+.terminal-root--narrow .terminal-inset-button:focus .terminal-control-text {
+    border-color: var(--dxt-accent);
+}
+
+.terminal-root--narrow .terminal-header-tab__indicator {
+    left: 12px;
+    right: 12px;
+    bottom: 9px;
+}
+
+.terminal-root--narrow .input-container .terminal-button-jump-latest {
+    width: 62px;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+/* The native editors retain the whole row for pointer placement and selection. */
+.terminal-search-face,
+.terminal-input-face {
+    display: none;
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 50%;
+    height: 28px;
+    margin-top: -14px;
+    border-width: 1px;
+    border-radius: 5px;
+}
+
+.terminal-root--narrow .terminal-search-face,
+.terminal-root--narrow .terminal-input-face {
+    display: flex;
+    background-color: var(--dxt-input);
+    border-color: var(--dxt-line);
+}
+
+.terminal-root--narrow .terminal-input-face {
+    height: 30px;
+    margin-top: -15px;
+}
+
+.terminal-root--narrow .terminal-search-field--focused .terminal-search-face,
+.terminal-root--narrow .input-container--focused .terminal-input-face {
+    border-color: var(--dxt-selection-line);
+}
+
+.terminal-root--narrow .terminal-header .terminal-search-field > #unity-text-input {
+    border-width: 0;
+    background-color: transparent;
+    padding: 0 8px;
+}
+
+.terminal-root--narrow .terminal-search-field > .terminal-search-hint {
+    padding-left: 8px;
+}
+
+.terminal-root--narrow .terminal-search-field,
+.terminal-root--narrow .terminal-search-field > #unity-text-input,
+.terminal-root--narrow .terminal-search-field > #unity-text-input > .unity-text-element,
+.terminal-root--narrow .terminal-search-field > .terminal-search-hint,
+.terminal-root--narrow.terminal-text-size--small .terminal-log-row,
+.terminal-root--narrow.terminal-text-size--small .terminal-output-label,
+.terminal-root--narrow.terminal-text-size--small .terminal-output-label #unity-text-input,
+.terminal-root--narrow.terminal-text-size--small .terminal-output-label #unity-text-input .unity-text-element,
+.terminal-root--narrow.terminal-text-size--small .terminal-log-highlight,
+.terminal-root--narrow.terminal-text-size--small .terminal-input-caret,
+.terminal-root--narrow.terminal-text-size--small .terminal-input-field,
+.terminal-root--narrow.terminal-text-size--small .terminal-input-field > #unity-text-input,
+.terminal-root--narrow.terminal-text-size--small .terminal-input-field > #unity-text-input > .unity-text-element {
     font-size: 12px;
+}
+
+.terminal-root--narrow .terminal-container .input-container {
+    border-color: transparent;
+    background-color: var(--dxt-surface);
+}
+
+.terminal-root--narrow .terminal-input-caret {
+    margin-left: 9px;
+    margin-right: 5px;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+/* Some display fonts advance a full em per glyph. Reserve 40 px for the five-letter labels. */
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-inset-button .terminal-control-text {
+    margin: 0 1px;
+}
+
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-control-text,
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-type-chip__text,
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-type-chip__glyph,
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-search-hint,
+.terminal-root--narrow.terminal-root--wide-glyphs .terminal-search-count {
+    font-size: 10px;
+}
+
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-control-text,
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-type-chip__text,
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-type-chip__glyph,
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-search-hint,
+.terminal-root--narrow.terminal-root--square-glyphs .terminal-search-count {
+    font-size: 8px;
 }
 
 .terminal-root--narrow .terminal-log-row {
@@ -669,6 +815,7 @@
 }
 
 .terminal-root--narrow .terminal-input-field {
+    flex-basis: 0;
     min-width: 44px;
     min-height: 44px;
 }
