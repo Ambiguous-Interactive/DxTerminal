@@ -384,6 +384,10 @@
     color: var(--input-text-color);
 }
 
+.dxt-legacy .terminal-output-label #unity-text-input {
+    --unity-selection-color: var(--button-hover-bg);
+}
+
 .dxt-legacy .terminal-output-label--message,
 .dxt-legacy .terminal-output-label--message > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--message #unity-text-input,

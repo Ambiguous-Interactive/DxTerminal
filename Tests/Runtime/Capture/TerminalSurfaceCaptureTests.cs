@@ -249,6 +249,20 @@
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
         }
 
+        private static IEnumerator SelectTextRange(TextField field, int cursorIndex, int selectIndex)
+        {
+            TextSelectionFixture.PrepareCaret(field);
+            int frameBudget = FrameBudget;
+            do
+            {
+                field.SelectRange(cursorIndex, selectIndex);
+                yield return null;
+            } while (0 < --frameBudget && (field.cursorIndex != cursorIndex || field.selectIndex != selectIndex));
+
+            Assert.That(field.cursorIndex, Is.EqualTo(cursorIndex));
+            Assert.That(field.selectIndex, Is.EqualTo(selectIndex));
+        }
+
         private static int CountPixelsNear(Color32[] pixels, Color32 color)
         {
             int count = 0;
@@ -1753,6 +1767,23 @@
         }
 
         [UnityTest]
+        public IEnumerator SelectedErrorTextUsesTheLogTheme()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            yield return CaptureLogSelection("dx-dark-theme", new Color32(42, 52, 65, 255));
+            yield return CaptureLogSelection("dx-paper-theme", new Color32(230, 236, 245, 255));
+            yield return CaptureLogSelection("phosphor-theme", new Color32(31, 58, 42, 255));
+            yield return CaptureLogSelection("dx-high-contrast-theme", new Color32(38, 38, 38, 255));
+        }
+
+        [UnityTest]
+        public IEnumerator SelectedErrorTextUsesTheClassicHoverColor()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull);
+            yield return CaptureLogSelection("dark-theme", new Color32(72, 72, 74, 255));
+        }
+
+        [UnityTest]
         public IEnumerator CapturesClassicDarkLogRowBaselines()
         {
             yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
@@ -2972,6 +3003,38 @@
             expected color, so a fill that resolves to any other color, or
             draws nothing, fails.
          */
+        private IEnumerator CaptureLogSelection(string theme, Color32 textSelection)
+        {
+            const string message = "Enemy target is missing";
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log(TerminalLogType.Error, message);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+            TextField field = _terminal._uiDocument.rootVisualElement.Q<TextField>(className: "terminal-output-label--error");
+            Assert.That(field, Is.Not.Null);
+            Assert.That(field.value, Is.EqualTo(message));
+            VisualElement textInput = field.Q("unity-text-input");
+            Assert.That(textInput.customStyle.TryGetValue(new CustomStyleProperty<Color>("--unity-selection-color"), out Color resolved), Is.True);
+            Assert.That((Color32)resolved, Is.EqualTo(textSelection));
+
+            string scenario = "LogSelection-" + theme;
+            field.Focus();
+            yield return SelectTextRange(field, message.Length, message.Length);
+            yield return CaptureSurface(scenario + "-collapsed", CaptureBounds.Default(), Screen.width, Screen.height, keepFrame: true);
+            CaptureOutcome collapsed = _lastOutcome;
+            AssertAcceptable(collapsed);
+            Assert.That(field.selectIndex, Is.EqualTo(message.Length));
+            yield return SelectTextRange(field, message.Length, 0);
+            yield return CaptureSurface(scenario + "-selected", CaptureBounds.Default(), Screen.width, Screen.height, keepFrame: true);
+            AssertAcceptable(_lastOutcome);
+            Assert.That(field.selectIndex, Is.Zero);
+            Assert.That(field.cursorIndex, Is.EqualTo(message.Length));
+            AssertSelectionPixels(scenario, textSelection, collapsed);
+        }
+
         private IEnumerator CapturePaletteTextSelection(string scenario, Color32 textSelection)
         {
             RegisterFixtureCommands(CaptureCommandNames);
@@ -2994,6 +3057,11 @@
             AssertAcceptable(_lastOutcome);
             Assert.That(_palette._input.selectIndex, Is.Zero, "The query stayed selected through the capture");
 
+            AssertSelectionPixels(scenario, textSelection, collapsed);
+        }
+
+        private void AssertSelectionPixels(string scenario, Color32 textSelection, CaptureOutcome collapsed)
+        {
             int collapsedPixels = CountPixelsNear(collapsed.Frame.Value.Pixels, textSelection);
             int selectedPixels = CountPixelsNear(_lastOutcome.Frame.Value.Pixels, textSelection);
             Assert.That(
@@ -3014,16 +3082,7 @@
             }
 
             Assert.That(_palette._pendingCaretIndex.HasValue, Is.False, "The palette finished its own caret pass");
-            TextSelectionFixture.PrepareCaret(field);
-            frameBudget = FrameBudget;
-            do
-            {
-                field.SelectRange(cursorIndex, selectIndex);
-                yield return null;
-            } while (0 < --frameBudget && (field.cursorIndex != cursorIndex || field.selectIndex != selectIndex));
-
-            Assert.That(field.cursorIndex, Is.EqualTo(cursorIndex));
-            Assert.That(field.selectIndex, Is.EqualTo(selectIndex));
+            yield return SelectTextRange(field, cursorIndex, selectIndex);
         }
 
         private IEnumerator CaptureInspectorSurface(string scenario, UnityEngine.Object target)

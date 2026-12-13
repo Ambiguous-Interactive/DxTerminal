@@ -250,6 +250,15 @@ class ThemePaletteTests(unittest.TestCase):
             ],
         )
 
+    def test_selectable_log_rows_must_override_the_native_selection_color(self) -> None:
+        for prefix in ("", ".dxt-legacy "):
+            selector = prefix + ".terminal-output-label #unity-text-input"
+            source = selector + " { --unity-cursor-color: transparent; }"
+            self.assertEqual(
+                selection_color_violations(source),
+                [Violation(1, selector, "text field has no --unity-selection-color")],
+            )
+
     def test_each_styled_text_field_sets_its_selection_color(self) -> None:
         source = """.terminal-input-field > #unity-text-input { color: var(--dxt-ink); }
 .terminal-input-field>#unity-text-input { padding: 0; }

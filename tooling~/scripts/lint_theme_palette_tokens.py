@@ -65,6 +65,7 @@ CONTROL_CLASS = re.compile(
     r"|(?:terminal-type-chip|terminal-header-tab|palette-row)[\w-]*"
 )
 TEXT_FIELDS = (
+    ".terminal-output-label #unity-text-input",
     ".terminal-search-field > #unity-text-input",
     ".terminal-input-field > #unity-text-input",
     ".palette-input > #unity-text-input",

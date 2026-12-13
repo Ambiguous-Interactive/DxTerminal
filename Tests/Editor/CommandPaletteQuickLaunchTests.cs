@@ -61,9 +61,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         [TestCase(BaseStylesPath, ".terminal-input-field > #unity-text-input", "var(--dxt-text-selection)")]
         [TestCase(BaseStylesPath, ".palette-input > #unity-text-input", "var(--dxt-text-selection)")]
         [TestCase(BaseStylesPath, ".terminal-search-field > #unity-text-input", "var(--dxt-text-selection)")]
+        [TestCase(BaseStylesPath, ".terminal-output-label #unity-text-input", "var(--dxt-text-selection)")]
         [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-input-field > #unity-text-input", "var(--button-hover-bg)")]
         [TestCase(LegacyColorsPath, ".dxt-legacy .palette-input > #unity-text-input", "var(--button-hover-bg)")]
         [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-search-field > #unity-text-input", "var(--button-hover-bg)")]
+        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-output-label #unity-text-input", "var(--button-hover-bg)")]
         public void InputsDrawSelectedTextOnTheTextSelectionColor(string sheet, string selector, string color)
         {
             string uss = LoadStyles(sheet);

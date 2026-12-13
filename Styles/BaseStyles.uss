@@ -1268,6 +1268,7 @@
 
 .terminal-output-label #unity-text-input {
     min-width: 0;
+    --unity-selection-color: var(--dxt-text-selection);
     flex-grow: 1;
     flex-shrink: 1;
     white-space: normal;
