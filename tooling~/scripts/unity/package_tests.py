@@ -37,6 +37,9 @@ INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDevice
 PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
+ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
+ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
+ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
 READER_TEST = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ScreenReaderTrialMapsVisibleControls"
 
 RENDERED_TESTS = tuple(f"{ASSEMBLIES['PlayMode']}.{name}" for name in (
@@ -133,8 +136,12 @@ def read_results(path: Path, assembly: str, *, revision: str = "", rendered: boo
     if assembly == ASSEMBLIES["PlayMode"]:
         passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
         requirements = (INPUT_TEST,) if revision == PAGING_CONTROL else (INPUT_TEST, PAD_TEST)
-        if rendered:
-            requirements = (*requirements, READER_TEST, *RENDERED_TESTS)
+        if revision == ACTION_CONTROL:
+            if passed != set(ACTION_TESTS) or total != len(ACTION_TESTS):
+                raise ValueError("Actions control requires exactly the two review tests")
+            requirements = ACTION_TESTS
+        elif rendered:
+            requirements = (*requirements, READER_TEST, *RENDERED_TESTS, *ACTION_TESTS)
         for required in requirements:
             if required not in passed:
                 raise ValueError(f"PlayMode lacks {required} under the Both profile")
@@ -454,6 +461,55 @@ def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: st
             copy_text(file, output / file.name)
 
 
+def compare_action_frames(before: Path, after: Path) -> dict[str, list[str]]:
+    hashes = {}
+    for theme in ("dark", "classic"):
+        for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+            name = f"{theme}-{layout}.png"
+            pair = [(folder / name).read_bytes() for folder in (before, after)]
+            if media_frames.pixels(pair[0], size) == media_frames.pixels(pair[1], size):
+                raise ValueError(f"No change in {name}")
+            hashes[name] = [hashlib.sha256(data).hexdigest() for data in pair]
+    return hashes
+
+
+def compare_actions(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # Reuse the clean Both settings. Only the capture test differs from the archived control.
+    work = raw / "cards"
+    archive = work / "p"
+    evidence = out / "cards"
+    evidence.mkdir()
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(work / "settings", archive / "ProjectSettings")
+    package = create_project(archive, version, ACTION_CONTROL, graphics=True)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    fixture = project / "Packages" / PACKAGE / scene
+    shutil.copyfile(fixture, package / scene)
+    media = package / ".artifacts/media"
+    media.mkdir(parents=True)
+    (media / "request").write_text(f"all\n{ACTION_CONTROL}\n", encoding="ascii")
+    log = work / "PlayMode.log"
+    xml = work / "PlayMode.xml"
+    console = work / "console.log"
+    assembly = ASSEMBLIES["PlayMode"]
+    try:
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(archive), "-runTests",
+                            "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", ACTION_FILTER,
+                            "-testResults", str(xml), "-logFile", str(log)], 600, console)
+        summary = read_results(xml, assembly, revision=ACTION_CONTROL)
+        if code:
+            raise ValueError(f"Actions control exited {code}")
+        frames = compare_action_frames(media / ACTION_CONTROL / "review", out / "media/review")
+        report = {"renders": [ACTION_CONTROL, revision], "results": summary, "sha256": frames,
+                  "fixture": str(scene.as_posix()), "fixtureSha256": hashlib.sha256(fixture.read_bytes()).hexdigest()}
+        (evidence / "control.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    finally:
+        if (media / ACTION_CONTROL / "review").is_dir():
+            shutil.copytree(media / ACTION_CONTROL / "review", evidence / "before")
+        for file in (log, xml, console):
+            copy_text(file, evidence / file.name)
+
+
 def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
     # Verify the precise fix from the UI branch without any ListView changes.
     revision = PAGING_CONTROL
@@ -654,6 +710,7 @@ def main() -> int:
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
             media = package / ".artifacts/media"
             if args.graphics:
+                shutil.copytree(project / "ProjectSettings", raw / "cards/settings")
                 media.mkdir(parents=True)
                 (media / "request").write_text(f"all\n{revision}\n", encoding="ascii")
             package_suites(unity, project, raw, out, args.graphics, report)
@@ -687,6 +744,7 @@ def main() -> int:
                     except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
                         report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
+                    ("Actions control", lambda: compare_actions(unity, project, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
                     ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
                 ):

@@ -28,6 +28,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private const int Seed = 236;
         private static readonly DateTime Start = new(2000, 1, 1, 12, 4, 29, 2, DateTimeKind.Utc);
 
+        private bool _classic;
         private string _selection;
         private string _output;
         private string _pins;
@@ -71,6 +72,45 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             using NavigationSubmitEvent submit = NavigationSubmitEvent.GetPooled();
             submit.target = element;
             element.SendEvent(submit);
+        }
+
+        private static void RegisterCombat()
+        {
+            Terminal.Shell.ActiveTier = CommandTier.Player;
+            CommandBuilder heal = CommandBuilder
+                .Create("heal", "Heals a target")
+                .Group("Combat")
+                .Tier(CommandTier.Player)
+                .Arg<int>("amount", arg =>
+                {
+                    return arg.Required().Range(1, 100);
+                })
+                .Arg<string>("target", arg =>
+                {
+                    return arg.Choices("self", "ally", "enemy").Default("self");
+                })
+                .Handler(
+                    (_, args) =>
+                    {
+                        Terminal.Log("Healed {0} for {1} HP.", args.Get<string>("target"), args.Get<int>("amount"));
+                    }
+                );
+            CommandBuilder invincible = CommandBuilder
+                .Create("invincible", "Player takes no damage")
+                .Group("Combat")
+                .Tier(CommandTier.Tester)
+                .Arg<bool>("enabled", arg =>
+                {
+                    return arg.BoolChoices().Default(true);
+                })
+                .Handler(
+                    (_, args) =>
+                    {
+                        Terminal.Log("Invincible {0}", args.Get<bool>("enabled"));
+                    }
+                );
+            Assert.That(Terminal.Shell.AddCommand(heal, out _), Is.True);
+            Assert.That(Terminal.Shell.AddCommand(invincible, out _), Is.True);
         }
 
         private static void RegisterCommands()
@@ -145,7 +185,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal = _host.AddComponent<TerminalUI>();
             _terminal._uiDocument = document;
             _terminal.resetStateOnInit = true;
-            _terminal._themePack = Load<TerminalThemePack>("Packs/Themes/Dx.asset");
+            string scenario = TestContext.CurrentContext.Test.Name;
+            _classic = string.Equals(scenario, nameof(S2ReviewClassic), StringComparison.Ordinal);
+            _terminal._themePack = Load<TerminalThemePack>(_classic ? "Packs/Themes/ClassicThemes.asset" : "Packs/Themes/Dx.asset");
             _terminal._fontPack = Load<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
             _terminal._persistedMotionPreset = TerminalMotionPreset.Off;
             _terminal.maxHeight = 1f;
@@ -159,7 +201,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 return _now;
             });
             Terminal.Watches = new CommandWatchRegistry();
-            foreach (string name in new[] { "SimpleCommands", "ArgumentKinds" })
+            bool actions = scenario is nameof(S2Actions) or nameof(S6Gamepad) or nameof(S2ReviewDark) or nameof(S2ReviewClassic);
+            if (actions)
+            {
+                RegisterCombat();
+            }
+            foreach (string name in actions ? new[] { "ArgumentKinds" } : new[] { "SimpleCommands", "ArgumentKinds" })
             {
                 Type sample = Type.GetType("WallstopStudios.DxCommandTerminal.Samples." + name + Samples);
                 Assert.That(sample, Is.Not.Null, "Import the Terminal Commands sample before capturing media.");
@@ -229,6 +276,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator S2Actions()
         {
             return Run("S2");
+        }
+
+        [UnityTest]
+        public IEnumerator S2ReviewDark()
+        {
+            return ReviewCards("dark");
+        }
+
+        [UnityTest]
+        public IEnumerator S2ReviewClassic()
+        {
+            return ReviewCards("classic");
         }
 
         [UnityTest]
@@ -406,12 +465,27 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return string.Equals(_selection, "all", StringComparison.Ordinal) || string.Equals(_selection, name, StringComparison.Ordinal);
         }
 
+        private IEnumerator ReviewCards(string theme)
+        {
+            yield return ShowGame("S2");
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return Settle();
+            VisualElement card = _content.Q("ActionCard-invincible");
+            Assert.That(card, Is.Not.Null);
+            Assert.That(card.Q<Toggle>("ActionField-enabled").value, Is.True);
+            Assert.That(card.Q<Button>("ActionRunButton").enabledSelf, Is.False);
+            Assert.That(card.Q<Label>("ActionUnavailableReason").text, Does.Contain("Player"));
+            Assert.That(_content.Q("ActionCard-heal").Q<Label>("ActionPreviewLine").text, Does.Contain("ally"));
+            yield return Draw("S2", $"review/{theme}-wide", 1280, 720, 1f);
+            yield return Draw("S2", $"review/{theme}-touch", 390, 844, 1f);
+        }
+
         private IEnumerator ShowGame(string state)
         {
             _terminal.SetFont(_terminal._fontPack._fonts[0]);
             _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenFull);
-            _terminal.SetTheme("dx-dark");
+            _terminal.SetTheme(_classic ? "berry-smoothie-theme" : "dx-dark");
             _terminal.SetCursorBlinkPaused(true);
             yield return Settle();
             switch (state)
@@ -462,7 +536,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             _terminal.SelectTab(TerminalTab.Actions);
             yield return Settle();
-            Submit(_content.Q<Button>("ActionGroup-Commands"));
+            Submit(_content.Q<Button>("ActionGroup-Combat"));
             yield return Settle();
             VisualElement heal = _content.Q("ActionCard-heal");
             Assert.That(heal, Is.Not.Null);

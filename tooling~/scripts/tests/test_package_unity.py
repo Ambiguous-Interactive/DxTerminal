@@ -201,6 +201,8 @@ class PackageTests(unittest.TestCase):
                 "TerminalSurfaceCaptureTests.CapturesEmojiAbsentFromPlatform",
                 "TerminalSurfaceCaptureTests.CapturesEmojiGlyphFallback",
                 "TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget",
+                "TerminalMediaCaptureTests.S2ReviewDark",
+                "TerminalMediaCaptureTests.S2ReviewClassic",
             )
             for name in names:
                 with self.subTest(missing=name):
@@ -220,6 +222,29 @@ class PackageTests(unittest.TestCase):
                     )
                     with self.assertRaisesRegex(ValueError, name):
                         runner.read_results(path, assembly, rendered=True)
+
+    def test_action_control_needs_both_matching_tests_without_other_suites(self) -> None:
+        assembly = runner.ASSEMBLIES["PlayMode"]
+        expected = (f"{assembly}.TerminalMediaCaptureTests.S2ReviewDark",
+                    f"{assembly}.TerminalMediaCaptureTests.S2ReviewClassic")
+        with TemporaryDirectory() as directory:
+            result = Path(directory) / "PlayMode.xml"
+
+            def summary(cases: tuple[str, ...]) -> dict[str, int]:
+                tests = "".join(f'<test-case fullname="{name}" result="Passed"/>' for name in cases)
+                result.write_text(
+                    f'<test-run result="Passed" total="{len(cases)}" passed="{len(cases)}" failed="0" skipped="0" inconclusive="0">'
+                    f'<test-suite type="Assembly" name="{assembly}.dll" result="Passed">{tests}</test-suite></test-run>',
+                    encoding="utf-8",
+                )
+                return runner.read_results(result, assembly, revision=runner.ACTION_CONTROL)
+
+            self.assertEqual(summary(expected)["passed"], 2)
+            for cases in (expected[:1], expected[1:], expected + expected[:1], expected + (runner.INPUT_TEST,),
+                          (runner.PAD_TEST, runner.INPUT_TEST)):
+                with self.subTest(cases=cases):
+                    with self.assertRaisesRegex(ValueError, "Actions control"):
+                        summary(cases)
 
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [
