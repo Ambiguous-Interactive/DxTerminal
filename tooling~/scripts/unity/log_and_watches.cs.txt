@@ -1,0 +1,119 @@
+        private static IEnumerator WarmComparisonPanel()
+        {
+            // A standalone graphics run starts before the first panel has rendered.
+            // Let Unity initialize its shared UI resources before the leak baseline.
+            GameObject owner = new("Comparison panel warm-up");
+            PanelSettings settings = ScriptableObject.CreateInstance<PanelSettings>();
+            try
+            {
+                settings.themeStyleSheet = LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
+                owner.SetActive(false);
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                owner.SetActive(true);
+                document.rootVisualElement.Add(new TextField("Command"));
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(settings);
+            }
+
+            yield return null;
+            yield return null;
+            ReportComparisonTextures("Before");
+        }
+
+        private static void ReportComparisonTextures(string phase)
+        {
+            foreach (RenderTexture target in Resources.FindObjectsOfTypeAll<RenderTexture>())
+            {
+                Debug.Log($"[Comparison] {phase} {target.name} {target.width}x{target.height} {target.format} {target.hideFlags}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompareLogAndWatches()
+        {
+            const string message = "Enemy target is missing";
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+            {
+                _terminal.SetTheme(theme);
+                Terminal.Buffer.Clear();
+                Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
+                _terminal.RefreshUI();
+                yield return SettleRenders();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                yield return CaptureSelectedMessage(theme + "-selected-wide", 1280, 720, message);
+                yield return CaptureSelectedMessage(theme + "-selected-touch", 390, 844, message);
+            }
+
+            Terminal.Buffer.Clear();
+            Terminal.Log("Player joined");
+            _terminal._commandInput.Focus();
+            using WatchHandle hitPoints = Terminal.Watches.Watch(
+                "player.hp",
+                () =>
+                {
+                    return "87 / 100";
+                },
+                source: "PlayerStats.Health",
+                tier: CommandTier.Player
+            );
+            Assert.That(Terminal.Watches.SetPinned("player.hp", true), Is.True);
+            try
+            {
+                foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    _terminal.SampleWatchesNow();
+                    _terminal.RefreshUI();
+                    yield return SettleRenders();
+                    Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                    Assert.That(_terminal._watchesHudDocument.panelSettings, Is.SameAs(_terminal._uiDocument.panelSettings));
+                    Label value = _terminal._watchesHudDocument.rootVisualElement.Q<Label>("TerminalWatchesHudValue");
+                    Assert.That(value, Is.Not.Null);
+                    Assert.That(value.text, Is.EqualTo("87 / 100"));
+                    Assert.That(value.worldBound.width, Is.GreaterThan(0f));
+                    yield return CaptureSurface(theme + "-pinned-wide", CaptureBounds.Default(), 1280, 720);
+                    AssertAcceptable(_lastOutcome);
+                    yield return CaptureSurface(theme + "-pinned-touch", CaptureBounds.Default(), 390, 844);
+                    AssertAcceptable(_lastOutcome);
+                }
+            }
+            finally
+            {
+                Terminal.Watches.SetPinned("player.hp", false);
+            }
+        }
+
+        private IEnumerator CaptureSelectedMessage(string scenario, int width, int height, string message)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                TextField field = root.Q<TextField>(className: "terminal-output-label--error");
+                Assert.That(field, Is.Not.Null);
+                Assert.That(field.value, Is.EqualTo(message));
+                field.Q("unity-text-input").Focus();
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(message.Length, 0);
+                yield return SettleRenders();
+                Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.Contains(field.worldBound.center), Is.True);
+                Assert.That(field.cursorIndex, Is.EqualTo(message.Length));
+                Assert.That(field.selectIndex, Is.Zero);
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
+        }
