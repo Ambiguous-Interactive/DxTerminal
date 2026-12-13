@@ -100,6 +100,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 host.Release();
                 Object.DestroyImmediate(editor);
                 Undo.RevertAllDownToGroup(group);
+                if (terminal != null)
+                {
+                    Object.DestroyImmediate(terminal.gameObject);
+                }
                 Selection.activeObject = previous;
             }
         }

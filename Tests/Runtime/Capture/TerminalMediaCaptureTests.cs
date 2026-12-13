@@ -189,6 +189,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _classic = string.Equals(scenario, nameof(S2ReviewClassic), StringComparison.Ordinal);
             _terminal._themePack = Load<TerminalThemePack>(_classic ? "Packs/Themes/ClassicThemes.asset" : "Packs/Themes/Dx.asset");
             _terminal._fontPack = Load<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            if (string.Equals(scenario, nameof(E1Inspector), StringComparison.Ordinal))
+            {
+                _terminal._persistedTheme = "dx-dark-theme";
+                _terminal._persistedFont = _terminal._fontPack._fonts[0];
+            }
             _terminal._persistedMotionPreset = TerminalMotionPreset.Off;
             _terminal.maxHeight = 1f;
             _terminal.smallTerminalRatio = 1f;

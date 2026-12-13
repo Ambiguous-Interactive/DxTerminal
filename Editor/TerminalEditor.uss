@@ -196,6 +196,12 @@
     --editor-warn-border: #9c641b;
 }
 
+.dx-inspector .dx-validation,
+.dx-inspector .dx-status,
+.dx-inspector .dx-warning {
+    flex-shrink: 0;
+}
+
 .dx-inspector .dx-status,
 .dx-inspector .dx-warning {
     white-space: normal;

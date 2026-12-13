@@ -482,6 +482,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             status.name = "Status";
             root.Add(status);
             VisualElement validation = new() { name = "Validation" };
+            validation.AddToClassList("dx-validation");
             root.Add(validation);
             BuildAppearance(TerminalEditorControls.Section(root, "Appearance"), terminal);
             BuildLayout(TerminalEditorControls.Section(root, "Layout"), terminal);
