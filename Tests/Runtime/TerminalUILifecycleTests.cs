@@ -319,6 +319,7 @@
             Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "ASCII needs no second atlas");
 
             const string sample = "Launch 🚀  Smile 😄  Good 👍  Test 🧪";
+            Terminal.Buffer.Clear();
             Terminal.Log(sample);
             yield return null;
             yield return null;
@@ -331,8 +332,10 @@
             Assert.That(_terminal.CurrentFont == original, Is.True);
             UnityEngine.TextCore.Text.FontAsset symbols = composite.fallbackFontAssetTable[0];
             uint[] codePoints = { 0x1F680, 0x1F604, 0x1F44D, 0x1F9EA };
-            // Unity 2021 returns false when every requested character is already in the atlas.
-            symbols.TryAddCharacters(codePoints);
+            TextField output = root.Q<ScrollView>("LogScrollView").contentContainer.Q<TextField>();
+            Assert.That(output.value, Is.EqualTo(sample));
+            VisualElement native = output.Q("unity-text-input");
+            Assert.That(native.resolvedStyle.unityFontDefinition.fontAsset, Is.SameAs(composite), "The native log label must use the fallback chain");
             foreach (uint codePoint in codePoints)
             {
                 Assert.That(symbols.HasCharacter((int)codePoint), Is.True, $"The fallback must contain U+{codePoint:X}");
@@ -343,7 +346,52 @@
             Assert.That(container.style.unityFontDefinition.value.fontAsset == composite, Is.True, "Input and log share the same fallback");
             _terminal.enabled = false;
             yield return null;
-            Assert.That(composite == null, Is.True, "The temporary font must be released with the terminal");
+            Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "Teardown must detach the font from the old tree");
+            yield return null;
+            Assert.That(composite != null && composite.material != null, Is.True, "Deferred draws must keep valid materials");
+            Assert.That(symbols != null && symbols.atlasTextures[0] != null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator TwoSurfacesShareGlyphsAcrossFontChangesAndDisposal()
+        {
+            yield return SpawnTerminalWithDocument();
+            Font primary = _terminal._fontPack._fonts[0];
+            Font alternate = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset")._fonts[1];
+            Font symbols = _terminal._fontPack._emojiFallback;
+            Assert.That(primary != alternate, Is.True);
+            TerminalGlyphFallback log = new();
+            TerminalGlyphFallback palette = new();
+            VisualElement first = new();
+            VisualElement second = new();
+            log.SetFonts(primary, symbols);
+            palette.SetFonts(primary, symbols);
+            log.ObserveText(first, "ASCII only");
+            Assert.That(first.style.unityFontDefinition.value.fontAsset == null, Is.True);
+            log.ObserveText(first, "Launch 🚀");
+            palette.ObserveInput(second, "Smile 😄");
+            UnityEngine.TextCore.Text.FontAsset shared = first.style.unityFontDefinition.value.fontAsset;
+            Assert.That(shared != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            Assert.That(shared.hideFlags & HideFlags.DontUnloadUnusedAsset, Is.EqualTo(HideFlags.None));
+            for (int i = 0; i < 3; ++i)
+            {
+                log.SetFonts(alternate, symbols);
+                Assert.That(first.style.unityFontDefinition.value.fontAsset.sourceFontFile, Is.SameAs(alternate));
+                log.SetFonts(primary, symbols);
+                Assert.That(first.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            }
+            VisualElement replacement = new();
+            log.ObserveText(replacement, "Test 🧪");
+            Assert.That(first.style.unityFontDefinition.value.fontAsset == null, Is.True);
+            Assert.That(replacement.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            log.Clear();
+            yield return null;
+            Assert.That(shared != null && shared.material != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            Assert.That(shared.fallbackFontAssetTable[0].HasCharacter(0x1F9EA), Is.True);
+            palette.Clear();
+            Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
         }
 
         [UnityTest]
