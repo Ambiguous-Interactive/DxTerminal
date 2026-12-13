@@ -48,6 +48,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _lastHudMaxRows;
         private TerminalHudCorner _lastHudCorner = TerminalHudCorner.BottomRight;
         private bool _visible;
+        private bool _rowsPending;
 
         internal TerminalWatchesView(VisualElement tabParent, VisualElement hudParent, Action<string, bool> onPinToggled)
         {
@@ -120,6 +121,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             EnsureAttached();
             _visible = visible;
+            PopulateRowsIfNeeded();
             _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -144,6 +146,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _tabAttached = false;
             _tabParent = tabParent;
             EnsureAttached();
+            PopulateRowsIfNeeded();
         }
 
         /// <summary>
@@ -178,7 +181,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (registryChanged)
             {
-                RebuildRows();
+                // Release stale pins and tier-restricted values even if the tab stays hidden.
+                _rows.Clear();
+                _rowBindings.Clear();
+                _rowsPending = true;
+                PopulateRowsIfNeeded();
             }
 
             ApplyHudLayout(hudCorner, hudEnabled && _hudEntries.Count != 0);
@@ -206,17 +213,15 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
-        private void RebuildRows()
+        private void PopulateRowsIfNeeded()
         {
-            EnsureAttached();
-            if (!_tabAttached)
+            // The HUD can sample the registry before the terminal has a tab parent.
+            if (!_rowsPending || !_visible || !_tabAttached)
             {
                 return;
             }
 
-            _rows.Clear();
-            _rowBindings.Clear();
-
+            _rowsPending = false;
             int entryCount = _entries.Count;
             for (int index = 0; index < entryCount; ++index)
             {

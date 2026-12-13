@@ -3308,7 +3308,12 @@
                 return;
             }
 
-            root.style.unityFontDefinition = new StyleFontDefinition(font);
+            StyleFontDefinition definition = new(font);
+            root.style.unityFontDefinition = definition;
+            if (_watchesView != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
         }
 
         private int NormalizeCaret(int caret)
@@ -4169,6 +4174,13 @@
 
             hudRoot.pickingMode = PickingMode.Ignore;
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
+            // The separate HUD document cannot inherit a font resolved before its creation.
+            Font font = CurrentFont;
+            if (font != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            }
+
             SyncHudTheme();
         }
 

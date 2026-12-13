@@ -227,6 +227,57 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(LastLoggedError(), Does.Contain("No watch named 'nope.missing'"), "The command names the unknown watch");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HiddenTableShowsCurrentReadingsOnFirstOpen(bool attachAfterSampling)
+        {
+            const string key = "tests.first-reading";
+            int value = 12;
+            CommandWatchRegistry registry = new();
+            using WatchHandle watch = registry.Watch(
+                key,
+                () =>
+                {
+                    return value;
+                },
+                tier: CommandTier.Player
+            );
+            Assert.That(registry.SetPinned(key, true), Is.True);
+            VisualElement parent = new();
+            TerminalWatchesView view = new(attachAfterSampling ? null : parent, new VisualElement(), null);
+            registry.Sample(CommandTier.Player);
+            view.RefreshIfNeeded(registry, CommandTier.Player, true, 4, TerminalHudCorner.BottomRight);
+            Assert.That(view.HudRoot.Q<Label>("TerminalWatchesHudValue").text, Is.EqualTo("12"));
+            view.AttachTabTo(parent);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Null, "Opening the log does not build hidden watch rows");
+
+            value = 34;
+            registry.Sample(CommandTier.Player);
+            view.RefreshValues();
+            Assert.That(view.HudRoot.Q<Label>("TerminalWatchesHudValue").text, Is.EqualTo("34"));
+            view.SetVisible(true);
+            Label rowName = parent
+                .Query<Label>("TerminalWatchesName")
+                .Where(label =>
+                {
+                    return string.Equals(label.text, key, StringComparison.Ordinal);
+                })
+                .First();
+            Assert.That(rowName, Is.Not.Null, "A HUD sample before opening must not leave the table empty");
+            Assert.That(rowName.parent.Q<Label>("TerminalWatchesValue").text, Is.EqualTo("34"));
+
+            view.SetVisible(false);
+            view.SetVisible(true);
+            Assert.That(parent.Contains(rowName), Is.True, "Switching tabs reuses unchanged rows");
+            view.SetVisible(false);
+            Assert.That(registry.SetPinned(key, false), Is.True);
+            view.RefreshIfNeeded(registry, CommandTier.Player, true, 4, TerminalHudCorner.BottomRight);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Null, "Discard stale bindings until the next open");
+            Assert.That(view.HudRoot.Q("TerminalWatchesHudRow"), Is.Null);
+            view.SetVisible(true);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Not.Null);
+        }
+
         [UnityTest]
         public IEnumerator WatchesTabSelectsAndShowsRegistryRows()
         {
@@ -350,6 +401,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return WaitSeconds(0.1f);
             Assert.That(Terminal.Watches.IsPinned("hud.silver"), Is.False, "A second toggle unpins");
             Assert.That(hudDocumentRoot.Q("TerminalWatchesHud").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The HUD hides again");
+        }
+
+        [UnityTest]
+        public IEnumerator PinnedValuesUseTheTerminalFontWhileOpenAndClosed()
+        {
+            yield return SpawnTerminal(open: true);
+            Terminal.Watches.Watch(
+                "hud.font",
+                () =>
+                {
+                    return "123 fps";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
+            _terminal.SampleWatchesNow();
+            Assert.That(Terminal.Watches.SetPinned("hud.font", true), Is.True);
+            _terminal.SampleWatchesNow();
+            yield return null;
+            VisualElement hud = _terminal._watchesHudDocument.rootVisualElement.Q("TerminalWatchesHud");
+            Assert.That(_terminal.CurrentFont != null, Is.True, "The pack must resolve a font");
+            Assert.That(hud.style.unityFontDefinition.value.font, Is.EqualTo(_terminal.CurrentFont));
+
+            _terminal.SetState(TerminalState.Closed);
+            foreach (string path in new[] { "JetBrains_Mono/static/JetBrainsMono-Regular", "Source_Code_Pro/static/SourceCodePro-Regular" })
+            {
+                Font font = LoadAsset<Font>("Fonts/" + path + ".ttf");
+                Assert.That(font != null, Is.True, path);
+                _terminal.SetFont(font);
+                yield return null;
+                Assert.That(_terminal.IsClosed, Is.True);
+                Assert.That(hud.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hud.style.unityFontDefinition.value.font, Is.EqualTo(font));
+                Label value = hud.Q<Label>("TerminalWatchesHudValue");
+                Assert.That(value.resolvedStyle.unityFontDefinition.font, Is.EqualTo(font), path);
+            }
         }
 
         [UnityTest]
