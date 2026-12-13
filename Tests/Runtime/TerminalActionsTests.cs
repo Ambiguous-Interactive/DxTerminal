@@ -214,6 +214,27 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Toggle full = card.Q<Toggle>("ActionField-full");
                 Assert.That(full.label, Is.EqualTo("full"));
                 Assert.That(full.tooltip, Is.EqualTo("Restore to maximum."));
+                SliderInt amountRange = card.Q<SliderInt>("ActionSlider-amount");
+                Button runAction = card.Q<Button>("ActionRunButton");
+                _terminal.EditActionsValues();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(amountRange));
+                foreach (VisualElement target in new VisualElement[] { full, runAction })
+                {
+                    _terminal.Navigate(Vector2.down);
+                    yield return Settle();
+                    Assert.That(root.panel.focusController.focusedElement, Is.SameAs(target), target.name);
+                    AssertVisibleFocus(root, "Moving down follows the field order.");
+                }
+                foreach (VisualElement target in new VisualElement[] { full, amountRange })
+                {
+                    _terminal.Navigate(Vector2.up);
+                    yield return Settle();
+                    Assert.That(root.panel.focusController.focusedElement, Is.SameAs(target), target.name);
+                    AssertVisibleFocus(root, "Moving up reverses the field order.");
+                }
+                Assert.That(amountRange.value, Is.EqualTo(50));
+                Assert.That(healCount, Is.Zero);
                 Assert.That(full.value, Is.False);
                 VisualElement track = full.Q(className: "unity-toggle__input");
                 VisualElement thumb = track.Q(className: "unity-toggle__checkmark");
@@ -635,16 +656,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 // Jump into the card's fields with EditValues (North / Y).
                 yield return PressGamepadButton(gamepad, GamepadButton.North);
                 AssertVisibleFocus(root, "Focus enters card fields on Y.");
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(healCard.Q<SliderInt>("ActionSlider-amount")), "Edit Values enters the amount control.");
 
                 // Navigate to the bool switch and toggle it with Submit (South / A).
                 Toggle fullToggle = healCard.Q<Toggle>("ActionField-full");
                 Assert.That(fullToggle != null, "The bool argument renders as a Toggle.");
-                for (int step = 0; step < 12 && root.panel.focusController.focusedElement != fullToggle; ++step)
-                {
-                    yield return MoveDown(gamepad, shipped);
-                    AssertVisibleFocus(root, "Focus stays visible across fields.");
-                }
-
+                yield return MoveDown(gamepad, shipped);
+                AssertVisibleFocus(root, "Focus stays visible across fields.");
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(fullToggle), "Pad reaches the full toggle.");
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
                 Assert.That(fullToggle.value, Is.True, "Submit toggles the bool switch.");
@@ -652,12 +670,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 // Navigate to the Run button and press Submit (South / A).
                 Button runButton = healCard.Q<Button>("ActionRunButton");
-                for (int step = 0; step < 12 && root.panel.focusController.focusedElement != runButton; ++step)
-                {
-                    yield return MoveDown(gamepad, shipped);
-                    AssertVisibleFocus(root, "Focus stays visible moving to Run.");
-                }
-
+                yield return MoveDown(gamepad, shipped);
+                AssertVisibleFocus(root, "Focus stays visible moving to Run.");
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(runButton), "Pad reaches the Run button.");
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
 
