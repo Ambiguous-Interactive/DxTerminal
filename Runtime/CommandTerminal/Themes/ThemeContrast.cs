@@ -137,6 +137,48 @@
             return dark < light ? TextInk.White : TextInk.Black;
         }
 
+        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
+        {
+            double minimum = marker ? OutlineMinimum : TextMinimum;
+            if (minimum <= Measure(ink, panel, raised, badge).Ratio)
+            {
+                return ink;
+            }
+
+            /*
+                Move a failing tint toward the stronger endpoint. Test the rounded
+                eight-bit color so a channel rounded at draw time cannot drop it
+                below the target. Keep the lightest change that passes.
+             */
+            double dark = Measure(Color.black, panel, raised, badge).Ratio;
+            double light = Measure(Color.white, panel, raised, badge).Ratio;
+            Color best = dark < light ? Color.white : Color.black;
+            int endpoint = dark < light ? 255 : 0;
+            int low = -1;
+            int high = 255;
+            while (low + 1 < high)
+            {
+                int step = (low + high) / 2;
+                Color candidate = new(Mix(ink.r, step), Mix(ink.g, step), Mix(ink.b, step));
+                if (minimum <= Measure(candidate, panel, raised, badge).Ratio)
+                {
+                    best = candidate;
+                    high = step;
+                }
+                else
+                {
+                    low = step;
+                }
+            }
+
+            return best;
+
+            float Mix(float channel, int step)
+            {
+                return (float)Math.Round(channel * (255 - step) + (endpoint * step / 255f)) / 255f;
+            }
+        }
+
         internal static double Linearize(double channel)
         {
             return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);

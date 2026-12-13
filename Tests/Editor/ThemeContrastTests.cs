@@ -261,13 +261,14 @@
 
                     ++count;
                     Color panel = colors["terminal-bg"].ToColor();
-                    Color surface = panel;
+                    Color surface = ThemeContrast.ResultSurface(panel, colors["button-bg"].ToColor(), null);
+                    Assert.That(surface.a, Is.EqualTo(string.Equals(theme.Key, "slime-theme", StringComparison.Ordinal) ? 1f : panel.a), theme.Key);
                     Rgb background = new(surface.r, surface.g, surface.b, surface.a);
                     Rgb card = expanded ? colors["button-bg"] : new Rgb(0, 0);
                     Rgb? badgeFill = badge ? colors["button-bg"] : null;
                     Rgb original = colors[text];
                     double before = CardContrast(original, background, card, badgeFill);
-                    Color result = original.ToColor();
+                    Color result = ThemeContrast.LogInk(original.ToColor(), surface, expanded ? card.ToColor() : null, badgeFill?.ToColor(), marker);
                     Assert.That(result.Equals(original.ToColor()), Is.EqualTo(threshold <= before), theme.Key + " " + text);
                     if (before < threshold)
                     {
