@@ -663,6 +663,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(_content.Q<DropdownField>("Theme").value, Is.EqualTo("Dx Dark"));
                     Assert.That(_content.Q<DropdownField>("Font").value, Is.Not.Null.And.Not.Empty);
                 }
+                if (string.Equals(state, "E4", StringComparison.Ordinal))
+                {
+                    VisualElement chip = _content.Q("accent-swatch");
+                    Assert.That(chip, Is.Not.Null, name);
+                    Assert.That(chip.worldBound.width, Is.GreaterThanOrEqualTo(18f), name);
+                    Assert.That(_content.Q<Label>("accent-hex").text, Is.EqualTo("#5CD68F"), name);
+                    Assert.That((Color32)chip.resolvedStyle.backgroundColor, Is.EqualTo(new Color32(92, 214, 143, 255)), name);
+                }
                 if (narrow)
                 {
                     Vector2 screen = new(Screen.width, Screen.height);

@@ -316,6 +316,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             yield return null;
                             yield return null;
                             AssertFits(contents, width, 6);
+                            if (item == theme)
+                            {
+                                Assert.That(contents.Query(className: "dx-role-swatch").ToList(), Has.Count.EqualTo(21));
+                                VisualElement chip = contents.Q("accent-swatch");
+                                Color accent = theme.ReadRoleColors()["accent"];
+                                Assert.That(chip.worldBound.width, Is.GreaterThanOrEqualTo(18f));
+                                Assert.That(chip.worldBound.height, Is.GreaterThanOrEqualTo(18f));
+                                Assert.That(chip.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                                Assert.That((Color32)chip.resolvedStyle.backgroundColor, Is.EqualTo((Color32)accent));
+                                Assert.That(contents.Q<Label>("accent-hex").text, Is.EqualTo("#" + ColorUtility.ToHtmlStringRGB(accent)));
+                                Color surface = theme.ReadRoleColors()["surface"];
+                                Assert.That(contents.Q<Label>("surface-hex").text, Is.EqualTo("#" + ColorUtility.ToHtmlStringRGBA(surface)));
+                                Assert.That(contents.Q<ColorField>("accent-picker").bindingPath, Does.EndWith("._accent"));
+                            }
                         }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
                     }
