@@ -39,6 +39,18 @@ PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.View
 
 READER_TEST = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ScreenReaderTrialMapsVisibleControls"
 
+RENDERED_TESTS = tuple(f"{ASSEMBLIES['PlayMode']}.{name}" for name in (
+    "RenderedDeviceChecks.PointerSelectsCharactersAndCopiesToSystemClipboard",
+    "RenderedDeviceChecks.PointerExpandsTheErrorAndCopiesTheTrace",
+    "RenderedDeviceChecks.PointerFiltersAndCollapsesWithoutLosingSeverity",
+    "RenderedDeviceChecks.PointerAndNativeTextFindTheSameMatchesAsTheCommand",
+    "RenderedDeviceChecks.NarrowPanelIsBottomAnchoredWithLargeControls",
+    "TerminalUILifecycleTests.EmojiFallbackLoadsOnDemandAndLeavesTheSourceFontAndTextIntact",
+    "TerminalSurfaceCaptureTests.CapturesEmojiAbsentFromPlatform",
+    "TerminalSurfaceCaptureTests.CapturesEmojiGlyphFallback",
+    "TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget",
+))
+
 T13_LEGS = {
     "2021.3.45f1": ("unity-2021",),
     "2022.3.45f1": ("unity-2022",),
@@ -95,7 +107,7 @@ def copy_text(source: Path, target: Path) -> None:
     target.write_text(redact(text), encoding="utf-8")
 
 
-def read_results(path: Path, assembly: str, *, revision: str = "", reader: bool = False) -> dict[str, int]:
+def read_results(path: Path, assembly: str, *, revision: str = "", rendered: bool = False) -> dict[str, int]:
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
@@ -121,8 +133,8 @@ def read_results(path: Path, assembly: str, *, revision: str = "", reader: bool 
     if assembly == ASSEMBLIES["PlayMode"]:
         passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
         requirements = (INPUT_TEST,) if revision == PAGING_CONTROL else (INPUT_TEST, PAD_TEST)
-        if reader:
-            requirements = (*requirements, READER_TEST)
+        if rendered:
+            requirements = (*requirements, READER_TEST, *RENDERED_TESTS)
         for required in requirements:
             if required not in passed:
                 raise ValueError(f"PlayMode lacks {required} under the Both profile")
@@ -243,6 +255,27 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
     return project
 
 
+def verify_devices(folder: Path) -> int:
+    log = (folder / "devices.txt").read_text(encoding="utf-8-sig")
+    sizes = set(re.findall(r"^start \S+ graphics=(?!Null )\S+ screen=([1-9]\d{0,4})x([1-9]\d{0,4}) ", log, re.MULTILINE))
+    if len(sizes) != 1:
+        raise ValueError("devices.txt must record a consistent rendered Game view size")
+    width, height = sizes.pop()
+    names = ("selection", "expanded", "triage", "severity", "matches", "narrow")
+    seen: set[bytes] = set()
+    for name in names:
+        frame = folder / (name + ".png")
+        try:
+            rows = media_frames.pixels(frame.read_bytes(), (int(width), int(height)))
+            digest = hashlib.sha256(rows).digest()
+            if digest in seen:
+                raise ValueError("Two different controls produced the same capture")
+            seen.add(digest)
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{frame.name}: {exc}") from exc
+    return len(names)
+
+
 def retain_captures(captures: Path, out: Path, version: str) -> None:
     required = {
         "CapturesTerminalSmallSurface",
@@ -286,7 +319,7 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
                                 "-assemblyNames", assembly, "-testResults", str(xml), "-logFile", str(log)],
                                1200, raw / (mode + "-console.log"))
             phase["exitCode"] = code
-            phase.update(read_results(xml, assembly, reader=needs_reader(report.get("editorVersion", ""), graphics)))
+            phase.update(read_results(xml, assembly, rendered=needs_reader(report.get("editorVersion", ""), graphics)))
             if code != 0:
                 raise ValueError(f"{mode} Editor exited {code}")
             if not log.is_file() or not log.stat().st_size:
@@ -633,10 +666,11 @@ def main() -> int:
                     report["mediaFrames"] = len(frames)
                 except (OSError, ValueError) as exc:
                     report["errors"].append(f"Publication frames: {exc}")
-                if (project / "DeviceEvidence").is_dir():
+                try:
                     shutil.copytree(project / "DeviceEvidence", out / "devices")
-                else:
-                    report["errors"].append("Device evidence missing")
+                    report["deviceFrames"] = verify_devices(out / "devices")
+                except (OSError, ValueError) as exc:
+                    report["errors"].append(f"Device evidence: {exc}")
                 try:
                     retain_captures(package / ".artifacts/t4", out, args.version)
                 except (OSError, ValueError) as exc:
