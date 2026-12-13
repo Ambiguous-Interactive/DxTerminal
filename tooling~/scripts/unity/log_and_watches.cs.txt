@@ -138,6 +138,45 @@
             }
         }
 
+        [UnityTest]
+        public IEnumerator CompareTraceActions()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            yield return CaptureTraceDetails("dx-dark-theme");
+            yield return CaptureTraceDetails("dx-paper-theme");
+        }
+
+        [UnityTest]
+        public IEnumerator CompareClassicTraceActions()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: ClassicThemePackPath);
+            yield return CaptureTraceDetails("berry-smoothie-theme");
+            yield return CaptureTraceDetails("slime-theme");
+        }
+
+        private IEnumerator CaptureTraceDetails(string theme)
+        {
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log("Player entered the station");
+            Terminal.Buffer.HandleLog("Path to target is blocked", TerminalLogType.Warning, includeStackTrace: false);
+            Terminal.Buffer.HandleLog("Enemy target is missing", "  at Enemy.FindTarget () (at Assets/Enemy.cs:42)\n  at Patrol.Update () (at Assets/Patrol.cs:88)", TerminalLogType.Error);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement row = root.Q(className: "terminal-log-row--error");
+            row.Q<TextField>().Focus();
+            yield return SettleRenders();
+            Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+            Button trace = row.Q<Button>("TerminalLogCopyTrace");
+            trace.Focus();
+            yield return SettleRenders();
+            Assert.That(trace.panel.focusController.focusedElement, Is.SameAs(trace));
+            yield return CaptureComparison(theme + "-trace-wide", 1280, 720);
+            yield return CaptureComparison(theme + "-trace-touch", 390, 844);
+        }
+
         private IEnumerator CaptureHits(string theme)
         {
             TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");

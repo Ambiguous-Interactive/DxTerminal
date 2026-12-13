@@ -48,6 +48,7 @@ LIST_CONTROL = "e8e17605dc83ef6fd6f3c549436bc4ae81fa9bb2"
 COUNT_CONTROL = "493cf196edb80ed9153791bf6da6377d12440a5e"
 HUD_CONTROL = "a6b63e2ad6f8949efca95f0cb23960fda68e1b76"
 INK_CONTROL = "944cbe4da847a9882bf83df11fe135e3b8b73d12"
+TRACE_CONTROL = "3d6d1a2b03211ee60042e3f69162467793005ffc"
 MATCH_CONTROL = "c26889d5ee3989ea294521d26dd038562711eceb"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
@@ -220,7 +221,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, ROWS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
+    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, ROWS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -554,13 +555,13 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8")
-    if revision in (INK_CONTROL, MATCH_CONTROL):
+    if revision in (INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         check = "CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, 4.5);"
         method = method.replace("// Verify the selected ink.", check)
-    if revision in (COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
+    if revision in (COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         check = "Assert.That(count.text, Is.EqualTo((previous + 1).ToString(CultureInfo.InvariantCulture)));"
         method = method.replace("// Verify the current count.", check)
-    if revision in (HUD_CONTROL, INK_CONTROL, MATCH_CONTROL):
+    if revision in (HUD_CONTROL, INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         method = method.replace("// Verify reserved space.", "Assert.That(overlap, Is.False, scenario);")
     sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
     cleanup = "            if (_renderTexturesBefore.HasValue)"
@@ -651,7 +652,8 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
     hashes: dict[str, list[str]] = {}
     failures: list[str] = []
     controls = {"before": ROWS_CONTROL, "list": LIST_CONTROL, "count": COUNT_CONTROL, "hud": HUD_CONTROL, "ink": INK_CONTROL, "hits": MATCH_CONTROL}
-    for label, revision in controls.items():
+    trace_hashes: dict[str, list[str]] = {}
+    for label, revision in {**controls, "trace": TRACE_CONTROL}.items():
         work = raw / "appearance" / label
         evidence = out / "appearance" / label
         evidence.mkdir(parents=True)
@@ -661,8 +663,14 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         console = work / "console.log"
         assembly = ASSEMBLIES["PlayMode"]
         names = [assembly + ".TerminalSurfaceCaptureTests." + action for action in ["CompareLogAndWatches", "CompareClassicLogs"]]
-        if revision == MATCH_CONTROL:
+        if revision == TRACE_CONTROL:
+            names = [assembly + ".TerminalUIChromeTests." + method for method in (
+                "HeaderMarkLeavesRoomForSearchAndTheNarrowFontProbe", "NarrowTraceActionsHaveRoomToTap",
+                "TraceButtonsKeepTheirSizeAndShowTheDxFocusRing", "TraceButtonsUseReadableClassicTextAndFocusRings")]
+        if revision in (MATCH_CONTROL, TRACE_CONTROL):
             names.append(assembly + ".TerminalUIChromeTests.SearchKeepsTheRowInkAndAdaptsToClassicThemeChanges")
+            names.extend([assembly + ".TerminalSurfaceCaptureTests." + method
+                          for method in ("CompareTraceActions", "CompareClassicTraceActions")])
         test = ";".join(names)
         try:
             code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
@@ -677,6 +685,10 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                 if theme == "dx-dark-theme":
                     layouts.extend(["volume-wide", "volume-touch"])
                 layouts.extend(["hits-wide", "hits-touch"])
+                if revision == TRACE_CONTROL:
+                    layouts = []
+                if revision in (MATCH_CONTROL, TRACE_CONTROL):
+                    layouts.extend(["trace-wide", "trace-touch"])
                 for layout in layouts:
                     size = (1280, 720) if layout.endswith("wide") else (390, 844)
                     name = f"{theme}-{layout}"
@@ -687,7 +699,8 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                         raise ValueError(f"Incomplete {name} at {revision}")
                     pixels = png.read_bytes()
                     media_frames.pixels(pixels, size)
-                    hashes.setdefault(name, []).append(hashlib.sha256(pixels).hexdigest())
+                    target = trace_hashes if layout.startswith("trace-") else hashes
+                    target.setdefault(name, []).append(hashlib.sha256(pixels).hexdigest())
                     if layout.startswith("selected"):
                         collapsed = png.with_name(name + "-collapsed.png").read_bytes()
                         if media_frames.pixels(collapsed, size) == media_frames.pixels(pixels, size):
@@ -704,6 +717,13 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         raise ValueError(". ".join(failures))
     if len(hashes) != 24 or any(len(series) != len(controls) for series in hashes.values()):
         raise ValueError("Missing comparison frames")
+    traces = {"renders": [MATCH_CONTROL, TRACE_CONTROL], "sha256": trace_hashes}
+    (out / "appearance/trace.json").write_text(json.dumps(traces, indent=2) + "\n", encoding="utf-8")
+    if len(trace_hashes) != 8 or any(len(series) != 2 for series in trace_hashes.values()):
+        raise ValueError("Missing trace controls")
+    for key, pair in trace_hashes.items():
+        if key.startswith("dx-") and pair[0] == pair[1]:
+            failures.append(f"No visible header or trace change in {key}")
     result = {"renders": list(controls.values()), "sha256": hashes}
     for name, series in hashes.items():
         for token, i in (("-count-", 1), ("-pinned-", 2), ("-selected-", 3), ("-hits-", 4)):

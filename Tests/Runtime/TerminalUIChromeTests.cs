@@ -981,6 +981,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 ResolveStyles(terminalRoot);
                 Assert.That(terminalRoot.ClassListContains("dxt-legacy"), Is.True, theme);
+                Assert.That(terminalRoot.Q("TerminalMark").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
+                Assert.That(terminalRoot.Q<Label>(className: "terminal-header-title").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--button-bg"), (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: an on chip is raised, not selected");
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-error"), (Color32)errors.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-warning"), (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
@@ -1051,6 +1053,45 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             border on all four sides, and the current tab is ink over a 2 px
             accent indicator drawn as a child, not a one-sided border (#371).
          */
+        [UnityTest]
+        public IEnumerator HeaderMarkLeavesRoomForSearchAndTheNarrowFontProbe()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            VisualElement header = root.Q("TerminalHeader");
+            VisualElement mark = header.Q("TerminalMark");
+            Label title = header.Q<Label>(className: "terminal-header-title");
+            Assert.That(mark, Is.Not.Null);
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme", "phosphor-theme", "dx-high-contrast-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
+                Assert.That(title.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
+                string texture = string.Equals(theme, "dx-paper-theme", System.StringComparison.Ordinal) ? "TerminalMarkPaper" : "TerminalMark";
+                Assert.That(mark.resolvedStyle.backgroundImage.texture.name, Is.EqualTo(texture), theme);
+                Assert.That(mark.layout.width, Is.EqualTo(22f).Within(0.5f), theme);
+                Assert.That(mark.worldBound.xMax, Is.LessThanOrEqualTo(header.Q("TerminalTabs").worldBound.xMin), theme);
+                Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), theme);
+            }
+
+            root.style.width = 390f;
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(title.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+            Assert.That(title.layout.width, Is.GreaterThan(0f), "The title still measures the active font at touch sizes.");
+            AssertHeaderLayoutClean(header);
+
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(mark.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(title.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+        }
+
         [UnityTest]
         public IEnumerator DxDarkHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
         {
