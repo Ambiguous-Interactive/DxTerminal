@@ -310,7 +310,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
                         host.Surface.Add(contents);
                         contents.Bind(editor.serializedObject);
-                        foreach (int width in new[] { 300, 360, 480 })
+                        foreach (int width in item == theme ? new[] { 300, 360, 480, 640, 960, 300 } : new[] { 300, 360, 480 })
                         {
                             host.SetWidth(contents, width);
                             yield return null;
@@ -318,6 +318,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             AssertFits(contents, width, 6);
                             if (item == theme)
                             {
+                                VisualElement preview = contents.Q("RolePreview");
+                                Assert.That(preview, Is.Not.Null);
+                                VisualElement table = contents.Q("Color roles");
+                                if (640 <= width)
+                                {
+                                    Assert.That(table.worldBound.xMax, Is.LessThanOrEqualTo(preview.worldBound.xMin));
+                                }
+                                else
+                                {
+                                    Assert.That(preview.worldBound.yMax, Is.LessThanOrEqualTo(table.worldBound.yMin));
+                                }
+                                Assert.That(contents.Q<Label>("ink-body-result").text, Is.EqualTo("Pass"));
+                                Assert.That(contents.Q<Label>("ink-body-result").resolvedStyle.display, Is.EqualTo(640 <= width ? DisplayStyle.Flex : DisplayStyle.None));
+                                Assert.That((Color32)contents.Q<Label>("PreviewError").resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["error-text"]));
                                 Assert.That(contents.Query(className: "dx-role-swatch").ToList(), Has.Count.EqualTo(21));
                                 VisualElement chip = contents.Q("accent-swatch");
                                 Color accent = theme.ReadRoleColors()["accent"];
@@ -333,6 +347,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                         }
                         if (item == theme)
                         {
+                            VisualElement backdrop = contents.Q("PreviewBackdrop");
+                            Assert.That(backdrop.resolvedStyle.backgroundColor, Is.EqualTo(Color.black));
+                            contents.Q<Toggle>("PreviewBright").value = true;
+                            yield return null;
+                            Assert.That(backdrop.resolvedStyle.backgroundColor, Is.EqualTo(Color.white));
                             ColorField picker = contents.Q<ColorField>("accent-picker");
                             Label hex = contents.Q<Label>("accent-hex");
                             picker.value = new Color32(18, 52, 86, 120);
@@ -344,6 +363,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             Assert.That(hex.text, Is.EqualTo("#12345678"));
                             Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)));
                             yield return null;
+                            Assert.That((Color32)contents.Q<Label>("PreviewCommand").resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
                             Assert.That((Color32)contents.Q("accent-swatch").resolvedStyle.backgroundColor, Is.EqualTo(new Color32(18, 52, 86, 255)));
                         }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
