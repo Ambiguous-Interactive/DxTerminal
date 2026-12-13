@@ -6,6 +6,7 @@ namespace FirstRun
     using System.IO;
     using System.Reflection;
     using UnityEditor;
+    using UnityEditor.Compilation;
     using UnityEditor.SceneManagement;
     using UnityEngine;
     using UnityEngine.UIElements;
@@ -57,6 +58,18 @@ namespace FirstRun
             {
                 EditorApplication.delayCall += Create;
                 return;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dxNoInputPackage") >= 0)
+            {
+                UnityEditor.Compilation.Assembly[] compiled = CompilationPipeline.GetAssemblies(AssembliesType.Editor);
+                foreach (UnityEditor.Compilation.Assembly assembly in compiled)
+                {
+                    if (string.Equals(assembly.name, "WallstopStudios.DxCommandTerminal.Tests.Editor", StringComparison.Ordinal) && File.Exists(assembly.outputPath))
+                    {
+                        File.WriteAllText(Path.Combine(Project, "editor-tests.txt"), "Tests.Editor");
+                        break;
+                    }
+                }
             }
             bool menu = Array.IndexOf(Environment.GetCommandLineArgs(), "-dxQuickStart") >= 0;
             if (!menu)

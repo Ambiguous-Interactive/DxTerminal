@@ -17,9 +17,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using UnityEngine.SceneManagement;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
-#if ENABLE_INPUT_SYSTEM
-    using UnityEngine.InputSystem;
-#endif
 
     public sealed class TerminalInspectorLayoutTests
     {
@@ -250,15 +247,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             try
             {
 #if ENABLE_INPUT_SYSTEM
-                PlayerInput original = owner.GetComponent<PlayerInput>();
+                Component original = owner.GetComponent("PlayerInput");
 #else
                 TerminalKeyboardController original = owner.GetComponent<TerminalKeyboardController>();
 #endif
                 TerminalSetup.RepairInput(terminal);
                 TerminalSetup.RepairInput(terminal);
 #if ENABLE_INPUT_SYSTEM
-                Assert.That(owner.GetComponents<PlayerInput>(), Has.Length.EqualTo(1));
-                Assert.That(owner.GetComponent<PlayerInput>().actions != null, Is.True);
+                Component player = owner.GetComponent("PlayerInput");
+                Assert.That(player != null, Is.True);
+                Assert.That(owner.GetComponents(player.GetType()), Has.Length.EqualTo(1));
+                using (SerializedObject input = new(player))
+                {
+                    SerializedProperty actions = input.FindProperty("m_Actions");
+                    Assert.That(actions, Is.Not.Null);
+                    Assert.That(actions.objectReferenceValue != null, Is.True);
+                }
                 Assert.That(owner.GetComponent<TerminalPlayerInputController>().terminal == terminal, Is.True);
 #else
                 Assert.That(owner.GetComponents<TerminalKeyboardController>(), Has.Length.EqualTo(1));
@@ -267,7 +271,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(group);
 #if ENABLE_INPUT_SYSTEM
-                Assert.That(owner.GetComponent<PlayerInput>() == original, Is.True);
+                Assert.That(owner.GetComponent("PlayerInput") == original, Is.True);
 #else
                 Assert.That(owner.GetComponent<TerminalKeyboardController>() == original, Is.True);
 #endif

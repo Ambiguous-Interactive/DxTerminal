@@ -66,7 +66,7 @@ class SetupTrialTests(unittest.TestCase):
             guide = (runner.ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
             snippet = guide.split("```csharp\n", 1)[1].split("```", 1)[0]
             self.assertIn('RegisterCommand("hello-game"', snippet)
-            self.assertEqual((assets / "GameCommands.cs").read_text(encoding="utf-8"), snippet)
+            self.assertEqual((assets / "HelloGameCommand.cs").read_text(encoding="utf-8"), snippet)
             self.assertIn('ExecuteMenuItem("GameObject/DxTerminal/Terminal")',
                           (assets / "FirstRunProbe.cs").read_text(encoding="utf-8"))
             self.assertTrue((assets / "Upgrade.cs").is_file())

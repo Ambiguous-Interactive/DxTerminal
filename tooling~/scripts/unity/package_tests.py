@@ -674,9 +674,11 @@ def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
             copy_text(file, evidence / file.name)
 
 
-def install_archive(directory: Path, revision: str, version: str) -> dict[str, str]:
+def install_archive(directory: Path, revision: str, version: str, *, with_tests: bool = False) -> dict[str, str]:
     archive = directory / "local.zip"
     roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    if with_tests:
+        roots += ("Tests",)
     subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
                     "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
                    cwd=ROOT, check=True, timeout=90)
@@ -699,7 +701,7 @@ def stage_setup(assets: Path) -> None:
         shutil.copyfile(source / name, assets / name)
     install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
     snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
-    (assets / "GameCommands.cs").write_text(snippet, encoding="utf-8")
+    (assets / "HelloGameCommand.cs").write_text(snippet, encoding="utf-8")
 
 
 def setup_steps(path: Path, expected: list[str]) -> list[int]:
@@ -730,7 +732,7 @@ def menu_timings(path: Path, started: int) -> dict[str, int]:
 def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     """Measure unattended setup in clean local UPM projects. This does not measure participant time or SUS."""
     results: list[dict[str, Any]] = []
-    for attempt, profile in enumerate((2, 2, 2, 2, 2, 0, 1), start=1):
+    for attempt, profile in enumerate((2, 2, 2, 2, 2, 0, 1, 0), start=1):
         label = f"first-run-{attempt}"
         directory = raw / label
         evidence = out / label
@@ -741,22 +743,32 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
         results.append(receipt)
         try:
             project = prepare_profile(unity, directory / "p", directory, evidence, input_profile=profile)
-            dependencies = install_archive(directory, revision, version)
+            legacy_only = attempt == 8
+            dependencies = install_archive(directory, revision, version, with_tests=legacy_only)
+            options: dict[str, Any] = {"dependencies": dependencies}
+            extra = []
+            if legacy_only:
+                # Keep the original seven controls and exercise a project without the optional package.
+                dependencies.pop("com.unity.inputsystem")
+                options["testables"] = [PACKAGE]
+                extra.append("-dxNoInputPackage")
+            receipt["inputPackage"] = not legacy_only
             manifest = project / "Packages/manifest.json"
             if PACKAGE in manifest.read_text(encoding="utf-8"):
                 raise ValueError("The new project already has DxTerminal")
             log = directory / "editor.log"
             console = directory / "console.log"
             started = time.time_ns() // 1_000_000
-            manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+            manifest.write_text(json.dumps(options) + "\n", encoding="utf-8")
             stage_setup(project / "Assets")
             try:
-                code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart",
+                code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart", *extra,
                                     "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)], 300, console)
                 receipt["exit"] = code
             finally:
                 for file in (log, console, manifest, project / "steps.txt", project / "failure.txt",
-                             project / "Packages/packages-lock.json", project / "Assets/FirstRun.unity", project / "input-profile.txt"):
+                             project / "Packages/packages-lock.json", project / "Assets/FirstRun.unity", project / "input-profile.txt",
+                             project / "editor-tests.txt"):
                     copy_text(file, evidence / file.name)
                 if (project / "result.png").is_file():
                     shutil.copyfile(project / "result.png", evidence / "result.png")
@@ -764,6 +776,11 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
                 raise ValueError(f"The menu trial failed, exit {code}")
             if (evidence / "input-profile.txt").read_text(encoding="utf-8-sig") != str(profile):
                 raise ValueError(f"The compiled input symbols did not match profile {profile}")
+            lock = json.loads((evidence / "packages-lock.json").read_text(encoding="utf-8-sig"))["dependencies"]
+            if ("com.unity.inputsystem" in lock) != receipt["inputPackage"]:
+                raise ValueError("Unexpected Input System dependency")
+            if legacy_only and (evidence / "editor-tests.txt").read_text(encoding="utf-8-sig") != "Tests.Editor":
+                raise ValueError("Editor tests missing from the legacy-only package")
             receipt["elapsedMs"] = menu_timings(project / "steps.txt", started)
             media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
             receipt["passed"] = True

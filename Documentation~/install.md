@@ -32,13 +32,13 @@ window leaves an existing sample import alone. Choose **Create terminal** and sa
 
 ## Run your own command
 
-Exit Play mode. Create `Assets/GameCommands.cs` and replace the file contents with this code.
+Exit Play mode. Create `Assets/HelloGameCommand.cs` and replace the file contents with this code.
 
 ```csharp
 using WallstopStudios.DxCommandTerminal.Attributes;
 using WallstopStudios.DxCommandTerminal.Backend;
 
-public static class GameCommands
+public static class HelloGameCommand
 {
     [RegisterCommand("hello-game", Help = "Check the terminal")]
     public static void Hello(CommandArg[] args)
