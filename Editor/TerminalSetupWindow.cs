@@ -132,7 +132,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             VisualElement footer = new();
             footer.AddToClassList("dx-editor-footer");
             footer.Add(new Button(Close) { text = "Cancel" });
-            Button create = new(CreateTerminal) { name = "CreateTerminal", text = "Create terminal" };
+            Button create = new(() =>
+            {
+                CreateTerminal();
+                Close();
+            })
+            {
+                name = "CreateTerminal",
+                text = "Create terminal",
+            };
             create.AddToClassList("dx-primary");
             footer.Add(create);
             root.Add(footer);
@@ -147,22 +155,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             preview.AddToClassList(ThemeClasses[_theme]);
         }
 
-        private void AddAnchor(TerminalAnchor anchor, string label)
-        {
-            Button button = new(() =>
-            {
-                SelectAnchor(anchor);
-            })
-            {
-                text = label,
-                name = label,
-                userData = anchor,
-            };
-            button.AddToClassList("dx-segment");
-            _anchors.Add(button);
-        }
-
-        private void SelectAnchor(TerminalAnchor anchor)
+        internal void SelectAnchor(TerminalAnchor anchor)
         {
             _anchor = anchor;
             foreach (VisualElement button in _anchors.Children())
@@ -178,15 +171,30 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             };
         }
 
-        private void CreateTerminal()
+        internal TerminalUI CreateTerminal()
         {
             TerminalSettingsProvider.GetOrCreate();
-            TerminalSetup.Create(null, _anchor, ThemeClasses[_theme], _quickLaunch);
+            TerminalUI terminal = TerminalSetup.Create(null, _anchor, ThemeClasses[_theme], _quickLaunch);
             if (_importSamples && AvailableSamples() is Sample sample && !sample.Import(Sample.ImportOptions.None))
             {
                 Debug.LogWarning("Unity could not import the DxTerminal examples. Use Package Manager > DxTerminal > Samples to try again.");
             }
-            Close();
+            return terminal;
+        }
+
+        private void AddAnchor(TerminalAnchor anchor, string label)
+        {
+            Button button = new(() =>
+            {
+                SelectAnchor(anchor);
+            })
+            {
+                text = label,
+                name = label,
+                userData = anchor,
+            };
+            button.AddToClassList("dx-segment");
+            _anchors.Add(button);
         }
     }
 }
