@@ -7,35 +7,33 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using UnityEngine.TextCore.LowLevel;
     using UnityEngine.TextCore.Text;
     using UnityEngine.UIElements;
-    using Object = UnityEngine.Object;
 
     /*
-        Panel text settings can be shared with unrelated game UI. Keep the
-        fallback chain on this surface and leave the document font intact.
-        Dynamic atlases cost memory even for one character, so create them
-        only when a symbol or supplementary character reaches the view.
+        Keep private font chains off shared PanelTextSettings. TextCore can
+        still draw a material after its element has left the tree. Detach
+        the style and let Unity unload unused assets instead of destroying
+        textures underneath queued draws. Cache only the last few faces.
      */
     internal sealed class TerminalGlyphFallback
     {
+        private const int MaxFaces = 4;
+        private const HideFlags Temporary = HideFlags.HideAndDontSave & ~HideFlags.DontUnloadUnusedAsset;
+        private static readonly List<FontAsset> Faces = new(MaxFaces);
+
         private Font _primary;
         private Font _fallback;
         private FontAsset _composite;
-        private FontAsset _symbols;
         private VisualElement _scope;
         private string _lastInput;
         private bool _attempted;
+#if !UNITY_2022_2_OR_NEWER
+        private uint[] _scalar;
+#endif
 
-        private static bool NeedsFallback(string value)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetFonts()
         {
-            for (int i = 0; i < value.Length; ++i)
-            {
-                char ch = value[i];
-                if (0x80 <= ch && (char.IsSurrogatePair(value, i) || char.GetUnicodeCategory(ch) == UnicodeCategory.OtherSymbol))
-                {
-                    return true;
-                }
-            }
-            return false;
+            Faces.Clear();
         }
 
         private static FontAsset Create(Font font, int size, int padding, int atlasSize)
@@ -43,11 +41,56 @@ namespace WallstopStudios.DxCommandTerminal.UI
             FontAsset asset = FontAsset.CreateFontAsset(font, size, padding, GlyphRenderMode.SDFAA, atlasSize, atlasSize, AtlasPopulationMode.Dynamic, true);
             if (asset != null)
             {
-                asset.hideFlags = HideFlags.DontSave;
-                asset.atlasTextures[0].hideFlags = HideFlags.DontSave;
-                asset.material.hideFlags = HideFlags.DontSave;
+                asset.hideFlags = Temporary;
+                asset.atlasTextures[0].hideFlags = Temporary;
+                asset.material.hideFlags = Temporary;
             }
             return asset;
+        }
+
+        private static FontAsset Resolve(Font primary, Font fallback)
+        {
+            FontAsset symbols = null;
+            for (int i = Faces.Count - 1; 0 <= i; --i)
+            {
+                FontAsset face = Faces[i];
+                if (face == null || face.fallbackFontAssetTable == null || face.fallbackFontAssetTable.Count == 0 || face.fallbackFontAssetTable[0] == null)
+                {
+                    Faces.RemoveAt(i);
+                    continue;
+                }
+
+                FontAsset candidate = face.fallbackFontAssetTable[0];
+                if (candidate.sourceFontFile == fallback)
+                {
+                    symbols = candidate;
+                    if (face.sourceFontFile == primary)
+                    {
+                        return face;
+                    }
+                }
+            }
+
+            if (symbols == null)
+            {
+                symbols = Create(fallback, 48, 5, 512);
+                if (symbols == null)
+                {
+                    return null;
+                }
+            }
+
+            FontAsset composite = Create(primary, 90, 9, 1024);
+            if (composite != null)
+            {
+                composite.fallbackFontAssetTable = new List<FontAsset> { symbols };
+                if (Faces.Count == MaxFaces)
+                {
+                    Faces.RemoveAt(0);
+                }
+                Faces.Add(composite);
+            }
+            return composite;
         }
 
         internal void SetFonts(Font primary, Font fallback)
@@ -69,45 +112,80 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         internal void ObserveInput(VisualElement scope, string value)
         {
-            if (_attempted || string.Equals(value, _lastInput, StringComparison.Ordinal))
+            if ((!_attempted || ReferenceEquals(scope, _scope)) && string.Equals(value, _lastInput, StringComparison.Ordinal))
             {
                 return;
             }
-
             _lastInput = value;
             ObserveText(scope, value);
         }
 
         internal void ObserveText(VisualElement scope, string value)
         {
-            if (!_attempted && _fallback != null && !string.IsNullOrEmpty(value) && NeedsFallback(value))
+            if (scope == null || _fallback == null || string.IsNullOrEmpty(value))
             {
-                Attach(scope);
+                return;
+            }
+
+            for (int i = 0; i < value.Length; ++i)
+            {
+                char ch = value[i];
+                if (ch < 0x80)
+                {
+                    continue;
+                }
+                bool pair = char.IsSurrogatePair(value, i);
+                if (!pair && char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol)
+                {
+                    continue;
+                }
+
+                if (!_attempted || (_composite != null && !ReferenceEquals(_scope, scope)))
+                {
+                    Attach(scope);
+                }
+                if (_composite == null)
+                {
+                    return;
+                }
+
+                uint codePoint = pair ? (uint)char.ConvertToUtf32(value, i) : ch;
+                if (pair)
+                {
+                    ++i;
+                }
+                // Warm the complete Unicode scalar before UI Toolkit schedules the text job.
+                FontAsset symbols = _composite.fallbackFontAssetTable[0];
+#if UNITY_2022_2_OR_NEWER
+                symbols.HasCharacter(codePoint, searchFallbacks: false, tryAddCharacter: true);
+#else
+                if (!symbols.HasCharacter((int)codePoint))
+                {
+                    _scalar ??= new uint[1];
+                    _scalar[0] = codePoint;
+                    symbols.TryAddCharacters(_scalar);
+                }
+#endif
             }
         }
 
         internal void Clear()
         {
+            Detach();
+            _primary = null;
+            _fallback = null;
+            _composite = null;
+            _lastInput = null;
+            _attempted = false;
+        }
+
+        private void Detach()
+        {
             if (_scope != null && _scope.style.unityFontDefinition.value.fontAsset == _composite)
             {
                 _scope.style.unityFontDefinition = StyleKeyword.Null;
             }
-
-            if (_composite != null)
-            {
-                Object.Destroy(_composite);
-            }
-            if (_symbols != null)
-            {
-                Object.Destroy(_symbols);
-            }
-            _primary = null;
-            _fallback = null;
-            _composite = null;
-            _symbols = null;
             _scope = null;
-            _lastInput = null;
-            _attempted = false;
         }
 
         private void Attach(VisualElement scope)
@@ -118,23 +196,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             _attempted = true;
-            _symbols = Create(_fallback, 48, 5, 512);
-            if (_symbols == null)
-            {
-                return;
-            }
-
-            _composite = Create(_primary, 90, 9, 1024);
             if (_composite == null)
             {
-                Object.Destroy(_symbols);
-                _symbols = null;
-                return;
+                _composite = Resolve(_primary, _fallback);
             }
-
-            _composite.fallbackFontAssetTable = new List<FontAsset> { _symbols };
-            scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
-            _scope = scope;
+            if (_composite != null)
+            {
+                Detach();
+                scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
+                _scope = scope;
+            }
         }
     }
 }
