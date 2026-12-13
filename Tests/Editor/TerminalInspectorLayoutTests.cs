@@ -2,6 +2,7 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
     using System.Collections;
+    using Backend;
     using DxCommandTerminal.Editor;
     using DxCommandTerminal.Editor.CustomEditors;
     using DxCommandTerminal.Editor.Helper;
@@ -10,8 +11,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using Themes;
     using UI;
     using UnityEditor;
+    using UnityEditor.SceneManagement;
     using UnityEditor.UIElements;
     using UnityEngine;
+    using UnityEngine.SceneManagement;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
 
@@ -501,6 +504,127 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.white, Color.black), Is.EqualTo(-107.88).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.gray, Color.gray), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator ProfileInspectorFitsEachSupportedWidth()
+        {
+            TerminalBuildProfile profile = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(profile);
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                VisualElement contents = editor.CreateInspectorGUI();
+                Assert.That(contents, Is.Not.Null);
+                Assert.That(contents.Q<Button>("Recommended"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("PlayerConsole"), Is.Not.Null);
+                Assert.That(contents.Q<Toggle>("ReleasePlayer").value, Is.True);
+                Assert.That(contents.Q<Toggle>("ReleaseDeveloper").value, Is.False);
+                host.Mount();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
+                host.Surface.Add(contents);
+                contents.Bind(editor.serializedObject);
+                foreach (int width in new[] { 300, 360, 480, 800 })
+                {
+                    host.SetWidth(contents, width);
+                    yield return null;
+                    yield return null;
+                    AssertFits(contents, width);
+                }
+                // A short capture can clip the profile, but its help text must stay below every column.
+                Label footer = contents.Q<Label>("BuildProfileHelp");
+                Assert.That(footer, Is.Not.Null);
+                foreach ((int width, int height) in new[] { (397, 489), (640, 360) })
+                {
+                    host.SetWidth(contents, width);
+                    contents.style.height = height;
+                    yield return null;
+                    yield return null;
+                    AssertFits(contents, width);
+                    foreach (string name in new[] { "Editor", "Development", "Release" })
+                    {
+                        Foldout section = contents.Q<Foldout>(name);
+                        Assert.That(section, Is.Not.Null, name);
+                        Assert.That(footer.worldBound.yMin, Is.GreaterThanOrEqualTo(section.worldBound.yMax - 0.5f), name);
+                    }
+                }
+
+                Toggle tester = contents.Q<Toggle>("ReleaseTester");
+                tester.value = true;
+                Assert.That(profile.Release.Allows(CommandTier.Tester), Is.True);
+                Assert.That(profile.Release.Allows(CommandTier.Developer), Is.False);
+                Assert.That(profile.Development.Allows(CommandTier.Developer), Is.True);
+            }
+            finally
+            {
+                host.Release();
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void BatchOptionsApplyReleaseSymbolsToOneBuildAndKeepGameDefines()
+        {
+            TerminalBuildProfile profile = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                TerminalBuild.UseProfile(profile);
+                BuildPlayerOptions options = new() { extraScriptingDefines = new[] { "GAME" } };
+                BuildPlayerOptions release = TerminalBuild.Configure(options);
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_STRIP_TESTER"));
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_STRIP_DEVELOPER"));
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_NO_UI"));
+                Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
+                options.options = BuildOptions.Development;
+                BuildPlayerOptions development = TerminalBuild.Configure(options);
+                Assert.That(development.extraScriptingDefines, Is.EquivalentTo(new[] { "GAME", "DXTERMINAL_THREE_FINGER_TAP" }));
+                Assert.That(release.extraScriptingDefines, Does.Not.Contain("DXTERMINAL_THREE_FINGER_TAP"));
+                development.options = BuildOptions.None;
+                Assert.That(
+                    TerminalBuild.Configure(development).extraScriptingDefines,
+                    Is.EquivalentTo(release.extraScriptingDefines),
+                    "Reusing options drops the development gesture"
+                );
+                Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
+            }
+            finally
+            {
+                TerminalBuild.UseProfile(null);
+                Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void SceneRemovalFindsInactiveChildrenAndPreservesSharedComponents()
+        {
+            Scene original = SceneManager.GetActiveScene();
+            Scene scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+                GameObject root = new("Root");
+                SceneManager.MoveGameObjectToScene(root, scene);
+                GameObject child = new("Shared UI");
+                child.SetActive(false);
+                SceneManager.MoveGameObjectToScene(child, scene);
+                child.transform.SetParent(root.transform, false);
+                UIDocument shared = child.AddComponent<UIDocument>();
+                child.AddComponent<TerminalUI>();
+                child.AddComponent<CommandPaletteUI>();
+                TerminalBuildProcessor.RemoveSurfaces(scene);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+                Assert.That(shared != null, Is.True);
+                Assert.That(child.GetComponent<TerminalUI>() == null, Is.True);
+                Assert.That(child.GetComponent<CommandPaletteUI>() == null, Is.True);
+                Assert.That(child.GetComponent<TerminalKeyboardController>() == null, Is.True);
+            }
+            finally
+            {
+                Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+            }
         }
 
         private sealed class Host : EditorWindow
