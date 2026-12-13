@@ -59,9 +59,11 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - `LegacyColors.uss` preserves widget colors for sheets that only supply legacy variables. Keep those variables in that stylesheet when editing a legacy rule.
 - `npm --prefix tooling~ run lint:theme-palette-tokens` checks BaseStyles role names, legacy palette defaults, and shipped theme variables. It also requires a `.dxt-legacy` rule
   for each role-colored palette, header, search, chip, input and signature-line selector in `BaseStyles.uss`.
-- The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Text fields select with
-  `var(--dxt-text-selection)` (`var(--button-hover-bg)` under `.dxt-legacy`). Input text never takes an error or warning color. There is no border allow-list: draw an indicator
-  (the current tab's accent bar) as a child element.
+- The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Draw an indicator such as the
+  current tab's accent bar as a child element. Input text never takes an error or warning color.
+- The log and search use `var(--text-selection-overlay)` because Unity paints native selection over the glyphs. Generated sheets derive the tint from the surface and text-selection
+  roles. Classic sheets inherit a translucent default. The command and Quick launch inputs draw syntax above the selection and use `var(--dxt-text-selection)` or
+  `var(--button-hover-bg)` in Classic. Check the letters and the highlight in rendered frames.
 - UI Toolkit has no `:focus-within`, so input state is a class on the container: `input-container--focused` and `palette-input-container--focused` select `selection-line`;
   `palette-input-container--failed` selects `error-line` and comes after the focused rule, so it wins while the input holds focus. Focused buttons get an `accent` border and keep
   their fill.

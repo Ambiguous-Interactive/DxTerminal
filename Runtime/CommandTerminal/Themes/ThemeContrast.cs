@@ -61,7 +61,7 @@
             ("white", Color.white),
         };
 
-        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer)
+        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control = null)
         {
             double worstRatio = double.PositiveInfinity;
             string worstBackdrop = string.Empty;
@@ -69,6 +69,10 @@
             {
                 Color baseColor = Over(surface, game);
                 Color background = backdropLayer is Color layer ? Over(layer, baseColor) : baseColor;
+                if (control is Color fill)
+                {
+                    background = Over(fill, background);
+                }
                 double front = Luminance(Over(foreground, background));
                 double back = Luminance(background);
                 double ratio = (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
@@ -82,9 +86,66 @@
             return (worstRatio, worstBackdrop);
         }
 
+        internal static Color ResultSurface(Color terminal, Color? hover, Color? selected)
+        {
+            if (terminal.a < 1f && (NeedsSolidSurface(terminal, null) || NeedsSolidSurface(terminal, hover) || NeedsSolidSurface(terminal, selected)))
+            {
+                // A single foreground cannot span both the brightest and the darkest game scenes.
+                terminal.a = 1f;
+            }
+            return terminal;
+        }
+
+        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
+        {
+            double minimum = marker ? OutlineMinimum : TextMinimum;
+            if (minimum <= Measure(ink, panel, raised, badge).Ratio)
+            {
+                return ink;
+            }
+
+            /*
+                Move a failing tint toward the stronger endpoint. Test the rounded
+                eight-bit color so a channel rounded at draw time cannot drop it
+                below the target. Keep the lightest change that passes.
+             */
+            double dark = Measure(Color.black, panel, raised, badge).Ratio;
+            double light = Measure(Color.white, panel, raised, badge).Ratio;
+            Color best = dark < light ? Color.white : Color.black;
+            int endpoint = dark < light ? 255 : 0;
+            int low = -1;
+            int high = 255;
+            while (low + 1 < high)
+            {
+                int step = (low + high) / 2;
+                Color candidate = new(Mix(ink.r, step), Mix(ink.g, step), Mix(ink.b, step));
+                if (minimum <= Measure(candidate, panel, raised, badge).Ratio)
+                {
+                    best = candidate;
+                    high = step;
+                }
+                else
+                {
+                    low = step;
+                }
+            }
+
+            return best;
+
+            float Mix(float channel, int step)
+            {
+                return (float)Math.Round(channel * (255 - step) + (endpoint * step / 255f)) / 255f;
+            }
+        }
+
         internal static double Linearize(double channel)
         {
             return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        private static bool NeedsSolidSurface(Color terminal, Color? fill)
+        {
+            return Measure(Color.black, terminal, fill).Ratio < TextMinimum && Measure(Color.white, terminal, fill).Ratio < TextMinimum;
         }
 
         private static Color Over(Color foreground, Color opaqueBackground)

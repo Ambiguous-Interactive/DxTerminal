@@ -213,7 +213,7 @@
 
 .terminal-search-field > #unity-text-input {
     --unity-cursor-color: var(--dxt-accent);
-    --unity-selection-color: var(--dxt-text-selection);
+    --unity-selection-color: var(--text-selection-overlay);
     min-width: 0;
     background-color: var(--dxt-input);
     color: var(--dxt-ink);
@@ -1220,6 +1220,7 @@
 
 .terminal-output-label #unity-text-input {
     min-width: 0;
+    --unity-selection-color: var(--text-selection-overlay);
     flex-grow: 1;
     flex-shrink: 1;
     white-space: normal;
