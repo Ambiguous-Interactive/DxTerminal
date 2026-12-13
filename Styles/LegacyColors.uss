@@ -102,6 +102,41 @@
     color: var(--text-message);
 }
 
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button:hover,
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button:active {
+    background-color: var(--button-hover-bg);
+    color: var(--button-hover-text);
+}
+
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus {
+    border-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus:hover,
+.dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus:active {
+    border-color: var(--button-hover-text);
+}
+
+.dxt-legacy.dxt-card-black .terminal-log-row__trace-actions {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-card-white .terminal-log-row__trace-actions {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-hover-black .terminal-log-row__trace-actions {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-hover-white .terminal-log-row__trace-actions {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
 .dxt-legacy .terminal-header-tab {
     color: var(--text-shell);
 }
@@ -331,31 +366,41 @@
 }
 
 .dxt-legacy .terminal-output-label--message,
+.dxt-legacy .terminal-output-label--message > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--message #unity-text-input,
+.dxt-legacy .terminal-output-label--message #unity-text-input .unity-text-element,
 .dxt-legacy .terminal-output-label--message .unity-text-element {
     color: var(--text-message);
 }
 
 .dxt-legacy .terminal-output-label--warning,
+.dxt-legacy .terminal-output-label--warning > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--warning #unity-text-input,
+.dxt-legacy .terminal-output-label--warning #unity-text-input .unity-text-element,
 .dxt-legacy .terminal-output-label--warning .unity-text-element {
     color: var(--text-warning);
 }
 
 .dxt-legacy .terminal-output-label--input,
+.dxt-legacy .terminal-output-label--input > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--input #unity-text-input,
+.dxt-legacy .terminal-output-label--input #unity-text-input .unity-text-element,
 .dxt-legacy .terminal-output-label--input .unity-text-element {
     color: var(--text-input-echo);
 }
 
 .dxt-legacy .terminal-output-label--shell,
+.dxt-legacy .terminal-output-label--shell > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--shell #unity-text-input,
+.dxt-legacy .terminal-output-label--shell #unity-text-input .unity-text-element,
 .dxt-legacy .terminal-output-label--shell .unity-text-element {
     color: var(--text-shell);
 }
 
 .dxt-legacy .terminal-output-label--error,
+.dxt-legacy .terminal-output-label--error > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--error #unity-text-input,
+.dxt-legacy .terminal-output-label--error #unity-text-input .unity-text-element,
 .dxt-legacy .terminal-output-label--error .unity-text-element {
     color: var(--text-error);
 }
