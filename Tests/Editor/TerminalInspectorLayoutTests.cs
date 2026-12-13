@@ -26,6 +26,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         internal static void AssertFits(VisualElement root, int width, int minimum = 16)
         {
             Assert.That(root.panel, Is.Not.Null);
+            Assert.That(root.panel.contextType, Is.EqualTo(Application.isBatchMode ? ContextType.Player : ContextType.Editor));
+            Assert.That(root.worldBound.height, Is.Positive, "The Inspector must have a real layout.");
             Assert.That(root.resolvedStyle.width, Is.EqualTo(width).Within(1));
             int measured = 0;
             root.Query<TextElement>()
@@ -90,6 +92,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents.Q("MotionSubtle").ClassListContains("dx-selected"), Is.True);
                 Assert.That(contents.Q("ThemeCards").childCount, Is.EqualTo(3));
                 host.ShowUtility();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
                 host.rootVisualElement.Add(contents);
                 contents.Bind(editor.serializedObject);
                 contents.style.flexShrink = 0;
@@ -240,6 +243,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             try
             {
                 host.ShowUtility();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
                 foreach (Object item in new Object[] { palette, theme, legacy, fonts, themes })
                 {
                     UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(item);
@@ -389,6 +393,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents.Q<Toggle>("ReleasePlayer").value, Is.True);
                 Assert.That(contents.Q<Toggle>("ReleaseDeveloper").value, Is.False);
                 host.ShowUtility();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
                 host.rootVisualElement.Add(contents);
                 contents.Bind(editor.serializedObject);
                 foreach (int width in new[] { 300, 360, 480, 800 })
