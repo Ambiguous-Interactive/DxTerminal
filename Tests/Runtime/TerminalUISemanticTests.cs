@@ -1105,10 +1105,14 @@
                 Assert.That(root.ClassListContains(theme), Is.True, theme);
                 Color panel = Read("--terminal-bg");
                 Color raised = Read("--button-bg");
+                if (!root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--text-selection-overlay"), out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
                 Color log = ThemeContrast.ResultSurface(panel, raised, null);
-                Color command = ThemeContrast.LogInk(Read("--text-input-echo"), log);
-                Color missing = ThemeContrast.LogInk(Read("--text-error"), log);
-                Color title = ThemeContrast.LogInk(Read("--text-message"), log, raised);
+                Color command = ThemeContrast.LogInk(Read("--text-input-echo"), log, selection: selection);
+                Color missing = ThemeContrast.LogInk(Read("--text-error"), log, selection: selection);
+                Color title = ThemeContrast.LogInk(Read("--text-message"), log, raised, selection: selection);
                 Assert.That(echo.text, Does.Contain(Tag(command)), theme);
                 Assert.That(unknown.text, Does.Contain(Tag(missing)), theme);
                 Assert.That(RenderedName(echo), Is.EqualTo(rows[0].Q<TextField>().value), theme);
