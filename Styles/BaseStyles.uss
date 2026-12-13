@@ -2374,7 +2374,7 @@
 }
 
 .terminal-watches-column--source {
-    flex-basis: 160px;
+    width: 160px;
     flex-grow: 1;
 }
 
@@ -2437,6 +2437,37 @@
 
 .terminal-root--narrow .terminal-watches-row {
     height: 52px;
+}
+
+/* Leave the pin in its own column and put the source under the reading. */
+.terminal-root--narrow .terminal-watches-header .terminal-watches-column--source {
+    display: none;
+}
+
+.terminal-root--narrow .terminal-watches-column--name,
+.terminal-root--narrow .terminal-watches-column--value {
+    flex-basis: 0;
+    flex-grow: 1;
+    width: auto;
+}
+
+.terminal-root--narrow .terminal-watches-column--name {
+    flex-grow: 1.5;
+}
+
+.terminal-root--narrow .terminal-watches-name,
+.terminal-root--narrow .terminal-watches-value {
+    height: 22px;
+    margin-bottom: 18px;
+}
+
+.terminal-root--narrow .terminal-watches-source {
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    right: 72px;
+    width: auto;
+    height: 18px;
 }
 
 .terminal-root--narrow .terminal-watches-column--hud {

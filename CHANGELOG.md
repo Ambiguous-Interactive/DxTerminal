@@ -107,7 +107,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
-- Keep pinned watch values clear of the table and its buttons ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep pinned watch values clear of the table and show sources below readings on narrow screens ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep Quick launch shortcuts in view when the window is narrow or short ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Match command echoes, help examples and selection controls to Classic log colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep selected help text visible when switching themes ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
