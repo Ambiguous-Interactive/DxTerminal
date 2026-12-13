@@ -77,7 +77,7 @@
         /// <summary>Fires when Quick launch closes.</summary>
         public event Action<CommandPaletteUI> Closed;
 
-        /// <summary>The current Quick launch component, or <c>null</c> when none is active.</summary>
+        /// <summary>The current Quick launch component, or <c>null</c>. The reference can survive disabling. Check <c>isActiveAndEnabled</c> before use.</summary>
         public static CommandPaletteUI Instance { get; private set; }
 
         /*

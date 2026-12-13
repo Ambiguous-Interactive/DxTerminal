@@ -35,10 +35,10 @@ namespace WallstopStudios.DxCommandTerminal.Attributes
         /// <summary>Group label for the command in Actions.</summary>
         public string Group { get; set; }
 
-        /// <summary>Minimum audience tier allowed to run this command. Defaults to Developer.</summary>
+        /// <summary>Audience for UI filters and build profiles. Defaults to Developer.</summary>
         public CommandTier Tier { get; set; } = CommandTier.Developer;
 
-        /// <summary>Hides the command card in Actions. Use the tier and context settings to restrict execution.</summary>
+        /// <summary>Hides the command card in Actions. Use <see cref="Contexts"/> to restrict where the command can run.</summary>
         public bool HideFromActions { get; set; }
 
         /// <summary>

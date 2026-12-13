@@ -60,7 +60,7 @@
         /// <summary>Fires when the terminal changes from an open state to closed.</summary>
         public event Action<TerminalUI> Closed;
 
-        /// <summary>The current terminal component, or <c>null</c> when none is active.</summary>
+        /// <summary>The current terminal component, or <c>null</c>. The reference can survive disabling. Check <c>isActiveAndEnabled</c> before use.</summary>
         public static TerminalUI Instance { get; private set; }
 
         // Cache log callback to reduce allocations
