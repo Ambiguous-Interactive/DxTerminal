@@ -16,10 +16,12 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 if __package__:
+    from . import media_frames
     from .runner_workspace import read_editor_text, temporary_workspace
 else:
     # The embeddable Windows Python can omit the script directory.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import media_frames
     from runner_workspace import read_editor_text, temporary_workspace
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -266,6 +268,24 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
     return project
 
 
+def request_media(package: Path, version: str, graphics: bool, revision: str) -> Path | None:
+    if not graphics or not version.startswith("6000."):
+        return None
+    folder = package / ".artifacts/media"
+    folder.mkdir(parents=True)
+    (folder / "request").write_text(f"all\n{revision}\n", encoding="ascii")
+    return folder / revision
+
+
+def retain_media(source: Path, target: Path, revision: str) -> int:
+    frames = media_frames.verify(source, "all", revision)
+    for path in [source / "revision", *frames]:
+        destination = target / path.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+    return len(frames)
+
+
 def retain_captures(captures: Path, out: Path, version: str) -> None:
     required = {
         "CapturesTerminalSmallSurface",
@@ -414,8 +434,14 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            media = request_media(package, args.version, args.graphics, revision)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
+            if media:
+                try:
+                    report["mediaFrames"] = retain_media(media, out / "media", revision)
+                except (OSError, ValueError) as exc:
+                    report["errors"].append(f"Publication frames: {exc}")
             if args.graphics:
                 try:
                     retain_captures(package / ".artifacts/t4", out, args.version)
