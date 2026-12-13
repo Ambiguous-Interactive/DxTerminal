@@ -1746,6 +1746,44 @@ test("a second process cannot publish between checking ownership and removing th
   });
 });
 
+test("a late empty status cannot take the request but an arriving claim still wins", async () => {
+  for (const deadline of [50, 500]) {
+    for (const offset of [-1, 0, 1]) {
+      for (const claimed of [false, true]) {
+        const until = Math.min(100, deadline);
+        let clock = until - 2;
+        let claim = "";
+        let consumed = 0;
+        const result = await awaitRunClaim({
+          claim: "claim",
+          request: "request",
+          token: "mine",
+          expectMode: "playmode",
+          requestedAt: 0,
+          startGraceMs: 100,
+          deadline,
+          now: () => clock,
+          read: () => claim,
+          pollNoMatch: async (end) => {
+            assert.equal(end, until);
+            clock = end + offset;
+            if (claimed) claim = "pass=1 fail=0 token=mine mode=PlayMode";
+            return noMatches;
+          },
+          consume: () => ++consumed,
+          sleep: async () => assert.fail("the poll has already answered")
+        });
+        assert.equal(consumed, claimed || offset < 0 ? 1 : 0);
+        if (claimed || offset < 0) {
+          assert.equal(result.summary.total, claimed ? 1 : 0);
+        } else {
+          assert.equal(result.state, deadline < 100 ? "no-claim" : "no-start");
+        }
+      }
+    }
+  }
+});
+
 test("a replacement before cleanup prevents an empty result from counting", async () => {
   let clock = 0;
   let checks = 0;
