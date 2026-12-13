@@ -409,6 +409,7 @@
         private TerminalCompletionView _completionView;
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
+        private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
         private VisualElement _syntaxStyleRoot;
@@ -501,7 +502,7 @@
         private Label _sizeButtonText;
         private readonly Dictionary<EventBase, bool> _queuedNavigationEvents = new();
         private EventBase _explicitNavigationEvent;
-        private VisualElement _highlightedLogRow;
+        private TerminalLogRow _highlightedLogRow;
         private long? _expandedSequence;
         private Button _collapseButton;
         private bool _collapseLogs;
@@ -5112,7 +5113,7 @@
         {
             TerminalLogRow row = (TerminalLogRow)element;
             BindLogRow(row, _logItems[index], _logRepeats[index], _commandInputHighlight?.MonoTag);
-            row.EnableInClassList("terminal-log-row--current-match", index == _highlightedIndex);
+            row.SetCurrentMatch(index == _highlightedIndex);
             if (index == _highlightedIndex)
             {
                 _highlightedLogRow = row;
@@ -5124,7 +5125,7 @@
             TerminalLogRow row = (TerminalLogRow)element;
             if (ReferenceEquals(_highlightedLogRow, row))
             {
-                row.RemoveFromClassList("terminal-log-row--current-match");
+                row.SetCurrentMatch(false);
                 _highlightedLogRow = null;
             }
         }
@@ -5388,11 +5389,11 @@
 
             if (dirty || matchChanged)
             {
-                VisualElement highlighted = RealizedLogRow(activeIndex);
+                TerminalLogRow highlighted = RealizedLogRow(activeIndex);
                 if (!ReferenceEquals(_highlightedLogRow, highlighted))
                 {
-                    _highlightedLogRow?.RemoveFromClassList("terminal-log-row--current-match");
-                    highlighted?.AddToClassList("terminal-log-row--current-match");
+                    _highlightedLogRow?.SetCurrentMatch(false);
+                    highlighted?.SetCurrentMatch(true);
                     _highlightedLogRow = highlighted;
                 }
             }
@@ -5932,6 +5933,10 @@
         private void OnSyntaxStyleResolved(CustomStyleResolvedEvent evt)
         {
             _syntaxPalette.Apply(evt.customStyle);
+            if (_logColors.Apply(evt.customStyle))
+            {
+                _lastSeenSyntaxPaletteVersion = -1;
+            }
         }
 
         private void ApplyTextSize(VisualElement root, TerminalTextSize size, bool updateWindow)
@@ -6016,6 +6021,7 @@
 
             public readonly LogTextField Field;
 
+            private readonly LegacyThemeStyles.LogColors _colors;
             private readonly Label _time;
             private readonly Label _glyph;
             private readonly Label _badge;
@@ -6028,9 +6034,12 @@
             private int _repeatCount;
             private string _trace = string.Empty;
             private bool _isErrorFamily;
+            private int _colorVersion;
+            private bool _currentMatch;
 
             public TerminalLogRow(TerminalUI owner)
             {
+                _colors = owner._logColors;
                 AddToClassList("terminal-log-row");
                 _time = new Label
                 {
@@ -6096,6 +6105,7 @@
                 {
                     _glyph.text = TerminalLogRowFormat.GlyphOf(item.type);
                     _type = item.type;
+                    _colorVersion = -1;
                 }
 
                 if (_repeatCount != repeatCount)
@@ -6116,16 +6126,48 @@
                 SetExpanded(item.Sequence == expandedSequence && CanExpandTrace);
             }
 
+            public void SetCurrentMatch(bool current)
+            {
+                _currentMatch = current;
+                EnableInClassList("terminal-log-row--current-match", current);
+                style.borderLeftColor = current ? (IsExpanded ? _colors.ExpandedMarker : _colors.Marker) : StyleKeyword.Null;
+            }
+
             public void SetExpanded(bool expanded)
             {
-                if (IsExpanded == expanded)
+                if (IsExpanded != expanded)
+                {
+                    IsExpanded = expanded;
+                    EnableInClassList("terminal-log-row--expanded", expanded);
+                    _traceRoot.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
+                    _colorVersion = -1;
+                }
+
+                if (_colors.Version == 0 || _colorVersion == _colors.Version)
                 {
                     return;
                 }
 
-                IsExpanded = expanded;
-                EnableInClassList("terminal-log-row--expanded", expanded);
-                _traceRoot.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
+                _colorVersion = _colors.Version;
+                StyleColor time = expanded ? _colors.ExpandedTime : _colors.Time;
+                StyleColor text = _type switch
+                {
+                    TerminalLogType.Input => _colors.Echo,
+                    TerminalLogType.Warning => _colors.Warning,
+                    TerminalLogType.Message => _colors.Message,
+                    TerminalLogType.ShellMessage => time,
+                    _ => expanded ? _colors.ExpandedError : _colors.Error,
+                };
+                style.backgroundColor = expanded ? StyleKeyword.Null : _colors.Background;
+                _time.style.color = time;
+                _glyph.style.color = _type == TerminalLogType.Message ? time : text;
+                _badge.style.color = expanded ? _colors.ExpandedBadge : _colors.Badge;
+                _traceText.style.color = _colors.Trace;
+                Field.SetLogInk(text);
+                if (_currentMatch)
+                {
+                    SetCurrentMatch(true);
+                }
             }
 
             private void ApplyType(TerminalLogType type)
@@ -6152,10 +6194,15 @@
 
         private sealed class LogTextField : TextField
         {
+#if UNITY_6000_3_OR_NEWER
+            private static readonly CustomStyleProperty<Color> SelectionAccent = new("--dxt-accent");
+            private static readonly CustomStyleProperty<Color> ClassicInk = new("--text-message");
+#endif
             public long Sequence { get; set; }
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
+            private StyleColor _logInk = StyleKeyword.Null;
             private Label _echoHighlight;
             private VisualElement _helpCardRoot;
             private VisualElement _helpCardBody;
@@ -6176,6 +6223,13 @@
                     the layout.
                  */
                 labelElement.style.display = DisplayStyle.None;
+#if UNITY_6000_3_OR_NEWER
+                // A plain row can be selected before it needs a rich overlay or an ink override.
+                if (textSelection is TextElement text)
+                {
+                    text.generateVisualContent += DrawSelectionEdge;
+                }
+#endif
             }
 
             private static Label CreateCardLabel(string name, string className, bool richText)
@@ -6198,6 +6252,20 @@
 #endif
                 label.AddToClassList(className);
                 return label;
+            }
+
+            public void SetLogInk(StyleColor ink)
+            {
+                if (_logInk.Equals(ink))
+                {
+                    return;
+                }
+                _logInk = ink;
+                EnsureTextInputReferences();
+                if (_nativeText != null && (_echoHighlight == null || _echoHighlight.style.display == DisplayStyle.None))
+                {
+                    _nativeText.style.color = ink;
+                }
             }
 
             public void SetEchoHighlight(string richText, Color defaultColor)
@@ -6307,8 +6375,7 @@
 
                 if (_nativeText != null)
                 {
-                    StyleColor resetColor = new(StyleKeyword.Null);
-                    _nativeText.style.color = resetColor;
+                    _nativeText.style.color = _logInk;
                 }
 
                 if (_helpCardRoot != null)
@@ -6355,6 +6422,85 @@
                     _nativeText = _textInputContainer.Q<TextElement>(className: "unity-text-element") ?? _textInputContainer;
                 }
             }
+
+#if UNITY_6000_3_OR_NEWER
+            /*
+                The native fill covers both the glyphs and the surface. Mark the
+                exact ends of the selection without darkening that fill. Follow
+                Unity's caret positions so wraps and variable-width text agree
+                with the range the user can copy.
+             */
+            private static void DrawSelectionEdge(MeshGenerationContext context)
+            {
+                TextElement text = (TextElement)context.visualElement;
+                ITextSelection range = text.selection;
+                if (
+                    !range.HasSelection()
+                    || text.panel?.focusController.focusedElement is not VisualElement focused
+                    || (!ReferenceEquals(focused, text) && !focused.Contains(text))
+                )
+                {
+                    return;
+                }
+
+                int start = Math.Min(range.cursorIndex, range.selectIndex);
+                int end = Math.Max(range.cursorIndex, range.selectIndex);
+                if (start < 0 || text.text.Length < end || !TryGetSelectionColor(text, out Color color))
+                {
+                    return;
+                }
+                Vector2 first = range.GetCursorPositionFromStringIndex(start);
+                Vector2 last = range.GetCursorPositionFromStringIndex(end);
+                if (!float.IsFinite(first.x) || !float.IsFinite(first.y) || !float.IsFinite(last.x) || !float.IsFinite(last.y))
+                {
+                    return;
+                }
+                Rect bounds = text.contentRect;
+                if (Mathf.Approximately(first.y, last.y))
+                {
+                    PaintEdge(context, color, bounds, Math.Min(first.x, last.x), Math.Max(first.x, last.x), first.y);
+                    return;
+                }
+                PaintEdge(context, color, bounds, first.x, bounds.xMax, first.y);
+                PaintEdge(context, color, bounds, bounds.xMin, last.x, last.y);
+            }
+
+            private static bool TryGetSelectionColor(TextElement text, out Color color)
+            {
+                // A theme can declare its variables on a parent without exposing them on the native field.
+                for (VisualElement scope = text; scope != null; scope = scope.parent)
+                {
+                    if (scope.customStyle.TryGetValue(SelectionAccent, out color) || scope.customStyle.TryGetValue(ClassicInk, out color))
+                    {
+                        return true;
+                    }
+                }
+                color = default;
+                return false;
+            }
+
+            private static void PaintEdge(MeshGenerationContext context, Color color, Rect bounds, float start, float end, float baseline)
+            {
+                float left = Mathf.Max(bounds.xMin, start);
+                float right = Mathf.Min(bounds.xMax, end);
+                float bottom = Mathf.Floor(Mathf.Min(baseline, bounds.yMax));
+                if (right <= left || bottom < bounds.yMin + 1f)
+                {
+                    return;
+                }
+                MeshWriteData mesh = context.Allocate(4, 6);
+                mesh.SetNextVertex(new Vertex { position = new Vector3(left, bottom - 1f, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(right, bottom - 1f, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(right, bottom, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(left, bottom, Vertex.nearZ), tint = color });
+                mesh.SetNextIndex(0);
+                mesh.SetNextIndex(1);
+                mesh.SetNextIndex(2);
+                mesh.SetNextIndex(0);
+                mesh.SetNextIndex(2);
+                mesh.SetNextIndex(3);
+            }
+#endif
 
             private void EnsureHelpCardView()
             {

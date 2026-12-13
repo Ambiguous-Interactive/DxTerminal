@@ -101,6 +101,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 - Keep pinned watches clear of the command line and use the selected terminal font ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the Watches count current when the HUD is off, the command tier changes, or the session resets ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep log text, timestamps, badges and trace details readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep selected text readable in the log and search field and underline selected log text in Unity 6.3 and newer ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the reading position and text selection when the log starts recycling rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).

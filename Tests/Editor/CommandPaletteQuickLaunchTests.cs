@@ -60,11 +60,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
         [TestCase(BaseStylesPath, ".terminal-input-field > #unity-text-input", "var(--dxt-text-selection)")]
         [TestCase(BaseStylesPath, ".palette-input > #unity-text-input", "var(--dxt-text-selection)")]
-        [TestCase(BaseStylesPath, ".terminal-search-field > #unity-text-input", "var(--dxt-text-selection)")]
+        [TestCase(BaseStylesPath, ".terminal-search-field > #unity-text-input", "var(--text-selection-overlay)")]
+        [TestCase(BaseStylesPath, ".terminal-output-label #unity-text-input", "var(--text-selection-overlay)")]
         [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-input-field > #unity-text-input", "var(--button-hover-bg)")]
         [TestCase(LegacyColorsPath, ".dxt-legacy .palette-input > #unity-text-input", "var(--button-hover-bg)")]
-        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-search-field > #unity-text-input", "var(--button-hover-bg)")]
-        public void InputsDrawSelectedTextOnTheTextSelectionColor(string sheet, string selector, string color)
+        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-search-field > #unity-text-input", "var(--text-selection-overlay)")]
+        [TestCase(LegacyColorsPath, ".dxt-legacy .terminal-output-label #unity-text-input", "var(--text-selection-overlay)")]
+        public void InputsSelectWithTheColorForTheirTextLayer(string sheet, string selector, string color)
         {
             string uss = LoadStyles(sheet);
             MatchCollection rules = Regex.Matches(uss, $@"^{Regex.Escape(selector)}\s*\{{([^}}]*)\}}", RegexOptions.Multiline);

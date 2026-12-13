@@ -15,6 +15,7 @@
     --dxt-selection: rgba(18, 48, 31, 1);
     --dxt-selection-line: rgba(52, 126, 82, 1);
     --dxt-text-selection: rgba(42, 52, 65, 1);
+    --text-selection-overlay: rgba(255, 255, 255, 0.12);
     --dxt-warning: rgba(244, 168, 54, 1);
     --dxt-error: rgba(236, 70, 97, 1);
     --dxt-error-line: rgba(180, 68, 90, 1);
@@ -61,7 +62,8 @@
     --dxt-selection: rgba(220, 239, 227, 1);
     --dxt-selection-line: rgba(79, 144, 104, 1);
     --dxt-text-selection: rgba(230, 236, 245, 1);
-    --dxt-warning: rgba(154, 91, 0, 1);
+    --text-selection-overlay: rgba(0, 141, 255, 0.05);
+    --dxt-warning: rgba(147, 84, 0, 1);
     --dxt-error: rgba(196, 40, 71, 1);
     --dxt-error-line: rgba(196, 103, 122, 1);
     --dxt-error-text: rgba(196, 40, 71, 1);
@@ -83,7 +85,7 @@
     --button-hover-text: rgba(27, 24, 19, 1);
     --input-text-color: rgba(27, 24, 19, 1);
     --text-message: rgba(70, 66, 58, 1);
-    --text-warning: rgba(154, 91, 0, 1);
+    --text-warning: rgba(147, 84, 0, 1);
     --text-input-echo: rgba(35, 112, 74, 1);
     --text-shell: rgba(95, 90, 79, 1);
     --text-error: rgba(196, 40, 71, 1);
@@ -107,6 +109,7 @@
     --dxt-selection: rgba(20, 61, 38, 1);
     --dxt-selection-line: rgba(47, 122, 79, 1);
     --dxt-text-selection: rgba(31, 58, 42, 1);
+    --text-selection-overlay: rgba(207, 255, 255, 0.12);
     --dxt-warning: rgba(244, 176, 74, 1);
     --dxt-error: rgba(255, 92, 116, 1);
     --dxt-error-line: rgba(180, 68, 90, 1);
@@ -154,6 +157,7 @@
     --dxt-selection: rgba(10, 52, 32, 1);
     --dxt-selection-line: rgba(82, 214, 138, 1);
     --dxt-text-selection: rgba(38, 38, 38, 1);
+    --text-selection-overlay: rgba(255, 255, 255, 0.12);
     --dxt-warning: rgba(255, 198, 72, 1);
     --dxt-error: rgba(255, 112, 136, 1);
     --dxt-error-line: rgba(255, 128, 148, 1);

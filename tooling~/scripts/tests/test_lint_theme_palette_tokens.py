@@ -216,12 +216,27 @@ class ThemePaletteTests(unittest.TestCase):
         self.assertEqual(
             selection_color_violations(source),
             [
-                Violation(3, ".terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--dxt-text-selection)"),
-                Violation(4, ".dxt-legacy .terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--button-hover-bg)"),
-                Violation(5, ".terminal-output-label #unity-text-input", "--unity-selection-color must be var(--dxt-text-selection)"),
-                Violation(5, ".dxt-legacy .terminal-output-label #unity-text-input", "--unity-selection-color must be var(--button-hover-bg)"),
+                Violation(3, ".terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--text-selection-overlay)"),
+                Violation(4, ".dxt-legacy .terminal-search-field > #unity-text-input", "--unity-selection-color must be var(--text-selection-overlay)"),
+                Violation(5, ".terminal-output-label #unity-text-input", "--unity-selection-color must be var(--text-selection-overlay)"),
+                Violation(5, ".dxt-legacy .terminal-output-label #unity-text-input", "--unity-selection-color must be var(--text-selection-overlay)"),
             ],
         )
+
+    def test_native_selection_never_takes_an_opaque_background_role(self) -> None:
+        for token in ("--button-hover-bg", "--dxt-text-selection"):
+            source = ".terminal-search-field > #unity-text-input { --unity-selection-color: var(" + token + "); }"
+            with self.subTest(token=token):
+                self.assertEqual(len(selection_color_violations(source)), 1)
+
+    def test_selectable_log_rows_must_override_the_native_selection_color(self) -> None:
+        for prefix in ("", ".dxt-legacy "):
+            selector = prefix + ".terminal-output-label #unity-text-input"
+            source = selector + " { --unity-cursor-color: transparent; }"
+            self.assertEqual(
+                selection_color_violations(source),
+                [Violation(1, selector, "text field has no --unity-selection-color")],
+            )
 
     def test_each_styled_text_field_sets_its_selection_color(self) -> None:
         source = """.terminal-input-field > #unity-text-input { color: var(--dxt-ink); }
@@ -229,7 +244,7 @@ class ThemePaletteTests(unittest.TestCase):
 .dxt-legacy .palette-input > #unity-text-input { color: var(--input-text-color); }
 .terminal-text-size--large .palette-input > #unity-text-input { font-size: 18px; }
 .terminal-search-field > #unity-text-input > .unity-text-element { color: var(--dxt-ink); }
-.dxt-legacy .terminal-search-field > #unity-text-input { --unity-selection-color: var(--button-hover-bg); }"""
+.dxt-legacy .terminal-search-field > #unity-text-input { --unity-selection-color: var(--text-selection-overlay); }"""
         self.assertEqual(
             selection_color_violations(source),
             [
