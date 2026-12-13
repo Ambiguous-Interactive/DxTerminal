@@ -92,6 +92,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep the sample `ping` command registered when startup replaces the shell ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Fix the severity labels for a single error, warning or message ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix a theme set before the terminal's first open being lost to the persisted theme when the UI builds ([#494](https://github.com/Ambiguous-Interactive/DxTerminal/issues/494)).
