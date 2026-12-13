@@ -91,17 +91,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents.Q("Status"), Is.Not.Null);
                 Assert.That(contents.Q("MotionSubtle").ClassListContains("dx-selected"), Is.True);
                 Assert.That(contents.Q("ThemeCards").childCount, Is.EqualTo(3));
-                host.ShowUtility();
+                host.Mount();
                 Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
-                host.rootVisualElement.Add(contents);
+                host.Surface.Add(contents);
                 contents.Bind(editor.serializedObject);
-                contents.style.flexShrink = 0;
-                contents.style.flexGrow = 0;
                 foreach (int width in new[] { 300, 360, 480 })
                 {
-                    host.position = new Rect(32, 32, width, 700);
-                    contents.style.width = width;
-                    host.Repaint();
+                    host.SetWidth(contents, width);
                     yield return null;
                     yield return null;
                     AssertFits(contents, width);
@@ -121,11 +117,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
             finally
             {
-                host.Close();
-                if (host != null)
-                {
-                    Object.DestroyImmediate(host);
-                }
+                host.Release();
                 Object.DestroyImmediate(editor);
                 Undo.RevertAllDownToGroup(group);
                 if (terminal != null)
@@ -242,7 +234,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Host host = ScriptableObject.CreateInstance<Host>();
             try
             {
-                host.ShowUtility();
+                host.Mount();
                 Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
                 foreach (Object item in new Object[] { palette, theme, legacy, fonts, themes })
                 {
@@ -273,13 +265,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             Assert.That(contents.Q<Button>("AddFolder"), Is.Not.Null);
                         }
 
-                        host.rootVisualElement.Add(contents);
+                        host.Surface.Add(contents);
                         contents.Bind(editor.serializedObject);
                         foreach (int width in new[] { 300, 360, 480 })
                         {
-                            host.position = new Rect(32, 32, width, 700);
-                            contents.style.width = width;
-                            host.Repaint();
+                            host.SetWidth(contents, width);
                             yield return null;
                             yield return null;
                             AssertFits(contents, width, 6);
@@ -288,18 +278,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     }
                     finally
                     {
-                        host.rootVisualElement.Clear();
+                        host.Surface.Clear();
                         Object.DestroyImmediate(editor);
                     }
                 }
             }
             finally
             {
-                host.Close();
-                if (host != null)
-                {
-                    Object.DestroyImmediate(host);
-                }
+                host.Release();
                 Object.DestroyImmediate(themes);
                 Object.DestroyImmediate(fonts);
                 Object.DestroyImmediate(legacy);
@@ -392,15 +378,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents.Q<Button>("PlayerConsole"), Is.Not.Null);
                 Assert.That(contents.Q<Toggle>("ReleasePlayer").value, Is.True);
                 Assert.That(contents.Q<Toggle>("ReleaseDeveloper").value, Is.False);
-                host.ShowUtility();
+                host.Mount();
                 Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
-                host.rootVisualElement.Add(contents);
+                host.Surface.Add(contents);
                 contents.Bind(editor.serializedObject);
                 foreach (int width in new[] { 300, 360, 480, 800 })
                 {
-                    host.position = new Rect(32, 32, width, 700);
-                    contents.style.width = width;
-                    host.Repaint();
+                    host.SetWidth(contents, width);
                     yield return null;
                     yield return null;
                     AssertFits(contents, width);
@@ -413,11 +397,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
             finally
             {
-                host.Close();
-                if (host != null)
-                {
-                    Object.DestroyImmediate(host);
-                }
+                host.Release();
                 Object.DestroyImmediate(editor);
                 Object.DestroyImmediate(profile);
             }
@@ -474,7 +454,78 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
         }
 
-        private sealed class Host : EditorWindow { }
+        private sealed class Host : EditorWindow
+        {
+            private const string DefaultThemeGuid = "b860532e0a5827a4cbeb2d1deb9d4c34";
+
+            public VisualElement Surface { get; private set; }
+
+            private GameObject _owner;
+            private PanelSettings _panel;
+
+            public void Mount()
+            {
+                if (!Application.isBatchMode)
+                {
+                    ShowUtility();
+                    Surface = rootVisualElement;
+                    return;
+                }
+
+                // A batch worker has no desktop on which to create a native utility window.
+                _panel = CreateInstance<PanelSettings>();
+                _panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(AssetDatabase.GUIDToAssetPath(DefaultThemeGuid));
+                Assert.That(_panel.themeStyleSheet != null, Is.True);
+                _owner = new GameObject("Inspector layout test") { hideFlags = HideFlags.HideAndDontSave };
+                _owner.SetActive(false);
+                UIDocument document = _owner.AddComponent<UIDocument>();
+                document.panelSettings = _panel;
+                _owner.SetActive(true);
+                Surface = document.rootVisualElement;
+                Assert.That(Surface.panel, Is.Not.Null);
+            }
+
+            public void SetWidth(VisualElement contents, int width)
+            {
+                // An inspector scrolls vertically. Preserve every row at its natural height.
+                contents.style.flexShrink = 0;
+                contents.style.flexGrow = 0;
+                contents.style.width = width;
+                if (_owner != null)
+                {
+                    Surface.style.width = width;
+                    Surface.style.height = 700;
+                    Surface.panel.Pick(Vector2.zero);
+                    EditorApplication.QueuePlayerLoopUpdate();
+                }
+                else
+                {
+                    position = new Rect(32, 32, width, 700);
+                    Repaint();
+                }
+            }
+
+            public void Release()
+            {
+                Surface?.Unbind();
+                if (_owner != null)
+                {
+                    Object.DestroyImmediate(_owner);
+                }
+                if (_panel != null)
+                {
+                    Object.DestroyImmediate(_panel);
+                }
+                if (!Application.isBatchMode)
+                {
+                    Close();
+                }
+                if (this != null)
+                {
+                    Object.DestroyImmediate(this);
+                }
+            }
+        }
     }
 }
 #endif
