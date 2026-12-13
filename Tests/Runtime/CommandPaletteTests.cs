@@ -263,6 +263,38 @@
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator NarrowQuickLaunchSuggestionStaysInsideTheValidationBar()
+        {
+            yield return SpawnPalette(withFont: true, theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            _palette._input.value = "spwan goblin";
+            _palette.SetQuery(_palette._input.value);
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                root.style.width = width;
+                yield return null;
+                yield return null;
+                bool narrow = width < 480;
+                Assert.That(root.ClassListContains("palette-root--narrow"), Is.EqualTo(narrow));
+                Button fix = root.Q<Button>("CommandValidationSuggestion");
+                Assert.That(fix.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(fix.layout.width, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(fix.worldBound.xMax, Is.LessThanOrEqualTo(fix.parent.worldBound.xMax + 1f));
+                if (narrow)
+                {
+                    Assert.That(fix.layout.height, Is.GreaterThanOrEqualTo(44f));
+                    Assert.That(_palette._input.layout.height, Is.GreaterThanOrEqualTo(44f));
+                }
+                else
+                {
+                    Assert.That(fix.layout.height, Is.LessThan(44f));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PartialLegacyPaletteColorsYieldToSemanticRoles()
         {
             ThemeStyleSheet panelTheme = LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
