@@ -117,8 +117,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         {
             string uss = LoadBaseStyles();
 
-            Assert.That(uss.Contains(".terminal-motion--none .log-scroll-view .unity-scroller .unity-base-slider__tracker", StringComparison.Ordinal), Is.True);
-            Assert.That(uss.Contains(".terminal-motion--none .log-scroll-view .unity-scroller .unity-base-slider__dragger", StringComparison.Ordinal), Is.True);
+            Assert.That(uss.Contains(".terminal-motion--none .terminal-scroll-view .unity-scroller .unity-base-slider__tracker", StringComparison.Ordinal), Is.True);
+            Assert.That(uss.Contains(".terminal-motion--none .terminal-scroll-view .unity-scroller .unity-base-slider__dragger", StringComparison.Ordinal), Is.True);
             Assert.That(uss.Contains(".terminal-motion--none .autocomplete-item", StringComparison.Ordinal), Is.True);
             Assert.That(uss.Contains(".terminal-motion--none .palette-results .unity-scroller .unity-base-slider__tracker", StringComparison.Ordinal), Is.True);
             Assert.That(uss.Contains(".terminal-motion--none .palette-results .unity-scroller .unity-base-slider__dragger", StringComparison.Ordinal), Is.True);

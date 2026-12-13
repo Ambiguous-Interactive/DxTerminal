@@ -236,6 +236,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
             _scroll = new ScrollView { name = "TerminalWatchesScroll", focusable = false };
             _scroll.AddToClassList("terminal-watches-scroll");
+            TerminalScrollBar.Attach(_scroll, "TerminalPanelThumb");
             _scroll.Add(header);
             _rows = new VisualElement { name = "TerminalWatchesRows" };
             _scroll.Add(_rows);

@@ -584,6 +584,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True);
                     CheckActionText(groups, card, primary, detail);
                     Assert.That(groups.layout.width, Is.LessThan(170f));
+                    foreach (ScrollView column in new[] { groups, cards })
+                    {
+                        Scroller bar = column.verticalScroller;
+                        Assert.That(bar.lowButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), column.name);
+                        Assert.That(bar.highButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), column.name);
+                        Assert.That(bar.resolvedStyle.minWidth.value, Is.GreaterThanOrEqualTo(44f), column.name);
+                        VisualElement thumb = bar.Q("TerminalPanelThumb");
+                        Assert.That(thumb, Is.Not.Null, column.name);
+                        Assert.That(thumb.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                        Assert.That(thumb.resolvedStyle.width, Is.EqualTo(6f).Within(0.5f), column.name);
+                        Assert.That(column.contentViewport.worldBound.width, Is.GreaterThanOrEqualTo(44f), column.name);
+                    }
                     CheckTargets(groups, groups, "terminal-actions-group", width);
                     CheckTargets(cards, card, "terminal-actions-run", width);
                     CheckTargets(cards, card, "terminal-actions-slider", width);
