@@ -4978,14 +4978,7 @@
             _checkTailAfterResize = false;
             if (replacing)
             {
-                if (virtualize)
-                {
-                    RememberLogPosition();
-                }
-                else
-                {
-                    _logTail.Attach();
-                }
+                RememberLogPosition();
             }
 
             _logHost?.RemoveFromHierarchy();

@@ -148,6 +148,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator FilteringBackToInlineRowsKeepsTheReadingPosition()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 16; ++i)
+            {
+                Terminal.Log("read this line\nsecond\nthird\nfourth\nfifth\nsixth " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            Terminal.Log(TerminalLogType.Warning, "last warning");
+            yield return WaitForLogAtEnd("last warning", "The virtual log starts at its end");
+            ScrollView original = LogView();
+            const float parked = 24f;
+            Assert.That(LogScroller().highValue, Is.GreaterThan(parked));
+            LogScroller().value = parked;
+            yield return WaitForLogValue(parked, "The virtual log accepts a scroll away from its end");
+            yield return Settle();
+
+            Button warnings = _terminal._uiDocument.rootVisualElement.Q<Button>("LogWarnings");
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = warnings;
+                warnings.SendEvent(evt);
+            }
+
+            int budget = FrameBudget;
+            while (0 < budget-- && (ReferenceEquals(original, LogView()) || LogView().contentContainer.childCount != 16 || LogScroller().highValue <= parked))
+            {
+                yield return null;
+            }
+
+            Assert.That(LogView(), Is.Not.SameAs(original));
+            Assert.That(LogView().contentContainer.childCount, Is.EqualTo(16));
+            Assert.That(LogScroller().highValue, Is.GreaterThan(parked));
+            yield return WaitForLogValue(parked, "The inline log restores the reading position");
+            for (int frame = 0; frame < LogTailFollower.RestoreFrameBudget + StableLayoutFrames; ++frame)
+            {
+                yield return null;
+                Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));
+            }
+
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
         public IEnumerator ASelectedLineSurvivesTheSwitchToAVirtualLog()
         {
             yield return SpawnOpenTerminal();
