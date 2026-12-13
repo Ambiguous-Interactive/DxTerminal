@@ -39,8 +39,10 @@
         {
             yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
             _terminal.SetCursorBlinkPaused(true);
+#if UNITY_EDITOR
             Font originalFont = _terminal.CurrentFont;
-            Font pixelFont = LoadPack<Font>("Fonts/Press_Start_2P/PressStart2P-Regular.ttf");
+            Font pixelFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Press_Start_2P/PressStart2P-Regular.ttf");
+            Assert.That(pixelFont != null, Is.True);
             VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
             StyleLength previousWidth = root.style.width;
             root.style.width = 220;
@@ -66,6 +68,7 @@
             _terminal.SetFont(originalFont);
             Terminal.Buffer.Clear();
             yield return SettleRenders();
+#endif
             JsonUtility.FromJsonOverwrite(
                 "{\"showGUIButtons\":true,\"fullButtonText\":\"Grow\",\"closeButtonText\":\"Hide\",\"runButtonText\":\"Send\"}",
                 _terminal
