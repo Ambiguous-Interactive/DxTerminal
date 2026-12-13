@@ -37,6 +37,8 @@ terminal.SetTextSize(TerminalTextSize.Large);
 terminal.SetMotionPreset(TerminalMotionPreset.Off);
 ```
 
+Watch names and values use the log font size. Sources and pinned readings use 12, 14 and 16 px at Small, Medium and Large. On narrow screens, Large uses 15 px for sources.
+
 ## Choose a font for your game
 
 New **Terminal UI** components use **JetBrains Mono**. Existing components keep their assigned font packs. For proportional text, choose **IBM Plex Sans**. Both packs ship in

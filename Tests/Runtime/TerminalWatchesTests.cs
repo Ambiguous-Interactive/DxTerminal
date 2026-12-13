@@ -466,6 +466,147 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator PinnedValuesLeaveRoomForTheWatchesTableInEveryCorner()
+        {
+            yield return SpawnTerminal(open: true);
+            VisualElement frame = new();
+            frame.style.position = Position.Absolute;
+            frame.style.left = 0;
+            frame.style.top = 0;
+            _terminal._uiDocument.rootVisualElement.Add(frame);
+            VisualElement tab = new();
+            tab.style.marginTop = 64;
+            tab.style.flexGrow = 1;
+            tab.style.minHeight = 0;
+            frame.Add(tab);
+            TerminalWatchesView view = new(tab, frame, null);
+            CommandWatchRegistry registry = new();
+            Assert.That(registry.SetPinned("fps", true), Is.True);
+            Assert.That(registry.SetPinned("frame", true), Is.True);
+            view.SetVisible(true);
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, TerminalHudCorner.BottomRight);
+            ScrollView table = view.Root.Q<ScrollView>("TerminalWatchesScroll");
+            foreach ((int width, int height) in new[] { (397, 489), (640, 360), (1100, 720), (300, 360) })
+            {
+                frame.style.width = width;
+                frame.style.height = height;
+                frame.EnableInClassList("terminal-root--narrow", width < 480);
+                foreach (TerminalHudCorner corner in new[] { TerminalHudCorner.BottomRight, TerminalHudCorner.TopRight, TerminalHudCorner.TopLeft, TerminalHudCorner.BottomLeft })
+                {
+                    view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, corner);
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    Rect grid = table.worldBound;
+                    Rect hud = view.HudRoot.worldBound;
+                    string scenario = $"{width} x {height} {corner}, HUD {hud} and grid {grid}";
+                    Assert.That(view.HudRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), scenario);
+                    Assert.That(grid.width, Is.GreaterThan(240f), scenario);
+                    Assert.That(grid.height, Is.GreaterThan(75f), scenario);
+                    Assert.That(hud.height, Is.GreaterThan(40f), scenario);
+                    Assert.That(hud.Overlaps(grid), Is.False, scenario);
+                    Assert.That(hud.yMin, Is.GreaterThanOrEqualTo(tab.worldBound.yMin - 1f), scenario);
+                    if (width == 1100)
+                    {
+                        Assert.That(grid.height, Is.GreaterThan(600f), scenario);
+                    }
+                }
+            }
+
+            List<WatchHandle> extras = new();
+            for (int index = 0; index < 12; ++index)
+            {
+                string key = $"pinned.{index}";
+                extras.Add(registry.Watch(key, () =>
+                    {
+                        return "value";
+                    }));
+                registry.SetPinned(key, true);
+            }
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 14, TerminalHudCorner.BottomLeft);
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.That(table.worldBound.height, Is.GreaterThan(75f));
+            Assert.That(view.HudRoot.worldBound.Overlaps(table.worldBound), Is.False);
+            Assert.That(view.HudRoot.visible, Is.True);
+            VisualElement pinned = view.HudRoot.Q("TerminalWatchesHudRows");
+            Assert.That(pinned.layout.height, Is.LessThan(pinned[0].layout.height * pinned.childCount));
+            foreach (WatchHandle extra in extras)
+            {
+                extra.Dispose();
+            }
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, TerminalHudCorner.BottomLeft);
+            view.SetVisible(false);
+            yield return null;
+            Assert.That(view.HudRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(frame.worldBound.yMax - view.HudRoot.worldBound.yMax, Is.EqualTo(20f).Within(1f));
+
+            view.SetVisible(true);
+            registry.SetPinned("fps", false);
+            registry.SetPinned("frame", false);
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, TerminalHudCorner.BottomLeft);
+            yield return null;
+            yield return null;
+            Assert.That(view.HudRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(table.worldBound.height, Is.GreaterThan(260f), "Unpinning releases the HUD space.");
+        }
+
+        [UnityTest]
+        public IEnumerator TextSizeReachesWatchReadingsAndTheSeparatePinnedOverlay()
+        {
+            yield return SpawnTerminal(open: true);
+            Terminal.Watches.Watch(
+                "size.hp",
+                () =>
+                {
+                    return "87 / 100";
+                },
+                source: "Player",
+                tier: CommandTier.Player
+            );
+            _terminal.SelectTab(TerminalTab.Watches);
+            _terminal.SampleWatchesNow();
+            Assert.That(Terminal.Watches.SetPinned("size.hp", true), Is.True);
+            _terminal.SampleWatchesNow();
+
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Medium, TerminalTextSize.Large, TerminalTextSize.Small })
+            {
+                _terminal.SetTextSize(size);
+                yield return null;
+                yield return null;
+                VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+                VisualElement row = FindRowPin("size.hp").parent;
+                TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(size);
+                float detail = size switch
+                {
+                    TerminalTextSize.Medium => 14f,
+                    TerminalTextSize.Large => 16f,
+                    _ => 12f,
+                };
+                Assert.That(overlay.ClassListContains(metrics.CssClass), Is.True, size.ToString());
+                foreach (string name in new[] { "TerminalWatchesName", "TerminalWatchesValue" })
+                {
+                    Label label = row.Q<Label>(name);
+                    Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(metrics.LogFontSize).Within(0.01f), name);
+                    Assert.That(label.worldBound.height, Is.GreaterThanOrEqualTo(metrics.LogFontSize), name);
+                }
+                foreach (string name in new[] { "TerminalWatchesHudName", "TerminalWatchesHudValue" })
+                {
+                    Label label = overlay.Q<Label>(name);
+                    Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(detail).Within(0.01f), name);
+                    Assert.That(label.parent.worldBound.height, Is.GreaterThanOrEqualTo(detail + 6f), name);
+                }
+
+                Label source = row.Q<Label>("TerminalWatchesSource");
+                bool narrow = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("terminal-root--narrow");
+                float sourceSize = narrow && size == TerminalTextSize.Large ? 15f : detail;
+                Assert.That(source.resolvedStyle.fontSize, Is.EqualTo(sourceSize).Within(0.01f));
+                Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(metrics.LogRowHeight));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PinnedValuesUseTheTerminalFontWhileOpenAndClosed()
         {
             yield return SpawnTerminal(open: true);
