@@ -450,6 +450,7 @@
         private bool _unityLogAttached;
         private bool _started;
         private bool _needsFocus;
+        private bool _focusSearchWhenVisible;
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
         private (int Index, long Sequence, int Cursor, int Anchor)? _pendingLogSelection;
@@ -2600,6 +2601,7 @@
             _logRepeats.Clear();
             _highlightedIndex = -1;
             _logToolbar = null;
+            _focusSearchWhenVisible = false;
             _logSearchInput = null;
             _logSearchHint = null;
             _logSearchCount = null;
@@ -2741,6 +2743,17 @@
 
             _needsFocus |= showingLog && _inputContainer.resolvedStyle.display != commandInputStyle && commandInputStyle == DisplayStyle.Flex;
             _inputContainer.style.display = commandInputStyle;
+            if (_focusSearchWhenVisible)
+            {
+                // A tab change can leave the search row hidden until UI Toolkit resolves the new styles.
+                _needsFocus = false;
+                bool searchAvailable = showingLog && IsOpenState(_state) && !IsPaletteSurfaceOpen();
+                _focusSearchWhenVisible = searchAvailable && _logSearchInput.parent.resolvedStyle.display == DisplayStyle.None;
+                if (searchAvailable && !_focusSearchWhenVisible)
+                {
+                    _logSearchInput.Focus();
+                }
+            }
             if (_logScrollView != null)
             {
                 _logHost.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
@@ -4517,6 +4530,8 @@
             {
                 StepLogSearch(true);
             });
+            _logSearchPrevious.AddToClassList("terminal-search-step");
+            _logSearchNext.AddToClassList("terminal-search-step");
             _logSearchClear = AddToolbarButton(search, "LogSearchClear", "Clear", () =>
             {
                 ClearLogFilter(false);
@@ -4578,6 +4593,7 @@
             }
             _logToolbar.EnableInClassList("terminal-toolbar--stacked", narrow && width < 5 * 44);
             _logToolbar.EnableInClassList("terminal-toolbar--compact", narrow && 300 <= width);
+            _logToolbar.EnableInClassList("terminal-toolbar--limited", !narrow && width < 1280);
         }
 
         private void RefreshLogSeverities(CommandLog buffer)
@@ -4688,7 +4704,16 @@
                 focused = focused.parent;
             }
 
-            _logSearchInput.Focus();
+            if (_activeTab == TerminalTab.Actions)
+            {
+                _activeTab = TerminalTab.Log;
+                ApplyActiveTabVisibility(moveFocus: false);
+                _focusSearchWhenVisible = true;
+            }
+            else
+            {
+                _logSearchInput.Focus();
+            }
             return true;
         }
 

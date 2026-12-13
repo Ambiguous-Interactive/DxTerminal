@@ -2264,12 +2264,23 @@
 
 /* -- Watches (#244, board S3) -- */
 
+/* Keep the window controls next to the tabs when a short Actions sheet needs the space. */
 .terminal-watches-sampling-rate,
+.terminal-toolbar--actions .terminal-search-step,
+.terminal-toolbar--actions .terminal-search .terminal-button:disabled,
+.terminal-toolbar--actions.terminal-toolbar--limited .terminal-search,
+.terminal-toolbar--actions.terminal-toolbar--limited .terminal-severities,
+.terminal-toolbar--actions.terminal-toolbar--limited .terminal-header-title,
 .terminal-toolbar--watches .terminal-search,
 .terminal-toolbar--watches .terminal-severities {
     display: none;
 }
 
+.terminal-toolbar--actions .terminal-header .terminal-search {
+    flex-basis: 152px;
+}
+
+.terminal-toolbar--actions.terminal-toolbar--limited .terminal-header-spacer,
 .terminal-toolbar--watches .terminal-header-spacer {
     flex-grow: 1;
 }

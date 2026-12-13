@@ -225,7 +225,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 VisualElement control = header.Q(controlName);
                 Assert.That(control != null, $"Expected header control {controlName}");
-                if (control.resolvedStyle.display == DisplayStyle.None)
+                if (!IsDisplayed(control))
                 {
                     continue;
                 }
@@ -775,6 +775,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator ActionsKeepsWindowControlsOnTheTabRowAndSlashRevealsLogSearch()
         {
             yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("action A", string.Empty, TerminalLogType.Message);
+            Terminal.Buffer.HandleLog("action B", string.Empty, TerminalLogType.Message);
+            yield return WaitForRows(2);
             VisualElement root = _terminal._uiDocument.rootVisualElement;
             VisualElement panel = root.Q("TerminalRoot");
             VisualElement header = root.Q("TerminalHeader");
@@ -789,9 +793,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 AssertHeaderLayoutClean(header);
                 Assert.That(header.layout.height, Is.LessThanOrEqualTo(46f), boxes);
                 Assert.That(header.Q("TerminalActionsTab").worldBound.center.y, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.center.y).Within(1f), boxes);
-                DisplayStyle logTools = width < 1120 ? DisplayStyle.None : DisplayStyle.Flex;
+                DisplayStyle logTools = width < 1280 ? DisplayStyle.None : DisplayStyle.Flex;
                 Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(logTools), boxes);
                 Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(logTools), boxes);
+                search.value = "action";
+                yield return WaitForRefresh();
+                string filtered = DescribeHeader(header);
+                AssertHeaderLayoutClean(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(46f), filtered);
+                Assert.That(IsDisplayed(header.Q("LogSearchNext")), Is.False, filtered);
+                Assert.That(IsDisplayed(header.Q("LogSearchClear")), Is.EqualTo(1280 <= width), filtered);
+                if (1280 <= width)
+                {
+                    Assert.That(search.Q("unity-text-input").worldBound.width, Is.GreaterThanOrEqualTo(75f), filtered);
+                }
                 header.Q<Button>("TerminalActionsTab").Focus();
                 yield return WaitForRefresh();
                 using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
@@ -803,6 +818,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log), boxes);
                 Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), boxes);
                 Assert.That(_terminal.SearchOwnsFocus, Is.True, boxes);
+                Assert.That(search.value, Is.EqualTo("action"));
+                Assert.That(IsDisplayed(header.Q("LogSearchNext")), Is.True);
+                Assert.That(IsDisplayed(header.Q("LogSearchClear")), Is.True);
+                search.value = string.Empty;
+                yield return WaitForRefresh();
             }
         }
 
