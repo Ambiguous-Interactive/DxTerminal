@@ -1,0 +1,181 @@
+@import url("../Styles/Themes/DxThemes.uss");
+
+.dx-editor {
+    --editor-surface: #14171c;
+    --editor-raised: #1b1f26;
+    --editor-line: #303844;
+    --editor-ink: #e6edf3;
+    --editor-detail: #a7b3c1;
+    --editor-selected: #143524;
+    --editor-accent: #5cd68f;
+    --editor-on-accent: #0d1117;
+    --editor-hover: #233140;
+    --editor-input: #0e1217;
+    background-color: var(--editor-surface);
+    color: var(--editor-ink);
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.dx-editor.dx-light {
+    --editor-surface: #f4f5f7;
+    --editor-raised: #e9edf2;
+    --editor-line: #b2bbc8;
+    --editor-ink: #17202c;
+    --editor-detail: #43536a;
+    --editor-selected: #d0ebde;
+    --editor-accent: #11653d;
+    --editor-on-accent: #ffffff;
+    --editor-hover: #dce6f1;
+    --editor-input: #ffffff;
+}
+
+.dx-editor .dx-editor-header,
+.dx-editor .dx-editor-footer,
+.dx-editor .dx-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.dx-editor .dx-editor-header {
+    flex-shrink: 0;
+    padding: 10px 12px;
+    background-color: var(--editor-raised);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--editor-line);
+}
+
+.dx-editor .dx-mark {
+    width: 24px;
+    height: 24px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.dx-editor .dx-copy {
+    min-width: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.dx-editor .dx-title,
+.dx-editor .dx-heading,
+.dx-editor .dx-detail {
+    margin: 0;
+    padding: 0;
+    color: var(--editor-ink);
+    white-space: normal;
+}
+
+.dx-editor .dx-title {
+    -unity-font-style: bold;
+    font-size: 14px;
+}
+
+.dx-editor .dx-heading {
+    -unity-font-style: bold;
+    margin-top: 14px;
+    margin-bottom: 6px;
+}
+
+.dx-editor .dx-detail {
+    color: var(--editor-detail);
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+.dx-editor .dx-editor-body {
+    padding: 0 12px 14px 12px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.dx-editor .unity-button {
+    background-image: none;
+    background-color: var(--editor-input);
+    color: var(--editor-ink);
+    border-width: 1px;
+    border-color: var(--editor-line);
+    border-radius: 5px;
+    margin: 2px 0;
+    padding: 5px 8px;
+    min-height: 28px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.dx-editor .unity-button:hover {
+    background-color: var(--editor-hover);
+}
+
+.dx-editor .dx-row .dx-segment {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 1px;
+    padding: 4px 1px;
+}
+
+.dx-editor .dx-selected {
+    background-color: var(--editor-selected);
+    border-color: var(--editor-accent);
+}
+
+.dx-editor .unity-button:focus,
+.dx-editor .unity-button:hover {
+    border-color: var(--editor-accent);
+}
+
+.dx-editor .unity-toggle {
+    margin: 10px 0 0 0;
+    min-height: 22px;
+}
+
+.dx-editor .unity-toggle__text {
+    white-space: normal;
+    color: var(--editor-ink);
+}
+
+.dx-editor .unity-base-popup-field {
+    margin: 0;
+    min-height: 26px;
+}
+
+.dx-editor .dx-preview {
+    margin-top: 7px;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: var(--dxt-surface);
+}
+
+.dx-editor .dx-preview-command {
+    color: var(--dxt-accent);
+    -unity-font-style: bold;
+}
+
+.dx-editor .dx-preview-output {
+    color: var(--dxt-ink-body);
+}
+
+.dx-editor .dx-editor-footer {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 8px 12px;
+    border-top-width: 1px;
+    border-top-color: var(--editor-line);
+}
+
+.dx-editor .dx-primary,
+.dx-editor .dx-primary:hover {
+    -unity-font-style: bold;
+    background-color: var(--editor-accent);
+    border-color: var(--editor-accent);
+    color: var(--editor-on-accent);
+    margin-left: 8px;
+}
+
+.dx-editor .dx-primary:focus,
+.dx-editor .dx-primary:hover {
+    border-color: var(--editor-ink);
+}
