@@ -493,6 +493,8 @@
                 Terminal.Log(sample);
                 Terminal.Log("🚀   😄   👍   🧪");
                 _terminal._commandInput.value = "echo " + sample;
+                // Include the log fields created on the next refresh in the isolated lookup.
+                yield return SettleRenders();
                 foreach (TextElement text in _terminal._uiDocument.rootVisualElement.Query<TextElement>().ToList())
                 {
                     text.emojiFallbackSupport = false;
@@ -501,6 +503,7 @@
                 yield return CaptureSurface(nameof(CapturesEmojiAbsentFromPlatform), CaptureBounds.Default());
                 AssertAcceptable(_lastOutcome);
                 Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+                yield return CaptureStandardLogText(nameof(CapturesEmojiAbsentFromPlatform), sample, isolated: true);
                 _palette.Open();
                 yield return null;
                 _palette._input.value = sample;
@@ -517,6 +520,61 @@
             {
                 _panelSettings.textSettings = previous;
                 Object.Destroy(isolated);
+            }
+        }
+
+        private IEnumerator CaptureStandardLogText(string scenario, string sample, bool isolated)
+        {
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            ScrollView log = root.Q<ScrollView>("LogScrollView");
+            List<TextElement> rows = new();
+            List<StyleEnum<TextGeneratorType>> original = new();
+            bool foundSample = false;
+            foreach (TextField field in log.contentContainer.Query<TextField>().ToList())
+            {
+                if (string.IsNullOrEmpty(field.value) || !field.value.Contains("🚀"))
+                {
+                    continue;
+                }
+                foundSample |= string.Equals(field.value, sample, StringComparison.Ordinal);
+                VisualElement input = field.Q("unity-text-input");
+                TextElement label = input.Q<TextElement>(className: "unity-text-element") ?? input as TextElement;
+                Assert.That(label, Is.Not.Null, field.value);
+                Assert.That(label.worldBound.Overlaps(log.contentViewport.worldBound), Is.True, field.value);
+                if (isolated)
+                {
+                    Assert.That(label.emojiFallbackSupport, Is.False, field.value);
+                }
+                rows.Add(label);
+                original.Add(label.style.unityTextGenerator);
+                TestContext.WriteLine(
+                    $"{scenario} {label.resolvedStyle.unityTextGenerator}, emoji {label.emojiFallbackSupport}, font {label.resolvedStyle.unityFontDefinition.fontAsset}, {label.worldBound}, {field.value}"
+                );
+            }
+            Assert.That(foundSample, Is.True);
+            Assert.That(rows, Has.Count.EqualTo(2));
+            try
+            {
+                foreach (TextElement label in rows)
+                {
+                    label.style.unityTextGenerator = TextGeneratorType.Standard;
+                }
+                yield return SettleRenders();
+                yield return CaptureSurface(scenario + "-standard", CaptureBounds.Default());
+                AssertAcceptable(_lastOutcome);
+                foreach (TextElement label in rows)
+                {
+                    Assert.That(label.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
+                    Assert.That(label.worldBound.Overlaps(log.contentViewport.worldBound), Is.True);
+                }
+                Assert.That(_terminal._commandInput.value, Is.EqualTo("echo " + sample));
+            }
+            finally
+            {
+                for (int index = 0; index < rows.Count; ++index)
+                {
+                    rows[index].style.unityTextGenerator = original[index];
+                }
             }
         }
 #endif
@@ -539,6 +597,9 @@
             yield return CaptureSurface(nameof(CapturesEmojiGlyphFallback), CaptureBounds.Default());
             AssertAcceptable(_lastOutcome);
             Assert.AreEqual("echo " + sample, _terminal._commandInput.value);
+#if UNITY_6000_5_OR_NEWER
+            yield return CaptureStandardLogText(nameof(CapturesEmojiGlyphFallback), sample, isolated: false);
+#endif
             _palette.Open();
             yield return null;
             _palette._input.value = sample;
