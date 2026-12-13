@@ -281,6 +281,7 @@
                 get { return _previous.HasValue; }
             }
             internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
+            internal (Color Command, Color Muted, Color Error) HelpText { get; private set; }
             internal bool UnderlineMatches { get; private set; }
             internal StyleColor Background { get; private set; } = StyleKeyword.Null;
             internal StyleColor Message { get; private set; } = StyleKeyword.Null;
@@ -328,6 +329,7 @@
                     }
 
                     _previous = null;
+                    EchoText = HelpText = default;
                     UnderlineMatches = underline;
                     Background = Message = Warning = Echo = Time = Error = Badge = Marker = StyleKeyword.Null;
                     ExpandedTime = ExpandedError = ExpandedBadge = ExpandedMarker = Trace = StyleKeyword.Null;
@@ -371,6 +373,7 @@
                 ExpandedMarker = Adjust(marker, card, outline: true);
                 Trace = Adjust(message, card);
                 EchoText = (Resolve(Echo, echo), Resolve(Time, time), Resolve(Error, error));
+                HelpText = (Resolve(Trace, message), Resolve(ExpandedTime, time), Resolve(ExpandedError, error));
                 ++Version;
                 return true;
 

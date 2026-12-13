@@ -1133,6 +1133,78 @@
         }
 
         [UnityTest]
+        public IEnumerator ClassicEchoAndHelpUseTheInkForTheirOwnBackground()
+        {
+            yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/ClassicThemes.asset", persistedTheme: "berry-smoothie-theme", loadBaseTheme: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawn enemies")
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+            Terminal.Buffer.Clear();
+            Terminal.Log(TerminalLogType.Input, "spawn 3");
+            Terminal.Log(TerminalLogType.Input, "unregistered");
+            RunThroughInput("help spawn");
+            _terminal.RefreshUI();
+            yield return null;
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement rows = root.Q<ScrollView>("LogScrollView").contentContainer;
+            Label echo = rows[0].Q<Label>("LogSyntaxHighlight");
+            Label unknown = rows[1].Q<Label>("LogSyntaxHighlight");
+            VisualElement card = rows.Q("CommandHelpCard");
+            Label signature = card.Q<Label>("HelpCardSignature");
+            Label example = card.Q<Label>("HelpCardExample");
+            Label description = card.Q<Label>("HelpCardDescription");
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                _terminal.RefreshUI();
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Color panel = Read("--terminal-bg");
+                Color raised = Read("--button-bg");
+                if (!root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--text-selection-overlay"), out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
+                Color log = ThemeContrast.ResultSurface(panel, raised, null);
+                Color command = ThemeContrast.LogInk(Read("--text-input-echo"), log, selection: selection);
+                Color missing = ThemeContrast.LogInk(Read("--text-error"), log, selection: selection);
+                Color title = ThemeContrast.LogInk(Read("--text-message"), log, raised, selection: selection);
+                Assert.That(echo.text, Does.Contain(Tag(command)), theme);
+                Assert.That(unknown.text, Does.Contain(Tag(missing)), theme);
+                Assert.That(RenderedName(echo), Is.EqualTo(rows[0].Q<TextField>().value), theme);
+                Assert.That(RenderedName(unknown), Is.EqualTo("unregistered"), theme);
+                Assert.That(signature.text, Does.Contain(Tag(title)), theme);
+                Assert.That(example.text, Does.Contain(Tag(title)), theme);
+                Assert.AreEqual((Color32)raised, (Color32)card.resolvedStyle.backgroundColor, theme);
+                Assert.AreEqual(ThemeColor.Read(description, "--button-text"), (Color32)description.resolvedStyle.color, theme);
+            }
+
+            Color Read(string name)
+            {
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(name), out Color result), Is.True, name);
+                return result;
+            }
+
+            static string Tag(Color color)
+            {
+                return "<color=#" + ColorUtility.ToHtmlStringRGBA(color) + ">";
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LogEchoAndHelpCardRenderSyntaxColorsAndUpdateOnThemeChange()
         {
             yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/Dx.asset", persistedTheme: "dx-dark-theme", loadBaseTheme: true);
@@ -1219,16 +1291,8 @@
             helpRow.SelectRange(0, 5);
             Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
             Assert.That(helpRow.selectIndex, Is.EqualTo(5));
-            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
-            {
-                toggleBack.target = selectButton;
-                selectButton.SendEvent(toggleBack);
-            }
 
-            root.panel.Pick(Vector2.zero);
-            yield return null;
-            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-
+            string selectedText = helpRow.value;
             string darkEcho = echoHighlight.text;
             string darkExample = example.text;
             _terminal.SetTheme("dx-paper-theme");
@@ -1239,6 +1303,23 @@
 
             Assert.That(echoHighlight.text, Is.Not.EqualTo(darkEcho), "Theme switch must update syntax-colored echo spans");
             Assert.That(example.text, Is.Not.EqualTo(darkExample), "Theme switch must update syntax-colored help card spans");
+
+            root.panel.Pick(Vector2.zero);
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Changing theme keeps the selected text visible");
+            Assert.That(selectButton.text, Is.EqualTo("Card view"));
+            Assert.That(helpRow.value, Is.EqualTo(selectedText));
+            Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
+            Assert.That(helpRow.selectIndex, Is.EqualTo(5));
+
+            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
+            {
+                toggleBack.target = selectButton;
+                selectButton.SendEvent(toggleBack);
+            }
+
+            root.panel.Pick(Vector2.zero);
+            yield return null;
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             Terminal.Buffer.Clear();
             Terminal.Log(TerminalLogType.Input, "spawn <b>");
