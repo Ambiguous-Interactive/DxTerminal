@@ -162,6 +162,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return input;
         }
 
+        private static void CheckResponsiveControl(VisualElement panel, VisualElement container, Button button, int width)
+        {
+            Assert.That(button, Is.Not.Null);
+            string context = $"{button.name} at {width} px";
+            Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), context);
+            if (width < 480)
+            {
+                Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True, context);
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f), context);
+                Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(44f), context);
+                Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(container.worldBound.xMin - 1f), context);
+                Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(container.worldBound.xMax + 1f), context);
+            }
+            else
+            {
+                Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.False, context);
+                Assert.That(button.layout.height, Is.LessThan(44f), context);
+            }
+        }
+
         private static void Submit(Button button)
         {
             using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
@@ -1039,6 +1059,55 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
 
             Assert.That(visibleBadges, Is.EqualTo(1), "Exactly the merged warning row shows a badge");
+        }
+
+        [UnityTest]
+        public IEnumerator NarrowTraceActionsAndWatchPinsHaveRoomToTap()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("A test error", "  at Test.Site () (at Assets/S.cs:1)", TerminalLogType.Error);
+            yield return WaitForRows(1);
+            ScrollView log = panel.Q<ScrollView>("LogScrollView");
+            log.Q(className: "terminal-log-row--error").Q<TextField>().Focus();
+            yield return WaitForRefresh();
+
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyLine"), width);
+                CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyTrace"), width);
+            }
+
+            _terminal.SelectTab(TerminalTab.Watches);
+            _terminal.SampleWatchesNow();
+            yield return WaitForRefresh();
+            ScrollView watches = panel.Q<ScrollView>("TerminalWatchesScroll");
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                Button pin = watches.Q<Button>("TerminalWatchesPin");
+                CheckResponsiveControl(panel, watches.contentViewport, pin, width);
+                Assert.That(pin.parent.layout.height, Is.GreaterThanOrEqualTo(pin.layout.height), "Keep each touch area in its own watch row.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NarrowTerminalSuggestionStaysInsideTheValidationBar()
+        {
+            yield return SpawnOpenTerminal();
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            _terminal._commandInput.value = "spwan goblin";
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                CheckResponsiveControl(panel, panel.Q("CommandValidation"), panel.Q<Button>("CommandValidationSuggestion"), width);
+            }
         }
 
         [UnityTest]

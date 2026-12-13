@@ -827,6 +827,28 @@
     background-color: var(--dxt-surface);
 }
 
+.terminal-root--narrow .terminal-validation,
+.palette-root--narrow .terminal-validation {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-validation-chip,
+.palette-root--narrow .terminal-validation-chip {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    margin: 2px 0;
+    white-space: normal;
+}
+
+.terminal-root--narrow .terminal-validation-hint,
+.palette-root--narrow .terminal-validation-hint {
+    max-width: 100%;
+    margin-left: 0;
+    white-space: normal;
+}
+
 .terminal-validation--error {
     border-top-color: var(--dxt-error-line);
 }
@@ -999,6 +1021,21 @@
     min-height: 26px;
     border-radius: 6px;
     padding: 0 10px;
+}
+
+.terminal-root--narrow .terminal-log-row__trace {
+    padding: 4px 8px 8px 12px;
+}
+
+.terminal-root--narrow .terminal-log-row__trace-actions {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-log-row__trace-actions .terminal-button {
+    flex-grow: 1;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 2px;
 }
 
 .terminal-log-row .terminal-output-label {
@@ -1708,6 +1745,16 @@
     color: var(--dxt-ink-muted);
 }
 
+.palette-root--narrow .palette-input-container {
+    /* Keep the target inside the 1 px ring. */
+    min-height: 46px;
+}
+
+.palette-root--narrow .palette-input {
+    min-width: 44px;
+    min-height: 44px;
+}
+
 .palette-root--narrow .palette-panel {
     width: 100%;
     border-radius: 0;
@@ -2266,6 +2313,23 @@
 .terminal-watches-pin--pinned {
     background-color: var(--dxt-selection);
     color: var(--dxt-accent-soft);
+}
+
+.terminal-root--narrow .terminal-watches {
+    padding: 6px;
+}
+
+.terminal-root--narrow .terminal-watches-row {
+    height: 52px;
+}
+
+.terminal-root--narrow .terminal-watches-column--hud {
+    width: 72px;
+}
+
+.terminal-root--narrow .terminal-watches-pin {
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .terminal-watches-empty {

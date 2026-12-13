@@ -107,6 +107,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Give watch pins, trace copy, suggested fixes and Quick launch 44 px touch targets below 480 px ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix dim Quick launch names, help and hints in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Show an Actions card for a parent command that can run without a subcommand ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
