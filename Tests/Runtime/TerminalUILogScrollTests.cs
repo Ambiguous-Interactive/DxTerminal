@@ -114,6 +114,54 @@
         }
 
         [UnityTest]
+        public IEnumerator PageUpDuringAResizeStaysDetachedAsNewLinesArrive()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForLogAtEnd(FillMarker, "The log starts at the end");
+
+            // Queue the height change and page before the next layout pass.
+            ScrollView log = LogView();
+            Scroller bar = LogScroller();
+            float page = log.contentViewport.layout.height;
+            float target = bar.value - page;
+            Assert.That(target, Is.GreaterThan(page));
+            log.style.maxHeight = page - Mathf.Min(46f, page * 0.25f);
+            using (KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.PageUp, EventModifiers.None))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(key);
+            }
+
+            Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), "Use the page height at key delivery");
+            int remaining = FrameBudget;
+            int stable = 0;
+            float lastHeight = page;
+            float lastRange = bar.highValue;
+            while (0 < remaining-- && stable < StableLayoutFrames)
+            {
+                yield return null;
+                float height = log.contentViewport.layout.height;
+                bool smaller = 0f < height && height + Tolerance < page;
+                bool settled = Mathf.Abs(height - lastHeight) < Tolerance && Mathf.Abs(bar.highValue - lastRange) < Tolerance;
+                stable = smaller && settled ? stable + 1 : 0;
+                lastHeight = height;
+                lastRange = bar.highValue;
+            }
+
+            Assert.That(stable, Is.EqualTo(StableLayoutFrames), LogViewportProbe.Describe(log));
+            Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), "The resize cannot turn Page Up into a jump to the end. " + LogViewportProbe.Describe(log));
+            Assert.That(LogViewportProbe.FirstFullyVisibleField(log), Is.Not.Null);
+            Terminal.Log(LateLine);
+            for (int frame = 0; frame < StableLayoutFrames; ++frame)
+            {
+                yield return null;
+                Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), LogViewportProbe.Describe(log));
+            }
+            Button latest = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
+            Assert.That(latest.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
         public IEnumerator JumpButtonEnterDoesNotRunTheCommandDraft()
         {
             yield return SpawnOpenTerminal();
