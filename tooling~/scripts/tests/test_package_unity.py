@@ -41,6 +41,36 @@ class SetupTrialTests(unittest.TestCase):
             write(steps)
             runner.verify_upgrade_steps(log)
 
+    def test_menu_probe_requires_ordered_steps_from_the_same_five_minute_window(self) -> None:
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "steps.txt"
+            steps = ["1000 imported", "1001 menu", "1001 configured", "2001 playing", "3000 submitted", "301000 visible"]
+
+            def write(values: list[str]) -> None:
+                log.write_text("\n".join(values) + "\n", encoding="utf-8")
+
+            write(steps)
+            self.assertEqual(runner.menu_timings(log, 1000)["visible"], 300000)
+            for invalid in ([], steps[:1] + steps[2:], steps[:-1], steps + [steps[-1]], steps + ["301001 error"],
+                            ["999 imported"] + steps[1:], steps[:1] + ["1002 menu"] + steps[2:],
+                            steps[:-1] + ["301001 visible"], steps[:1] + ["1001 setup-offscreen"] + steps[2:]):
+                with self.subTest(steps=invalid):
+                    write(invalid)
+                    with self.assertRaises(ValueError):
+                        runner.menu_timings(log, 1000)
+
+    def test_consumer_uses_the_first_quick_start_example_with_the_probe(self) -> None:
+        with TemporaryDirectory() as folder:
+            assets = Path(folder)
+            runner.stage_setup(assets)
+            guide = (runner.ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+            snippet = guide.split("```csharp\n", 1)[1].split("```", 1)[0]
+            self.assertIn('RegisterCommand("hello-game"', snippet)
+            self.assertEqual((assets / "GameCommands.cs").read_text(encoding="utf-8"), snippet)
+            self.assertIn('ExecuteMenuItem("GameObject/DxTerminal/Terminal")',
+                          (assets / "FirstRunProbe.cs").read_text(encoding="utf-8"))
+            self.assertTrue((assets / "Upgrade.cs").is_file())
+
 
 class CompatibilityDocsTests(unittest.TestCase):
     def test_commands_share_editor_assemblies_and_stop_on_first_failure(self) -> None:
