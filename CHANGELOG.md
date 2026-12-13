@@ -22,6 +22,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
@@ -98,6 +99,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep pinned watches clear of the command line and use the selected terminal font ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the Watches count current when the HUD is off, the command tier changes, or the session resets ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the reading position and text selection when the log starts recycling rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the log scroll position when you change the UI document in the Inspector ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).

@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System;
     using System.Collections.Generic;
     using Backend;
+    using UnityEngine;
     using UnityEngine.UIElements;
     using WatchEntry = Backend.CommandWatchRegistry.WatchEntry;
     using WatchValueRole = Backend.CommandWatchRegistry.WatchValueRole;
@@ -11,8 +12,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         UI Toolkit view for the Watches milestone (#244, board S3): the tab
         grid (name, value, source, HUD pin toggle) and the corner HUD panel
         that keeps pinned values on screen while the terminal is closed.
-        Rows rebuild only when the registry's structural version changes;
-        value cells compare-and-write, so idle frames allocate nothing.
+        Build the grid on first display. After that, rebuild the rows for
+        registry or tier changes and update only the values that change.
      */
     internal sealed class TerminalWatchesView
     {
@@ -28,18 +29,25 @@ namespace WallstopStudios.DxCommandTerminal.UI
             get { return _hudRoot; }
         }
 
+        internal int VisibleCount
+        {
+            get { return _entries.Count; }
+        }
+
         private readonly VisualElement _root;
         private VisualElement _tabParent;
+        private readonly VisualElement _hudSpace;
         private readonly VisualElement _hudRoot;
         private readonly VisualElement _hudRows;
-        private readonly VisualElement _rows;
-        private readonly Label _emptyLabel;
+        private VisualElement _rows;
+        private Label _emptyLabel;
         private readonly Action<string, bool> _onPinToggled;
         private readonly List<WatchEntry> _entries = new();
         private readonly List<WatchEntry> _hudEntries = new();
         private readonly List<WatchRowBinding> _rowBindings = new();
         private readonly List<HudRowBinding> _hudBindings = new();
         private bool _tabAttached;
+        private Vector4? _hudInsets;
 
         private CommandWatchRegistry _lastRegistry;
         private long _lastVersion = -1;
@@ -48,6 +56,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _lastHudMaxRows;
         private TerminalHudCorner _lastHudCorner = TerminalHudCorner.BottomRight;
         private bool _visible;
+        private bool _rowsPending;
 
         internal TerminalWatchesView(VisualElement tabParent, VisualElement hudParent, Action<string, bool> onPinToggled)
         {
@@ -57,24 +66,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _root = new VisualElement { name = "TerminalWatchesView" };
             _root.AddToClassList("terminal-watches");
             _root.style.display = DisplayStyle.None;
-
-            VisualElement header = new() { name = "TerminalWatchesGridHeader" };
-            header.AddToClassList("terminal-watches-header");
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name", "terminal-watches-column--name"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
-            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
-            scroll.AddToClassList("terminal-watches-scroll");
-            scroll.Add(header);
-            _rows = new VisualElement { name = "TerminalWatchesRows" };
-            scroll.Add(_rows);
-            _root.Add(scroll);
-
-            _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
-            _emptyLabel.AddToClassList("terminal-watches-empty");
-            _emptyLabel.style.display = DisplayStyle.None;
-            _root.Add(_emptyLabel);
 
             /*
                 The tab tree may not exist yet (the HUD builds while the
@@ -86,10 +77,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _tabAttached = true;
             }
 
-            /*
-                The HUD mounts in its own document root so the terminal's
-                height animation cannot move or clip it while closed.
-             */
+            // Reserve only the part of the game screen outside the terminal.
+            _hudSpace = new VisualElement { name = "TerminalWatchesHudSpace", pickingMode = PickingMode.Ignore };
+            _hudSpace.style.position = Position.Absolute;
+            SetHudInsets(Vector4.zero);
             _hudRoot = new VisualElement { name = "TerminalWatchesHud", pickingMode = PickingMode.Ignore };
             _hudRoot.AddToClassList("terminal-watches-hud");
             _hudRoot.style.display = DisplayStyle.None;
@@ -104,7 +95,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (hudParent != null)
             {
-                hudParent.Add(_hudRoot);
+                hudParent.Add(_hudSpace);
+                _hudSpace.Add(_hudRoot);
+                _hudSpace.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
+                _hudRoot.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
             }
         }
 
@@ -116,10 +110,25 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return label;
         }
 
+        internal void SetHudInsets(Vector4 insets)
+        {
+            if (_hudInsets.HasValue && _hudInsets.GetValueOrDefault().Equals(insets))
+            {
+                return;
+            }
+
+            _hudInsets = insets;
+            _hudSpace.style.left = insets.x;
+            _hudSpace.style.top = insets.y;
+            _hudSpace.style.right = insets.z;
+            _hudSpace.style.bottom = insets.w;
+        }
+
         internal void SetVisible(bool visible)
         {
             EnsureAttached();
             _visible = visible;
+            PopulateRowsIfNeeded();
             _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -144,6 +153,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _tabAttached = false;
             _tabParent = tabParent;
             EnsureAttached();
+            PopulateRowsIfNeeded();
         }
 
         /// <summary>
@@ -178,7 +188,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (registryChanged)
             {
-                RebuildRows();
+                // Release stale pins and tier-restricted values even if the tab stays hidden.
+                _rows?.Clear();
+                _rowBindings.Clear();
+                _rowsPending = true;
+                PopulateRowsIfNeeded();
             }
 
             ApplyHudLayout(hudCorner, hudEnabled && _hudEntries.Count != 0);
@@ -206,17 +220,41 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
-        private void RebuildRows()
+        private void BuildGrid()
         {
-            EnsureAttached();
-            if (!_tabAttached)
+            VisualElement header = new() { name = "TerminalWatchesGridHeader" };
+            header.AddToClassList("terminal-watches-header");
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name", "terminal-watches-column--name"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
+            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
+            scroll.AddToClassList("terminal-watches-scroll");
+            scroll.Add(header);
+            _rows = new VisualElement { name = "TerminalWatchesRows" };
+            scroll.Add(_rows);
+            _root.Add(scroll);
+
+            _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
+            _emptyLabel.AddToClassList("terminal-watches-empty");
+            _emptyLabel.style.display = DisplayStyle.None;
+            _root.Add(_emptyLabel);
+        }
+
+        private void PopulateRowsIfNeeded()
+        {
+            // The HUD can sample the registry before the terminal has a tab parent.
+            if (!_rowsPending || !_visible || !_tabAttached)
             {
                 return;
             }
 
-            _rows.Clear();
-            _rowBindings.Clear();
+            if (_rows == null)
+            {
+                BuildGrid();
+            }
 
+            _rowsPending = false;
             int entryCount = _entries.Count;
             for (int index = 0; index < entryCount; ++index)
             {
@@ -285,6 +323,18 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             RefreshValues();
+        }
+
+        private void OnHudGeometryChanged(GeometryChangedEvent evt)
+        {
+            Rect bounds = _hudRoot.layout;
+            Rect space = _hudSpace.layout;
+            bool fits = 0f <= bounds.xMin && 0f <= bounds.yMin && bounds.xMax <= space.width && bounds.yMax <= space.height;
+            if (_hudRoot.visible != fits)
+            {
+                // Hidden elements still measure, so the pin can return when there is room.
+                _hudRoot.visible = fits;
+            }
         }
 
         private void ApplyHudLayout(TerminalHudCorner corner, bool show)
