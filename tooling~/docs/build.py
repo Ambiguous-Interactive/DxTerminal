@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NotRequired, TypedDict
@@ -358,8 +359,19 @@ def generate_screenshots(t11: Path, store: Path, guides: Path) -> tuple[int, int
     return copied, len(negatives)
 
 
-def build(docs_dir: Path, guides_only: bool) -> None:
-    repo_root = docs_dir.parents[1]
+def check_guides(docs_dir: Path) -> None:
+    """Run the strict check without replacing a local site or its API sources."""
+    with tempfile.TemporaryDirectory(prefix="dx-guides-") as temporary:
+        preview = Path(temporary)
+        for name in ("mkdocs.yml", "api_nav.py"):
+            shutil.copyfile(docs_dir / name, preview / name)
+        shutil.copytree(docs_dir / "overrides", preview / "overrides")
+        build(preview, guides_only=True, repo_root=docs_dir.parents[1])
+
+
+def build(docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None) -> None:
+    if repo_root is None:
+        repo_root = docs_dir.parents[1]
     if not guides_only:
         subprocess.run(["dotnet", "tool", "restore"], cwd=repo_root, check=True)
     mode = "guides-only" if guides_only else f"{build_api(docs_dir)} reference DLLs"
@@ -373,7 +385,7 @@ def build(docs_dir: Path, guides_only: bool) -> None:
     remove_tree(site)
     subprocess.run(
         [
-            "uv", "run", "--isolated", "--project", "..", "--group", "docs", "--python", "3.13.18",
+            "uv", "run", "--isolated", "--project", str(repo_root / "tooling~"), "--group", "docs", "--python", "3.13.18",
             "mkdocs", "build", "--strict", "--config-file", "mkdocs.yml",
         ],
         cwd=docs_dir,
@@ -397,10 +409,15 @@ def build(docs_dir: Path, guides_only: bool) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--guides-only", action="store_true", help="skip API extraction")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--guides-only", action="store_true", help="build the preview without API extraction")
+    mode.add_argument("--check-guides", action="store_true", help="check the guides in a temporary directory")
     args = parser.parse_args()
     try:
-        build(DOCS_DIR, args.guides_only)
+        if args.check_guides:
+            check_guides(DOCS_DIR)
+        else:
+            build(DOCS_DIR, args.guides_only)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"[docs] {error}", file=sys.stderr)
         return 1

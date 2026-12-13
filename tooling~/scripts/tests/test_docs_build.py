@@ -116,6 +116,43 @@ class DocsBuildTests(unittest.TestCase):
             for name in docs_build.REQUIRED_API_PAGES:
                 self.write(f"tooling~/docs/obj/_site/api/{name}.html", b"api")
 
+    def test_preflight_keeps_the_previous_site_on_success_and_failure(self) -> None:
+        self.write("tooling~/docs/overrides/main.html", b"template")
+        self.write("tooling~/docs/api_nav.py", b"# navigation hook")
+        self.write("tooling~/docs/obj/_site/api/Terminal.html", b"published")
+        self.write("tooling~/docs/obj/guides/api/Terminal.md", b"reference")
+        builds: list[Path] = []
+        fail = False
+
+        def check_preview(command: list[str], *, cwd: Path, check: bool) -> None:
+            self.assertTrue(check)
+            self.assertIn("--strict", command)
+            project = cwd / command[command.index("--project") + 1]
+            self.assertEqual(project.resolve(), self.docs.parent.resolve())
+            self.assertNotEqual(cwd, self.docs)
+            self.assertEqual((cwd / "mkdocs.yml").read_bytes(), (self.docs / "mkdocs.yml").read_bytes())
+            self.assertEqual((cwd / "overrides/main.html").read_bytes(), b"template")
+            self.assertEqual((cwd / "api_nav.py").read_bytes(), b"# navigation hook")
+            self.assertTrue((cwd / "obj/guides/screenshots.md").is_file())
+            self.assertTrue((cwd / "obj/guides/guide.md").is_file())
+            builds.append(cwd)
+            if fail:
+                raise subprocess.CalledProcessError(1, command)
+            (cwd / "obj/_site").mkdir()
+            (cwd / "obj/_site/index.html").write_bytes(b"preview")
+
+        with patch.object(docs_build.subprocess, "run", side_effect=check_preview):
+            docs_build.check_guides(self.docs)
+            fail = True
+            with self.assertRaises(subprocess.CalledProcessError):
+                docs_build.check_guides(self.docs)
+
+        self.assertEqual(len(builds), 2)
+        for folder in builds:
+            self.assertFalse(folder.exists())
+        self.assertEqual((self.obj / "_site/api/Terminal.html").read_bytes(), b"published")
+        self.assertEqual((self.guides / "api/Terminal.md").read_bytes(), b"reference")
+
     def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
         self.write("tooling~/docs/obj/_site/stale.html", b"stale")
         self.write("tooling~/docs/obj/api/toc.yml", b"stale")

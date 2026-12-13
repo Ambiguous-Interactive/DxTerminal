@@ -238,8 +238,14 @@
 #dx-actions label { display: grid; grid-template-columns: 28% 1fr; align-items: center; }
 #dx-actions :is(input, select) { width: 100%; background: var(--dx-fill); padding: .48rem; border: 1px solid var(--dx-edge); border-radius: .3rem; }
 #dx-actions button { justify-content: center; }
-#dx-watches dl { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
-#dx-watches dd { color: var(--dx-blue); }
+#dx-watches .dx-range { float: right; font-size: .62rem; color: var(--dx-muted); }
+#dx-watches dl { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: .7rem 0; }
+#dx-watches dt, #dx-watches dd { padding-block: .58rem; border-bottom: 1px solid var(--dx-line); }
+#dx-watches dd { margin: 0; display: flex; align-items: center; justify-content: end; color: var(--dx-blue); }
+#dx-watches dd span { min-width: 4ch; text-align: right; }
+#dx-watches svg { width: min(54%, 6.4rem); margin-inline: .5rem; color: var(--dx-muted); }
+#dx-watches polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#dx-watches .dx-changed, #dx-watches .dx-changed svg { color: var(--dx-green); }
 .dx-tip { font-size: .7rem; color: var(--dx-muted); display: flex; justify-content: center; align-items: center; gap: .44rem; flex-wrap: wrap; }
 .dx-tip button { font: .64rem/1.7 var(--mono); border-radius: .27rem; border: 1px solid var(--dx-edge); padding: .14rem .4rem; background: var(--dx-panel); }
 .dx-code { font: .66rem/1.62 var(--mono); background: var(--md-code-bg-color); }

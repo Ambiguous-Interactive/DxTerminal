@@ -1,3 +1,5 @@
+import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-commands.mjs"
+
 (() => {
   "use strict"
   const byId = id => document.getElementById(id)
@@ -40,13 +42,6 @@
   const input = byId("dx-input")
   const log = byId("dx-log")
   const history = []
-  const hints = {
-    heal: "amount:1–100 [target:self | ally | enemy]",
-    spawn: "prefab:goblin | golem [count:1–50]",
-    help: "List commands",
-    clear: "Clear the demo log"
-  }
-  const commands = Object.keys(hints)
   const hint = byId("dx-hint")
   function suggest() {
     const token = input.value.trimStart().split(/\s+/)[0].toLowerCase()
@@ -89,9 +84,41 @@
     while (log.childElementCount > 50) log.firstElementChild.remove()
     log.scrollTop = log.scrollHeight
   }
-  const updateWatch = (index, amount) => {
-    const value = byId("dx-watches").querySelectorAll("dd")[index]
-    value.textContent = String(Number(value.textContent) + amount)
+  const watchPanel = byId("dx-watches")
+  const watchLimit = 12
+  const watches = Array.from(watchPanel.querySelectorAll("dd"), field => {
+    const name = field.previousElementSibling
+    const samples = [Number(field.textContent)]
+    const chart = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    chart.setAttribute("aria-hidden", "true")
+    chart.setAttribute("viewBox", "-2 0 100 24")
+    const line = document.createElementNS(chart.namespaceURI, "polyline")
+    const value = document.createElement("span")
+    value.textContent = field.textContent
+    chart.append(line)
+    field.replaceChildren(chart, value)
+    return { name, field, value, samples, line }
+  })
+  function updateWatches({ key, change }) {
+    for (const { name, field, value, samples, line } of watches) {
+      const changed = name.textContent === key
+      const previous = samples[samples.length - 1]
+      const current = changed ? previous + change : previous
+      samples.push(current)
+      if (samples.length > watchLimit) samples.shift()
+      line.setAttribute("points", watchPoints(samples))
+      name.classList.toggle("dx-changed", changed)
+      field.classList.toggle("dx-changed", changed)
+      if (changed) {
+        value.textContent = String(current)
+        watchPanel.querySelector(".dx-range").textContent = samples.length === watchLimit
+          ? "Last " + watchLimit + " readings"
+          : samples.length + " readings"
+        const delta = document.createElement("b")
+        delta.textContent = "+" + change
+        watchPanel.querySelector("p").replaceChildren(key + " ", delta, " · " + previous + " → " + current)
+      }
+    }
   }
   function run(raw) {
     const line = raw.trim()
@@ -105,37 +132,14 @@
     suggest()
     input.focus({preventScroll: true})
     append(line, "request")
-    const [command, arg, option, extra] = line.toLowerCase().split(/\s+/)
-    const warn = message => append(message, "warning")
-    switch (command) {
-      case "clear":
-        log.replaceChildren()
-        break
-      case "help":
-        append("heal 1–100 [self | ally | enemy] · spawn goblin | golem [1–50] · clear")
-        break
-      case "heal": {
-        const target = option || "self"
-        const index = ["self", "ally", "enemy"].indexOf(target)
-        if (!/^\d+$/.test(arg) || Number(arg) < 1 || Number(arg) > 100)
-          return warn("Enter a whole number from 1 to 100.")
-        if (index < 0 || extra) return warn("Choose self, ally or enemy as the target.")
-        updateWatch(index, Number(arg))
-        append(`Healed ${target} for ${Number(arg)} HP.`)
-        break
-      }
-      case "spawn": {
-        const count = option || "1"
-        if (!["goblin", "golem"].includes(arg) || extra) return warn("Try spawn golem 2.")
-        if (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 50)
-          return warn("Enter a whole number from 1 to 50.")
-        updateWatch(3, Number(count))
-        append(`Spawned ${Number(count)} × ${arg}`)
-        break
-      }
-      default:
-        warn("Unknown demo command. Run help to see the list.")
+    const result = evaluateCommand(line)
+    if (result.clear) {
+      log.replaceChildren()
+      return
     }
+    if (result.watch) updateWatches(result.watch)
+    if (result.warning) append(result.warning, "warning")
+    else append(result.message)
   }
   byId("dx-prompt").addEventListener("submit", event => {
     event.preventDefault()
@@ -150,11 +154,11 @@
   }
   input.addEventListener("keydown", event => {
     if (event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key === "Tab" && input.value.length > 0) {
-      const completion = commands.find(c => c.startsWith(input.value.toLowerCase()))
+    if (event.key === "Tab" && input.selectionStart === input.value.length) {
+      const completion = complete(input.value)
       if (!completion) return
       event.preventDefault()
-      input.value = completion + " "
+      input.value = completion
       suggest()
     }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
