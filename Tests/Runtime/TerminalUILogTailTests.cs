@@ -297,24 +297,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private string LastLogText()
         {
-            TextField field = VisibleLastRow();
+            TextField field = LogViewportProbe.LastRow(LogView());
             return field?.value ?? string.Empty;
-        }
-
-        private TextField VisibleLastRow()
-        {
-            ScrollView view = LogView();
-            ListView list = view.GetFirstAncestorOfType<ListView>();
-            Assert.That(list, Is.Not.Null, "A full ring uses the virtualized view");
-            int count = list.itemsSource.Count;
-            Assert.That(count, Is.GreaterThan(0));
-            TextField field = list.GetRootElementForIndex(count - 1)?.Q<TextField>();
-            if (field == null || !field.visible || !field.worldBound.Overlaps(view.contentViewport.worldBound))
-            {
-                return null;
-            }
-
-            return field;
         }
 
         /*
@@ -377,7 +361,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Scroller settled = LogScroller();
             Assert.That(settled.highValue, Is.GreaterThan(previousExtent), $"The laid-out range must grow past {previousExtent}. Viewport {LogView().contentViewport.layout}.");
-            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. Scroll position {settled.value} of {settled.highValue}.");
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
             Assert.That(LastLogText(), Does.Contain(expectedLastLine), $"The log line '{expectedLastLine}' is the one in view at the end");
         }

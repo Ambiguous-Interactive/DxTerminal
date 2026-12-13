@@ -172,7 +172,7 @@
             yield return null;
             yield return null;
 
-            TextField row = VisibleLastRow();
+            TextField row = LogViewportProbe.LastRow(LogView());
             Assert.That(row, Is.Not.Null, "Select the visible final line");
             row.Focus();
             int frameBudget = FrameBudget;
@@ -428,18 +428,17 @@
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
         {
+            int stableFrames = 0;
             int frameBudget = FrameBudget;
-            while (0 < frameBudget--)
+            while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
-                Scroller scroller = LogScroller();
-                if (0f < scroller.highValue && scroller.highValue - scroller.value < Tolerance && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal))
-                {
-                    break;
-                }
-
                 yield return null;
+                Scroller scroller = LogScroller();
+                bool atEnd = 0f < scroller.highValue && Mathf.Abs(scroller.highValue - scroller.value) < Tolerance;
+                stableFrames = atEnd && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal) ? stableFrames + 1 : 0;
             }
 
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
             Scroller settled = LogScroller();
             Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
@@ -459,24 +458,8 @@
 
         private string LastLogText()
         {
-            TextField field = VisibleLastRow();
+            TextField field = LogViewportProbe.LastRow(LogView());
             return field?.value ?? string.Empty;
-        }
-
-        private TextField VisibleLastRow()
-        {
-            ScrollView view = LogView();
-            ListView list = view.GetFirstAncestorOfType<ListView>();
-            Assert.That(list, Is.Not.Null, "A full ring uses the virtualized view");
-            int count = list.itemsSource.Count;
-            Assert.That(count, Is.GreaterThan(0));
-            TextField field = list.GetRootElementForIndex(count - 1)?.Q<TextField>();
-            if (field == null || !field.visible || !field.worldBound.Overlaps(view.contentViewport.worldBound))
-            {
-                return null;
-            }
-
-            return field;
         }
 
         private IEnumerator SendKey(KeyCode keyCode, EventModifiers modifiers = EventModifiers.None)

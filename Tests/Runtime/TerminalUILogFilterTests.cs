@@ -1218,12 +1218,7 @@
             yield return WaitForBoundText("the hit", "The search landed");
             yield return RequireLaidOutLog();
 
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && Tolerance < scroller.value)
-            {
-                yield return null;
-            }
-
+            yield return WaitForLogScrolledToChild(0, "The first match stays at the top");
             Assert.That(scroller.value, Is.EqualTo(0f).Within(Tolerance), "A search lands on its first match");
         }
 
@@ -1245,46 +1240,30 @@
             Assert.That(LogScroller().value, Is.GreaterThan(0f), "The second match is below the first, so the view left the top for it");
         }
 
-        /*
-            Waits for the scroller to hold the offset of one drawn child, which
-            is what a search jump writes: the line's own position in the
-            content. Asserting "greater than zero" instead would pass on any
-            scroll in either direction, including the scroll-to-end a run
-            triggers - which is the thing the jump has to beat.
-         */
-        private IEnumerator WaitForLogScrolledToChild(int childIndex, string message)
+        // Recycling makes a visual child index different from its source index.
+        private IEnumerator WaitForLogScrolledToChild(int index, string message)
         {
-            Scroller scroller = LogScroller();
+            const int requiredFrames = 5;
+            int stableFrames = 0;
             int frameBudget = FrameBudget;
-            while (0 < frameBudget--)
+            ScrollView view = LogView();
+            ListView list = LogList();
+            Assert.That(list, Is.Not.Null);
+            string expected = ((LogItem)list.itemsSource[index]).message;
+            while (0 < frameBudget-- && stableFrames < requiredFrames)
             {
-                float expected = ExpectedScrollForChild(childIndex);
-                if (0f < expected && Mathf.Abs(scroller.value - expected) < Tolerance)
-                {
-                    break;
-                }
-
                 yield return null;
+                VisualElement row = list.GetRootElementForIndex(index);
+                TextField field = LogViewportProbe.VisibleField(view, row);
+                bool aligned =
+                    field != null
+                    && string.Equals(field.value, expected, StringComparison.Ordinal)
+                    && row.ClassListContains("terminal-log-row--current-match")
+                    && Mathf.Abs(view.verticalScroller.value - row.layout.yMin) < Tolerance;
+                stableFrames = aligned ? stableFrames + 1 : 0;
             }
 
-            Assert.That(scroller.value, Is.EqualTo(ExpectedScrollForChild(childIndex)).Within(Tolerance), message);
-        }
-
-        /*
-            Where a search jump puts the view for a given drawn line, derived
-            the way the jump derives it. Zero when the line has no layout yet,
-            which is what keeps the poll from waiting on a surface its own
-            assert does not need.
-         */
-        private float ExpectedScrollForChild(int childIndex)
-        {
-            VisualElement content = LogContent();
-            if (childIndex < 0 || content.childCount <= childIndex)
-            {
-                return 0f;
-            }
-
-            return content[childIndex].layout.yMin;
+            Assert.That(stableFrames, Is.EqualTo(requiredFrames), $"{message}. {LogViewportProbe.Describe(view, index)}");
         }
 
         private IEnumerator SpawnOpenTerminal()
