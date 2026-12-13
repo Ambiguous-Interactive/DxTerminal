@@ -24,10 +24,61 @@ namespace WallstopStudios.DxCommandTerminal.UI
             scroll they make.
          */
         public const float EndTolerance = 0.5f;
+        public const int RestoreFrameBudget = 8;
 
         public bool Detached { get; private set; }
 
+        public bool AwaitingRow
+        {
+            get { return 0 < _rowPasses; }
+        }
+
         private float? _pinned;
+        private int _rowPasses;
+        private float _savedOffset;
+        private int _restorePasses;
+        private int _stablePasses;
+
+        public void ReplaceView(float value, float highValue)
+        {
+            _rowPasses = 0;
+            // Read a scroll that arrived on the same frame as the new line.
+            Observe(value, highValue, false);
+            _pinned = null;
+            _savedOffset = value;
+            _stablePasses = 0;
+            _restorePasses = Detached ? RestoreFrameBudget : 0;
+        }
+
+        public bool TryRestoreOffset(float value, float highValue, out float offset)
+        {
+            offset = _savedOffset;
+            if (_restorePasses == 0)
+            {
+                return false;
+            }
+
+            // The new scroller can report an empty or partial range until layout.
+            --_restorePasses;
+            if (highValue <= offset + EndTolerance)
+            {
+                _stablePasses = 0;
+                return _restorePasses == 0 && 0f < highValue;
+            }
+
+            // Focusing a clipped row can reset the offset after the first write.
+            if (EndTolerance < System.Math.Abs(value - offset))
+            {
+                _stablePasses = 0;
+                return true;
+            }
+
+            if (2 <= ++_stablePasses)
+            {
+                _restorePasses = 0;
+            }
+            return false;
+        }
 
         /*
             A developer's scroll, or a request to pin the view to the end.
@@ -35,8 +86,39 @@ namespace WallstopStudios.DxCommandTerminal.UI
             caller; `newLogs` says the buffer gained an entry since the last
             observation.
          */
-        public bool Observe(float value, float highValue, bool newLogs)
+        public bool Observe(float value, float highValue, bool newLogs, bool rowReady = true)
         {
+            if (0 < _restorePasses)
+            {
+                return false;
+            }
+
+            /*
+                The dynamic list can reset a pending scroll to the old offset
+                during its first layout. The last row must bind as well as
+                reach the end. A wheel, drag or key cancels the request.
+             */
+            if (AwaitingRow)
+            {
+                --_rowPasses;
+                if (0f < highValue && (!rowReady || value < highValue - EndTolerance))
+                {
+                    if (AwaitingRow)
+                    {
+                        return true;
+                    }
+
+                    // If every write was clamped, do not start a new request on every idle frame.
+                    if (value < highValue - EndTolerance)
+                    {
+                        Detach(value, highValue);
+                        return false;
+                    }
+                }
+
+                _rowPasses = 0;
+            }
+
             if (highValue - EndTolerance <= value)
             {
                 /*
@@ -71,9 +153,21 @@ namespace WallstopStudios.DxCommandTerminal.UI
             extent the scroller holds now, and that clamped number is what
             separates a developer's scroll from the layout pass that follows.
          */
-        public void Pin(float value)
+        public void Pin(float value, bool awaitingRow = false)
         {
+            if (awaitingRow && !AwaitingRow)
+            {
+                _rowPasses = RestoreFrameBudget;
+            }
+
+            _restorePasses = 0;
             _pinned = value;
+        }
+
+        public void CancelRowRequest()
+        {
+            _rowPasses = 0;
+            _restorePasses = 0;
         }
 
         /*
@@ -85,6 +179,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Attach()
         {
+            _rowPasses = 0;
+            _restorePasses = 0;
             Detached = false;
             _pinned = null;
         }
@@ -112,6 +208,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Detach(float value, float highValue)
         {
+            _rowPasses = 0;
+            _restorePasses = 0;
             if (highValue - EndTolerance <= value)
             {
                 return;
