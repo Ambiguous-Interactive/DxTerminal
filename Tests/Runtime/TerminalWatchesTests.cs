@@ -524,7 +524,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 }
 
                 Label source = row.Q<Label>("TerminalWatchesSource");
-                Assert.That(source.resolvedStyle.fontSize, Is.EqualTo(detail).Within(0.01f));
+                bool narrow = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot").ClassListContains("terminal-root--narrow");
+                float sourceSize = narrow && size == TerminalTextSize.Large ? 15f : detail;
+                Assert.That(source.resolvedStyle.fontSize, Is.EqualTo(sourceSize).Within(0.01f));
                 Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(metrics.LogRowHeight));
             }
         }

@@ -1561,6 +1561,13 @@
             Terminal.Buffer?.HandleLog(message, stackTrace, (TerminalLogType)type);
         }
 
+        private static void ApplyTextSizeClasses(VisualElement root, TerminalTextSize normalized)
+        {
+            root.EnableInClassList(TerminalTextSizeMetrics.SmallClass, normalized == TerminalTextSize.Small);
+            root.EnableInClassList(TerminalTextSizeMetrics.MediumClass, normalized == TerminalTextSize.Medium);
+            root.EnableInClassList(TerminalTextSizeMetrics.LargeClass, normalized == TerminalTextSize.Large);
+        }
+
         private static bool NamesContain(List<string> names, string candidate)
         {
             foreach (string name in names)
@@ -4333,6 +4340,7 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             LegacyThemeStyles.Register(hudRoot);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
             SyncHudTheme();
@@ -5997,9 +6005,15 @@
         private void ApplyTextSize(VisualElement root, TerminalTextSize size, bool updateWindow)
         {
             TerminalTextSize normalized = TerminalTextSizeMetrics.Normalize(size);
-            root.EnableInClassList(TerminalTextSizeMetrics.SmallClass, normalized == TerminalTextSize.Small);
-            root.EnableInClassList(TerminalTextSizeMetrics.MediumClass, normalized == TerminalTextSize.Medium);
-            root.EnableInClassList(TerminalTextSizeMetrics.LargeClass, normalized == TerminalTextSize.Large);
+            ApplyTextSizeClasses(root, normalized);
+            if (_watchesHudDocument != null)
+            {
+                VisualElement hudRoot = _watchesHudDocument.rootVisualElement;
+                if (hudRoot != null)
+                {
+                    ApplyTextSizeClasses(hudRoot, normalized);
+                }
+            }
             _completionView?.SetTextSize(normalized);
             if (_logList != null)
             {

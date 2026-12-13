@@ -1322,7 +1322,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Label value = name.parent.Q<Label>("TerminalWatchesValue");
                 Label heading = watches.Q<Label>("TerminalWatchesHeaderSource");
                 Assert.That(source.text, Is.EqualTo("ScoreBoard.Score"));
-                Assert.That(source.layout.width, Is.GreaterThan(60f), $"The source needs more space than an ellipsis at {width}");
+                Assert.That(source.layout.width, Is.GreaterThanOrEqualTo(100f), $"The source needs more space than an ellipsis at {width}");
                 Assert.That(source.worldBound.xMax, Is.LessThanOrEqualTo(pin.worldBound.xMin + 1f));
                 if (width < 480)
                 {

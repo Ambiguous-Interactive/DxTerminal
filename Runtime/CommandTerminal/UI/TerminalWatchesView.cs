@@ -323,7 +323,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             const float Gap = 6f;
             const float FullTableWidth = 620f;
-            const float HeaderAndOneRow = 90f;
+            // Reserve the table padding, column labels and one two-line row at the largest text size.
+            const float HeaderAndOneRow = 102f;
             bool top = _lastHudCorner is TerminalHudCorner.TopLeft or TerminalHudCorner.TopRight;
             bool left = _lastHudCorner is TerminalHudCorner.TopLeft or TerminalHudCorner.BottomLeft;
             float horizontal = 0f;

@@ -2597,6 +2597,7 @@
 }
 
 .terminal-watches-column--source {
+    min-width: 100px;
     width: 160px;
     flex-grow: 1;
 }
@@ -2685,6 +2686,7 @@
 }
 
 .terminal-root--narrow .terminal-watches-source {
+    min-width: 0;
     position: absolute;
     bottom: 4px;
     left: 0;
@@ -2706,6 +2708,92 @@
     padding: 10px 0;
     font-size: 12px;
     color: var(--dxt-ink-muted);
+}
+
+.terminal-text-size--medium .terminal-watches-name,
+.terminal-text-size--medium .terminal-watches-value {
+    font-size: 15px;
+}
+
+.terminal-text-size--medium .terminal-watches-source,
+.terminal-text-size--medium .terminal-watches-empty,
+.terminal-text-size--medium .terminal-watches-hud-name,
+.terminal-text-size--medium .terminal-watches-hud-value {
+    font-size: 14px;
+}
+
+.terminal-text-size--medium .terminal-watches-sampling-rate,
+.terminal-text-size--medium .terminal-watches-header-label,
+.terminal-text-size--medium .terminal-watches-hud-header,
+.terminal-text-size--medium .terminal-watches-pin {
+    font-size: 13px;
+}
+
+.terminal-text-size--medium .terminal-watches-row {
+    height: 30px;
+}
+
+.terminal-text-size--medium .terminal-watches-pin,
+.terminal-text-size--medium .terminal-watches-hud-row {
+    height: 26px;
+}
+
+.terminal-text-size--medium.terminal-root--narrow .terminal-watches-row {
+    height: 56px;
+}
+
+.terminal-text-size--medium.terminal-root--narrow .terminal-watches-name,
+.terminal-text-size--medium.terminal-root--narrow .terminal-watches-value {
+    height: 26px;
+    margin-bottom: 20px;
+}
+
+.terminal-text-size--medium.terminal-root--narrow .terminal-watches-source {
+    height: 20px;
+}
+
+.terminal-text-size--large .terminal-watches-name,
+.terminal-text-size--large .terminal-watches-value {
+    font-size: 18px;
+}
+
+.terminal-text-size--large .terminal-watches-source,
+.terminal-text-size--large .terminal-watches-empty,
+.terminal-text-size--large .terminal-watches-hud-name,
+.terminal-text-size--large .terminal-watches-hud-value {
+    font-size: 16px;
+}
+
+.terminal-text-size--large .terminal-watches-sampling-rate,
+.terminal-text-size--large .terminal-watches-header-label,
+.terminal-text-size--large .terminal-watches-hud-header,
+.terminal-text-size--large .terminal-watches-pin {
+    font-size: 15px;
+}
+
+.terminal-text-size--large .terminal-watches-row {
+    height: 34px;
+}
+
+.terminal-text-size--large .terminal-watches-pin,
+.terminal-text-size--large .terminal-watches-hud-row {
+    height: 32px;
+}
+
+.terminal-text-size--large.terminal-root--narrow .terminal-watches-row {
+    height: 64px;
+}
+
+.terminal-text-size--large.terminal-root--narrow .terminal-watches-name,
+.terminal-text-size--large.terminal-root--narrow .terminal-watches-value {
+    height: 32px;
+    margin-bottom: 22px;
+}
+
+.terminal-text-size--large.terminal-root--narrow .terminal-watches-source {
+    font-size: 15px;
+    padding-right: 0;
+    height: 22px;
 }
 
 .terminal-touch-keys {
@@ -2815,6 +2903,9 @@
 }
 
 .terminal-watches-hud-name {
+    min-width: 0;
+    margin-right: 6px;
+    overflow: hidden;
     font-size: 12px;
     color: var(--dxt-ink-muted);
     -unity-text-align: middle-left;
@@ -2823,6 +2914,10 @@
 }
 
 .terminal-watches-hud-value {
+    flex-shrink: 0;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     color: var(--dxt-ink);
     -unity-text-align: middle-right;
