@@ -15,7 +15,7 @@ from unity import media_frames as frames
 
 ROOT = Path(__file__).resolve().parents[2]
 DESTINATIONS = {
-    "baseline": Path("Tests/Runtime/Capture/Baselines~/publication"),
+    "baseline": Path("Tests/Runtime/Capture/Publication~"),
     "docs": Path("Documentation~/images/captures"),
     "store": Path("Media~/store"),
 }
