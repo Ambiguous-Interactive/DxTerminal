@@ -52,9 +52,13 @@
         private static readonly CustomStyleProperty<Color> Detail = new("--text-shell");
         private static readonly CustomStyleProperty<Color> LegacyError = new("--text-error");
 
-        private static readonly CustomStyleProperty<Color> ButtonInk = new("--button-text");
-        private static readonly CustomStyleProperty<Color> HoverInk = new("--button-hover-text");
-        private static readonly CustomStyleProperty<Color> HoverFill = new("--button-hover-bg");
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] ControlColors =
+        {
+            (new("--button-text"), null, "dxt-card-black", "dxt-card-white"),
+            (new("--button-hover-text"), new CustomStyleProperty<Color>("--button-hover-bg"), "dxt-hover-black", "dxt-hover-white"),
+            (new("--button-selected-text"), new CustomStyleProperty<Color>("--button-selected-bg"), "dxt-choice-black", "dxt-choice-white"),
+            (new("--input-text-color"), new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white"),
+        };
 
         private static bool _reportedLegacyTheme;
 
@@ -72,7 +76,7 @@
             root.EnableInClassList(LegacyClass, !semantic);
             if (root.ClassListContains("terminal-root"))
             {
-                ApplyTraceContrast(root, styles, semantic);
+                ApplyControlContrast(root, styles, semantic);
             }
             if (semantic || _reportedLegacyTheme)
             {
@@ -90,27 +94,24 @@
             }
         }
 
-        private static void ApplyTraceContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic)
         {
-            // Only override the trace buttons. The next style pass still reads the original colors from the root.
-            ThemeContrast.TextInk normal = ThemeContrast.TextInk.Theme;
-            ThemeContrast.TextInk hover = ThemeContrast.TextInk.Theme;
-            if (!semantic && styles.TryGetValue(TerminalFill, out Color panel) && styles.TryGetValue(CardFill, out Color card))
+            // Read the original palette here. Apply corrected text colors only to the cards and trace controls.
+            Color terminal = default;
+            Color card = default;
+            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card);
+            Color panel = available ? ThemeContrast.ResultSurface(terminal, card, null) : default;
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in ControlColors)
             {
-                Color surface = ThemeContrast.ResultSurface(panel, card, null);
-                if (styles.TryGetValue(ButtonInk, out Color ink))
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
                 {
-                    normal = ThemeContrast.ChooseInk(ink, surface, card);
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseInk(foreground, panel, card, layer);
                 }
-                if (styles.TryGetValue(HoverInk, out Color hovered) && styles.TryGetValue(HoverFill, out Color fill))
-                {
-                    hover = ThemeContrast.ChooseInk(hovered, surface, card, fill);
-                }
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
             }
-            root.EnableInClassList("dxt-card-black", normal == ThemeContrast.TextInk.Black);
-            root.EnableInClassList("dxt-card-white", normal == ThemeContrast.TextInk.White);
-            root.EnableInClassList("dxt-hover-black", hover == ThemeContrast.TextInk.Black);
-            root.EnableInClassList("dxt-hover-white", hover == ThemeContrast.TextInk.White);
         }
 
         private static bool HasSemanticColors(ICustomStyle styles)
