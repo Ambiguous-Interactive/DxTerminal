@@ -106,6 +106,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator EachBurstBringsTheNewestLineIntoView()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int line = 0; line < 80; ++line)
+            {
+                Terminal.Log($"initial line {line}");
+            }
+            yield return WaitForLogAtEnd("initial line 79", "The first batch reaches the bottom");
+
+            // Exercise several batch sizes near a full viewport.
+            foreach (int batch in new[] { 2, 5, 8, 9, 10, 11, 12 })
+            {
+                for (int line = 1; line <= batch; ++line)
+                {
+                    Terminal.Log($"burst {batch} line {line}");
+                }
+                yield return WaitForLogAtEnd($"burst {batch} line {batch}", $"A burst of {batch} reaches the bottom");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AScrolledUpViewIsLeftWhereTheDeveloperPutIt()
         {
             yield return SpawnOpenTerminal();
@@ -123,6 +145,91 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Log("arrived while parked");
             yield return Settle();
             Assert.That(scroller.value, Is.EqualTo(parked).Within(Tolerance), "Output that arrives at a scrolled-up view does not yank it to the end");
+        }
+
+        [UnityTest]
+        public IEnumerator ASelectedLineSurvivesTheSwitchToAVirtualLog()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            const string text = "select part of this line\nsecond\nthird\nfourth\nfifth\nsixth";
+            for (int i = 0; i < 16; ++i)
+            {
+                Terminal.Log(text + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            ScrollView original = LogView();
+            int budget = FrameBudget;
+            while (0 < budget-- && (original.contentContainer.childCount != 16 || LogScroller().highValue < 32f))
+            {
+                yield return null;
+            }
+
+            Assert.That(original.contentContainer.childCount, Is.EqualTo(16));
+            Assert.That(LogScroller().highValue, Is.GreaterThanOrEqualTo(32f));
+            // These first 16 entries still use the inline view. The next log creates the list.
+            Assert.That(original.GetFirstAncestorOfType<ListView>(), Is.Null);
+            VisualElement last = original.contentContainer[15];
+            int stableFrames = 0;
+            budget = FrameBudget;
+            while (0 < budget-- && stableFrames < StableLayoutFrames)
+            {
+                yield return null;
+                Scroller bar = original.verticalScroller;
+                TextField visible = LogViewportProbe.VisibleField(original, last);
+                bool followed = bar.highValue - bar.value < Tolerance && visible != null && string.Equals(visible.value, text + "15", StringComparison.Ordinal);
+                stableFrames = followed ? stableFrames + 1 : 0;
+            }
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), "The inline log has finished following before selection");
+            LogScroller().value = 0f;
+            yield return Settle();
+            TextField first = original.contentContainer[0].Q<TextField>();
+            first.Focus();
+            yield return null;
+            TextSelectionFixture.PrepareCaret(first);
+            first.SelectRange(11, 7);
+            yield return Settle();
+
+            // Focusing a clipped field can scroll it into view. Park after the focus pass.
+            const float parked = 8f;
+            LogScroller().value = parked;
+            yield return Settle();
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), "The inline selection starts eight points down");
+            Assert.That(first.value, Is.EqualTo(text + "0"));
+            Assert.That(first.cursorIndex, Is.EqualTo(11));
+            Assert.That(first.selectIndex, Is.EqualTo(7));
+            Assert.That(_terminal.LogOwnsFocus, Is.True);
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            Terminal.Log("start recycling rows");
+            budget = FrameBudget;
+            ListView list = null;
+            TextField current = null;
+            while (0 < budget--)
+            {
+                yield return null;
+                list = _terminal._uiDocument.rootVisualElement.Q<ListView>("LogList");
+                current = list?.GetRootElementForIndex(0)?.Q<TextField>();
+                if (current != null && current.cursorIndex == 11 && current.selectIndex == 7 && _terminal.LogOwnsFocus)
+                {
+                    break;
+                }
+            }
+
+            Assert.That(list, Is.Not.Null);
+            Assert.That(list.itemsSource.Count, Is.EqualTo(17));
+            Assert.That(LogView(), Is.Not.SameAs(original));
+            Assert.That(current, Is.Not.Null, "The first row must remain visible");
+            yield return Settle();
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance), $"Switching views keeps the offset. {LogViewportProbe.Describe(LogView(), 0)}");
+            Terminal.Log("another message after the switch");
+            yield return Settle();
+            Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_terminal.LogOwnsFocus, Is.True);
+            Assert.That(current.value, Is.EqualTo(text + "0"));
+            Assert.That(current.cursorIndex, Is.EqualTo(11));
+            Assert.That(current.selectIndex, Is.EqualTo(7));
         }
 
         [UnityTest]
@@ -234,13 +341,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private string LastLogText()
         {
-            VisualElement content = LogView().contentContainer;
-            if (0 == content.childCount)
-            {
-                return string.Empty;
-            }
-
-            return content[content.childCount - 1].Q<TextField>()?.value ?? string.Empty;
+            TextField field = LogViewportProbe.LastRow(LogView());
+            return field?.value ?? string.Empty;
         }
 
         /*
@@ -303,7 +405,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Scroller settled = LogScroller();
             Assert.That(settled.highValue, Is.GreaterThan(previousExtent), $"The laid-out range must grow past {previousExtent}. Viewport {LogView().contentViewport.layout}.");
-            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. Scroll position {settled.value} of {settled.highValue}.");
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
             Assert.That(LastLogText(), Does.Contain(expectedLastLine), $"The log line '{expectedLastLine}' is the one in view at the end");
         }

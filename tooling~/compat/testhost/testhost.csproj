@@ -136,6 +136,7 @@
     <Compile Remove="../../../Tests/Editor/CommandDiscoveryProviderTests.cs" />
     <Compile Include="UnityStubs.cs" />
     <Compile Include="../../../Samples~/TerminalCommands/LifecycleCommands.cs" />
+    <Compile Include="ClipboardPlatformTests.cs" />
     <Compile Include="LifecycleSampleTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="LogSearchWorkload.cs" />
