@@ -12,6 +12,8 @@ without a new menu script.
 
 The preview uses the same argument order as the command line. If a card is unavailable, read its reason. A command can require a different audience tier or execution context.
 
+If a command runs on its own and also has subcommands, Actions gives it a separate card. For example, **inventory** shows help and **inventory add** accepts an item and a count.
+
 ## Design a card
 
 Use the [typed builder](commands.md) so the card knows which values it can accept. For example, insert these calls before `.Handler(...)` on the sample builder.

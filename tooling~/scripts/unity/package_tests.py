@@ -52,6 +52,7 @@ RENDERED_TESTS = tuple(f"{ASSEMBLIES['PlayMode']}.{name}" for name in (
     "TerminalSurfaceCaptureTests.CapturesEmojiAbsentFromPlatform",
     "TerminalSurfaceCaptureTests.CapturesEmojiGlyphFallback",
     "TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget",
+    "TerminalActionsTests.ImportedSampleCommandsExposeTheExpectedControls",
 ))
 
 T13_LEGS = {
@@ -201,6 +202,8 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
         trial = package / "Tests/Runtime"
         for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs"):
             shutil.copyfile(trial / "Fixture~" / name, trial / name)
+        if revision != ACTION_CONTROL:
+            shutil.copyfile(trial / "Fixture~/ImportedActionTests.cs", trial / "ImportedActionTests.cs")
     (project / "Packages/manifest.json").write_text(
         json.dumps({"dependencies": dependencies, "testables": testables}, indent=2) + "\n", encoding="utf-8")
     return package
