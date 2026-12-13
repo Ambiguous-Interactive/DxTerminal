@@ -2095,7 +2095,7 @@ export async function runInstallCapture(options) {
 }
 
 // Persistent MCP session for editor-backed commands (unlike the disposable probe session).
-async function withMcpSession(options, endpoint, run, fetchImpl = fetch) {
+export async function withMcpSession(options, endpoint, run, fetchImpl = fetch) {
   const url = endpointUrl(endpoint);
   const authorization = options.bearerToken
     ? { Authorization: `Bearer ${options.bearerToken}` }
@@ -3853,7 +3853,7 @@ export async function awaitTestRunResult({
  * result: the bridge can answer `run_tests` without starting anything, and
  * without that guard the command would print the last run's numbers.
  */
-async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
+export async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
   const paths = reporter ?? null;
   let previousKey = null;
   let token = null;
