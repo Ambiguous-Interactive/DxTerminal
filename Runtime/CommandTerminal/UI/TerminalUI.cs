@@ -79,6 +79,7 @@
             sessions with disabled domain reload).
          */
         private static readonly List<TerminalUI> LiveTerminals = new();
+        private static readonly CustomStyleProperty<Color> HeaderSurface = new("--dxt-surface");
 
         private static TerminalUI _configOwner;
 
@@ -3924,6 +3925,9 @@
             header.AddToClassList("terminal-header");
             _logToolbar.Add(header);
 
+            VisualElement mark = new() { name = "TerminalMark", pickingMode = PickingMode.Ignore };
+            mark.AddToClassList("terminal-header-mark");
+            header.Add(mark);
             Label title = new("DxTerminal");
             title.AddToClassList("terminal-header-title");
             /*
@@ -5976,6 +5980,8 @@
 
         private void OnSyntaxStyleResolved(CustomStyleResolvedEvent evt)
         {
+            VisualElement root = (VisualElement)evt.currentTarget;
+            root.EnableInClassList("terminal-root--light", evt.customStyle.TryGetValue(HeaderSurface, out Color surface) && 0.5f <= surface.grayscale);
             bool syntaxChanged = _syntaxPalette.Apply(evt.customStyle);
             bool logChanged = _logColors.Apply(evt.customStyle, _syntaxPalette.Ink, _syntaxPalette.MatchTint);
             if (logChanged || syntaxChanged)
