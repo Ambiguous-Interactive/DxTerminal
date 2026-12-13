@@ -4439,6 +4439,7 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            LegacyThemeStyles.Register(hudRoot);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
             // The separate HUD document cannot inherit a font resolved before its creation.
             Font font = CurrentFont;
