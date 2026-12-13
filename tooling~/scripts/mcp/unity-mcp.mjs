@@ -2808,10 +2808,13 @@ export const RUN_UNATTRIBUTED_TOKEN = "none";
  */
 export const RUN_START_GRACE_MS = 25_000;
 
-function testStartSignal(signal, requestedAt, deadline) {
-  const until = Math.min(requestedAt + RUN_START_GRACE_MS, deadline);
-  const timeout = AbortSignal.timeout(Math.max(1, until - Date.now()));
+function testDeadlineSignal(signal, deadline) {
+  const timeout = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
   return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+}
+
+function testStartSignal(signal, requestedAt, deadline) {
+  return testDeadlineSignal(signal, Math.min(requestedAt + RUN_START_GRACE_MS, deadline));
 }
 
 const RUN_REPORTER_TYPE_NAME = "DxTerminalDevTools.DxTerminalTestRunReporter, Assembly-CSharp-Editor";
@@ -3850,9 +3853,13 @@ async function requestTestResult(client, signal, {
   label = mode, tokenPrefix = mode, onStart = null
 }) {
   const token = reporter === null ? null : newRunToken(tokenPrefix);
+  // This status belongs to the last run. The editor has no new request to acknowledge yet.
+  const previousKey = reporter === null
+    ? readSummaryKey(await pollTestStatus(client, testDeadlineSignal(signal, deadline)))
+    : null;
   const requestedAt = Date.now();
+  if (deadline <= requestedAt) fail(`The ${label} test deadline expired before run_tests.`);
   const startSignal = testStartSignal(signal, requestedAt, deadline);
-  const previousKey = reporter === null ? readSummaryKey(await pollTestStatus(client, startSignal)) : null;
   startSignal.throwIfAborted();
   try {
     if (reporter !== null) beginRunRequest(reporter, token, mode);
