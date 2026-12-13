@@ -104,20 +104,20 @@
     </div>
     <div class="dx-code">
       <div class="dx-code-title"><span>CheatCommands.cs</span><span class="dx-feedback" role="status"></span><button type="button" id="copy-code">Copy C#</button></div>
-      <pre tabindex="0" aria-label="C# example"><code id="dx-source"><i>using</i> WallstopStudios.DxCommandTerminal.Attributes;
-<i>using</i> WallstopStudios.DxCommandTerminal.Backend;
+      <pre tabindex="0" aria-label="C# example"><code id="dx-source"><span><i>using</i> WallstopStudios.<wbr>DxCommandTerminal.<wbr>Attributes;</span>
+<span><i>using</i> WallstopStudios.<wbr>DxCommandTerminal.<wbr>Backend;</span>
 
-<i>public static class</i> <b>CheatCommands</b>
+<span><i>public static class</i> <b>CheatCommands</b></span>
 {
-    [<b>RegisterCommand</b>(<u>"heal"</u>, Help = <u>"Heals a target"</u>,
-        Group = <u>"Cheats"</u>, Tier = <b>CommandTier</b>.Tester)]
-    <i>public static void</i> <strong>Heal</strong>(
-        [<b>Arg</b>(Min = <em>1</em>, Max = <em>100</em>)] <i>int</i> amount,
-        [<b>Arg</b>(Choices = <i>new</i>[] { <u>"self"</u>, <u>"ally"</u>, <u>"enemy"</u> })]
-        <i>string</i> target = <u>"self"</u>)
-    {
-        Terminal.Log(<u>"Healed {0} for {1} HP."</u>, target, amount);
-    }
+<span class="dx-member">    [<b>RegisterCommand</b>(<u>"heal"</u>, <span>Help = <u>"Heals a target"</u>,</span></span>
+<span class="dx-body">        Group = <u>"Cheats"</u>, <span>Tier = <b>CommandTier</b>.Tester)]</span></span>
+<span class="dx-member">    <i>public static void</i> <strong>Heal</strong>(</span>
+<span class="dx-body">        [<b>Arg</b>(Min = <em>1</em>, Max = <em>100</em>)] <span><i>int</i> amount,</span></span>
+<span class="dx-body">        [<b>Arg</b>(Choices = <i>new</i>[] { <u>"self"</u>, <u>"ally"</u>, <u>"enemy"</u> })]</span>
+<span class="dx-body">        <i>string</i> target = <u>"self"</u>)</span>
+<span class="dx-member">    {</span>
+<span class="dx-body">        Terminal.Log(<span><u>"Healed {0} for {1} HP."</u>,</span> <span>target, amount);</span></span>
+<span class="dx-member">    }</span>
 }</code></pre>
       <div class="dx-result"><span>› heal 50 ally</span> Healed ally for 50 HP.</div>
     </div>
@@ -129,9 +129,19 @@
       <p>Find a message in the log. Hide a severity, collapse repeats, or select the exact text you want to share.</p>
       <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
     </div>
-    <a class="dx-shot" href="assets/terminal.png" aria-label="Open the full Unity capture">
-      <img loading="lazy" src="assets/terminal.png" width="1280" height="720" alt="Dx Dark in Unity with a spawn command and argument hint">
-    </a>
+    <figure class="dx-viewer">
+      <figcaption>
+        <div class="dx-tabs" role="group" aria-label="Unity capture detail" hidden>
+          <button type="button" aria-pressed="true" aria-controls="dx-shot" data-view="fit">Fit</button>
+          <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="log" aria-label="Log detail">Log</button>
+          <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="prompt">Prompt</button>
+        </div>
+        <a href="assets/terminal.png">Full image <span aria-hidden="true">↗</span></a>
+      </figcaption>
+      <div id="dx-shot" class="dx-shot" role="region" aria-label="Unity capture">
+        <img loading="lazy" src="assets/terminal.png" width="1280" height="720" alt="Dx Dark in Unity showing a spawn command, a navigation warning and a script error">
+      </div>
+    </figure>
   </section>
   <nav class="dx-guides" aria-label="Learn more">
     <a href="commands.html"><strong>Commands <span>↗</span></strong>Register commands in C#.</a>

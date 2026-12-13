@@ -38,6 +38,31 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
     })
   }
 
+  const shot = byId("dx-shot")
+  const views = document.querySelector(".dx-viewer .dx-tabs")
+  if (shot && views) {
+    views.hidden = false
+    for (const button of views.querySelectorAll("button")) {
+      button.addEventListener("click", () => {
+        select(views, button)
+        const view = button.dataset.view
+        if (view === "fit") {
+          shot.removeAttribute("tabindex")
+          shot.scrollTo(0, 0)
+          return
+        }
+        // Use one CSS pixel per image pixel. Leave both axes scrollable for keyboard and touch.
+        shot.tabIndex = 0
+        if (view === "prompt") {
+          shot.scrollTo(0, shot.scrollHeight)
+        } else {
+          // Center the warning and error on short screens. Start after the timestamps.
+          shot.scrollTo(shot.clientWidth < 760 ? 98 : 0, Math.max(0, 138 - shot.clientHeight / 2))
+        }
+      })
+    }
+  }
+
   // The demo keeps its state in this page. All user text stays in text nodes.
   const input = byId("dx-input")
   const log = byId("dx-log")
