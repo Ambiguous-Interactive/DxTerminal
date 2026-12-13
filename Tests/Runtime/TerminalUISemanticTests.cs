@@ -1142,16 +1142,8 @@
             helpRow.SelectRange(0, 5);
             Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
             Assert.That(helpRow.selectIndex, Is.EqualTo(5));
-            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
-            {
-                toggleBack.target = selectButton;
-                selectButton.SendEvent(toggleBack);
-            }
 
-            root.panel.Pick(Vector2.zero);
-            yield return null;
-            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-
+            string selectedText = helpRow.value;
             string darkEcho = echoHighlight.text;
             string darkExample = example.text;
             _terminal.SetTheme("dx-paper-theme");
@@ -1162,6 +1154,23 @@
 
             Assert.That(echoHighlight.text, Is.Not.EqualTo(darkEcho), "Theme switch must update syntax-colored echo spans");
             Assert.That(example.text, Is.Not.EqualTo(darkExample), "Theme switch must update syntax-colored help card spans");
+
+            root.panel.Pick(Vector2.zero);
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Changing theme keeps the selected text visible");
+            Assert.That(selectButton.text, Is.EqualTo("Card view"));
+            Assert.That(helpRow.value, Is.EqualTo(selectedText));
+            Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
+            Assert.That(helpRow.selectIndex, Is.EqualTo(5));
+
+            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
+            {
+                toggleBack.target = selectButton;
+                selectButton.SendEvent(toggleBack);
+            }
+
+            root.panel.Pick(Vector2.zero);
+            yield return null;
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             Terminal.Buffer.Clear();
             Terminal.Log(TerminalLogType.Input, "spawn <b>");
