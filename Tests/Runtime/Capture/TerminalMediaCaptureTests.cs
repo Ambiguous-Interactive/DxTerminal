@@ -652,6 +652,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     root.style.left = narrow ? Math.Max(0, (points - 390) * .5f) : 0;
                 }
                 yield return Settle();
+                if (string.Equals(state, "E1", StringComparison.Ordinal))
+                {
+                    Assert.That(_content.Q<Button>("FixAppearance"), Is.Null);
+                    Assert.That(_content.Q<DropdownField>("Theme").value, Is.EqualTo("Dx Dark"));
+                    Assert.That(_content.Q<DropdownField>("Font").value, Is.Not.Null.And.Not.Empty);
+                }
                 if (narrow)
                 {
                     Vector2 screen = new(Screen.width, Screen.height);

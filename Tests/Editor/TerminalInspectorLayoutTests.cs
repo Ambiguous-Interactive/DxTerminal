@@ -66,6 +66,45 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [UnityTest]
+        public IEnumerator RepairNoticeKeepsItsSpaceAboveAppearanceInAShortInspector()
+        {
+            Object previous = Selection.activeObject;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            TerminalUI terminal = TerminalSetup.Create(null);
+            terminal._persistedFont = null;
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(terminal);
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                VisualElement contents = editor.CreateInspectorGUI();
+                host.Mount();
+                host.Surface.Add(contents);
+                contents.Bind(editor.serializedObject);
+                contents.style.height = 360;
+                foreach (int width in new[] { 300, 360, 480, 552 })
+                {
+                    host.SetWidth(contents, width);
+                    yield return null;
+                    yield return null;
+                    Button fix = contents.Q<Button>("FixAppearance");
+                    VisualElement appearance = contents.Q("Appearance");
+                    Assert.That(fix, Is.Not.Null);
+                    Assert.That(fix.worldBound.height, Is.Positive);
+                    Assert.That(fix.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair button at {width} px");
+                    Assert.That(fix.parent.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair notice at {width} px");
+                }
+            }
+            finally
+            {
+                host.Release();
+                Object.DestroyImmediate(editor);
+                Undo.RevertAllDownToGroup(group);
+                Selection.activeObject = previous;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TerminalInspectorFitsEachSupportedWidthAndBindsUndo()
         {
             Object previous = Selection.activeObject;
