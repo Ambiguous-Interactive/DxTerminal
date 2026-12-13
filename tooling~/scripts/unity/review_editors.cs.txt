@@ -1,0 +1,212 @@
+#if UNITY_EDITOR && UNITY_6000_0_OR_NEWER
+        private const System.Reflection.BindingFlags Look =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+
+        private static System.Reflection.MethodInfo GetReviewMethod(Type owner, string name, int arity)
+        {
+            foreach (System.Reflection.MethodInfo method in owner.GetMethods(Look))
+            {
+                if (method.Name == name && method.GetParameters().Length == arity)
+                {
+                    return method;
+                }
+            }
+            throw new MissingMethodException(owner.FullName, name);
+        }
+
+        private static void SaveInspectorTarget(RenderTexture target, string label)
+        {
+            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "EditorReview"));
+            Directory.CreateDirectory(directory);
+            RenderTexture saved = RenderTexture.active;
+            Texture2D image = new(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(Path.Combine(directory, label + ".png"), image.EncodeToPNG());
+                Color32[] colors = image.GetPixels32();
+                HashSet<int> values = new();
+                int light = 0;
+                int dark = 0;
+                foreach (Color32 c in colors)
+                {
+                    values.Add(c.r << 16 | c.g << 8 | c.b);
+                    if (c.g >= 165)
+                    {
+                        ++light;
+                    }
+                    if (c.g < 120)
+                    {
+                        ++dark;
+                    }
+                }
+                Assert.That(values.Count, Is.GreaterThan(32), label);
+                Assert.That(Math.Min(light, dark), Is.GreaterThan(250), label);
+            }
+            finally
+            {
+                RenderTexture.active = saved;
+                Object.DestroyImmediate(image);
+            }
+        }
+
+        private static void PaintInspectorFrame(IPanel panel, IMGUIContainer context, RenderTexture target)
+        {
+            Rect region = new(0, 0, target.width, target.height);
+            Event paint = new() { type = EventType.Repaint, mousePosition = new Vector2(-1200, -1200) };
+            Type panelType = panel.GetType();
+            var repaint = GetReviewMethod(panelType, "Repaint", 1);
+            var render = GetReviewMethod(panelType, "Render", 0);
+            var draw = GetReviewMethod(typeof(IMGUIContainer), "DoOnGUI", 7);
+            Camera savedCamera = Camera.current;
+            RenderTexture saved = RenderTexture.active;
+            int draws = 0;
+            Action repaintNow = () =>
+            {
+                repaint.Invoke(panel, new object[] { paint });
+                render.Invoke(panel, null);
+                draws++;
+            };
+            GL.PushMatrix();
+            try
+            {
+                Camera.SetupCurrent(null);
+                RenderTexture.active = target;
+                GL.Viewport(region);
+                GL.Clear(true, true, new Color32(55, 55, 55, 255));
+                GL.LoadPixelMatrix(0, target.width, target.height, 0);
+                draw.Invoke(context, new object[] { paint, Matrix4x4.identity, region, false, region, repaintNow, false });
+                Assert.That(draws, Is.EqualTo(1));
+            }
+            finally
+            {
+                RenderTexture.active = saved;
+                Camera.SetupCurrent(savedCamera);
+                GL.PopMatrix();
+            }
+        }
+
+        private IEnumerator ReviewOneInspector(Object instance, string surface, bool immediate, int width)
+        {
+            const int height = 1152;
+            string label = surface + "-" + width;
+            RenderTexture target = CreateRenderTarget(label, width, height);
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(instance);
+            IPanel panel = null;
+            try
+            {
+                Type panelType = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.Panel", true);
+                panel = (IPanel)GetReviewMethod(panelType, "CreateEditorPanel", 1).Invoke(null, new object[] { editor });
+                Assert.That(panel.contextType, Is.EqualTo(ContextType.Editor));
+                VisualElement root = panel.visualTree;
+                Type styles = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.UIElements.UIElementsEditorUtility", true);
+                GetReviewMethod(styles, "AddDefaultEditorStyleSheets", 1).Invoke(null, new object[] { root });
+                root.style.width = width;
+                root.style.height = height;
+                root.style.backgroundColor = (Color)(UnityEditor.EditorGUIUtility.isProSkin ? new Color32(56, 56, 56, 255) : new Color32(194, 194, 194, 255));
+                IMGUIContainer context = new();
+                context.style.display = DisplayStyle.None;
+                root.Add(context);
+                VisualElement contents;
+                int repaints = 0;
+                if (immediate)
+                {
+                    contents = new IMGUIContainer(() =>
+                    {
+                        editor.OnInspectorGUI();
+                        if (Event.current.type == EventType.Repaint)
+                        {
+                            repaints++;
+                        }
+                    });
+                }
+                else
+                {
+                    contents = editor.CreateInspectorGUI();
+                    Assert.That(contents, Is.Not.Null);
+                }
+                contents.style.width = width;
+                contents.style.flexGrow = 1;
+                contents.style.flexShrink = 0;
+                root.Add(contents);
+                if (!immediate)
+                {
+                    UnityEditor.UIElements.BindingExtensions.Bind(contents, editor.serializedObject);
+                }
+                for (int f = 0; f < 6; ++f)
+                {
+                    if (surface == "shortcuts")
+                    {
+                        Foldout input = null;
+                        contents.Query<Foldout>().ForEach(section =>
+                        {
+                            if (section.text == "Input")
+                            {
+                                input = section;
+                            }
+                            section.value = section.text == "Input";
+                        });
+                        Assert.That(input, Is.Not.Null);
+                        if (f == 5)
+                        {
+                            Assert.That(input.worldBound.height, Is.GreaterThan(24));
+                        }
+                    }
+                    GetReviewMethod(panelType, "UpdateBindings", 0).Invoke(panel, null);
+                    GetReviewMethod(panelType, "ValidateLayout", 0).Invoke(panel, null);
+                    PaintInspectorFrame(panel, context, target);
+                    yield return null;
+                }
+                Assert.That(root.layout.width, Is.EqualTo(width).Within(1));
+                Assert.That(contents.layout.height, Is.GreaterThan(60));
+                if (immediate)
+                {
+                    Assert.That(repaints, Is.GreaterThan(0), "OnInspectorGUI did not repaint");
+                }
+                SaveInspectorTarget(target, label);
+                Debug.Log($"Reviewed {label}, {editor.GetType().FullName}, IMGUI repaints {repaints}, width {contents.layout.width}, scale {UnityEditor.EditorGUIUtility.pixelsPerPoint}");
+            }
+            finally
+            {
+                (panel as IDisposable)?.Dispose();
+                Object.DestroyImmediate(editor);
+                DetachRenderTarget(target);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompareInspector()
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            foreach (string state in new string[] { /* states */ })
+            {
+                string surface = state.Split('.')[0];
+                bool immediate = state.EndsWith(".immediate", StringComparison.Ordinal);
+                Object instance = surface switch
+                {
+                    "settings" => ScriptableObject.CreateInstance<TerminalSettings>(),
+                    "theme" => TerminalThemeAsset.CreateSemantic(),
+                    "terminal" or "shortcuts" => _terminal,
+                    /* samples */
+                    _ => throw new InvalidOperationException(surface),
+                };
+                try
+                {
+                    foreach (int width in new[] { 320, 480 })
+                    {
+                        yield return ReviewOneInspector(instance, surface, immediate, width);
+                    }
+                }
+                finally
+                {
+                    if (instance != _terminal)
+                    {
+                        Object.DestroyImmediate(instance);
+                    }
+                }
+                yield return null;
+            }
+        }
+#endif

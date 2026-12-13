@@ -12,3 +12,5 @@ CLAUDE.md text eol=lf
 # Markdown stays LF everywhere: the dprint gate formats with LF line endings,
 # so a CRLF-configured checkout must not re-flip whole files.
 *.md text eol=lf
+
+tooling~/compat/setup-trial/rc25.zip binary

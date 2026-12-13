@@ -1,0 +1,64 @@
+        [UnityTest]
+        public IEnumerator ReviewClassicWatches()
+        {
+            yield return ShowGame("S3");
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return Draw("S3", "watches-640", 640, 400, 1f);
+            yield return Draw("S3", "watches-390", 390, 664, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator ReviewClassicHelp()
+        {
+            yield return ShowGame("Help");
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            Terminal.Buffer.Clear();
+            DefaultTerminalInput.Instance.CommandText = "help spawn";
+            _terminal.EnterCommand();
+            _terminal.RefreshUI();
+            yield return Settle();
+            Assert.That(_content.Q<Label>("HelpCardSignature"), Is.Not.Null);
+            yield return Draw("Help", "help-640", 640, 416, 1f);
+            yield return Draw("Help", "help-390", 390, 664, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator ReviewClassicResults()
+        {
+            yield return ShowGame("S4");
+            _palette.SetTextSize(TerminalTextSize.Medium);
+            _palette._input.Focus();
+            _palette._input.SelectRange(3, 3);
+            yield return Settle();
+            yield return Draw("S4", "results-840", 840, 480, 1f);
+            VisualElement row = _palette._rows[1];
+            PropertyInfo state = typeof(VisualElement).GetProperty("pseudoStates", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.That(state, Is.Not.Null);
+            int hover = Convert.ToInt32(Enum.Parse(state.PropertyType, "Hover"));
+            int flags = Convert.ToInt32(state.GetValue(row));
+            state.SetValue(row, Enum.ToObject(state.PropertyType, flags | hover));
+            yield return Settle();
+            Assert.That(Convert.ToInt32(state.GetValue(row)) & hover, Is.EqualTo(hover));
+            yield return Draw("S4", "hover-840", 840, 480, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator ReviewQuickLaunchBounds()
+        {
+            for (int i = 0; i < 12; ++i)
+            {
+                Assert.That(Terminal.Shell.AddCommand("spawn-test-" + i, _ => { }, help: "Add a training target"), Is.True);
+            }
+            yield return ShowGame("S4");
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _palette.SetTextSize(size);
+                _palette._input.Focus();
+                _palette._input.SelectRange(3, 3);
+                foreach ((int width, int height) in new[] { (300, 360), (390, 640), (640, 360) })
+                {
+                    string id = $"quick-{width}-{SizeKey(size)}";
+                    yield return Draw("S4", id, width, height, 1f);
+                }
+            }
+        }

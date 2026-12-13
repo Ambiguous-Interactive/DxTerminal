@@ -1,0 +1,19 @@
+                if (name.StartsWith("quick-", StringComparison.Ordinal))
+                {
+                    VisualElement panel = _palette._paletteRoot.Q("PalettePanel");
+                    TextField field = _palette._input;
+                    TextElement text = field.Q<TextElement>();
+                    Vector2 caret = text.LocalToWorld(text.selection.cursorPosition);
+                    Rect bounds = field.worldBound;
+                    bool inside = caret.x >= bounds.xMin - 1 && caret.x <= bounds.xMax + 1 && caret.y >= bounds.yMin - 1 && caret.y <= bounds.yMax + 1;
+                    Label footer = _palette._footer;
+                    bool fits = panel.worldBound.yMin >= -1 && panel.worldBound.yMax <= height + 1 && footer.worldBound.yMax <= panel.worldBound.yMax + 1
+                        && footer.worldBound.xMax <= panel.worldBound.xMax + 1 && bounds.yMin >= -1 && _palette._results.contentViewport.layout.height >= 44;
+                    foreach (string line in footer.text.Split('\n'))
+                    {
+                        Vector2 natural = footer.MeasureTextSize(line, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
+                        fits &= natural.x <= footer.contentRect.width + 1;
+                    }
+                    string record = $"caret={inside} layout={fits} index={field.cursorIndex} caretXY={caret} field={bounds} panel={panel.worldBound} footer={footer.worldBound}";
+                    File.WriteAllText(Path.Combine(_output, name + ".txt"), record);
+                }
