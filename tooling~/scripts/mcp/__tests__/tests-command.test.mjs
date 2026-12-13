@@ -1665,28 +1665,55 @@ test("a run claim arriving during an empty status takes priority", async () => {
   });
 });
 
-test("without a reporter, discovery and the start use a shorter deadline than the session", async (t) => {
+test("the previous status uses the leg deadline and leaves the full startup window", async (t) => {
   const session = new AbortController();
-  const start = new AbortController();
+  let time = 1_000;
+  const deadline = time + 90_000;
   const windows = [];
   const attempts = [];
+  t.mock.method(Date, "now", () => time);
   t.mock.method(AbortSignal, "timeout", (ms) => {
-    windows.push(ms);
-    return start.signal;
+    const timer = new AbortController();
+    windows.push({ ms, timer });
+    return timer.signal;
   });
   const client = {
     callTool: async ({ name }, schema, options) => {
       attempts.push([name, options.signal]);
+      if (name === "test_status") {
+        time += RUN_START_GRACE_MS + 1;
+        for (const { ms, timer } of windows) {
+          if (ms <= RUN_START_GRACE_MS) timer.abort();
+        }
+      }
       return { content: [{ text: name === "test_status" ? "idle" : emptyReply }] };
     }
   };
-  const result = await runTestLeg(client, session.signal, "playmode", "gone", Date.now() + 600_000);
+  const result = await runTestLeg(client, session.signal, "playmode", "gone", deadline);
   assert.equal(result.total, 0);
   assert.deepEqual(attempts.map(([name]) => name), ["test_status", "run_tests"]);
-  assert.ok(windows.length > 0 && windows.every((ms) => ms > 0 && ms <= RUN_START_GRACE_MS));
-  start.abort();
-  assert.ok(attempts.every(([, signal]) => signal.aborted));
+  assert.equal(windows[0].ms, 90_000);
+  assert.equal(windows[1].ms, RUN_START_GRACE_MS);
+  windows[1].timer.abort();
+  assert.equal(attempts[1][1].aborted, true);
+  assert.equal(attempts[0][1].aborted, false);
   assert.equal(session.signal.aborted, false);
+});
+
+test("a previous status that arrives at the leg deadline cannot launch a run", async (t) => {
+  let time = 1_000;
+  const deadline = time + 10_000;
+  t.mock.method(Date, "now", () => time);
+  const attempts = [];
+  const client = {
+    callTool: async ({ name }) => {
+      attempts.push(name);
+      time = deadline;
+      return { content: [{ text: "idle" }] };
+    }
+  };
+  await assert.rejects(runTestLeg(client, undefined, "playmode", "gone", deadline), /deadline.*before.*run_tests/u);
+  assert.deepEqual(attempts, ["test_status"]);
 });
 
 test("the fallback stops polling stale results at the original start deadline", async () => {
