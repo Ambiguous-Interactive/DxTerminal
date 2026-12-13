@@ -486,7 +486,9 @@
                 Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "A pack without a fallback restores platform behavior");
                 Assert.That(field.value, Is.EqualTo(sample));
 #if UNITY_6000_0_OR_NEWER
-                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "Restore the original generator with the font");
+                yield return null;
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "The next binding must leave the original generator in place");
 #endif
             }
             finally

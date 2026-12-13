@@ -49,6 +49,9 @@
         {
             VisualElement input = field.Q("unity-text-input");
             Assert.That(input, Is.Not.Null, "Log rows use the native text input");
+            ListView list = RequireList(view);
+            Assert.That(list.tabIndex, Is.LessThan(0), "The list itself must stay out of the tab order");
+            Assert.That(field.canGrabFocus, Is.True, $"The visible row must be able to take focus. {Describe(view)}");
             // Let TextField choose its native focus target on each supported Editor.
             field.Focus();
             VisualElement focused = null;

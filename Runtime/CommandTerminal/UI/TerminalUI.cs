@@ -3519,6 +3519,20 @@
             {
                 // A pack swap can change fallback coverage without changing the primary font.
                 ++_logPaletteVersion;
+#if UNITY_6000_0_OR_NEWER
+                // The Inspector can remove the font before LateUpdate binds the rows again.
+                VisualElement content = _logScrollView?.contentContainer;
+                if (content != null)
+                {
+                    for (int i = 0; i < content.childCount; ++i)
+                    {
+                        if (content[i] is TerminalLogRow row)
+                        {
+                            row.Field.UseSymbolFont(false);
+                        }
+                    }
+                }
+#endif
             }
         }
 
@@ -5283,7 +5297,8 @@
                     virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
                     fixedItemHeight = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight,
                     selectionType = SelectionType.None,
-                    focusable = false,
+                    // A nonfocusable ListView also blocks focus on its text fields.
+                    tabIndex = -1,
                     makeItem = MakeLogRow,
                     bindItem = BindVirtualRow,
                     unbindItem = ReleaseVirtualRow,
