@@ -112,6 +112,12 @@ class ThemePaletteTests(unittest.TestCase):
             [Violation(6, "--made-up", "token is not guaranteed in every shipped theme")],
         )
 
+    def test_actions_need_a_legacy_rule_for_each_role_colored_selector(self) -> None:
+        base = ".terminal-actions-toggle #unity-checkmark { background-color: var(--dxt-ink); }"
+        self.assertEqual([error.token for error in legacy_parity_violations(base, "")],
+                         [".terminal-actions-toggle #unity-checkmark"])
+        self.assertFalse(legacy_parity_violations(base, ".dxt-legacy " + base))
+
     def test_legacy_parity_requires_a_rule_for_each_scoped_role_selector(self) -> None:
         base = """.palette-prompt { color: var(--dxt-accent); }
 .palette-panel { padding: 12px; }

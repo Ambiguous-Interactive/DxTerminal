@@ -86,7 +86,7 @@
         {
             sheet = Regex.Replace(sheet, @"/\*[\s\S]*?\*/", string.Empty);
             Dictionary<string, Dictionary<string, Rgb>> themes = new(StringComparer.Ordinal);
-            foreach (Match block in Regex.Matches(sheet, @"^\.([a-z-]+)\s*\{([^}]*)\}", RegexOptions.Multiline))
+            foreach (Match block in Regex.Matches(sheet, @"^\.([a-z0-9-]+)\s*\{([^}]*)\}", RegexOptions.Multiline))
             {
                 string themeClass = block.Groups[1].Value;
                 Dictionary<string, Rgb> roles = new(StringComparer.Ordinal);
@@ -187,6 +187,78 @@
             string result = FormattableString.Invariant($"{pair} on {worstBackdrop}: {worstRatio:F2}:1");
             TestContext.WriteLine(result);
             return (worstRatio, result);
+        }
+
+        private static IEnumerable<string> ClassicSheets()
+        {
+#if UNITY_EDITOR
+            PackageInfo package = PackageInfo.FindForAssetPath(PackageRoot + ThemeSheet);
+            string folder = Path.Combine(package.resolvedPath, "Styles", "Themes");
+            foreach (string path in Directory.EnumerateFiles(folder, "*.uss"))
+            {
+                yield return File.ReadAllText(path);
+            }
+#else
+            System.Reflection.Assembly assembly = typeof(ThemeContrastTests).Assembly;
+            foreach (string name in assembly.GetManifestResourceNames())
+            {
+                if (name.StartsWith("Styles/Themes/", StringComparison.Ordinal) && name.EndsWith(".uss", StringComparison.Ordinal))
+                {
+                    using StreamReader reader = new(assembly.GetManifestResourceStream(name));
+                    yield return reader.ReadToEnd();
+                }
+            }
+#endif
+        }
+
+        private static double CardContrast(Rgb text, Rgb terminal, Rgb card, Rgb? layer)
+        {
+            double worst = double.PositiveInfinity;
+            foreach ((string _, Rgb game) in Backdrops)
+            {
+                Rgb surface = card.Over(terminal.Over(game));
+                Rgb background = layer?.Over(surface) ?? surface;
+                double back = background.Luminance();
+                double front = text.Over(background).Luminance();
+                worst = Math.Min(worst, (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05));
+            }
+            return worst;
+        }
+
+        [TestCase("button-text", null)]
+        [TestCase("input-text-color", "input-field-bg")]
+        [TestCase("button-selected-text", "button-selected-bg")]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        public void LegacyActionsKeepReadableThemeInkAndCorrectLowContrast(string text, string fill)
+        {
+            int count = 0;
+            int corrections = 0;
+            List<string> failures = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++count;
+                    Rgb terminal = colors["terminal-bg"];
+                    Rgb card = colors["button-bg"];
+                    Rgb? layer = fill == null ? null : colors[fill];
+                    Rgb original = colors[text];
+                    double before = CardContrast(original, terminal, card, layer);
+                    Rgb result = original;
+                    if (CardContrast(result, terminal, card, layer) < 4.5)
+                    {
+                        failures.Add($"{theme.Key} {text} ({before:F2})");
+                    }
+                }
+            }
+            Assert.That(count, Is.EqualTo(124));
+            TestContext.WriteLine($"{text} changed for {corrections} of {count} Classic sheets.");
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
         }
 
         [Test]
@@ -477,6 +549,11 @@
             public Color ToColor()
             {
                 return new Color((float)_red, (float)_green, (float)_blue, (float)_alpha);
+            }
+
+            public double Luminance()
+            {
+                return 0.2126 * Linearize(_red) + 0.7152 * Linearize(_green) + 0.0722 * Linearize(_blue);
             }
 
             public double ApcaLuminance()
