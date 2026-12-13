@@ -94,7 +94,7 @@
   color: var(--md-default-fg-color--lighter);
 }
 
-/* Generated API. Keep long signatures readable without horizontal panning. */
+/* Generated API headings can contain long qualified names. */
 .dx-api,
 .dx-api-heading,
 .md-nav__link {
@@ -178,11 +178,12 @@
   font: .68rem/1.8 var(--md-code-font), monospace;
 }
 
+/* Keep examples readable beside the copy button at any zoom. */
 .md-content__inner:has(.dx-api-heading) > .highlight {
   margin-inline: 0;
 }
 
-.md-typeset:has(.dx-api-heading) pre > code {
+.md-typeset pre > code {
   --md-code-hl-comment-color: var(--dx-muted);
   --md-code-hl-keyword-color: var(--dx-blue);
   --md-code-hl-function-color: var(--dx-purple);
@@ -201,10 +202,10 @@
   background: var(--dx-panel);
 }
 
-.md-typeset:has(.dx-api-heading) .md-code__button {
+.md-typeset .md-code__button {
   color: var(--dx-muted);
 }
 
-.md-typeset:has(.dx-api-heading) .md-code__button:is(:hover, :focus) {
+.md-typeset .md-code__button:is(:hover, :focus) {
   color: var(--dx-green);
 }
