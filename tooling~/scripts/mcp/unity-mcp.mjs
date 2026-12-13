@@ -9,6 +9,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import process from "node:process";
+import { setTimeout as waitForRetry } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 // The image copy keeps configuration available before workspace npm install finishes.
@@ -2733,49 +2734,14 @@ export async function runT4Capture(options, runtime = {}) {
         reporter's owner token carries that attribution without the pre-request
         poll.
      */
-    let previousKey = null;
-    let token = null;
-    let requestedAt = null;
-    if (reporter !== null) {
-      token = newRunToken("t4");
-      beginRunRequest(reporter, token, "playmode");
-      requestedAt = Date.now();
-    } else {
-      previousKey = readSummaryKey(await pollTestStatus(client, signal));
-    }
-    const runTests = await callFirstWorking(
-      client,
-      [
-        {
-          name: "run_tests",
-          arguments: {
-            mode: "playmode",
-            filter: T4_TEST_FILTER,
-            async_tests: true
-          }
-        },
-        {
-          name: "run_tests",
-          arguments: { mode: "playmode", filter: T4_TEST_FILTER }
-        }
-      ],
-      signal,
-      { deadline }
-    );
-    log(options, "debug", `run_tests via ${runTests.candidate.name}`);
-
-    const { summary, detail } = await awaitTestRunResult({
+    const { summary, detail } = await requestTestResult(client, signal, {
       label: "capture",
-      client,
-      signal,
+      tokenPrefix: "t4",
+      mode: "playmode",
+      filter: T4_TEST_FILTER,
+      deadline,
       reporter,
-      token,
-      expectMode: "playmode",
-      initial: extractText(runTests.call),
-      uncertain: runTests.uncertain ?? false,
-      previousKey,
-      requestedAt,
-      deadline
+      onStart: (candidate) => log(options, "debug", `run_tests via ${candidate.name}`)
     });
 
     if (summary === null) {
@@ -2840,7 +2806,17 @@ export const RUN_UNATTRIBUTED_TOKEN = "none";
     read as a refusal instead of as patience. It stops the moment a claim with
     our own token arrives, so a long run is never cut off by it.
  */
-export const RUN_START_GRACE_MS = 120_000;
+export const RUN_START_GRACE_MS = 25_000;
+
+function testDeadlineSignal(signal, deadline) {
+  const timeout = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
+  return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+}
+
+function testStartSignal(signal, requestedAt, deadline) {
+  return testDeadlineSignal(signal, Math.min(requestedAt + RUN_START_GRACE_MS, deadline));
+}
+
 const RUN_REPORTER_TYPE_NAME = "DxTerminalDevTools.DxTerminalTestRunReporter, Assembly-CSharp-Editor";
 const RUN_REPORTER_PROBE = `return (System.Type.GetType("${RUN_REPORTER_TYPE_NAME}") != null);`;
 
@@ -3022,13 +2998,42 @@ function readClaimFile(claimPath) {
   }
 }
 
-function consumeRequestFile(requestPath) {
-  if (requestPath === null) return;
+// The reporter has a single request and a single claim. The owner must
+// keep both until it has read the result, even after Unity takes its token.
+function lockRunRequest(requestPath) {
+  const lock = `${requestPath}.lock`;
+  try {
+    fs.mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    fail(`Another process owns the Unity request. Check ${lock} and retry after its run.`);
+  }
+  return () => fs.rmdirSync(lock);
+}
+
+function consumeLockedRequest(requestPath, token, mode) {
+  if (readClaimFile(requestPath) !== `token=${token} mode=${mode}`) return false;
   try {
     fs.rmSync(requestPath, { force: true });
   } catch {
-    // A request that survives is overwritten by the next run; losing it is not
-    // worth failing a result we already have.
+    // The next request replaces a stale token if removal fails after we verified it.
+  }
+  return true;
+}
+
+// Standalone claim observers have no lock from the start of the run.
+function consumeRequestFile(requestPath, token, mode) {
+  if (requestPath === null) return false;
+  let release;
+  try {
+    release = lockRunRequest(requestPath);
+  } catch {
+    return false;
+  }
+  try {
+    return consumeLockedRequest(requestPath, token, mode);
+  } finally {
+    release();
   }
 }
 
@@ -3046,7 +3051,8 @@ function assertClaimMode(mode, expected) {
 }
 
 /**
- * Wait for the claim of one run, reading only the file.
+ * Wait for the claim of one run. A confirmed Pipeline start can also report
+ * an empty run before the editor starts a test job.
  *
  * Inspects every payload handed to it, including one read after the deadline
  * passed (the same rule the bridge wait follows: a loop that tests the deadline
@@ -3081,6 +3087,7 @@ export async function awaitRunClaim({
   deadline,
   read = readClaimFile,
   consume = consumeRequestFile,
+  pollNoMatch = null,
   startGraceMs = RUN_START_GRACE_MS,
   pollIntervalMs = 2_000,
   now = () => Date.now(),
@@ -3116,7 +3123,7 @@ export async function awaitRunClaim({
        */
       if (!started) {
         started = true;
-        consume(request);
+        consume(request, token, expectMode);
       }
       if (observed.state === "finished") {
         assertClaimMode(observed.mode, expectMode);
@@ -3136,6 +3143,18 @@ export async function awaitRunClaim({
       return { state: "refused", reason: observed.reason };
     } else if (observed.state !== "unreadable") {
       sawForeign = true;
+    }
+
+    const startDeadline = Math.min(deadline, requested + startGraceMs);
+    if (pollNoMatch !== null && !started && !sawForeign && now() < startDeadline) {
+      const summary = await pollNoMatch(startDeadline);
+      // Inspect a claim written during a status call even when the call timed out.
+      text = read(claim);
+      if (parseRunClaim(text).state !== "unreadable") continue;
+      // Only a claim identifies this run after the startup window closes.
+      if (summary !== null && now() < startDeadline && consume(request, token, expectMode)) {
+        return { state: "finished", summary };
+      }
     }
 
     if (!started && startGraceMs <= now() - requested) {
@@ -3166,19 +3185,65 @@ export async function awaitRunClaim({
       };
     }
 
-    await sleep(Math.max(1, Math.min(pollIntervalMs, remainingMs)));
+    const budget = started ? remainingMs : startDeadline - now();
+    await sleep(Math.max(1, Math.min(pollIntervalMs, budget)));
     text = read(claim);
   }
 }
 
 /**
  * The bridge's own "nothing matched" answer: a finished summary whose total is
- * zero in the start response. A later status poll can belong to a prior run.
+ * zero in the start response. Unacknowledged polls can describe a prior run.
  * Null when that response says anything else, or was lost.
  */
 export function noTestsMatchedSummary(initial) {
   const status = parseTestStatus(initial, false);
   return status.finished && Number(status.summary?.total ?? -1) === 0 ? status.summary : null;
+}
+
+function acknowledgedPipelineStart(initial, mode, filter) {
+  try {
+    const reply = JSON.parse(initial);
+    const camel = Object.hasOwn(reply, "statusPath");
+    const applied = camel ? reply.filterApplied : reply.FilterApplied;
+    return reply.success === true
+      && reply.result === "running"
+      && (camel ? reply.statusPath : reply.StatusPath) === "Temp/pipeline_test_status.json"
+      && (camel ? reply.mode : reply.Mode)?.toLowerCase() === mode
+      && (filter ? applied === `testname: ${filter}` : applied == null);
+  } catch {
+    return false;
+  }
+}
+
+function pipelineNoMatchSummary(payload) {
+  try {
+    const reply = JSON.parse(payload);
+    const summary = reply?.summary;
+    return reply.status === "completed" && reply.duration === 0
+      && Array.isArray(reply.results) && reply.results.length === 0
+      && ["total", "passed", "failed", "skipped", "inconclusive"].every((key) => summary?.[key] === 0)
+      ? summary
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function pollPipelineNoMatch(client, signal, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const timeout = AbortSignal.timeout(Math.min(750, remaining));
+  try {
+    const answer = await client.callTool(
+      { name: "test_status", arguments: {} },
+      undefined,
+      { signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]) }
+    );
+    return answer.isError ? null : pipelineNoMatchSummary(extractText(answer));
+  } catch {
+    return null;
+  }
 }
 
 /*
@@ -3247,9 +3312,7 @@ export async function openRunReporter(options, evalCall, sleep = runReporterProb
  * removes the request again once the editor acknowledges the token.
  */
 function beginRunRequest(paths, token, mode) {
-  fs.mkdirSync(path.dirname(paths.request), { recursive: true });
-  // World readable: the editor runs as the host user, this writes as the
-  // container user.
+  // The editor can run as a different user on the host.
   atomicWrite(paths.request, `token=${token} mode=${mode}`, 0o644);
   fs.rmSync(paths.claim, { force: true });
 }
@@ -3312,18 +3375,13 @@ export function parseTestStatus(text, seenRunning = false) {
     return { finished: false, running: false, summary: null };
   }
   const summary = parsed.Summary ?? parsed.summary ?? null;
-  const status = typeof parsed.status === "string" ? parsed.status.toLowerCase() : "";
-  const running = /in_progress|^running$|started/u.test(status);
-  if (running || (status === "idle" && !seenRunning)) {
-    return { finished: false, running, summary };
-  }
-  if (summary && Number(summary.total ?? 0) > 0) {
-    return { finished: true, running, summary };
-  }
-  if ((status === "completed" || status === "idle") && summary) {
-    return { finished: true, running, summary };
-  }
-  return { finished: false, running, summary };
+  const state = parsed.status ?? parsed.Status;
+  const status = typeof state === "string" ? state.toLowerCase() : "";
+  const running = status === "in_progress" || status === "running" || status === "started";
+  // A negative state such as "not_started" can carry a stale summary.
+  const terminal = status === "completed" || (status === "idle" && seenRunning)
+    || (state == null && Number(summary?.total ?? 0) > 0);
+  return { finished: terminal && summary !== null, running, summary };
 }
 
 /**
@@ -3579,14 +3637,16 @@ async function pollTestStatus(client, signal, attempts = 5) {
           await callFirstWorking(client, [{ name: "test_status", arguments: {} }], signal, {
             // A short window per attempt: this poll has its own retry loop, and
             // the command's freshness check needs a status answer promptly.
-            deadline: Date.now() + 5_000
+            deadline: Date.now() + 5_000,
+            pause: () => waitForRetry(2_000, undefined, { signal })
           })
         ).call
       );
     } catch (error) {
+      signal?.throwIfAborted();
       lastFailure = error;
       if (attempt + 1 < attempts) {
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        await waitForRetry(2_000, undefined, { signal });
       }
     }
   }
@@ -3648,11 +3708,14 @@ export async function awaitRunResult({
   deadline,
   read,
   beforePoll = null,
+  acceptPipelineNoMatch = false,
+  requestedAt = null,
   pollIntervalMs = 2_000,
   now = () => Date.now(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 }) {
   let payload = initial;
+  const startDeadline = Math.min(deadline, (requestedAt ?? now()) + RUN_START_GRACE_MS);
   /*
       "Seen in flight" is only recorded from a poll. The answer to our own
       `run_tests` request is the bridge's word about that request, and taking it
@@ -3661,6 +3724,11 @@ export async function awaitRunResult({
    */
   let seenRunning = false;
   for (;;) {
+    if (acceptPipelineNoMatch) {
+      const empty = pipelineNoMatchSummary(payload);
+      if (empty !== null) return empty;
+    }
+
     const observed = parseTestStatus(payload, seenRunning);
     /*
         Only a finished, non-in-flight payload can be a result - one still
@@ -3672,7 +3740,8 @@ export async function awaitRunResult({
       return observed.summary;
     }
 
-    const remainingMs = deadline - now();
+    const pending = !seenRunning && !acceptPipelineNoMatch;
+    const remainingMs = (pending ? startDeadline : deadline) - now();
     if (remainingMs <= 0) {
       return null;
     }
@@ -3681,11 +3750,12 @@ export async function awaitRunResult({
     // interval past it: that round-trip is the one most likely to time out on a
     // busy editor, and it buys nothing once the budget is spent.
     await sleep(Math.max(1, Math.min(pollIntervalMs, remainingMs)));
-    if (beforePoll !== null) {
+    // A quiet-editor wait can consume the whole start window before the first poll.
+    if (seenRunning && beforePoll !== null) {
       await beforePoll();
     }
 
-    payload = await read();
+    payload = await read(pending);
     seenRunning ||= parseTestStatus(payload, false).running;
   }
 }
@@ -3706,24 +3776,43 @@ export async function awaitTestRunResult({
   reporter = null,
   token = null,
   expectMode = null,
+  filter = "",
   initial = null,
   uncertain = false,
   previousKey = null,
   requestedAt = null,
   deadline,
+  consume = consumeRequestFile,
   beforePoll = null
 }) {
+  // Pipeline deletes its previous status before sending this receipt. A
+  // zero-match result never starts a Unity test job or writes a run claim.
+  const pipelineStarted = !uncertain && acknowledgedPipelineStart(initial, expectMode, filter);
   const paths = reporter ?? null;
   if (paths === null) {
     if (uncertain) {
       return { summary: null, detail: "the test-start response was lost and no owner reporter can attribute its status" };
     }
+    const start = requestedAt ?? Date.now();
+    const startup = testStartSignal(signal, start, deadline);
     const summary = await awaitRunResult({
       initial,
       previousKey,
       deadline,
+      requestedAt: start,
       beforePoll,
-      read: () => pollTestStatus(client, signal)
+      acceptPipelineNoMatch: pipelineStarted,
+      read: async (pending) => {
+        if (!pending) return pollTestStatus(client, signal);
+        signal?.throwIfAborted();
+        if (startup.aborted) return null;
+        try {
+          return await pollTestStatus(client, startup);
+        } catch (error) {
+          if (!startup.aborted || signal?.aborted) throw error;
+          return null;
+        }
+      }
     });
     return {
       summary,
@@ -3734,13 +3823,20 @@ export async function awaitTestRunResult({
 
   // Both paths are passed by name, never spread: a spread of the reporter
   // object once read a file that was never written, for the whole deadline.
+  const direct = uncertain ? null : noTestsMatchedSummary(initial);
   const claim = await awaitRunClaim({
     claim: paths.claim,
     request: paths.request,
     token,
+    consume,
     expectMode,
     requestedAt,
-    deadline
+    deadline,
+    pollNoMatch: direct !== null
+      ? () => direct
+      : pipelineStarted
+        ? (until) => pollPipelineNoMatch(client, signal, until)
+        : null
   });
   if (claim.state === "finished") {
     return { summary: claim.summary, detail: null };
@@ -3750,19 +3846,6 @@ export async function awaitTestRunResult({
       `The ${label} test run was refused by the editor: ${claim.reason} `
         + `(this command's run request was ${paths.request})`
     );
-  }
-  if (claim.state === "no-start") {
-    /*
-        A run that matches no test never starts, so the editor has nothing to
-        report. The bridge does answer that case, with a finished zero-total
-        summary, and a mode-specific filter is not an error by itself: only a
-        zero total across legs fails. Nothing else is taken from the bridge here,
-        because a non-zero summary on this path is unverified by construction.
-     */
-    const empty = noTestsMatchedSummary(initial);
-    if (empty !== null) {
-      return { summary: empty, detail: null };
-    }
   }
   // No claim is deleted here: the next run clears it, and a claim on disk may
   // be the evidence the failure message names.
@@ -3780,52 +3863,9 @@ export async function awaitTestRunResult({
  * result: the bridge can answer `run_tests` without starting anything, and
  * without that guard the command would print the last run's numbers.
  */
-async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
-  const paths = reporter ?? null;
-  let previousKey = null;
-  let token = null;
-  let requestedAt = null;
-  if (paths !== null) {
-    token = newRunToken(leg);
-    beginRunRequest(paths, token, leg);
-    requestedAt = Date.now();
-  } else {
-    previousKey = readSummaryKey(await pollTestStatus(client, signal));
-  }
-  const runArguments = { mode: leg, async_tests: true };
-  if (filter !== "") {
-    runArguments.filter = filter;
-  }
-  const run = await callFirstWorking(
-    client,
-    [
-      { name: "run_tests", arguments: runArguments },
-      {
-        name: "run_tests",
-        arguments: filter === "" ? { mode: leg } : { mode: leg, filter }
-      }
-    ],
-    signal,
-    { deadline }
-  );
-
-  const { summary, detail } = await awaitTestRunResult({
-    label: leg,
-    client,
-    signal,
-    reporter: paths,
-    token,
-    expectMode: leg,
-    initial: extractText(run.call),
-    uncertain: run.uncertain ?? false,
-    previousKey,
-    requestedAt,
-    deadline,
-    beforePoll:
-      paths === null && evalCall !== null
-        ? () =>
-            waitForTestIdleQuietly(client, evalCall, deadline)
-        : null
+export async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
+  const { summary, detail } = await requestTestResult(client, signal, {
+    mode: leg, filter, deadline, reporter, evalCall
   });
   if (summary !== null) {
     return summary;
@@ -3835,6 +3875,68 @@ async function runTestLeg(client, signal, leg, filter, deadline, reporter = null
     `The ${leg} test run produced no result`
       + `${filter ? ` (filter: ${filter})` : ""}: ${detail}. Inspect the editor.`
   );
+}
+
+async function requestTestResult(client, signal, {
+  mode, filter, deadline, reporter, evalCall = null,
+  label = mode, tokenPrefix = mode, onStart = null
+}) {
+  const token = reporter === null ? null : newRunToken(tokenPrefix);
+  // This status belongs to the last run. The editor has no new request to acknowledge yet.
+  const previousKey = reporter === null
+    ? readSummaryKey(await pollTestStatus(client, testDeadlineSignal(signal, deadline)))
+    : null;
+  const requestedAt = Date.now();
+  if (deadline <= requestedAt) fail(`The ${label} test deadline expired before run_tests.`);
+  const startSignal = testStartSignal(signal, requestedAt, deadline);
+  startSignal.throwIfAborted();
+  let release = null;
+  if (reporter !== null) {
+    fs.mkdirSync(path.dirname(reporter.request), { recursive: true });
+    release = lockRunRequest(reporter.request);
+  }
+  try {
+    if (reporter !== null) beginRunRequest(reporter, token, mode);
+    const args = filter === "" ? { mode } : { mode, filter };
+    const run = await callFirstWorking(
+      client,
+      [
+        { name: "run_tests", arguments: { ...args, async_tests: true } },
+        { name: "run_tests", arguments: args }
+      ],
+      startSignal,
+      { deadline: Math.min(deadline, requestedAt + RUN_START_GRACE_MS) }
+    );
+    if (onStart !== null) onStart(run.candidate);
+
+    return await awaitTestRunResult({
+      label,
+      client,
+      signal,
+      reporter,
+      token,
+      expectMode: mode,
+      consume: consumeLockedRequest,
+      filter,
+      initial: extractText(run.call),
+      uncertain: run.uncertain ?? false,
+      previousKey,
+      requestedAt,
+      deadline,
+      beforePoll: reporter === null && evalCall !== null
+        ? () => waitForTestIdleQuietly(client, evalCall, deadline)
+        : null
+    });
+  } finally {
+    // An unclaimed request must not give a later manual run our token.
+    if (release !== null) {
+      try {
+        consumeLockedRequest(reporter.request, token, mode);
+      } finally {
+        release();
+      }
+    }
+  }
 }
 
 function usage() {

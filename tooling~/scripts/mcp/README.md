@@ -91,6 +91,10 @@ The first token decides the state, so a refusal never reads as patience and a ru
 which the command writes before it asks for a run: every line of one run carries the token it started with, so a late callback from an earlier run cannot be read as this run's
 result. The command removes the request again once the editor acknowledges the token, so a run nobody asked for cannot adopt it later.
 
+The reporter has one request and one result file per project. The CLI creates the directory `test-run-request.txt.lock` before it writes a request and keeps it until the result,
+refusal or timeout. A second CLI stops before sending a start request. Retry after the first run finishes. If an interrupted process left the directory behind, confirm that no CLI
+or Unity test run is active for this project before removing the empty lock directory.
+
 `failed-names` is the full name of every failed test case, up to the cap, absent on a green run. It is what makes a red run name itself: the counters alone leave the reader to dig
 through the editor console for the names. The reporter percent-encodes every UTF-8 byte outside `A-Z a-z 0-9 . ( ) [ ] _` as `%XX`, so a name with a space, a quote, a comma, an `=`
 or a non-ASCII character survives the space-separated, `key=value` claim line intact - a parameterized test whose cases differ only in a quoted argument stays three names. The
@@ -99,15 +103,18 @@ override in a name can neither split its own line nor reorder one. The list is c
 so the cap cannot be read as a test name. A reporter that predates the field, and the bridge fallback, name nothing; the leg then says so instead of printing counters alone, which
 is the output this replaced.
 
-Until the editor acknowledges that token, the wait is bounded by `RUN_START_GRACE_MS` (120 s) instead of `--run-timeout`: an editor that never acknowledges the request failed with
-a named reason rather than a long silence. A claim that arrives after the grace never fails on it. A refused claim ends the wait with the editor's reason and the request path it
-used. `token=none` is the usual answer when something other than the MCP tooling started the run; on the first leg it means the two sides resolved different claim directories.
+The CLI removes its pending request after acknowledgment, rejection or timeout. It preserves the result file and leaves a newer request alone.
 
-A run that matches no test never starts, so there is no claim at all. That case takes the bridge's own zero-total answer and reports the leg, which keeps a mode-specific `--filter`
-from reading as a failure.
+Allow 25 s for Unity to acknowledge a request. A running claim keeps the full `--run-timeout` deadline. A refusal names its reason and the request path. A `token=none` claim on the
+first leg can indicate that the editor and CLI resolved different claim directories.
 
-Without the reporter compiled in the editor, the command falls back to polling the bridge (`test_status` plus a run key). The claim path replaces that poll, not the `run_tests`
-request.
+A filter that matches no tests produces no run claim. Pipeline clears the previous status before it answers an asynchronous start. After a matching receipt, the CLI checks
+`test_status` for the exact empty discovery result while the owner request is pending. An arriving claim takes priority. A lost reply never triggers a second start. A zero-match
+leg fails the command only when every leg matches zero tests.
+
+Without the reporter, the command reads the previous `test_status` within the overall deadline. The 25 s startup window begins when the CLI sends `run_tests`. It compares run keys
+to reject a repeated result. A matching Pipeline receipt or a running status allows the full leg deadline. Only a poll that sees `started`, `in_progress` or `running` lets an
+identical result count again. A stale reply or a `not_started` status alone cannot extend the 25 s startup window.
 
 ## Tests
 
