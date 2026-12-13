@@ -43,6 +43,7 @@ theme:
 extra_javascript:
   - assets/search.js
   - assets/tables.js
+  - assets/navigation.js
 
 extra_css:
   - assets/extra.css
@@ -83,7 +84,7 @@ nav:
   - Reference:
       - Built-in commands: builtins.md
       - Settings: settings.md
-      - Migrating to 1.0: migration.md
+      - Migration: migration.md
       - Performance: performance.md
       - Lifetime: lifecycle.md
       - Source generator: generator.md

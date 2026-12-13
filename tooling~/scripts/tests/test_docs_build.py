@@ -50,7 +50,7 @@ class DocsBuildTests(unittest.TestCase):
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
         self.write_json("tooling~/scripts/t11/scenario-catalog.json", {
             "scenarios": {
-                "Visible": {"group": "theme", "summary": "Visible terminal"},
+                "Visible": {"group": "theme", "title": "Small terminal", "summary": "Visible terminal"},
                 "Variant": {"group": "theme", "summary": "Alternate layout"},
                 "Closed": {"group": "negative", "summary": "Closed terminal", "baselined": False},
             },
@@ -180,6 +180,14 @@ class DocsBuildTests(unittest.TestCase):
             asset = Path("assets/brand") / name
             self.assertEqual((self.guides / asset).read_bytes(), (self.root / "Documentation~" / asset).read_bytes())
         screenshots = (self.guides / "screenshots.md").read_text(encoding="utf-8")
+        self.assertIn("## Themes { #theme }", screenshots)
+        self.assertIn("### Small terminal { #visible }", screenshots)
+        self.assertIn("### Variant { #variant }", screenshots)
+        self.assertIn("![Visible terminal](images/Visible.png)", screenshots)
+        self.assertEqual(screenshots.count("](images/Visible.png)"), 2)
+        self.assertEqual(screenshots.count("<details"), 2)
+        self.assertIn("2026-01-01T00:00:00Z", screenshots)
+        self.assertIn("`Visible`", screenshots)
         self.assertIn("400x500 @ 1x", screenshots)
         self.assertIn("theme `dark`", screenshots)
         self.assertIn("- **Closed** - Closed terminal", screenshots)
@@ -325,11 +333,27 @@ class PublishedGuideTests(unittest.TestCase):
     guides = root / "Documentation~"
     runtime = root / "Runtime/CommandTerminal"
 
-    def test_search_and_table_scripts_load_together(self) -> None:
+    def test_gallery_titles_identify_each_screenshot(self) -> None:
+        catalog = self.root / "tooling~/scripts/t11/scenario-catalog.json"
+        entries = json.loads(catalog.read_text(encoding="utf-8"))["scenarios"]
+        titles = []
+        for name, entry in entries.items():
+            if entry.get("baselined") is False:
+                continue
+            with self.subTest(name=name):
+                title = entry.get("title", "").strip()
+                self.assertTrue(title)
+                self.assertNotEqual(title, name)
+                self.assertNotEqual(entry["summary"], title)
+                titles.append(title)
+        self.assertTrue(titles)
+        self.assertEqual(len(titles), len(set(titles)))
+
+    def test_guide_scripts_load_together(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
         sections = re.findall(r"^extra_javascript:\n((?: +[^\n]+\n)+)", config, re.MULTILINE)
         self.assertEqual(len(sections), 1)
-        for script in ("assets/search.js", "assets/tables.js"):
+        for script in ("assets/search.js", "assets/tables.js", "assets/navigation.js"):
             self.assertIn(f"- {script}\n", sections[0])
             self.assertTrue((self.guides / script).is_file())
 
@@ -363,3 +387,22 @@ class PublishedGuideTests(unittest.TestCase):
         guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", guide)
+
+    def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
+        readme = (self.root / "README.md").read_bytes()
+        self.assertLessEqual(len(readme), 8192)
+        # Tarballs omit Documentation~, so these links must also work away from GitHub.
+        text = readme.decode("utf-8")
+        self.assertNotIn("](Documentation~/", text)
+        paths = re.findall(r"\]\(https://ambiguous-interactive\.github\.io/DxTerminal/([\w-]+)\.html\)", text)
+        self.assertIn("topics", paths)
+        for path in paths:
+            self.assertTrue((self.guides / f"{path}.md").is_file(), f"README link missing: {path}")
+
+    def test_readme_keeps_links_to_the_original_media_without_embedding_them(self) -> None:
+        text = (self.root / "README.md").read_text(encoding="utf-8")
+        archive = "https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/"
+        for name in ("Hotkeys.png", "ManagedStrippingLevel.png", "demo.gif"):
+            with self.subTest(name=name):
+                self.assertTrue((self.root / "Media" / name).is_file())
+                self.assertRegex(text, rf"(?<!!)\[[^\]\n]+\]\({re.escape(archive + name)}\)")

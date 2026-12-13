@@ -141,7 +141,7 @@
   color: var(--dx-primary-ink);
 }
 .dx-buttons a:hover, .dx-shell button:hover, .dx-tip button:hover { box-shadow: 0 0 0 2px var(--dx-selection-line); }
-.dx-install, .dx-shell, .dx-code, .dx-shot {
+.dx-install, .dx-shell, .dx-code, .dx-viewer {
   border: 1px solid var(--dx-edge);
   border-radius: .72rem;
   background: var(--dx-panel);
@@ -248,21 +248,36 @@
 #dx-watches .dx-changed, #dx-watches .dx-changed svg { color: var(--dx-green); }
 .dx-tip { font-size: .7rem; color: var(--dx-muted); display: flex; justify-content: center; align-items: center; gap: .44rem; flex-wrap: wrap; }
 .dx-tip button { font: .64rem/1.7 var(--mono); border-radius: .27rem; border: 1px solid var(--dx-edge); padding: .14rem .4rem; background: var(--dx-panel); }
-.dx-code { font: .66rem/1.62 var(--mono); background: var(--md-code-bg-color); }
+.dx-code { container-type: inline-size; font: .66rem/1.62 var(--mono); background: var(--md-code-bg-color); }
 .dx-code-title { color: var(--dx-muted); }
 .dx-code pre { margin: 0; padding: .92rem; overflow: auto; font: inherit; }
 .dx-code code { font: inherit; color: var(--dx-foreground); }
 .dx-code i { color: var(--dx-purple); font-style: normal; }
+.dx-code :is(code span span, u) { white-space: nowrap; }
 .dx-code u { color: var(--dx-gold); text-decoration: none; }
 .dx-code .dx-result { padding: .65rem .92rem; border-top: 1px solid var(--dx-edge); }
 .dx-code .dx-result span { margin-right: 1rem; }
-.dx-shot { display: block; aspect-ratio: 1280 / 505; }
-.dx-shot img { width: 100%; height: auto; display: block; }
+/* Show the terminal area of the 1280 by 720 capture. The remaining rows are the empty game view. */
+.dx-viewer { margin: 0; }
+.dx-viewer figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .36rem .68rem;
+  border-bottom: 1px solid var(--dx-line);
+}
+.dx-viewer .dx-tabs[hidden] { display: none; }
+.dx-viewer figcaption a { display: flex; gap: .3rem; align-items: center; font-size: .7rem; }
+.dx-shot { aspect-ratio: 1280 / 505; overflow: hidden; }
+.dx-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.dx-shot:focus-visible { outline-offset: -3px; }
+.dx-shot[tabindex] { overflow: auto; scrollbar-color: var(--dx-muted) var(--dx-panel); }
+.dx-shot[tabindex] img { width: 1280px; height: 505px; max-width: none; }
 .dx-guides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .dx-guides a { background: var(--dx-panel); border: 1px solid var(--dx-edge); border-radius: .55rem; padding: 1.07rem; font-size: .8rem; }
 .dx-guides strong { display: flex; justify-content: space-between; color: var(--dx-foreground); font: 700 1rem var(--heading); margin-bottom: .4rem; }
 .dx-guides span, .dx-guides a:hover strong { color: var(--dx-green); }
-.dx-guides a:hover, .dx-shot:hover { border-color: var(--dx-green); }
+.dx-guides a:hover { border-color: var(--dx-green); }
 
 @media (max-width: 62em) {
   .dx-hero, .dx-feature { grid-template-columns: minmax(0, 1fr); padding: 2.35rem 0; }
@@ -303,10 +318,27 @@
 [data-md-color-scheme="default"] :is(.md-logo, .dx-bar) img {
   content: url("brand/dxterminal-mark-light.svg");
 }
-@media (max-width: 42em) {
+@container (max-width: 29rem) {
   .dx-code pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .62rem; padding: .72rem; }
+  /* Hanging indents distinguish wrapped C# from each new line. Copy the original whitespace. */
+  #dx-source > span {
+    display: inline-block;
+    vertical-align: top;
+    max-width: 100%;
+    padding-inline-start: 2ch;
+    text-indent: -2ch;
+    white-space: normal;
+  }
+  #dx-source > .dx-member { padding-inline-start: 4ch; }
+  #dx-source > .dx-body { padding-inline-start: 6ch; }
   .dx-code .dx-result span { display: block; }
   .dx-code .dx-result { line-height: 1.85; }
+}
+@media (max-width: 42em) {
+  .dx-viewer figcaption { padding: .18rem .48rem; }
+  .dx-viewer .dx-tabs { gap: .08rem; }
+  .dx-viewer .dx-tabs button { padding-inline: .36rem; min-width: 2.2rem; }
+  .dx-viewer figcaption a { min-height: 2.2rem; }
   .dx-tabs button, #copy-code, #copy-install, .dx-tip button { min-height: 44px; }
   #copy-install { width: 44px; }
   #dx-prompt button { min-height: 44px; }

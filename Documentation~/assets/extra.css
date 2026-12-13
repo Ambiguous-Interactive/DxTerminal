@@ -49,6 +49,51 @@
   border-bottom: 1px solid var(--dx-line);
 }
 
+/* Keep the return button in the header. A floating button can cover links. */
+.md-header .md-top {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 .55rem;
+  gap: .35rem;
+  background: transparent;
+  border-radius: .4rem;
+  color: var(--md-default-fg-color);
+  box-shadow: none;
+  transform: none;
+}
+
+.md-header .md-top[hidden] {
+  display: none;
+}
+
+.md-header .md-top:is(:hover, :focus-visible) {
+  color: var(--md-typeset-a-color);
+  background: var(--dx-selection);
+  outline: 2px solid var(--dx-selection-line);
+  outline-offset: -2px;
+}
+
+@media screen and (max-width: 47.99em) {
+  .md-header .md-top {
+    width: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+@media screen and (max-width: 25em) {
+  .md-header .md-header__title {
+    margin-inline: .15rem;
+  }
+}
+
 /* Repository details arrive asynchronously. Keep them legible on the first frame. */
 .md-source__repository--active .md-source__facts,
 .md-source__repository--active .md-source__fact {
@@ -303,4 +348,79 @@
     color: var(--dx-muted);
     margin-inline-start: auto;
   }
+}
+
+/* Keep a permalink with its heading when it wraps. */
+.md-typeset :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+}
+
+.md-typeset .dx-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .9rem;
+  align-items: start;
+  margin-block: .8rem 1.4rem;
+}
+
+.md-typeset .dx-capture {
+  scroll-margin-block-start: 3.2rem;
+  min-width: 0;
+  border: 1px solid var(--dx-line);
+  border-radius: .6rem;
+  background: var(--md-code-bg-color);
+}
+
+.md-typeset .dx-capture h3 {
+  margin: .8rem;
+  font-size: .9rem;
+}
+
+.md-typeset .dx-capture > p {
+  margin: 0;
+}
+
+.md-typeset .dx-capture > p a {
+  display: grid;
+  place-items: center;
+  height: 16rem;
+  padding: .6rem;
+  border-block: 1px solid var(--dx-line);
+  background: var(--md-default-bg-color);
+  cursor: zoom-in;
+}
+
+.md-typeset .dx-capture img {
+  max-height: 14.7rem;
+  width: auto;
+  max-width: 100%;
+}
+
+.md-typeset .dx-capture details {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .dx-capture summary {
+  padding: .68rem 1.8rem .68rem .8rem;
+  color: var(--md-typeset-a-color);
+  background: transparent;
+}
+
+.md-typeset .dx-capture summary::before {
+  display: none;
+}
+
+.md-typeset .dx-capture summary::after {
+  top: .78rem;
+  background-color: currentColor;
+}
+
+.md-typeset .dx-capture :is(summary, p a):is(:hover, :focus-visible) {
+  background: var(--dx-selection);
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -2px;
 }
