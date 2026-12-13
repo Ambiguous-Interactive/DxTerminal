@@ -1269,6 +1269,9 @@
                     allocated[index] = measurement.AllocatedBytes;
                 }
                 TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
+#if UNITY_EDITOR
+                yield return MeasureIdleRefreshFrames(refresh, list, view);
+#endif
                 Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
             }
             finally
@@ -1709,6 +1712,57 @@
         {
             yield return CaptureLogRowBaselines(ClassicThemePackPath, DarkThemeName, nameof(CapturesClassicDarkLogRowBaselines));
         }
+
+#if UNITY_EDITOR
+        /*
+            Keep these markers out of the timing and thread-counter runs. Each
+            window covers one RefreshUI on a different frame. Allocations in
+            rendering, the test driver and other systems stay outside it.
+         */
+        private static IEnumerator MeasureIdleRefreshFrames(Action refresh, ListView list, ScrollView view)
+        {
+            const int FrameCount = 30;
+            const int WindowCount = FrameCount + 2;
+            Action control = Allocation.AllocationAssertions.ForceControlAllocation;
+            Allocation.AllocationAssertions.AssertZeroAllocations("T5 idle refresh", refresh);
+            Allocation.AllocationAssertions.AssertDetectsAllocation("T5 profiler control", control);
+            int[] frames = new int[FrameCount];
+            long[] bytes = new long[WindowCount];
+            int[] events = new int[WindowCount];
+            using Allocation.ProfilerAllocationTrace trace = new Allocation.ProfilerAllocationTrace(WindowCount);
+            yield return trace.WaitUntilReady();
+            trace.Record(control);
+            for (int index = 0; index < FrameCount; ++index)
+            {
+                yield return null;
+                frames[index] = Time.frameCount;
+                Assert.That(index == 0 || frames[index - 1] < frames[index], Is.True);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000));
+                TextField tail = list.GetRootElementForIndex(9999)?.Q<TextField>();
+                Assert.That(tail, Is.Not.Null);
+                Assert.That(tail.value, Is.EqualTo("Item 9999 queued for processing"));
+                Assert.That(tail.visible && tail.worldBound.Overlaps(view.contentViewport.worldBound), Is.True);
+                trace.Record(refresh);
+            }
+            trace.Record(control);
+            yield return trace.WaitForSamples(WindowCount);
+            for (int index = 0; index < WindowCount; ++index)
+            {
+                (bytes[index], events[index]) = trace.Samples[index];
+            }
+
+            TestContext.Out.WriteLine($"T5 idle refresh frames {string.Join(",", frames)}");
+            TestContext.Out.WriteLine($"T5 idle profiler bytes {string.Join(",", bytes)}");
+            TestContext.Out.WriteLine($"T5 idle profiler events {string.Join(",", events)}");
+            Assert.That(0 < events[0] && 0 < events[WindowCount - 1], Is.True, "Both profiler controls must detect allocations.");
+            Assert.That(0 < bytes[0] && 0 < bytes[WindowCount - 1], Is.True, "Both profiler controls must report sizes.");
+            for (int index = 1; index <= FrameCount; ++index)
+            {
+                Assert.That(events[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]} allocated {bytes[index]} bytes");
+                Assert.That(bytes[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]}");
+            }
+        }
+#endif
 
         private IEnumerator MeasurePanelOpen(VisualElement root, bool rebuild)
         {
