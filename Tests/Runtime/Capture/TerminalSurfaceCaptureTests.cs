@@ -1320,8 +1320,9 @@
                 }
                 TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
 #if UNITY_EDITOR
+                TraceIdleBranches("early", refresh);
                 yield return MeasureIdleRefreshFrames(refresh, list, view);
-                TraceIdleBranches();
+                TraceIdleBranches("probe", refresh);
 #endif
                 Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
             }
@@ -1842,7 +1843,7 @@
 #endif
 
 #if UNITY_EDITOR
-        private void TraceIdleBranches()
+        private void TraceIdleBranches(string scope, Action refresh)
         {
             string[] sections =
             {
@@ -1863,6 +1864,10 @@
             };
             long[] marks = new long[sections.Length + 1];
             const int samples = 512;
+            long[] direct = new long[samples];
+            int startFrame = Time.frameCount;
+            int collections = GC.CollectionCount(0);
+            bool profiling = UnityEngine.Profiling.Profiler.enabled;
             long[][] elapsed = new long[sections.Length][];
             for (int part = 0; part < sections.Length; ++part)
             {
@@ -1870,20 +1875,37 @@
             }
             for (int run = -32; run < samples; ++run)
             {
+                // Alternate the order to give both paths the same position in the pair.
                 marks[sections.Length] = -1;
-                _terminal.TraceRefreshSteps(marks);
+                bool traceFirst = (run & 1) == 0;
+                if (traceFirst)
+                {
+                    _terminal.TraceRefreshSteps(marks);
+                }
+                long start = Stopwatch.GetTimestamp();
+                refresh();
+                long total = Stopwatch.GetTimestamp() - start;
+                if (!traceFirst)
+                {
+                    _terminal.TraceRefreshSteps(marks);
+                }
                 Assert.That(marks[sections.Length], Is.GreaterThan(0), "The whole panel refresh must run");
                 if (0 <= run)
                 {
+                    direct[run] = total;
                     for (int part = 0; part < sections.Length; ++part)
                     {
                         elapsed[part][run] = marks[part + 1] - marks[part];
                     }
                 }
             }
+            int collected = GC.CollectionCount(0) - collections;
+            Assert.That(Time.frameCount, Is.EqualTo(startFrame));
+            TestContext.Out.WriteLine($"Refresh context {scope} frame={startFrame} collections={collected} profiler={profiling} focus={_terminal.InputOwnsFocus}");
+            TestContext.Out.WriteLine($"Refresh direct {scope} {string.Join(",", direct)}");
             for (int part = 0; part < sections.Length; ++part)
             {
-                TestContext.Out.WriteLine($"Refresh probe {sections[part]} {string.Join(",", elapsed[part])}");
+                TestContext.Out.WriteLine($"Refresh {scope} {sections[part]} {string.Join(",", elapsed[part])}");
             }
         }
 
