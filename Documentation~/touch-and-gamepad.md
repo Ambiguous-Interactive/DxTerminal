@@ -1,15 +1,34 @@
 # Touch and gamepad
 
-The terminal accepts UI Toolkit navigation and routes from Unity's Input System. Set up a controller with your own action map, then check it in the same project and input mode as
-your player build.
+The **GameObject > DxTerminal > Terminal** menu sets up keyboard and gamepad controls for projects with the Input System enabled. To keep existing bindings,
+[connect your own map](#connect-an-existing-map).
 
 ## Connect PlayerInput
 
+To configure an existing object or switch from the legacy Input Manager, follow these steps.
+
 1. Enable the Input System in **Active Input Handling** and restart the Editor if Unity asks.
-2. Add a `PlayerInput` and a `TerminalPlayerInputController` alongside `TerminalUI`. Assign the terminal and the player if they live on other GameObjects.
-3. Select your actions asset and enable its console map. For **Send Messages**, use the default names below on the same GameObject.
-4. For custom names, choose **Invoke C Sharp Events** and set each route on the controller. A qualified name such as `Console/MoveFocus` selects a specific map. An unqualified name
-   checks the current map first.
+2. Add **Terminal UI**, then **Player Input** on the same GameObject. Check that **Terminal Player Input Controller** is present and **Terminal Keyboard Controller** is disabled.
+3. In **Player Input**, set **Actions** to `Runtime/CommandTerminal/Input/DxTerminal.inputactions` inside the package. Choose **DxTerminal** as the default map.
+4. Choose **Send Messages** or **Invoke C Sharp Events** for **Behavior**. Enter Play Mode with the gamepad connected.
+5. Hold **View** and **Menu** together for one second. Release them, then press the right shoulder button to open **Actions**. Repeat the hold to close the terminal.
+
+| Control                    | Action                                         |
+| -------------------------- | ---------------------------------------------- |
+| D-pad or left stick        | Move focus. Hold to repeat.                    |
+| Left or right shoulder     | Switch tabs.                                   |
+| North face button          | Edit values in Actions.                        |
+| South or east face button  | Confirm or cancel.                             |
+| Backtick, Shift + backtick | Toggle the small or full terminal.             |
+| Tab, Shift + Tab           | Cycle through completions forward or backward. |
+| Up, Down                   | Browse command history.                        |
+| Enter or keypad Enter      | Run the current line.                          |
+| Escape                     | Close the terminal.                            |
+
+## Connect an existing map
+
+Assign your own actions asset and enable its console map. For **Send Messages**, use the default action names below on the same GameObject. For custom names, choose **Invoke C
+Sharp Events** and set each route on the controller. A qualified name such as `Console/MoveFocus` selects a specific map. An unqualified name checks the current map first.
 
 Give each route its own action. Avoid binding both a gameplay action and the console toggle to the same unmodified input while the console is visible.
 

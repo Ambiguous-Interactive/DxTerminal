@@ -20,6 +20,58 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         private const string PackagePath = "Packages/com.wallstop-studios.dxcommandterminal";
 
         [Test]
+        public void GameObjectMenuCreatesOneReadyTerminalAndSupportsUndo()
+        {
+            Object previous = Selection.activeObject;
+            GameObject created = null;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Selection.activeObject = null;
+                Assert.That(EditorApplication.ExecuteMenuItem("GameObject/DxTerminal/Terminal"), Is.True);
+                created = Selection.activeGameObject;
+                Assert.That(created != null && created.activeSelf, Is.True);
+                TerminalUI terminal = created.GetComponent<TerminalUI>();
+                Assert.That(terminal != null && terminal.enabled, Is.True);
+                Assert.That(terminal._uiDocument.panelSettings.themeStyleSheet != null, Is.True);
+                Assert.That(terminal._uiDocument.panelSettings.sortingOrder, Is.GreaterThan(0f));
+                Assert.That(terminal._themePack != null && terminal._fontPack != null, Is.True);
+                Assert.That(terminal.GetComponent<TerminalThemePersister>().terminal == terminal, Is.True);
+#if ENABLE_INPUT_SYSTEM
+                Assert.That(created.GetComponent<TerminalKeyboardController>() == null, Is.True);
+                // Check the scene data without an Input System reference in the Editor test assembly.
+                Behaviour player = created.GetComponent("PlayerInput") as Behaviour;
+                Assert.That(player != null && player.enabled, Is.True);
+                using (SerializedObject input = new(player))
+                {
+                    SerializedProperty actions = input.FindProperty("m_Actions");
+                    SerializedProperty map = input.FindProperty("m_DefaultActionMap");
+                    Assert.That(actions, Is.Not.Null);
+                    Assert.That(map, Is.Not.Null);
+                    Assert.That(actions.objectReferenceValue != null, Is.True);
+                    Assert.That(map.stringValue, Is.EqualTo("DxTerminal"));
+                }
+                TerminalPlayerInputController controller = created.GetComponent<TerminalPlayerInputController>();
+                Assert.That(controller != null && controller.enabled && controller.terminal == terminal, Is.True);
+#else
+                TerminalKeyboardController controller = created.GetComponent<TerminalKeyboardController>();
+                Assert.That(controller != null && controller.enabled && controller.terminal == terminal, Is.True);
+#endif
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(created == null, Is.True, "Undo removes the terminal and its input controller together");
+            }
+            finally
+            {
+                if (created != null)
+                {
+                    Object.DestroyImmediate(created);
+                }
+                Selection.activeObject = previous;
+            }
+        }
+
+        [Test]
         public void MissingOrIncompatibleDefaultsLeaveTheSlotEmpty()
         {
             string missing = Guid.NewGuid().ToString("N");
