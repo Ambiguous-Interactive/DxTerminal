@@ -37,6 +37,8 @@ INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDevice
 PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
+READER_TEST = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ScreenReaderTrialMapsVisibleControls"
+
 T13_LEGS = {
     "2021.3.45f1": ("unity-2021",),
     "2022.3.45f1": ("unity-2022",),
@@ -93,7 +95,7 @@ def copy_text(source: Path, target: Path) -> None:
     target.write_text(redact(text), encoding="utf-8")
 
 
-def read_results(path: Path, assembly: str, *, revision: str = "") -> dict[str, int]:
+def read_results(path: Path, assembly: str, *, revision: str = "", reader: bool = False) -> dict[str, int]:
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
@@ -119,6 +121,8 @@ def read_results(path: Path, assembly: str, *, revision: str = "") -> dict[str, 
     if assembly == ASSEMBLIES["PlayMode"]:
         passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
         requirements = (INPUT_TEST,) if revision == PAGING_CONTROL else (INPUT_TEST, PAD_TEST)
+        if reader:
+            requirements = (*requirements, READER_TEST)
         for required in requirements:
             if required not in passed:
                 raise ValueError(f"PlayMode lacks {required} under the Both profile")
@@ -134,7 +138,11 @@ def fixture_dependencies(version: str) -> dict[str, str]:
     raise ValueError(f"No fixture package versions for Unity {version}")
 
 
-def create_project(project: Path, version: str, revision: str) -> Path:
+def needs_reader(version: str, graphics: bool) -> bool:
+    return graphics and version.startswith("6000.")
+
+
+def create_project(project: Path, version: str, revision: str, *, graphics: bool = False) -> Path:
     package = project / "Packages" / PACKAGE
     package.mkdir(parents=True)
     # Embedded staging also supports tests that read package-relative files
@@ -169,6 +177,11 @@ def create_project(project: Path, version: str, revision: str) -> Path:
         "com.unity.modules.imgui": "1.0.0",
         "com.unity.modules.physics": "1.0.0",
     }
+    if needs_reader(version, graphics):
+        dependencies["com.unity.modules.accessibility"] = "1.0.0"
+        trial = package / "Tests/Runtime"
+        for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs"):
+            shutil.copyfile(trial / "Fixture~" / name, trial / name)
     (project / "Packages/manifest.json").write_text(
         json.dumps({"dependencies": dependencies, "testables": testables}, indent=2) + "\n", encoding="utf-8")
     return package
@@ -273,7 +286,7 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
                                 "-assemblyNames", assembly, "-testResults", str(xml), "-logFile", str(log)],
                                1200, raw / (mode + "-console.log"))
             phase["exitCode"] = code
-            phase.update(read_results(xml, assembly))
+            phase.update(read_results(xml, assembly, reader=needs_reader(report.get("editorVersion", ""), graphics)))
             if code != 0:
                 raise ValueError(f"{mode} Editor exited {code}")
             if not log.is_file() or not log.stat().st_size:
@@ -604,7 +617,7 @@ def main() -> int:
         with temporary_workspace(prefix="dxt-", directory=os.getenv("RUNNER_TEMP")) as raw:
             project = prepare_profile(unity, raw / "p", raw, out)
             report["inputProfile"] = "both"
-            package = create_project(project, args.version, revision)
+            package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
             media = package / ".artifacts/media"
             if args.graphics:

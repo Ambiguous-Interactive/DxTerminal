@@ -149,6 +149,50 @@ class PackageTests(unittest.TestCase):
             compiled.write_bytes(b"compiled sample")
             self.assertEqual(runner.verify_sample_assembly(project), compiled.name)
 
+    def test_reader_trial_is_exclusive_to_unity_six_graphics(self) -> None:
+        for version, graphics, expected in (
+            ("2021.3.45f1", True, False), ("2022.3.45f1", True, False),
+            ("6000.5.2f1", False, False), ("6000.5.2f1", True, True),
+        ):
+            with self.subTest(version=version, graphics=graphics), TemporaryDirectory() as directory:
+                raw = Path(directory)
+                files = ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs")
+                with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                    archive.writestr("Samples~/TerminalCommands/Example.cs", "sample")
+                    archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
+                                     json.dumps({"references": ["Unity.InputSystem"]}))
+                    for name in (*files, "ShippedPadTests.cs"):
+                        archive.writestr("Tests/Runtime/Fixture~/" + name, name)
+                project = raw / "project"
+                with patch.object(runner.subprocess, "run"):
+                    package = runner.create_project(project, version, "test-revision", graphics=graphics)
+                manifest = json.loads((project / "Packages/manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual("com.unity.modules.accessibility" in manifest["dependencies"], expected)
+                for name in files:
+                    self.assertEqual((package / "Tests/Runtime" / name).is_file(), expected)
+
+    def test_reader_trial_cannot_pass_if_the_test_did_not_run(self) -> None:
+        assembly = runner.ASSEMBLIES["PlayMode"]
+        cases = [runner.INPUT_TEST, runner.PAD_TEST]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "PlayMode.xml"
+
+            def save() -> None:
+                body = "".join(f'<test-case fullname="{case}" result="Passed"/>' for case in cases)
+                path.write_text(
+                    f'<test-run result="Passed" total="{len(cases)}" passed="{len(cases)}" failed="0" skipped="0" inconclusive="0">'
+                    f'<test-suite type="Assembly" name="{assembly}.dll" result="Passed">{body}</test-suite></test-run>',
+                    encoding="utf-8",
+                )
+
+            save()
+            self.assertEqual(runner.read_results(path, assembly)["passed"], 2)
+            with self.assertRaisesRegex(ValueError, "ScreenReaderTrial"):
+                runner.read_results(path, assembly, reader=True)
+            cases.append(f"{assembly}.TerminalActionsTests.ScreenReaderTrialMapsVisibleControls")
+            save()
+            self.assertEqual(runner.read_results(path, assembly, reader=True)["passed"], 3)
+
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [
             ("2021.3.45f1", "1.15.0", "1.4.6"),

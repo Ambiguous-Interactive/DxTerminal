@@ -24,7 +24,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         Actions tab (#243) and gamepad-only Actions flow (T7, #245).
         Committed red first before the Actions view lands.
      */
-    public sealed class TerminalActionsTests
+    public sealed partial class TerminalActionsTests
     {
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 600;
