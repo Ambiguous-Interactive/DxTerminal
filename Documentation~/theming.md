@@ -23,8 +23,11 @@ Return to the default with `set-theme dx-dark`. Try the result with the log, a s
 | Medium | 15 px | 26 px   | 28 px    |
 | Large  | 18 px | 32 px   | 34 px    |
 
-**Text** applies to log messages and command input. **Log row** and **Hint row** show the base heights for messages and completion suggestions. All sizes use UI Toolkit points at
-1x scale. Wrapped text can increase row height. Narrow windows use taller rows at the smaller sizes.
+**Text** applies to log messages, command input and the controls and previews in Actions. Descriptions and argument types in Actions use 11, 13 and 15 px for Small, Medium and
+Large.
+
+**Log row** and **Hint row** show the base heights for messages and completion suggestions. All sizes use UI Toolkit points at 1x scale. Wrapped text can increase row height.
+Narrow windows use taller rows at the smaller sizes.
 
 **None** removes motion. **Subtle** opens in 120 ms and closes in 100 ms. **Snappy** opens in 60 ms and closes in 50 ms. Use **None** for an immediate transition. The runtime name
 for **None** is `TerminalMotionPreset.Off`.

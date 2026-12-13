@@ -103,6 +103,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep disabled Actions controls readable and preserve the selection and focus ring during a press ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Apply the text size and theme to Actions controls, including range sliders ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions controls at least 44 px wide and tall on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Move through Actions fields in order with the gamepad and scroll the focused control into view ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
