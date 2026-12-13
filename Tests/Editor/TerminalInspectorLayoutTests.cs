@@ -433,6 +433,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             try
             {
+                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
                 GameObject root = new("Root");
                 SceneManager.MoveGameObjectToScene(root, scene);
                 GameObject child = new("Shared UI");
@@ -442,6 +444,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 child.AddComponent<TerminalUI>();
                 child.AddComponent<CommandPaletteUI>();
                 TerminalBuildProcessor.RemoveSurfaces(scene);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
                 Assert.That(shared != null, Is.True);
                 Assert.That(child.GetComponent<TerminalUI>() == null, Is.True);
                 Assert.That(child.GetComponent<CommandPaletteUI>() == null, Is.True);
