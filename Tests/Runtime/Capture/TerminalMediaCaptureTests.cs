@@ -348,12 +348,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private void RegisterWatches()
         {
-            foreach (string name in new[] { "fps", "frame" })
+            // Discover once on the isolated registry and remove built-ins and watches from the test project.
+            List<CommandWatchRegistry.WatchEntry> initial = new();
+            Terminal.Watches.CollectVisibleEntries(CommandTier.Developer, initial);
+            foreach (CommandWatchRegistry.WatchEntry entry in initial)
             {
-                if (Terminal.Watches.TryGetEntry(name, out CommandWatchRegistry.WatchEntry entry))
-                {
-                    Terminal.Watches.RemoveRegistration(entry.RegistrationId);
-                }
+                Terminal.Watches.RemoveRegistration(entry.RegistrationId);
             }
             Add("fps", "59.8", "Frame counter");
             Add("player.hp", "87 / 100", "PlayerStats.Health");
@@ -524,11 +524,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     yield return Settle();
                     Assert.That(Terminal.Watches.IsPinned("player.hp"), Is.True);
                     string[] expected = { "fps", "player.hp", "enemies.alive", "time.scale", "wave", "scene" };
+                    string[] expectedValues = { "59.8", "87 / 100", "14", "1.00", "3", "Arena_02" };
                     List<Label> labels = _content.Query<Label>("TerminalWatchesName").ToList();
+                    List<Label> values = _content.Query<Label>("TerminalWatchesValue").ToList();
+                    Assert.That(values.Count, Is.EqualTo(expectedValues.Length));
                     Assert.That(labels.Count, Is.EqualTo(expected.Length), "The game has exactly six watches.");
                     for (int index = 0; index < expected.Length; ++index)
                     {
                         Assert.That(labels[index].text, Is.EqualTo(expected[index]));
+                        Assert.That(values[index].text, Is.EqualTo(expectedValues[index]));
                     }
                     break;
                 case "S4":
