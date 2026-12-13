@@ -28,6 +28,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private string _lastInput;
         private bool _attempted;
         private bool _enabled;
+        private char _lastSymbol;
+        private bool _primaryHasSymbol;
 #if !UNITY_2022_2_OR_NEWER
         private uint[] _scalar;
 #endif
@@ -136,7 +138,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     continue;
                 }
                 bool pair = char.IsSurrogatePair(value, i);
-                if (!pair && (char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol || (_primary != null && _primary.HasCharacter(ch))))
+                if (!pair && (char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol || PrimaryHasSymbol(ch)))
                 {
                     continue;
                 }
@@ -179,8 +181,32 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _fallback = null;
             _composite = null;
             _lastInput = null;
+            _lastSymbol = default;
+            _primaryHasSymbol = false;
             _attempted = false;
             _enabled = false;
+        }
+
+        private bool PrimaryHasSymbol(char symbol)
+        {
+            if (symbol == _lastSymbol)
+            {
+                return _primaryHasSymbol;
+            }
+
+            _lastSymbol = symbol;
+            _primaryHasSymbol = false;
+            if (_primary != null && _primary.HasCharacter(symbol))
+            {
+                /*
+                    Font.HasCharacter can include a system fallback. Only skip
+                    the assigned face if the selected font owns the glyph.
+                 */
+                _primaryHasSymbol =
+                    !_primary.dynamic || (FontEngine.LoadFontFace(_primary) == FontEngineError.Success && FontEngine.TryGetGlyphIndex(symbol, out uint index) && 0 < index);
+            }
+
+            return _primaryHasSymbol;
         }
 
         private void Detach()

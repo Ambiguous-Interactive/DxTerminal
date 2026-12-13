@@ -410,7 +410,9 @@
             first.style.unityFontDefinition = new StyleFontDefinition(custom);
             Assert.That(log.SetFonts(selected, symbols), Is.True);
             Assert.That(palette.SetFonts(selected, symbols), Is.True);
-            Assert.That(log.ObserveText(first, "☀"), Is.True);
+            Assert.That(log.ObserveText(first, "⚡"), Is.False, "JetBrains Mono includes the lightning symbol.");
+            Assert.That(first.style.unityFontDefinition.value.font == custom, Is.True, "A primary glyph needs no fallback atlas.");
+            Assert.That(log.ObserveText(first, "☀"), Is.True, $"B612 supplies the sun. Font.HasCharacter on {selected.name} returned {selected.HasCharacter('☀')}.");
             palette.ObserveInput(second, "☁");
             UnityEngine.TextCore.Text.FontAsset shared = first.style.unityFontDefinition.value.fontAsset;
             Assert.That(shared != null, Is.True);
