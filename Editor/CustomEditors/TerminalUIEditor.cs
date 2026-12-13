@@ -113,21 +113,29 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return labels;
         }
 
+        internal static bool TryLoadDefault<T>(string guid, out T asset)
+            where T : Object
+        {
+            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+            asset = string.IsNullOrWhiteSpace(assetPath) ? default : AssetDatabase.LoadAssetAtPath<T>(assetPath);
+            return asset != null;
+        }
+
         private static void HandleComponentAdded(Component addedComponent)
         {
             if (addedComponent is TerminalUI terminal && terminal != null)
             {
                 CheckForUIDocumentProblems(terminal);
 
-                if (terminal._themePack == null)
+                if (terminal._themePack == null && TryLoadDefault(DefaultThemePackGuid, out TerminalThemePack themePack))
                 {
-                    terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
+                    terminal._themePack = themePack;
                     TrySetupDefaultTheme(terminal);
                 }
 
-                if (terminal._fontPack == null)
+                if (terminal._fontPack == null && TryLoadDefault(DefaultFontPackGuid, out TerminalFontPack fontPack))
                 {
-                    terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
+                    terminal._fontPack = fontPack;
                     TrySetupDefaultFont(terminal);
                 }
 
@@ -205,13 +213,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
 
-        private static T LoadDefault<T>(string guid)
-            where T : Object
-        {
-            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-            return string.IsNullOrWhiteSpace(assetPath) ? null : AssetDatabase.LoadAssetAtPath<T>(assetPath);
-        }
-
         private static T[] LoadAll<T>()
             where T : Object
         {
@@ -250,8 +251,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return anyChanged;
             }
 
-            PanelSettings settings = LoadDefault<PanelSettings>(DefaultPanelGuid);
-            if (settings == null)
+            if (!TryLoadDefault(DefaultPanelGuid, out PanelSettings settings))
             {
                 return anyChanged;
             }
