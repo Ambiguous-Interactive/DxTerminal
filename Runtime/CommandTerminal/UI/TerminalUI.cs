@@ -3323,7 +3323,12 @@
                 return;
             }
 
-            root.style.unityFontDefinition = new StyleFontDefinition(font);
+            StyleFontDefinition definition = new(font);
+            root.style.unityFontDefinition = definition;
+            if (_watchesView != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
         }
 
         private int NormalizeCaret(int caret)
@@ -3515,10 +3520,16 @@
             bool bottom = windowAnchor == TerminalAnchor.Bottom || (windowAnchor == TerminalAnchor.Auto && narrow);
             documentRoot.style.position = Position.Absolute;
             documentRoot.style.width = StyleKeyword.Auto;
-            documentRoot.style.left = safeArea.xMin * scaleX;
-            documentRoot.style.right = (screenSize.x - safeArea.xMax) * scaleX;
-            documentRoot.style.top = bottom ? new StyleLength(StyleKeyword.Auto) : new StyleLength((screenSize.y - safeArea.yMax) * scaleY);
-            documentRoot.style.bottom = bottom ? new StyleLength(safeArea.yMin * scaleY) : new StyleLength(StyleKeyword.Auto);
+            float left = safeArea.xMin * scaleX;
+            float right = (screenSize.x - safeArea.xMax) * scaleX;
+            float top = (screenSize.y - safeArea.yMax) * scaleY;
+            float lower = safeArea.yMin * scaleY;
+            documentRoot.style.left = left;
+            documentRoot.style.right = right;
+            documentRoot.style.top = bottom ? new StyleLength(StyleKeyword.Auto) : new StyleLength(top);
+            documentRoot.style.bottom = bottom ? new StyleLength(lower) : new StyleLength(StyleKeyword.Auto);
+            float occupied = Math.Max(_currentWindowHeight, _targetWindowHeight);
+            _watchesView?.SetHudInsets(new Vector4(left, bottom ? top : top + occupied, right, bottom ? lower + occupied : lower));
             _terminalContainer?.parent?.EnableInClassList("terminal-root--bottom", bottom);
         }
 
@@ -4184,6 +4195,13 @@
 
             hudRoot.pickingMode = PickingMode.Ignore;
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
+            // The separate HUD document cannot inherit a font resolved before its creation.
+            Font font = CurrentFont;
+            if (font != null)
+            {
+                _watchesView.HudRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            }
+
             SyncHudTheme();
         }
 
