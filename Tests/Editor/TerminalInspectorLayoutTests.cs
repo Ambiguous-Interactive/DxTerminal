@@ -398,14 +398,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             Assert.That(backdrop.resolvedStyle.backgroundColor, Is.EqualTo(Color.white));
                             ColorField picker = contents.Q<ColorField>("accent-picker");
                             Label hex = contents.Q<Label>("accent-hex");
+                            Assert.That((Color32)picker.value, Is.EqualTo((Color32)theme.ReadRoleColors()["accent"]), "Initial binding");
+                            picker.value = new Color32(40, 50, 60, 255);
                             picker.value = new Color32(18, 52, 86, 120);
                             int framesLeft = 120;
                             while (0 < framesLeft-- && !string.Equals(hex.text, "#12345678", System.StringComparison.Ordinal))
                             {
                                 yield return null;
                             }
-                            Assert.That(hex.text, Is.EqualTo("#12345678"));
-                            Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)));
+                            Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)), "The picker wrote its last value");
+                            Assert.That(hex.text, Is.EqualTo("#12345678"), "The label reflects the bound value");
                             yield return null;
                             Assert.That((Color32)contents.Q<Label>("PreviewCommand").resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
                             Assert.That((Color32)contents.Q("accent-swatch").resolvedStyle.backgroundColor, Is.EqualTo(new Color32(18, 52, 86, 255)));

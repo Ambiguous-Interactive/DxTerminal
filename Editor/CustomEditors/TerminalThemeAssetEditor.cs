@@ -209,6 +209,14 @@
             Label verdict = TerminalEditorStyles.Text(string.Empty, "dx-status");
             preview.Add(verdict);
             Button repair = new() { name = "RepairContrast", text = "Repair failing roles" };
+            /*
+                In older panels the serialized object tracker can miss a
+                ColorField change. Let the binding write first and coalesce
+                picker changes until the next panel update. Keep the tracker
+                for Undo and edits from other inspectors.
+             */
+            IVisualElementScheduledItem pending = null;
+            table.RegisterCallback<ChangeEvent<Color>>(QueuePreview, TrickleDown.TrickleDown);
             repair.clicked += () =>
             {
                 if (RepairContrast())
@@ -225,8 +233,29 @@
             verdict.TrackSerializedObjectValue(serializedObject, Refresh);
             return root;
 
+            void QueuePreview(ChangeEvent<Color> evt)
+            {
+                if (pending == null)
+                {
+                    pending = table.schedule.Execute(RefreshAfterBinding);
+                }
+                else
+                {
+                    pending.ExecuteLater(0);
+                }
+            }
+
+            void RefreshAfterBinding()
+            {
+                if (this != null && asset != null)
+                {
+                    Refresh(serializedObject);
+                }
+            }
+
             void Refresh(SerializedObject current)
             {
+                pending?.Pause();
                 IReadOnlyDictionary<string, Color> colors = asset.ReadRoleColors();
                 preview.Apply(colors);
                 foreach (KeyValuePair<string, Color> pair in colors)
