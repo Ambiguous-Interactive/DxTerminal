@@ -123,7 +123,7 @@ jobs:
         with:
           persist-credentials: false
           # Include the pre-virtualization control and both compatibility branches.
-          fetch-depth: 128
+          fetch-depth: 192
 
       - name: Set up portable Python
         timeout-minutes: 5
