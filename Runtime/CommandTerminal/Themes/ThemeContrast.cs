@@ -63,6 +63,20 @@
 
         internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control = null, Color? selection = null)
         {
+            (double ratio, string backdrop, _, _) = MeasureComposite(foreground, surface, backdropLayer, control, selection);
+            return (ratio, backdrop);
+        }
+
+        internal static (double Ratio, string Backdrop, Color Foreground, Color Background) MeasureComposite(
+            Color foreground,
+            Color surface,
+            Color? backdropLayer,
+            Color? control = null,
+            Color? selection = null
+        )
+        {
+            Color worstForeground = default;
+            Color worstBackground = default;
             double worstRatio = double.PositiveInfinity;
             string worstBackdrop = string.Empty;
             foreach ((string name, Color game) in Backdrops)
@@ -78,16 +92,26 @@
                 if (selection is Color overlay)
                 {
                     // Unity tints both the letters and the surface. Keep the weaker of the two states.
-                    ratio = Math.Min(ratio, Ratio(Over(overlay, letters), Over(overlay, background)));
+                    Color selectedLetters = Over(overlay, letters);
+                    Color selectedFill = Over(overlay, background);
+                    double selectedRatio = Ratio(selectedLetters, selectedFill);
+                    if (selectedRatio < ratio)
+                    {
+                        ratio = selectedRatio;
+                        letters = selectedLetters;
+                        background = selectedFill;
+                    }
                 }
                 if (ratio < worstRatio)
                 {
                     worstRatio = ratio;
                     worstBackdrop = name;
+                    worstForeground = letters;
+                    worstBackground = background;
                 }
             }
 
-            return (worstRatio, worstBackdrop);
+            return (worstRatio, worstBackdrop, worstForeground, worstBackground);
         }
 
         internal static Color ResultSurface(Color terminal, Color? hover, Color? selected)
