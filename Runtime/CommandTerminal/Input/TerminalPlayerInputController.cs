@@ -112,7 +112,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
         public virtual void OnToggleSmall(InputValue inputValue)
         {
             InputAction action = FindAction(toggleSmallActionName);
-            if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
+            if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesPackageShortcut(action, toggleFullActionName))
             {
                 ToggleSmall();
             }
@@ -129,7 +129,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnCompleteCommand(InputValue input)
         {
-            if (!UsesShiftShortcut(FindAction(completeCommandActionName), reverseCompleteCommandActionName))
+            if (!UsesPackageShortcut(FindAction(completeCommandActionName), reverseCompleteCommandActionName))
             {
                 CompleteCommand();
             }
@@ -445,19 +445,12 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         /*
             A project may let a shortcut and its plain key fire together.
-            Prefer Shift on the shipped map only, while the paired composite
-            still uses this key. Keep custom assets and rebinding independent.
+            The package map puts the modifier immediately before the key.
+            Check the resolved controls so rebinding either part still works.
          */
-        private bool UsesShiftShortcut(InputAction action, string shortcutName)
+        private bool UsesPackageShortcut(InputAction action, string shortcutName)
         {
-            if (
-                action == null
-                || action.actionMap == null
-                || action.actionMap.id != PackageMapId
-                || action.activeControl is not KeyControl key
-                || key.device is not Keyboard keyboard
-                || !keyboard.shiftKey.isPressed
-            )
+            if (action == null || action.actionMap == null || action.actionMap.id != PackageMapId || action.activeControl is not KeyControl key || key.device is not Keyboard)
             {
                 return false;
             }
@@ -469,7 +462,19 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
 
             int index = shortcut.GetBindingIndexForControl(key);
-            return 0 <= index && shortcut.bindings[index].isPartOfComposite;
+            if (index < 1 || !shortcut.bindings[index].isPartOfComposite || !string.Equals(shortcut.bindings[index - 1].name, "modifier", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            foreach (InputControl control in shortcut.controls)
+            {
+                if (control is ButtonControl button && button.isPressed && shortcut.GetBindingIndexForControl(control) == index - 1)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private bool PrepareNavigationInput()
@@ -516,7 +521,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(toggleSmallActionName))
             {
-                if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesShiftShortcut(action, toggleFullActionName))
+                if (AllowsToggle(action) && !RecordedKeyboard(action) && !UsesPackageShortcut(action, toggleFullActionName))
                 {
                     ToggleSmall();
                 }
@@ -530,7 +535,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(completeCommandActionName))
             {
-                if (!UsesShiftShortcut(action, reverseCompleteCommandActionName))
+                if (!UsesPackageShortcut(action, reverseCompleteCommandActionName))
                 {
                     CompleteCommand();
                 }
