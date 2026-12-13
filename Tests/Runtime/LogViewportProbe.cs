@@ -49,7 +49,8 @@
         {
             VisualElement input = field.Q("unity-text-input");
             Assert.That(input, Is.Not.Null, "Log rows use the native text input");
-            input.Focus();
+            // Let TextField choose its native focus target on each supported Editor.
+            field.Focus();
             VisualElement focused = null;
             do
             {
@@ -61,7 +62,10 @@
                 }
             } while (0 < --frameBudget);
 
-            Assert.Fail($"Log input lost focus to {focused?.name}. {Describe(view)}");
+            Assert.Fail(
+                $"Log input lost focus to {focused?.GetType().Name} [{focused?.name}]. Attached {field.panel != null}, "
+                    + $"focusable {field.canGrabFocus}, input {input.canGrabFocus}, field {field.worldBound}. {Describe(view)}"
+            );
         }
 
         internal static string Describe(ScrollView view, int index = -1)

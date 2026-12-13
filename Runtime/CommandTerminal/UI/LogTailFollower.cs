@@ -37,6 +37,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _rowPasses;
         private float _savedOffset;
         private int _restorePasses;
+        private int _stablePasses;
 
         public void ReplaceView(float value, float highValue)
         {
@@ -45,10 +46,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
             Observe(value, highValue, false);
             _pinned = null;
             _savedOffset = value;
+            _stablePasses = 0;
             _restorePasses = Detached ? RestoreFrameBudget : 0;
         }
 
-        public bool TryRestoreOffset(float highValue, out float offset)
+        public bool TryRestoreOffset(float value, float highValue, out float offset)
         {
             offset = _savedOffset;
             if (_restorePasses == 0)
@@ -58,12 +60,23 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             // The new scroller can report an empty or partial range until layout.
             --_restorePasses;
-            if (offset + EndTolerance < highValue || (_restorePasses == 0 && 0f < highValue))
+            if (highValue <= offset + EndTolerance)
             {
-                _restorePasses = 0;
+                _stablePasses = 0;
+                return _restorePasses == 0 && 0f < highValue;
+            }
+
+            // Focusing a clipped row can reset the offset after the first write.
+            if (EndTolerance < System.Math.Abs(value - offset))
+            {
+                _stablePasses = 0;
                 return true;
             }
 
+            if (2 <= ++_stablePasses)
+            {
+                _restorePasses = 0;
+            }
             return false;
         }
 

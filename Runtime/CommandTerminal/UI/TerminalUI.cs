@@ -458,6 +458,7 @@
         private bool _focusSearchWhenVisible;
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
+        private bool _checkTailAfterResize;
         private (int Index, long Sequence, int Cursor, int Anchor)? _pendingLogSelection;
         private int _logSelectionPasses;
         private CommandLog _lastSeenBuffer;
@@ -5244,6 +5245,7 @@
             int position = replacing ? _terminalContainer.IndexOf(_logHost) : _terminalContainer.childCount;
             DisplayStyle display = replacing ? _logHost.style.display.value : DisplayStyle.Flex;
             _pendingLogSelection = null;
+            _checkTailAfterResize = false;
             if (replacing && virtualize && _logScrollView != null && !_pendingFindScroll.HasValue)
             {
                 Scroller previous = _logScrollView.verticalScroller;
@@ -5275,6 +5277,14 @@
                 _logList.AddToClassList("terminal-log-list");
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
+                _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                    static (evt, context) =>
+                    {
+                        // Resizing the pool can remove the last row while the bar still reads as pinned.
+                        context._checkTailAfterResize |= evt.newRect.size != evt.oldRect.size;
+                    },
+                    this
+                );
                 _logScrollView.RegisterCallback<WheelEvent, TerminalUI>(
                     static (_, context) =>
                     {
@@ -5807,13 +5817,15 @@
                 return false;
             }
 
-            if (_logTail.TryRestoreOffset(scroller.highValue, out float offset))
+            if (_logTail.TryRestoreOffset(scroller.value, scroller.highValue, out float offset))
             {
                 scroller.value = offset;
             }
 
-            bool ready = !_logTail.AwaitingRow || IsTailRowReady();
-            return _logTail.Observe(scroller.value, scroller.highValue, newLogs, ready);
+            bool resized = _checkTailAfterResize;
+            _checkTailAfterResize = false;
+            bool ready = (!resized && !_logTail.AwaitingRow) || IsTailRowReady();
+            return _logTail.Observe(scroller.value, scroller.highValue, newLogs || (resized && !ready), ready);
         }
 
         /*
