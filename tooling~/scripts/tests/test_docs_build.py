@@ -388,6 +388,41 @@ class PublishedGuideTests(unittest.TestCase):
         for name in names:
             self.assertIn(f"`{name}`", guide)
 
+    def test_quick_start_covers_the_creation_menu_and_a_first_command(self) -> None:
+        code = (self.root / "Editor/TerminalSetup.cs").read_text(encoding="utf-8")
+        menu = re.findall(r'\[MenuItem\("(GameObject/[^"]+)"', code)
+        self.assertEqual(len(menu), 1)
+        path = menu[0].replace("/", " > ")
+        for page in (self.root / "README.md", self.guides / "install.md"):
+            with self.subTest(page=page.name):
+                self.assertIn(path, page.read_text(encoding="utf-8"))
+        guide = (self.guides / "install.md").read_text(encoding="utf-8")
+        examples = re.findall(r"^```csharp\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
+        self.assertTrue(examples)
+        names = re.findall(r'\[RegisterCommand\("([^"]+)"', examples[0])
+        self.assertEqual(len(names), 1)
+        self.assertIn(f"`{names[0]}`", guide.split(examples[0])[1])
+
+    def test_readme_and_quick_start_commands_can_share_a_project(self) -> None:
+        class_names: set[str] = set()
+        for page in (self.root / "README.md", self.guides / "install.md"):
+            text = page.read_text(encoding="utf-8")
+            examples = re.findall(r"^```csharp\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+            self.assertTrue(examples)
+            names = re.findall(r"public static class (\w+)", examples[0])
+            self.assertEqual(len(names), 1)
+            self.assertIn(f"{names[0]}.cs", text)
+            self.assertNotIn(names[0], class_names)
+            class_names.add(names[0])
+
+    def test_gamepad_guide_covers_the_shipped_action_map(self) -> None:
+        asset = self.runtime / "Input/DxTerminal.inputactions"
+        data = json.loads(asset.read_text(encoding="utf-8"))
+        guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
+        self.assertIn(asset.name, guide)
+        for action in data["maps"][0]["actions"]:
+            self.assertIn(f"`{action['name']}`", guide)
+
     def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
         readme = (self.root / "README.md").read_bytes()
         self.assertLessEqual(len(readme), 8192)

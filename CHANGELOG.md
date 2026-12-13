@@ -10,6 +10,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add a keyboard and gamepad action map with a one-second View and Menu hold to toggle the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add API search, member links and copyable C# signatures to the documentation ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Add the DxTerminal icon to the Terminal UI and Command Palette UI components ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Add a browser demo of commands, Actions and Watches to the docs home page ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).

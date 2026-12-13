@@ -11,6 +11,8 @@ namespace WallstopStudios.DxCommandTerminal.Input
     [DisallowMultipleComponent]
     public class TerminalPlayerInputController : MonoBehaviour
     {
+        private static readonly Guid PackageMapId = new("606fb04d-1d86-42cb-a430-ef4f04fbaa98");
+
         /// <summary>
         ///     Whether either console surface's text field currently holds
         ///     panel focus. The live read is the shipped behavior; a game
@@ -100,7 +102,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnToggleSmall(InputValue inputValue)
         {
-            ToggleSmall();
+            if (!UsesPackageShortcut(FindAction(toggleSmallActionName), toggleFullActionName))
+            {
+                ToggleSmall();
+            }
         }
 
         public virtual void OnToggleFull(InputValue inputValue)
@@ -110,7 +115,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnCompleteCommand(InputValue input)
         {
-            CompleteCommand();
+            if (!UsesPackageShortcut(FindAction(completeCommandActionName), reverseCompleteCommandActionName))
+            {
+                CompleteCommand();
+            }
         }
 
         public virtual void OnReverseCompleteCommand(InputValue input)
@@ -420,6 +428,40 @@ namespace WallstopStudios.DxCommandTerminal.Input
             return false;
         }
 
+        /*
+            A project may let a shortcut and its plain key fire together.
+            The package map puts the modifier immediately before the key.
+            Check the resolved controls so rebinding either part still works.
+         */
+        private bool UsesPackageShortcut(InputAction action, string shortcutName)
+        {
+            if (action == null || action.actionMap == null || action.actionMap.id != PackageMapId || action.activeControl is not KeyControl key || key.device is not Keyboard)
+            {
+                return false;
+            }
+
+            InputAction shortcut = FindAction(shortcutName);
+            if (shortcut == null || !shortcut.enabled || shortcut.actionMap != action.actionMap)
+            {
+                return false;
+            }
+
+            int index = shortcut.GetBindingIndexForControl(key);
+            if (index < 1 || !shortcut.bindings[index].isPartOfComposite || !string.Equals(shortcut.bindings[index - 1].name, "modifier", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            foreach (InputControl control in shortcut.controls)
+            {
+                if (control is ButtonControl button && button.isPressed && shortcut.GetBindingIndexForControl(control) == index - 1)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool PrepareNavigationInput()
         {
             if (!IsLive())
@@ -464,7 +506,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(toggleSmallActionName))
             {
-                ToggleSmall();
+                if (!UsesPackageShortcut(action, toggleFullActionName))
+                {
+                    ToggleSmall();
+                }
             }
             else if (action == FindAction(toggleFullActionName))
             {
@@ -472,7 +517,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(completeCommandActionName))
             {
-                CompleteCommand();
+                if (!UsesPackageShortcut(action, reverseCompleteCommandActionName))
+                {
+                    CompleteCommand();
+                }
             }
             else if (action == FindAction(reverseCompleteCommandActionName))
             {

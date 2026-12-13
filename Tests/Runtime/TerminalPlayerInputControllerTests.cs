@@ -552,6 +552,103 @@
             added and removed here because a test host has no gamepad.
          */
         [UnityTest]
+        public IEnumerator PackageActionsRouteKeyboardShortcutsExactlyOnce()
+        {
+            yield return SpawnTerminal(open: false, usePackageActions: true);
+            ControlledNavigationController controller = _terminalObject.GetComponent<ControlledNavigationController>();
+            controller.CaptureRoutes = true;
+            foreach (string name in RoutedMessages())
+            {
+                InputAction action = _playerInput.currentActionMap.FindAction(name);
+                Assert.That(action != null && action.enabled && 0 < action.bindings.Count, Is.True, name);
+            }
+
+            PressKey(Key.Backquote);
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "ToggleSmall" }, controller.CapturedRoutes);
+            controller.CapturedRoutes.Clear();
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.Backquote));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "ToggleFull" }, controller.CapturedRoutes);
+            controller.CapturedRoutes.Clear();
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.RightShift));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.RightShift, Key.Tab));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "ReverseCompleteCommand" }, controller.CapturedRoutes);
+            controller.CapturedRoutes.Clear();
+            PressKey(Key.Tab);
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "CompleteCommand" }, controller.CapturedRoutes);
+        }
+
+        [UnityTest]
+        public IEnumerator PackageActionsUseTheReboundShortcutModifier()
+        {
+            yield return SpawnTerminal(open: false, usePackageActions: true);
+            ControlledNavigationController controller = _terminalObject.GetComponent<ControlledNavigationController>();
+            controller.CaptureRoutes = true;
+            InputAction shortcut = _playerInput.currentActionMap.FindAction("ReverseCompleteCommand");
+            int modifier = shortcut.GetBindingIndexForControl(Keyboard.current.shiftKey);
+            Assert.That(modifier, Is.GreaterThanOrEqualTo(0));
+            shortcut.ApplyBindingOverride(modifier, "<Keyboard>/leftCtrl");
+            yield return Settle();
+
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.Tab));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "CompleteCommand" }, controller.CapturedRoutes);
+
+            controller.CapturedRoutes.Clear();
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftCtrl));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftCtrl, Key.Tab));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "ReverseCompleteCommand" }, controller.CapturedRoutes);
+        }
+
+        [UnityTest]
+        public IEnumerator PackageActionsNeedAHeldPadChordAndChangeTabsWithTheShoulders()
+        {
+            Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminal(open: false, usePackageActions: true);
+                GamepadState chord = new(GamepadButton.Select, GamepadButton.Start);
+                InputSystem.QueueStateEvent(gamepad, chord);
+                InputSystem.QueueStateEvent(gamepad, default(GamepadState));
+                yield return Settle();
+                Assert.That(_terminal.IsClosed, Is.True, "A tap must not open the terminal");
+
+                InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.Start));
+                yield return Settle();
+                Assert.That(_terminal.IsClosed, Is.True);
+                InputSystem.QueueStateEvent(gamepad, chord);
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (_terminal.IsClosed && Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    yield return null;
+                }
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall), "Holding Menu followed by View must toggle once");
+                InputSystem.QueueStateEvent(gamepad, default(GamepadState));
+                yield return WaitForInputVisible("The opened terminal accepts input");
+                InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.RightShoulder));
+                yield return Settle();
+                Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Actions));
+                InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.LeftShoulder));
+                yield return Settle();
+                Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(gamepad);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GamepadMessageStillActsWhileTyping()
         {
             Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
@@ -980,7 +1077,7 @@
             _performedControls.Add(context.action.activeControl?.name ?? string.Empty);
         }
 
-        private IEnumerator SpawnTerminal(bool open)
+        private IEnumerator SpawnTerminal(bool open, bool usePackageActions = false)
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -1007,18 +1104,30 @@
                 PlayerInput caches the action-name to message-name map when
                 it enables and a name added later is never sent.
              */
-            _asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            InputActionMap map = new(_customActionNames ? "GameConsole" : "Console");
-            foreach (string message in RoutedMessages())
+            if (usePackageActions)
             {
-                map.AddAction(_customActionNames ? $"Custom{message}" : message, ActionType);
+                _asset = UnityEngine.Object.Instantiate(LoadAsset<InputActionAsset>("Runtime/CommandTerminal/Input/DxTerminal.inputactions"));
             }
+            else
+            {
+                _asset = ScriptableObject.CreateInstance<InputActionAsset>();
+                InputActionMap map = new(_customActionNames ? "GameConsole" : "Console");
+                foreach (string message in RoutedMessages())
+                {
+                    map.AddAction(_customActionNames ? $"Custom{message}" : message, ActionType);
+                }
 
-            _asset.AddActionMap(map);
+                _asset.AddActionMap(map);
+            }
             _playerInput = _terminalObject.AddComponent<PlayerInput>();
             _playerInput.actions = _asset;
             ControlledNavigationController controller = _terminalObject.AddComponent<ControlledNavigationController>();
-            if (_customActionNames)
+            if (usePackageActions)
+            {
+                _playerInput.defaultActionMap = "DxTerminal";
+                _playerInput.notificationBehavior = _customActionNames ? PlayerNotifications.InvokeCSharpEvents : PlayerNotifications.SendMessages;
+            }
+            else if (_customActionNames)
             {
                 _playerInput.notificationBehavior = PlayerNotifications.InvokeCSharpEvents;
                 SerializedObject serialized = new(controller);

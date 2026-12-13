@@ -14,10 +14,57 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
     using PackageInfo = UnityEditor.PackageManager.PackageInfo;
+#if ENABLE_INPUT_SYSTEM
+    using UnityEngine.InputSystem;
+#endif
 
     public sealed class TerminalSetupTests
     {
         private const string PackagePath = "Packages/com.wallstop-studios.dxcommandterminal";
+
+        [Test]
+        public void GameObjectMenuCreatesOneReadyTerminalAndSupportsUndo()
+        {
+            Object previous = Selection.activeObject;
+            GameObject created = null;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Selection.activeObject = null;
+                Assert.That(EditorApplication.ExecuteMenuItem("GameObject/DxTerminal/Terminal"), Is.True);
+                created = Selection.activeGameObject;
+                Assert.That(created != null && created.activeSelf, Is.True);
+                TerminalUI terminal = created.GetComponent<TerminalUI>();
+                Assert.That(terminal != null && terminal.enabled, Is.True);
+                Assert.That(terminal._uiDocument.panelSettings.themeStyleSheet != null, Is.True);
+                Assert.That(terminal._uiDocument.panelSettings.sortingOrder, Is.GreaterThan(0f));
+                Assert.That(terminal._themePack != null && terminal._fontPack != null, Is.True);
+                Assert.That(terminal.GetComponent<TerminalThemePersister>().terminal == terminal, Is.True);
+#if ENABLE_INPUT_SYSTEM
+                Assert.That(created.GetComponent<TerminalKeyboardController>() == null, Is.True);
+                PlayerInput player = created.GetComponent<PlayerInput>();
+                Assert.That(player != null && player.enabled && player.actions != null, Is.True);
+                Assert.That(player.defaultActionMap, Is.EqualTo("DxTerminal"));
+                Assert.That(player.actions.FindActionMap(player.defaultActionMap).FindAction("ToggleSmall"), Is.Not.Null);
+                TerminalPlayerInputController controller = created.GetComponent<TerminalPlayerInputController>();
+                Assert.That(controller != null && controller.enabled && controller.terminal == terminal, Is.True);
+#else
+                TerminalKeyboardController controller = created.GetComponent<TerminalKeyboardController>();
+                Assert.That(controller != null && controller.enabled && controller.terminal == terminal, Is.True);
+#endif
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(created == null, Is.True, "Undo removes the terminal and its input controller together");
+            }
+            finally
+            {
+                if (created != null)
+                {
+                    Object.DestroyImmediate(created);
+                }
+                Selection.activeObject = previous;
+            }
+        }
 
         [Test]
         public void MissingOrIncompatibleDefaultsLeaveTheSlotEmpty()

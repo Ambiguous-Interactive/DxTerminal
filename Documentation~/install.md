@@ -27,14 +27,40 @@ The package appears as **DxTerminal**. Its identifier is `com.wallstop-studios.d
 
 ## Add a terminal
 
-1. Add **Terminal UI** to an active GameObject. Check for a **UI Document** on the same object.
-2. Check the document's **Panel Settings**. If empty, assign `Styles/TerminalSettings.asset` from the package. The panel needs a theme style sheet to render.
-3. Check the terminal's theme and font packs. If either is missing, assign `Packs/Themes/Dx.asset` and `Packs/Fonts/JetBrains Mono.asset`.
-4. Use **Terminal Keyboard Controller** for the default shortcuts. For an actions asset, follow [Connect PlayerInput](touch-and-gamepad.md#connect-playerinput).
+1. Choose **GameObject > DxTerminal > Terminal** in an open scene. Save the scene.
+2. Enter Play Mode and focus the Game view. Press **backtick** for a small terminal or **Shift + backtick** for full height.
+3. Enter `help` and press **Enter**. Press **Escape** to close the terminal.
 
-## Try it
+The menu sets the panel theme and input controls. With the Input System or Both, it adds Player Input and the package action map. With the legacy Input Manager, it adds a keyboard
+controller. To use your own panel, assign its Theme Style Sheet to `Styles/TerminalThemeSettings-Base.tss`.
 
-Enter Play Mode. Use the backtick key to open the terminal, or Shift + backtick for the full window. Type `help` and press Enter. Press Up to recall the command. The same toggle
-closes its window while a text field has focus. Escape closes the terminal when no list needs dismissal.
+## Run your own command
 
-Next, [add your first command](first-command.md) or [explore the log](open.md). If you prefer a single input without the full terminal, set up [Quick launch](palette.md).
+Exit Play Mode. Create `Assets/HelloGameCommand.cs` and replace the file contents with this code.
+
+```csharp
+using WallstopStudios.DxCommandTerminal.Attributes;
+using WallstopStudios.DxCommandTerminal.Backend;
+
+public static class HelloGameCommand
+{
+    [RegisterCommand("hello-game", Help = "Check the terminal")]
+    public static void Hello(CommandArg[] args)
+    {
+        Terminal.Log("Hello from the game!");
+    }
+}
+```
+
+Wait for Unity to compile. Open the terminal in Play Mode, run `hello-game` and look for `Hello from the game!` in the log. Unity discovers this static command without a scene
+component.
+
+For a gamepad, [try the package controls](touch-and-gamepad.md). To add arguments, validation and completion, [register a typed command](first-command.md).
+
+## Configure an existing object
+
+Add **Terminal UI** to an active GameObject. Check the **UI Document** and **Panel Settings**. If an existing setup is missing references, assign `Styles/TerminalSettings.asset` on
+the document and `Packs/Themes/Dx.asset` and `Packs/Fonts/JetBrains Mono.asset` on the terminal. For a custom map,
+[connect PlayerInput](touch-and-gamepad.md#connect-an-existing-map).
+
+Next, [explore the log](open.md) or set up [Quick launch](palette.md) for a single command bar.

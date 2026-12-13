@@ -21,7 +21,7 @@ DxTerminal supports Unity 2021.3 and newer. The package ID is `com.wallstop-stud
 
 ## Run a command
 
-1. Add **Terminal UI** to a GameObject in your scene. Check the [setup steps](https://ambiguous-interactive.github.io/DxTerminal/install.html) for the panel and input controller.
+1. Choose **GameObject > DxTerminal > Terminal** and save the scene. The menu sets up the panel and input controller.
 2. Enter Play Mode. Press the backtick key, type `help` and press Enter. Shift + backtick opens the full terminal.
 3. Try `watch fps`. Close the terminal with Escape to see the frame rate on the HUD. Run `unwatch fps` to remove it.
 
