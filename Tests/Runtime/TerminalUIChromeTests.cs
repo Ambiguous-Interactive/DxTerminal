@@ -1233,6 +1233,59 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicLogInkTracksTheThemeAndExpandedError()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            Terminal.Buffer.Clear();
+            Terminal.Log("a plain line");
+            Terminal.Buffer.HandleLog("a failed operation", "  at Test.Site ()", TerminalLogType.Error);
+            yield return WaitForRows(2);
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement rows = root.Q<ScrollView>("LogScrollView").contentContainer;
+            VisualElement error = rows.Q(className: "terminal-log-row--error");
+            TextField field = error.Q<TextField>();
+            VisualElement input = field.Q("unity-text-input");
+            VisualElement native = input.Q<TextElement>(className: "unity-text-element") ?? input;
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme", "dark-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--terminal-bg"), out Color terminal), Is.True);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-bg"), out Color card), Is.True);
+                Color surface = ThemeContrast.ResultSurface(terminal, card, null);
+                Color ink = ReadThemeColor(root, "--text-error");
+                Color clock = ReadThemeColor(root, "--text-shell");
+                foreach (bool expanded in new[] { false, true, false })
+                {
+                    TextField target = expanded ? field : rows[0].Q<TextField>();
+                    target.Focus();
+                    yield return WaitForRefresh();
+                    ResolveStyles(root);
+                    Assert.That(error.ClassListContains("terminal-log-row--expanded"), Is.EqualTo(expanded), theme);
+                    Color? layer = expanded ? card : null;
+                    Color32 expected = ThemeContrast.LogInk(ink, surface, layer);
+                    Assert.AreEqual(expected, (Color32)error.Q<Label>("TerminalLogGlyph").resolvedStyle.color, theme);
+                    Assert.AreEqual(expected, (Color32)native.resolvedStyle.color, theme);
+                    Assert.AreEqual((Color32)ThemeContrast.LogInk(clock, surface, layer), (Color32)error.Q<Label>("TerminalLogTime").resolvedStyle.color, theme);
+                    Assert.That(field.value, Is.EqualTo("a failed operation"));
+                    if (expanded)
+                    {
+                        Color text = ReadThemeColor(root, "--text-message");
+                        Assert.AreEqual((Color32)ThemeContrast.LogInk(text, surface, card), (Color32)error.Q<Label>("TerminalLogTraceText").resolvedStyle.color, theme);
+                        Assert.AreEqual((Color32)card, (Color32)error.resolvedStyle.backgroundColor, theme);
+                    }
+                    else
+                    {
+                        Assert.That(error.resolvedStyle.backgroundColor.a, Is.EqualTo(terminal.a < surface.a ? 1f : 0f), theme);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SelectingAnErrorExpandsItsTraceWithCopyActions()
         {
             yield return SpawnOpenTerminal();

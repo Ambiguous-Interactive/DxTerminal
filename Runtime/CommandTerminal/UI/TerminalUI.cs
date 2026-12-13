@@ -433,6 +433,7 @@
         private TerminalCompletionView _completionView;
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
+        private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
         private VisualElement _syntaxStyleRoot;
@@ -523,7 +524,7 @@
         private Button _runButton;
         private readonly Dictionary<EventBase, bool> _queuedNavigationEvents = new();
         private EventBase _explicitNavigationEvent;
-        private VisualElement _highlightedLogRow;
+        private TerminalLogRow _highlightedLogRow;
         private long? _expandedSequence;
         private Button _collapseButton;
         private bool _collapseLogs;
@@ -5167,7 +5168,7 @@
         {
             TerminalLogRow row = (TerminalLogRow)element;
             BindLogRow(row, _logItems[index], _logRepeats[index], _commandInputHighlight?.MonoTag);
-            row.EnableInClassList("terminal-log-row--current-match", index == _highlightedIndex);
+            row.SetCurrentMatch(index == _highlightedIndex);
             if (index == _highlightedIndex)
             {
                 _highlightedLogRow = row;
@@ -5179,7 +5180,7 @@
             TerminalLogRow row = (TerminalLogRow)element;
             if (ReferenceEquals(_highlightedLogRow, row))
             {
-                row.RemoveFromClassList("terminal-log-row--current-match");
+                row.SetCurrentMatch(false);
                 _highlightedLogRow = null;
             }
         }
@@ -5431,11 +5432,11 @@
 
             if (dirty || matchChanged)
             {
-                VisualElement highlighted = RealizedLogRow(activeIndex);
+                TerminalLogRow highlighted = RealizedLogRow(activeIndex);
                 if (!ReferenceEquals(_highlightedLogRow, highlighted))
                 {
-                    _highlightedLogRow?.RemoveFromClassList("terminal-log-row--current-match");
-                    highlighted?.AddToClassList("terminal-log-row--current-match");
+                    _highlightedLogRow?.SetCurrentMatch(false);
+                    highlighted?.SetCurrentMatch(true);
                     _highlightedLogRow = highlighted;
                 }
             }
@@ -5940,6 +5941,10 @@
         private void OnSyntaxStyleResolved(CustomStyleResolvedEvent evt)
         {
             _syntaxPalette.Apply(evt.customStyle);
+            if (_logColors.Apply(evt.customStyle))
+            {
+                _lastSeenSyntaxPaletteVersion = -1;
+            }
         }
 
         private void ApplyTextSize(VisualElement root, TerminalTextSize size, bool updateWindow)
@@ -6036,6 +6041,7 @@
 
             public readonly LogTextField Field;
 
+            private readonly LegacyThemeStyles.LogColors _colors;
             private readonly Label _time;
             private readonly Label _glyph;
             private readonly Label _badge;
@@ -6048,9 +6054,12 @@
             private int _repeatCount;
             private string _trace = string.Empty;
             private bool _isErrorFamily;
+            private int _colorVersion;
+            private bool _currentMatch;
 
             public TerminalLogRow(TerminalUI owner)
             {
+                _colors = owner._logColors;
                 AddToClassList("terminal-log-row");
                 _time = new Label
                 {
@@ -6116,6 +6125,7 @@
                 {
                     _glyph.text = TerminalLogRowFormat.GlyphOf(item.type);
                     _type = item.type;
+                    _colorVersion = -1;
                 }
 
                 if (_repeatCount != repeatCount)
@@ -6136,16 +6146,48 @@
                 SetExpanded(item.Sequence == expandedSequence && CanExpandTrace);
             }
 
+            public void SetCurrentMatch(bool current)
+            {
+                _currentMatch = current;
+                EnableInClassList("terminal-log-row--current-match", current);
+                style.borderLeftColor = current ? (IsExpanded ? _colors.ExpandedMarker : _colors.Marker) : StyleKeyword.Null;
+            }
+
             public void SetExpanded(bool expanded)
             {
-                if (IsExpanded == expanded)
+                if (IsExpanded != expanded)
+                {
+                    IsExpanded = expanded;
+                    EnableInClassList("terminal-log-row--expanded", expanded);
+                    _traceRoot.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
+                    _colorVersion = -1;
+                }
+
+                if (_colors.Version == 0 || _colorVersion == _colors.Version)
                 {
                     return;
                 }
 
-                IsExpanded = expanded;
-                EnableInClassList("terminal-log-row--expanded", expanded);
-                _traceRoot.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
+                _colorVersion = _colors.Version;
+                StyleColor time = expanded ? _colors.ExpandedTime : _colors.Time;
+                StyleColor text = _type switch
+                {
+                    TerminalLogType.Input => _colors.Echo,
+                    TerminalLogType.Warning => _colors.Warning,
+                    TerminalLogType.Message => _colors.Message,
+                    TerminalLogType.ShellMessage => time,
+                    _ => expanded ? _colors.ExpandedError : _colors.Error,
+                };
+                style.backgroundColor = expanded ? StyleKeyword.Null : _colors.Background;
+                _time.style.color = time;
+                _glyph.style.color = _type == TerminalLogType.Message ? time : text;
+                _badge.style.color = expanded ? _colors.ExpandedBadge : _colors.Badge;
+                _traceText.style.color = _colors.Trace;
+                Field.SetLogInk(text);
+                if (_currentMatch)
+                {
+                    SetCurrentMatch(true);
+                }
             }
 
             private void ApplyType(TerminalLogType type)
@@ -6176,6 +6218,7 @@
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
+            private StyleColor _logInk = StyleKeyword.Null;
             private Label _echoHighlight;
             private VisualElement _helpCardRoot;
             private VisualElement _helpCardBody;
@@ -6218,6 +6261,20 @@
 #endif
                 label.AddToClassList(className);
                 return label;
+            }
+
+            public void SetLogInk(StyleColor ink)
+            {
+                if (_logInk.Equals(ink))
+                {
+                    return;
+                }
+                _logInk = ink;
+                EnsureTextInputReferences();
+                if (_nativeText != null && (_echoHighlight == null || _echoHighlight.style.display == DisplayStyle.None))
+                {
+                    _nativeText.style.color = ink;
+                }
             }
 
             public void SetTextOverlay(string richText, StyleColor defaultColor)
@@ -6327,8 +6384,7 @@
 
                 if (_nativeText != null)
                 {
-                    StyleColor resetColor = new(StyleKeyword.Null);
-                    _nativeText.style.color = resetColor;
+                    _nativeText.style.color = _logInk;
                 }
 
                 if (_helpCardRoot != null)
