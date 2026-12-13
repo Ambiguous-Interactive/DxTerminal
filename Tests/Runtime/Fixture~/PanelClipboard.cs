@@ -18,12 +18,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         protected TextField Field { get; private set; }
 
+        protected int? ExpectedCaret { get; set; }
+
+        protected string CaretLabel { get; set; }
+
         private GameObject _owner;
         private PanelSettings _settings;
 
         [UnitySetUp]
         public IEnumerator AttachClipboardField()
         {
+            ExpectedCaret = null;
+            CaretLabel = null;
             const string Theme = "Packages/com.wallstop-studios.dxcommandterminal/Styles/TerminalThemeSettings-Base.tss";
             _settings = ScriptableObject.CreateInstance<PanelSettings>();
             _settings.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Theme);
@@ -47,45 +53,82 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(Field.panel, Is.Not.Null);
             Assert.That(Field.contentRect.width, Is.GreaterThan(0f));
             Assert.That(Field.contentRect.height, Is.GreaterThan(0f));
-            Field.Focus();
-            yield return null;
-            VisualElement focused = Field.focusController.focusedElement as VisualElement;
-            Assert.That(focused != null && (focused == Field || Field.Contains(focused)), "The input has keyboard focus.");
         }
 
         [UnityTearDown]
         public IEnumerator ReleaseClipboardField()
         {
-            Field = null;
-            if (_owner != null)
+            try
             {
-                Object.Destroy(_owner);
+                if (ExpectedCaret.HasValue)
+                {
+                    // The getters clamp to the rendered text. Wait for the paste to draw, without rewriting the caret.
+                    yield return null;
+                    yield return null;
+                    CheckRenderedCaret();
+                }
             }
-
-            if (_settings != null)
+            finally
             {
-                Object.Destroy(_settings);
+                Field = null;
+                if (_owner != null)
+                {
+                    Object.Destroy(_owner);
+                }
+
+                if (_settings != null)
+                {
+                    Object.Destroy(_settings);
+                }
             }
 
             yield return null;
+        }
+
+        protected TextField PrepareField(string value)
+        {
+            Assert.That(Field, Is.Not.Null);
+            // A focused empty field can keep an empty selection range until the next render.
+            Field.Blur();
+            Field.SetValueWithoutNotify(value);
+            Field.Focus();
+            VisualElement focused = Field.focusController.focusedElement as VisualElement;
+            Assert.That(focused != null && (focused == Field || Field.Contains(focused)), "The input has keyboard focus.");
+            return Field;
+        }
+
+        protected void CheckRenderedCaret()
+        {
+            if (ExpectedCaret.HasValue)
+            {
+                Assert.That(Field.cursorIndex, Is.EqualTo(ExpectedCaret.Value), CaretLabel);
+                Assert.That(Field.selectIndex, Is.EqualTo(ExpectedCaret.Value), CaretLabel);
+            }
         }
     }
 
     public sealed partial class TextFieldCopyCutTests : PanelClipboard
     {
-        partial void UsePanelField(ref TextField field)
+        partial void UsePanelField(ref TextField field, string value)
         {
-            Assert.That(Field, Is.Not.Null);
-            field = Field;
+            field = PrepareField(value);
         }
     }
 
     public sealed partial class TextFieldPasteTests : PanelClipboard
     {
-        partial void UsePanelField(ref TextField field)
+        partial void CheckAfterPanelLayout(TextField field, int expectedCaret, string label, ref bool deferred)
         {
-            Assert.That(Field, Is.Not.Null);
-            field = Field;
+            Assert.That(field, Is.SameAs(Field));
+            Assert.That(ExpectedCaret.HasValue, Is.False);
+            ExpectedCaret = expectedCaret;
+            CaretLabel = label;
+            deferred = true;
+        }
+
+        partial void UsePanelField(ref TextField field, string value)
+        {
+            field = PrepareField(value);
         }
     }
 }

@@ -229,11 +229,11 @@
             Assert.AreEqual("\ud83d\ude00b", TerminalClipboard.Read());
         }
 
-        private TextField CreateField()
+        private TextField CreateField(string value = "")
         {
             TextField field = null;
-            UsePanelField(ref field);
-            return field ?? new TextField();
+            UsePanelField(ref field, value);
+            return field ?? new TextField { value = value };
         }
 
         /*
@@ -253,8 +253,7 @@
          */
         private TextField FieldWithArrangedSelection(string value, int selectIndex, int cursorIndex)
         {
-            TextField field = CreateField();
-            field.value = value;
+            TextField field = CreateField(value);
 #if UNITY_2022_1_OR_NEWER
             field.selectIndex = selectIndex;
             field.cursorIndex = cursorIndex;
@@ -273,6 +272,6 @@
         }
 
         /* Only the additional Play Mode assembly supplies a rendered field. */
-        partial void UsePanelField(ref TextField field);
+        partial void UsePanelField(ref TextField field, string value);
     }
 }

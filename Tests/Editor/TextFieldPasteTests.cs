@@ -34,29 +34,6 @@
             return string.Join("|", contents);
         }
 
-        private static void AssertCaretHeld(TextField field, int expectedCaret, string label)
-        {
-            /*
-                The field-caret pins double as an engine-hold question: TryApply
-                writes the caret it reported, and the engine may re-clamp a
-                programmatic write afterwards (a frame the caret reset runs, or
-                a degraded host that clamps detached-field carets to 0, #250).
-                The product's own answer is pinned by the reported-caret assert
-                before this runs; a field that reports a caret other than the
-                one the product wrote and reported is the engine's re-clamp,
-                not a product verdict, and the placement is not measurable
-                here.
-             */
-            if (field.cursorIndex != expectedCaret || field.selectIndex != expectedCaret)
-            {
-                Assert.Ignore(
-                    $"{label}: the engine did not hold the post-paste caret (wanted {expectedCaret}, "
-                        + $"holds [{field.selectIndex}, {field.cursorIndex}]); caret placement is not "
-                        + "measurable on this host (#250)"
-                );
-            }
-        }
-
         /*
             Restores the clipboard the test saved. TryWrite refuses an empty
             text, so a saved empty clipboard falls back to the bare write the
@@ -391,11 +368,41 @@
             Assert.AreEqual(clipboard, field.value, "The copied text is what lands in the field");
         }
 
-        private TextField CreateField()
+        private void AssertCaretHeld(TextField field, int expectedCaret, string label)
+        {
+            bool deferred = false;
+            CheckAfterPanelLayout(field, expectedCaret, label, ref deferred);
+            if (deferred)
+            {
+                return;
+            }
+
+            /*
+                The field-caret pins double as an engine-hold question: TryApply
+                writes the caret it reported, and the engine may re-clamp a
+                programmatic write afterwards (a frame the caret reset runs, or
+                a degraded host that clamps detached-field carets to 0, #250).
+                The product's own answer is pinned by the reported-caret assert
+                before this runs; a field that reports a caret other than the
+                one the product wrote and reported is the engine's re-clamp,
+                not a product verdict, and the placement is not measurable
+                here.
+             */
+            if (field.cursorIndex != expectedCaret || field.selectIndex != expectedCaret)
+            {
+                Assert.Ignore(
+                    $"{label}: the engine did not hold the post-paste caret (wanted {expectedCaret}, "
+                        + $"holds [{field.selectIndex}, {field.cursorIndex}]); caret placement is not "
+                        + "measurable on this host (#250)"
+                );
+            }
+        }
+
+        private TextField CreateField(string value = "")
         {
             TextField field = null;
-            UsePanelField(ref field);
-            return field ?? new TextField();
+            UsePanelField(ref field, value);
+            return field ?? new TextField { value = value };
         }
 
         /*
@@ -415,8 +422,7 @@
          */
         private TextField FieldWithArrangedSelection(string value, int selectIndex, int cursorIndex)
         {
-            TextField field = CreateField();
-            field.value = value;
+            TextField field = CreateField(value);
 #if UNITY_2022_1_OR_NEWER
             field.selectIndex = selectIndex;
             field.cursorIndex = cursorIndex;
@@ -435,6 +441,8 @@
         }
 
         /* Only the additional Play Mode assembly supplies a rendered field. */
-        partial void UsePanelField(ref TextField field);
+        partial void UsePanelField(ref TextField field, string value);
+
+        partial void CheckAfterPanelLayout(TextField field, int expectedCaret, string label, ref bool deferred);
     }
 }
