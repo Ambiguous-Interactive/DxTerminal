@@ -772,6 +772,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ActionsKeepsWindowControlsOnTheTabRowAndSlashRevealsLogSearch()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement panel = root.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            TextField search = header.Q<TextField>("LogSearchInput");
+            foreach (int width in new[] { 300, 480, 640, 960, 1120, 1280, 1600 })
+            {
+                panel.style.width = width;
+                _terminal.SelectTab(TerminalTab.Actions);
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string boxes = DescribeHeader(header);
+                AssertHeaderLayoutClean(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(46f), boxes);
+                Assert.That(header.Q("TerminalActionsTab").worldBound.center.y, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.center.y).Within(1f), boxes);
+                DisplayStyle logTools = width < 1120 ? DisplayStyle.None : DisplayStyle.Flex;
+                Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(logTools), boxes);
+                Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(logTools), boxes);
+                header.Q<Button>("TerminalActionsTab").Focus();
+                yield return WaitForRefresh();
+                using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+                {
+                    root.SendEvent(slash);
+                }
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log), boxes);
+                Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), boxes);
+                Assert.That(_terminal.SearchOwnsFocus, Is.True, boxes);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SeverityChipsShowGlyphCountAndStrikeState()
         {
             yield return SpawnOpenTerminal();
