@@ -9,6 +9,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import process from "node:process";
+import { setTimeout as waitForRetry } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 // The image copy keeps configuration available before workspace npm install finishes.
@@ -2733,50 +2734,14 @@ export async function runT4Capture(options, runtime = {}) {
         reporter's owner token carries that attribution without the pre-request
         poll.
      */
-    let previousKey = null;
-    let token = null;
-    let requestedAt = null;
-    if (reporter !== null) {
-      token = newRunToken("t4");
-      beginRunRequest(reporter, token, "playmode");
-      requestedAt = Date.now();
-    } else {
-      previousKey = readSummaryKey(await pollTestStatus(client, signal));
-    }
-    const runTests = await callFirstWorking(
-      client,
-      [
-        {
-          name: "run_tests",
-          arguments: {
-            mode: "playmode",
-            filter: T4_TEST_FILTER,
-            async_tests: true
-          }
-        },
-        {
-          name: "run_tests",
-          arguments: { mode: "playmode", filter: T4_TEST_FILTER }
-        }
-      ],
-      testStartSignal(signal, requestedAt, deadline),
-      { deadline }
-    );
-    log(options, "debug", `run_tests via ${runTests.candidate.name}`);
-
-    const { summary, detail } = await awaitTestRunResult({
+    const { summary, detail } = await requestTestResult(client, signal, {
       label: "capture",
-      client,
-      signal,
-      reporter,
-      token,
-      expectMode: "playmode",
+      tokenPrefix: "t4",
+      mode: "playmode",
       filter: T4_TEST_FILTER,
-      initial: extractText(runTests.call),
-      uncertain: runTests.uncertain ?? false,
-      previousKey,
-      requestedAt,
-      deadline
+      deadline,
+      reporter,
+      onStart: (candidate) => log(options, "debug", `run_tests via ${candidate.name}`)
     });
 
     if (summary === null) {
@@ -2844,7 +2809,6 @@ export const RUN_UNATTRIBUTED_TOKEN = "none";
 export const RUN_START_GRACE_MS = 25_000;
 
 function testStartSignal(signal, requestedAt, deadline) {
-  if (requestedAt === null) return signal;
   const until = Math.min(requestedAt + RUN_START_GRACE_MS, deadline);
   const timeout = AbortSignal.timeout(Math.max(1, until - Date.now()));
   return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
@@ -3648,14 +3612,16 @@ async function pollTestStatus(client, signal, attempts = 5) {
           await callFirstWorking(client, [{ name: "test_status", arguments: {} }], signal, {
             // A short window per attempt: this poll has its own retry loop, and
             // the command's freshness check needs a status answer promptly.
-            deadline: Date.now() + 5_000
+            deadline: Date.now() + 5_000,
+            pause: () => waitForRetry(2_000, undefined, { signal })
           })
         ).call
       );
     } catch (error) {
+      signal?.throwIfAborted();
       lastFailure = error;
       if (attempt + 1 < attempts) {
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        await waitForRetry(2_000, undefined, { signal });
       }
     }
   }
@@ -3854,52 +3820,8 @@ export async function awaitTestRunResult({
  * without that guard the command would print the last run's numbers.
  */
 export async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
-  const paths = reporter ?? null;
-  let previousKey = null;
-  let token = null;
-  let requestedAt = null;
-  if (paths !== null) {
-    token = newRunToken(leg);
-    beginRunRequest(paths, token, leg);
-    requestedAt = Date.now();
-  } else {
-    previousKey = readSummaryKey(await pollTestStatus(client, signal));
-  }
-  const runArguments = { mode: leg, async_tests: true };
-  if (filter !== "") {
-    runArguments.filter = filter;
-  }
-  const run = await callFirstWorking(
-    client,
-    [
-      { name: "run_tests", arguments: runArguments },
-      {
-        name: "run_tests",
-        arguments: filter === "" ? { mode: leg } : { mode: leg, filter }
-      }
-    ],
-    testStartSignal(signal, requestedAt, deadline),
-    { deadline }
-  );
-
-  const { summary, detail } = await awaitTestRunResult({
-    label: leg,
-    client,
-    signal,
-    reporter: paths,
-    token,
-    expectMode: leg,
-    filter,
-    initial: extractText(run.call),
-    uncertain: run.uncertain ?? false,
-    previousKey,
-    requestedAt,
-    deadline,
-    beforePoll:
-      paths === null && evalCall !== null
-        ? () =>
-            waitForTestIdleQuietly(client, evalCall, deadline)
-        : null
+  const { summary, detail } = await requestTestResult(client, signal, {
+    mode: leg, filter, deadline, reporter, evalCall
   });
   if (summary !== null) {
     return summary;
@@ -3909,6 +3831,52 @@ export async function runTestLeg(client, signal, leg, filter, deadline, reporter
     `The ${leg} test run produced no result`
       + `${filter ? ` (filter: ${filter})` : ""}: ${detail}. Inspect the editor.`
   );
+}
+
+async function requestTestResult(client, signal, {
+  mode, filter, deadline, reporter, evalCall = null,
+  label = mode, tokenPrefix = mode, onStart = null
+}) {
+  const token = reporter === null ? null : newRunToken(tokenPrefix);
+  const requestedAt = Date.now();
+  const startSignal = testStartSignal(signal, requestedAt, deadline);
+  const previousKey = reporter === null ? readSummaryKey(await pollTestStatus(client, startSignal)) : null;
+  startSignal.throwIfAborted();
+  try {
+    if (reporter !== null) beginRunRequest(reporter, token, mode);
+    const args = filter === "" ? { mode } : { mode, filter };
+    const run = await callFirstWorking(
+      client,
+      [
+        { name: "run_tests", arguments: { ...args, async_tests: true } },
+        { name: "run_tests", arguments: args }
+      ],
+      startSignal,
+      { deadline: Math.min(deadline, requestedAt + RUN_START_GRACE_MS) }
+    );
+    if (onStart !== null) onStart(run.candidate);
+
+    return await awaitTestRunResult({
+      label,
+      client,
+      signal,
+      reporter,
+      token,
+      expectMode: mode,
+      filter,
+      initial: extractText(run.call),
+      uncertain: run.uncertain ?? false,
+      previousKey,
+      requestedAt,
+      deadline,
+      beforePoll: reporter === null && evalCall !== null
+        ? () => waitForTestIdleQuietly(client, evalCall, deadline)
+        : null
+    });
+  } finally {
+    // An unclaimed request must not give a later manual run our token.
+    if (reporter !== null) consumeRequestFile(reporter.request, token, mode);
+  }
 }
 
 function usage() {

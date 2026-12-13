@@ -1658,3 +1658,27 @@ test("a run claim arriving during an empty status takes priority", async () => {
     assert.match(fs.readFileSync(options.reporter.claim, "utf8"), /pass=1/u);
   });
 });
+
+test("without a reporter, discovery and the start use a shorter deadline than the session", async (t) => {
+  const session = new AbortController();
+  const start = new AbortController();
+  const windows = [];
+  const attempts = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    windows.push(ms);
+    return start.signal;
+  });
+  const client = {
+    callTool: async ({ name }, schema, options) => {
+      attempts.push([name, options.signal]);
+      return { content: [{ text: name === "test_status" ? "idle" : emptyReply }] };
+    }
+  };
+  const result = await runTestLeg(client, session.signal, "playmode", "gone", Date.now() + 600_000);
+  assert.equal(result.total, 0);
+  assert.deepEqual(attempts.map(([name]) => name), ["test_status", "run_tests"]);
+  assert.ok(windows.length > 0 && windows.every((ms) => ms > 0 && ms <= RUN_START_GRACE_MS));
+  start.abort();
+  assert.ok(attempts.every(([, signal]) => signal.aborted));
+  assert.equal(session.signal.aborted, false);
+});
