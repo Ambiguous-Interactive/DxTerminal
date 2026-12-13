@@ -1,13 +1,18 @@
 # Upgrade to DxTerminal
 
-Start here for a project that uses DxCommandTerminal rc25 or 1.0.x. If you use the original Command Terminal, see [the API mapping](#api-mapping).
+This guide targets **DxTerminal 1.1.0**. Start here if your project uses DxCommandTerminal rc25 or 1.0.x. If you use the original Command Terminal, see
+[the API mapping](#api-mapping).
+
+On Unity 2021.3, rc25 can fail to compile where it sets `cursorIndex` or `selectIndex`. Update the package reference before opening scenes. The current package handles the older
+text field API.
 
 ## Moving from DxCommandTerminal
 
 1. Commit the project, including scene, prefab and package lock files. Record which custom commands, theme, input bindings and log limits you use.
-2. For a Git install, change the URL for `com.wallstop-studios.dxcommandterminal` to `https://github.com/Ambiguous-Interactive/DxTerminal.git`. Select the release you intend to
-   test. Keep the package ID and the `WallstopStudios.DxCommandTerminal` namespaces. For a tarball or local package, [replace the existing install](install.md).
-3. Clear script errors before you open scenes. Update direct calls to built-ins and any scripts that use the old button labels. Check the registration defaults below.
+2. For a Git install, change the URL for `com.wallstop-studios.dxcommandterminal` to `https://github.com/Ambiguous-Interactive/DxTerminal.git`. Pin the revision you are testing.
+   Once the tag is available, append `#v1.1.0` to the URL. Keep the package ID and the `WallstopStudios.DxCommandTerminal` namespaces. For a tarball or local package,
+   [replace the existing install](install.md).
+3. Let Unity finish importing. Check for script errors and review the registration defaults below. Existing command delegates and saved button labels still work.
 4. Open your existing scenes outside Play mode. Keep the existing terminal and its input bindings. Run **Tools > DxTerminal > Upgrade Open Scenes**. Review each changed component
    and asset before you save. Repeat for any unloaded scenes.
 5. Enter Play mode. Open the terminal, run `help`, test a custom command and check the theme and keyboard shortcuts. Save, reopen and repeat. Run the same checks in a development
@@ -39,8 +44,11 @@ public void StartNewRound()
 }
 ```
 
-For a scene command, move the base class from the imported samples to the runtime. Keep the `RegisterCommands` override and calls to `Register`. The base class handles enable,
-disable and shell replacement. Remove any extra registration in `Start`. See [command lifetime](lifecycle.md).
+Unity keeps imported samples under `Assets` when you update a package. Keep the original sample assembly definition with a 1.0.2 import. If you want the new sample code, back up
+any edits and replace the old import. Two copies of the same sample assembly conflict.
+
+For scene commands, you can now use the runtime base class without importing any samples. Keep the `RegisterCommands` override and calls to `Register`. The base class handles
+enable, disable and shell replacement. Remove any extra registration in `Start`. See [command lifetime](lifecycle.md).
 
 ```csharp
 // Before v1.0.2
@@ -116,8 +124,11 @@ exposing a command to players.
 
 ## Direct calls to built-ins
 
-A prompt command such as `time-scale 0.5` still takes text. For C# calls, pass the declared parameter types. Use `CommandClearConsole()` without arguments and
-`CommandSetTheme(string)` with a theme name. Check individual signatures. For example, `CommandTime` still takes `CommandArg[]`.
+A prompt command such as `time-scale 0.5` still takes text. The `CommandArg[]` overloads remain available for existing delegates. Use typed arguments for new C# calls, such as
+`CommandClearConsole()` and `CommandSetTheme("dx-paper")`. `CommandTime` still takes `CommandArg[]` to preserve quoted arguments.
+
+If you use reflection, specify the parameter types when you look up an overloaded method. For optional arguments, call `CommandHelp()` or pass a `CommandArg[]` variable. A bare
+`null` can match more than one overload.
 
 ```csharp
 // Before
@@ -134,6 +145,9 @@ public void SlowMotion()
     BuiltInCommands.CommandTimeScale(0.5f);
 }
 ```
+
+Existing calls to `CommandExecutionContextsExtensions.HasFlagNoAlloc` and `value.HasFlagNoAlloc(flag)` both work. If your enum already has a `HasFlagNoAlloc` extension, use
+`[EnumHelpers(GenerateFlagExtension = false)]`. You can still call the generated method on the helper class.
 
 ## Session settings and windows
 
@@ -184,8 +198,11 @@ public void DisableMotion(TerminalUI terminal)
 
 ### Window controls
 
-The header provides size and close controls. Remove writes to `showGUIButtons`, `runButtonText`, `smallButtonText`, `fullButtonText` and `closeButtonText`. For a custom toolbar,
-bind buttons to `ToggleSmall`, `ToggleFull`, `Close` or `EnterCommand`.
+The header provides size and close controls. The scene upgrade preserves `showGUIButtons`, `runButtonText`, `smallButtonText`, `fullButtonText` and `closeButtonText` in the
+settings asset. These fields are hidden in the Inspector. You can still set them in code.
+
+When `showGUIButtons` is on, the header uses your saved labels. The Run button appears beside a nonempty command if its label has text. For a separate toolbar, bind buttons to
+`ToggleSmall`, `ToggleFull`, `Close` or `EnterCommand`.
 
 ```csharp
 // Before

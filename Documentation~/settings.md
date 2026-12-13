@@ -33,6 +33,8 @@ with an empty slot use the project default. Without a project asset, the built-i
 | Watches HUD                   | On, bottom right, six rows | Choose the corner and how many pinned values appear when closed.                             |
 | Watches sample rate           | 4 Hz                       | Adjust the tradeoff between freshness and main-thread cost.                                  |
 
+For the optional Run button and custom size and close labels from 1.0.x, see [window controls](migration.md#window-controls).
+
 ## Per terminal
 
 Set **Max Height**, **Small Terminal Ratio**, **Window Anchor**, the narrow breakpoint and **Respect Safe Area** on the terminal. Give each terminal a distinct ID if you want
