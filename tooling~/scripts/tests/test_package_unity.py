@@ -188,7 +188,7 @@ class PackageTests(unittest.TestCase):
             save()
             self.assertEqual(runner.read_results(path, assembly)["passed"], 2)
             with self.assertRaisesRegex(ValueError, "ScreenReaderTrial"):
-                runner.read_results(path, assembly, reader=True)
+                runner.read_results(path, assembly, rendered=True)
             cases.append(f"{assembly}.TerminalActionsTests.ScreenReaderTrialMapsVisibleControls")
             save()
             names = (
@@ -205,10 +205,10 @@ class PackageTests(unittest.TestCase):
             for name in names:
                 with self.subTest(missing=name):
                     with self.assertRaisesRegex(ValueError, name):
-                        runner.read_results(path, assembly, reader=True)
+                        runner.read_results(path, assembly, rendered=True)
                 cases.append(f"{assembly}.{name}")
                 save()
-            self.assertEqual(runner.read_results(path, assembly, reader=True)["passed"], len(cases))
+            self.assertEqual(runner.read_results(path, assembly, rendered=True)["passed"], len(cases))
             report = path.read_text(encoding="utf-8")
             for name in names:
                 with self.subTest(skipped=name):
@@ -219,7 +219,7 @@ class PackageTests(unittest.TestCase):
                         encoding="utf-8",
                     )
                     with self.assertRaisesRegex(ValueError, name):
-                        runner.read_results(path, assembly, reader=True)
+                        runner.read_results(path, assembly, rendered=True)
 
     def test_fixture_packages_match_supported_editors(self) -> None:
         for editor, inputs, framework in [
