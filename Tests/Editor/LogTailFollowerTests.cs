@@ -98,6 +98,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(follower.Detached, Is.False);
         }
 
+        [Test]
+        public void ReplacingAViewBeforeLayoutKeepsTheOriginalOffset()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.ReplaceView(200f, Extent);
+            Assert.That(follower.TryRestoreOffset(0f, 0f, out _), Is.False);
+            follower.ReplaceView(0f, 0f);
+            Assert.That(follower.TryRestoreOffset(0f, Extent, out float offset), Is.True);
+            Assert.That(offset, Is.EqualTo(200f));
+        }
+
         [TestCase(0f)]
         [TestCase(200f)]
         public void AReplacementViewWaitsForItsScrollRange(float parked)

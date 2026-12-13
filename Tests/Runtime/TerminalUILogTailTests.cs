@@ -241,6 +241,49 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator AReplacementDocumentKeepsTheDetachedLogPosition()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForLogAtEnd(FillMarker, "The fill leaves the view at its end");
+
+            Scroller previous = LogScroller();
+            float parked = (previous.lowValue + previous.highValue) / 2f;
+            Assert.That(parked, Is.GreaterThan(Tolerance));
+            previous.value = parked;
+            yield return Settle();
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            UIDocument original = _terminal._uiDocument;
+            GameObject replacement = new("Replacement log");
+            try
+            {
+                replacement.SetActive(false);
+                UIDocument document = replacement.AddComponent<UIDocument>();
+                document.panelSettings = _panelSettings;
+                replacement.SetActive(true);
+                _terminal._uiDocument = document;
+                int budget = FrameBudget;
+                while (0 < budget-- && document.rootVisualElement.Q("LogScrollView") == null)
+                {
+                    yield return null;
+                }
+
+                Assert.That(LogScroller(), Is.Not.SameAs(previous));
+                yield return WaitForLogValue(parked, "The new document restores the detached row");
+                Terminal.Log("arrived after a document change");
+                yield return Settle();
+                Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));
+                Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            }
+            finally
+            {
+                _terminal._uiDocument = original;
+                UnityEngine.Object.Destroy(replacement);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ScrollingBackToTheEndFollowsAgain()
         {
             yield return SpawnOpenTerminal();
