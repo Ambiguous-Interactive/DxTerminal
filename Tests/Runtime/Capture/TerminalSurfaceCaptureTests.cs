@@ -908,6 +908,37 @@
             AssertAcceptable(_lastOutcome);
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator ComparesTheNewTerminalFontWithThePreviousDefault()
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForTerminalInputVisible();
+            _terminal.SetCursorBlinkPaused(true);
+            Font selected = _terminal.CurrentFont;
+            Assert.That(selected.name, Is.EqualTo("JetBrainsMono-Regular"));
+            Font previous = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Source_Code_Pro/static/SourceCodePro-Regular.ttf");
+            Assert.That(previous != null, Is.True);
+            foreach (Font font in new[] { previous, selected })
+            {
+                _terminal.SetFont(font);
+                yield return SettleRenders();
+                Terminal.Buffer.Clear();
+                Terminal.Log("Scene Arena_02 loaded in 412 ms");
+                Terminal.Log("Connected to local session");
+                Terminal.Log("Camera at (1.5, 0.0, -7.0)");
+                Terminal.Log(TerminalLogType.Warning, "Player 01 health is low");
+                Terminal.Log("Checkpoint saved");
+                _terminal._commandInput.value = "help";
+                yield return SettleRenders();
+                Assert.That(_terminal.CurrentFont, Is.SameAs(font));
+                yield return CaptureSurface("DefaultFont-" + font.name, CaptureBounds.Default(), 960, 420);
+                AssertAcceptable(_lastOutcome);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator CapturesTextSizesAt720p()
         {
