@@ -23,6 +23,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

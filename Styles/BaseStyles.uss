@@ -42,7 +42,20 @@
     color: var(--dxt-ink-muted);
 }
 
+.terminal-header-mark {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin: 0 8px;
+    background-image: url("TerminalMark.png");
+}
+
+.terminal-root--light .terminal-header-mark {
+    background-image: url("TerminalMarkPaper.png");
+}
+
 .terminal-header-title {
+    display: none;
     flex-grow: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -248,7 +261,17 @@
     margin: 0 4px;
 }
 
-/* Reserve two touch targets at the right edge of the tab row. */
+.dxt-legacy .terminal-header-mark,
+.terminal-root--narrow .terminal-header-mark {
+    display: none;
+}
+
+.dxt-legacy .terminal-header-title,
+.terminal-root--narrow .terminal-header-title {
+    display: flex;
+}
+
+/* Keep measuring the title outside the flow so the tab row has room for both touch targets. */
 .terminal-root--narrow .terminal-header-title {
     position: absolute;
     visibility: hidden;
