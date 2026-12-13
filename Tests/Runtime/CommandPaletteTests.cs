@@ -311,6 +311,51 @@
         }
 
         [UnityTest]
+        public IEnumerator QuickLaunchKeepsTheEditorAndShortcutsVisibleWhenResultsOverflow()
+        {
+            yield return SpawnPalette(withFont: true, theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            for (int index = 0; index < 10; ++index)
+            {
+                Assert.That(Terminal.Shell.AddCommand("paletteitem" + index, _ => { }), Is.True);
+            }
+
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            VisualElement panel = root.Q("PalettePanel");
+            Label footer = _palette._footer;
+            _palette._input.value = "paletteite";
+            _palette.SetQuery(_palette._input.value);
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _palette.SetTextSize(size);
+                foreach ((int width, int height) in new[] { (300, 360), (397, 489), (640, 360), (1024, 900) })
+                {
+                    root.style.width = width;
+                    root.style.height = height;
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    string scenario = $"{width} x {height}, {size}";
+                    Assert.That(footer.text, Does.Contain("Esc close"), scenario);
+                    Assert.That(footer.text, Does.Contain("Tab accept"), scenario);
+                    Assert.That(footer.text, Does.Contain("↑↓ select"), scenario);
+                    Assert.That(footer.resolvedStyle.whiteSpace, Is.EqualTo(WhiteSpace.Normal), scenario);
+                    Vector2 wrapped = footer.MeasureTextSize(footer.text, footer.contentRect.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined);
+                    Assert.That(wrapped.y, Is.LessThanOrEqualTo(footer.contentRect.height + 1f), scenario);
+                    Assert.That(footer.worldBound.xMax, Is.LessThanOrEqualTo(panel.worldBound.xMax + 1f), scenario);
+                    Assert.That(footer.worldBound.yMax, Is.LessThanOrEqualTo(panel.worldBound.yMax + 1f), scenario);
+                    Assert.That(panel.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 1f), scenario);
+                    Assert.That(_palette._results.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f), scenario);
+                    Assert.That(_palette._input.worldBound.yMin, Is.GreaterThanOrEqualTo(root.worldBound.yMin - 1f), scenario);
+                    if (height == 900)
+                    {
+                        Assert.That(panel.layout.y, Is.EqualTo(height * _palette.verticalPosition).Within(1f), scenario);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NarrowQuickLaunchSuggestionStaysInsideTheValidationBar()
         {
             yield return SpawnPalette(withFont: true, theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
