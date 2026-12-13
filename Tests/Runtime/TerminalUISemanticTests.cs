@@ -1085,7 +1085,7 @@
             VisualElement card = rows.Q("CommandHelpCard");
             Label signature = card.Q<Label>("HelpCardSignature");
             Label example = card.Q<Label>("HelpCardExample");
-            Button select = card.Q<Button>("HelpCardSelectButton");
+            Label description = card.Q<Label>("HelpCardDescription");
             foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme", "berry-smoothie-theme" })
             {
                 _terminal.SetTheme(theme);
@@ -1108,8 +1108,7 @@
                 Assert.That(signature.text, Does.Contain(Tag(title)), theme);
                 Assert.That(example.text, Does.Contain(Tag(title)), theme);
                 Assert.AreEqual((Color32)raised, (Color32)card.resolvedStyle.backgroundColor, theme);
-                Assert.That(select.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-text"), out Color label), Is.True);
-                Assert.AreEqual((Color32)label, (Color32)card.Q<Label>("HelpCardDescription").resolvedStyle.color, theme);
+                Assert.AreEqual(ThemeColor.Read(description, "--button-text"), (Color32)description.resolvedStyle.color, theme);
             }
 
             Color Read(string name)

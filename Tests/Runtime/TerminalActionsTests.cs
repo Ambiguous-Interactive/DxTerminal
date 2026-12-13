@@ -65,10 +65,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             VisualElement handle = range.Q(className: "unity-base-slider__dragger");
             VisualElement track = range.Q(className: "unity-base-slider__tracker");
             Assert.That(handle != null && track != null, range.name);
-            Assert.That(range.customStyle.TryGetValue(new CustomStyleProperty<Color>(handleRole), out Color fill), Is.True, handleRole);
-            Assert.That(range.customStyle.TryGetValue(new CustomStyleProperty<Color>(trackRole), out Color line), Is.True, trackRole);
-            Assert.AreEqual((Color32)fill, (Color32)handle.resolvedStyle.backgroundColor, range.name);
-            Assert.AreEqual((Color32)line, (Color32)track.resolvedStyle.backgroundColor, range.name);
+            Assert.AreEqual(ThemeColor.Read(handle, handleRole), (Color32)handle.resolvedStyle.backgroundColor, range.name);
+            Assert.AreEqual(ThemeColor.Read(track, trackRole), (Color32)track.resolvedStyle.backgroundColor, range.name);
             Assert.That(handle.worldBound.width, Is.InRange(15f, 17f), range.name);
             Assert.That(handle.worldBound.height, Is.InRange(15f, 17f), range.name);
             Assert.That(handle.worldBound.center.y, Is.EqualTo(track.worldBound.center.y).Within(1f), range.name);

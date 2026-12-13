@@ -1547,7 +1547,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), name);
                 Color32 ink = button.resolvedStyle.color;
                 Color32 normal = semantic ? ReadThemeColor(root, "--dxt-ink-body") : (Color32)Color.black;
-                Color32 hover = ReadThemeColor(button, semantic ? "--dxt-ink" : "--button-hover-text");
+                Color32 hover = ThemeColor.Read(button, semantic ? "--dxt-ink" : "--button-hover-text");
                 Assert.That(ink, Is.EqualTo(normal).Or.EqualTo(hover), name);
                 Color32 accent = semantic ? ReadThemeColor(root, "--dxt-accent") : ink;
                 AssertUniformBorder(button, 1f, accent, name);
