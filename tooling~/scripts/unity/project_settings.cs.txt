@@ -1,0 +1,170 @@
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CompareProjectSettings()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            Object[] assets = UnityEditor.PlayerSettings.GetPreloadedAssets();
+            Type providerType = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSettingsProvider, WallstopStudios.DxCommandTerminal.Editor");
+            bool project = /* project */ false;
+            Assert.That(providerType != null, Is.EqualTo(project));
+            TerminalSettings settings = null;
+            string createdPath = null;
+            try
+            {
+                if (!project)
+                {
+                    settings = ScriptableObject.CreateInstance<TerminalSettings>();
+                }
+                foreach (int width in new[] { 300, 480, 720 })
+                {
+                    const int height = 616;
+                    string name = "Settings-" + width;
+                    RenderTexture target = AttachRenderTarget(name, width, height);
+                    GameObject host = new("Settings panel");
+                    UnityEditor.SettingsProvider provider = null;
+                    UnityEditor.Editor inspector = null;
+                    VisualElement root = null;
+                    try
+                    {
+                        host.SetActive(false);
+                        UIDocument document = host.AddComponent<UIDocument>();
+                        document.panelSettings = _panelSettings;
+                        document.sortingOrder = 1000;
+                        host.SetActive(true);
+                        root = document.rootVisualElement;
+                        root.style.width = width;
+                        root.style.height = height;
+                        if (project)
+                        {
+                            provider = (UnityEditor.SettingsProvider)Activator.CreateInstance(providerType, true);
+                            provider.OnActivate(string.Empty, root);
+                            Object[] loaded = UnityEditor.PlayerSettings.GetPreloadedAssets();
+                            Assert.That(loaded.Length, Is.EqualTo(assets.Length + 1));
+                            TerminalSettings configured = loaded[assets.Length] as TerminalSettings;
+                            Assert.That(configured != null, Is.True);
+                            if (settings != null)
+                            {
+                                Assert.That(configured == settings, Is.True);
+                            }
+                            settings = configured;
+                            createdPath = UnityEditor.AssetDatabase.GetAssetPath(configured);
+                            Assert.That(createdPath, Does.StartWith("Assets/"));
+                        }
+                        else
+                        {
+                            ScrollView scroll = new();
+                            scroll.style.flexGrow = 1;
+                            root.Add(scroll);
+                            // Use Unity's own UI Toolkit inspector even if the runner prefers IMGUI.
+                            inspector = UnityEditor.Editor.CreateEditor(settings);
+                            VisualElement fields = inspector.CreateInspectorGUI();
+                            Assert.That(fields, Is.Not.Null, "The asset has a default UI Toolkit inspector");
+                            scroll.Add(fields);
+                            UnityEditor.UIElements.BindingExtensions.Bind(fields, inspector.serializedObject);
+                        }
+
+                        yield return SettleRenders();
+                        ScrollView view = root.Q<ScrollView>();
+                        Assert.That(view, Is.Not.Null);
+                        UnityEditor.UIElements.PropertyField capacity = null;
+                        UnityEditor.UIElements.PropertyField shortcut = null;
+                        int budget = FrameBudget;
+                        do
+                        {
+                            yield return null;
+                            foreach (UnityEditor.UIElements.PropertyField item in root.Query<UnityEditor.UIElements.PropertyField>().ToList())
+                            {
+                                if (string.Equals(item.bindingPath, "logBufferSize", StringComparison.Ordinal))
+                                {
+                                    capacity = item;
+                                }
+                                if (string.Equals(item.bindingPath, "paletteToggleHotkey", StringComparison.Ordinal))
+                                {
+                                    shortcut = item;
+                                }
+                            }
+                        } while (0 < --budget && (capacity == null || shortcut == null || capacity.layout.height <= 0 || shortcut.layout.height <= 0));
+                        foreach (UnityEditor.UIElements.PropertyField item in root.Query<UnityEditor.UIElements.PropertyField>().ToList())
+                        {
+                            TestContext.Out.WriteLine($"Settings {width} {item.bindingPath} {item.worldBound}");
+                            foreach (Label label in item.Query<Label>().ToList())
+                            {
+                                TestContext.Out.WriteLine($"Caption {label.text} {label.worldBound} elided={label.isElided}");
+                            }
+                        }
+                        Assert.That(capacity, Is.Not.Null);
+                        Assert.That(shortcut, Is.Not.Null);
+                        yield return SettleRenders();
+                        view.scrollOffset = Vector2.zero;
+                        yield return SettleRenders();
+                        CaptureSettingsPage(name + "-general", target, root, view, capacity);
+                        if (project)
+                        {
+                            Button select = null;
+                            foreach (Button candidate in root.Query<Button>().ToList())
+                            {
+                                if (string.Equals(candidate.text, "Select settings asset", StringComparison.Ordinal))
+                                {
+                                    select = candidate;
+                                    break;
+                                }
+                            }
+                            Assert.That(select, Is.Not.Null);
+                            AssertSettingsBounds(select, view);
+                        }
+                        view.ScrollTo(shortcut);
+                        yield return SettleRenders();
+                        CaptureSettingsPage(name + "-shortcut", target, root, view, shortcut);
+                    }
+                    finally
+                    {
+                        provider?.OnDeactivate();
+                        if (inspector != null)
+                        {
+                            UnityEditor.UIElements.BindingExtensions.Unbind(root);
+                            Object.DestroyImmediate(inspector);
+                        }
+                        root?.Clear();
+                        Object.Destroy(host);
+                        DetachRenderTarget(target);
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (project)
+                {
+                    UnityEditor.PlayerSettings.SetPreloadedAssets(assets);
+                    if (!string.IsNullOrEmpty(createdPath))
+                    {
+                        UnityEditor.AssetDatabase.DeleteAsset(createdPath);
+                    }
+                }
+                else if (settings != null)
+                {
+                    Object.DestroyImmediate(settings);
+                }
+            }
+        }
+
+        private void CaptureSettingsPage(string name, RenderTexture target, VisualElement root, ScrollView view, VisualElement field)
+        {
+            _lastOutcome = FinishCapture(name, target, CaptureBounds.Default(), root);
+            TestContext.Out.WriteLine($"{name} field {field.worldBound} in {view.contentViewport.worldBound}, range {view.verticalScroller.highValue}");
+            AssertAcceptable(_lastOutcome);
+            AssertSettingsBounds(field, view);
+        }
+
+        private static void AssertSettingsBounds(VisualElement field, ScrollView view)
+        {
+            Rect bounds = field.worldBound;
+            Rect usable = view.contentViewport.worldBound;
+            Assert.That(bounds.width, Is.GreaterThan(0));
+            Assert.That(bounds.height, Is.GreaterThan(0));
+            Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(usable.xMin - 1));
+            Assert.That(bounds.xMax, Is.LessThanOrEqualTo(usable.xMax + 1));
+            Assert.That(bounds.yMax, Is.LessThanOrEqualTo(usable.yMax + 1));
+            Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(usable.yMin - 1));
+        }
+#endif

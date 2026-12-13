@@ -1,0 +1,273 @@
+        private static IEnumerator WarmComparisonPanel()
+        {
+            // A standalone graphics run starts before the first panel has rendered.
+            // Let Unity initialize its shared UI resources before the leak baseline.
+            GameObject owner = new("Comparison panel warm-up");
+            PanelSettings settings = ScriptableObject.CreateInstance<PanelSettings>();
+            try
+            {
+                settings.themeStyleSheet = LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
+                owner.SetActive(false);
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                owner.SetActive(true);
+                document.rootVisualElement.Add(new TextField("Command"));
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(settings);
+            }
+
+            yield return null;
+            yield return null;
+            ReportComparisonTextures("Before");
+        }
+
+        private static void ReportComparisonTextures(string phase)
+        {
+            foreach (RenderTexture target in Resources.FindObjectsOfTypeAll<RenderTexture>())
+            {
+                Debug.Log($"[Comparison] {phase} {target.name} {target.width}x{target.height} {target.format} {target.hideFlags}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompareLogAndWatches()
+        {
+            const string message = "Enemy target is missing";
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+            {
+                _terminal.SetTheme(theme);
+                Terminal.Buffer.Clear();
+                Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
+                _terminal.RefreshUI();
+                yield return SettleRenders();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                yield return CaptureSelectedMessage(theme + "-selected-wide", 1280, 720, message);
+                yield return CaptureSelectedMessage(theme + "-selected-touch", 390, 844, message);
+                yield return CaptureHits(theme);
+            }
+
+            Terminal.Buffer.Clear();
+            Terminal.Log("Player joined");
+            _terminal._commandInput.Focus();
+            _terminal.watchesHudEnabled = false;
+            _terminal.SampleWatchesNow();
+            Label count = _terminal._uiDocument.rootVisualElement.Q<Label>("TerminalWatchesTabCount");
+            int previous = int.Parse(count.text, CultureInfo.InvariantCulture);
+            using WatchHandle hitPoints = Terminal.Watches.Watch(
+                "player.hp",
+                () =>
+                {
+                    return "87 / 100";
+                },
+                source: "PlayerStats.Health",
+                tier: CommandTier.Player
+            );
+            yield return SettleRenders();
+            _terminal.UpdateWatchesSampling();
+            TestContext.Out.WriteLine($"HUD off count {previous} to {count.text}");
+            // Verify the current count.
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return SettleRenders();
+                yield return CaptureComparison(theme + "-count-wide", 1280, 720);
+            }
+            _terminal.watchesHudEnabled = true;
+            Assert.That(Terminal.Watches.SetPinned("player.hp", true), Is.True);
+            try
+            {
+                foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    _terminal.SampleWatchesNow();
+                    _terminal.RefreshUI();
+                    yield return SettleRenders();
+                    Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                    Assert.That(_terminal._watchesHudDocument.panelSettings, Is.SameAs(_terminal._uiDocument.panelSettings));
+                    Label value = _terminal._watchesHudDocument.rootVisualElement.Q<Label>("TerminalWatchesHudValue");
+                    Assert.That(value, Is.Not.Null);
+                    Assert.That(value.text, Is.EqualTo("87 / 100"));
+                    Assert.That(value.worldBound.width, Is.GreaterThan(0f));
+                    yield return CapturePinnedValue(theme + "-pinned-wide", 1280, 720);
+                    yield return CapturePinnedValue(theme + "-pinned-touch", 390, 844);
+                }
+            }
+            finally
+            {
+                Terminal.Watches.SetPinned("player.hp", false);
+            }
+
+            _terminal.watchesHudEnabled = false;
+            _terminal.SetTheme("dx-dark-theme");
+            Terminal.Buffer.Clear();
+            for (int i = 1; i <= 200; ++i)
+            {
+                Terminal.Log("Connected to relay " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            yield return CaptureComparison("dx-dark-theme-volume-wide", 1280, 720);
+            yield return CaptureComparison("dx-dark-theme-volume-touch", 390, 844);
+        }
+
+        [UnityTest]
+        public IEnumerator CompareClassicLogs()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: ClassicThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme" })
+            {
+                _terminal.SetTheme(theme);
+                Terminal.Buffer.Clear();
+                Terminal.Log("Connected to the server");
+                Terminal.Buffer.HandleLog("Network response delayed", TerminalLogType.Warning, includeStackTrace: false);
+                Terminal.Buffer.HandleLog("Enemy target is missing", TerminalLogType.Error, includeStackTrace: false);
+                _terminal.RefreshUI();
+                yield return SettleRenders();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                yield return CaptureComparison(theme + "-classic-wide", 1280, 720);
+                yield return CaptureComparison(theme + "-classic-touch", 390, 844);
+                yield return CaptureHits(theme);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompareTraceActions()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            yield return CaptureTraceDetails("dx-dark-theme");
+            yield return CaptureTraceDetails("dx-paper-theme");
+        }
+
+        [UnityTest]
+        public IEnumerator CompareClassicTraceActions()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: ClassicThemePackPath);
+            yield return CaptureTraceDetails("berry-smoothie-theme");
+            yield return CaptureTraceDetails("slime-theme");
+        }
+
+        private IEnumerator CaptureTraceDetails(string theme)
+        {
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme(theme);
+            Terminal.Buffer.Clear();
+            Terminal.Log("Player entered the station");
+            Terminal.Buffer.HandleLog("Path to target is blocked", TerminalLogType.Warning, includeStackTrace: false);
+            Terminal.Buffer.HandleLog("Enemy target is missing", "  at Enemy.FindTarget () (at Assets/Enemy.cs:42)\n  at Patrol.Update () (at Assets/Patrol.cs:88)", TerminalLogType.Error);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement row = root.Q(className: "terminal-log-row--error");
+            row.Q<TextField>().Focus();
+            yield return SettleRenders();
+            Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+            Button trace = row.Q<Button>("TerminalLogCopyTrace");
+            trace.Focus();
+            yield return SettleRenders();
+            Assert.That(trace.panel.focusController.focusedElement, Is.SameAs(trace));
+            yield return CaptureComparison(theme + "-trace-wide", 1280, 720);
+            yield return CaptureComparison(theme + "-trace-touch", 390, 844);
+        }
+
+        private IEnumerator CaptureHits(string theme)
+        {
+            TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
+            _terminal._commandInput.Focus();
+            search.value = "target";
+            yield return SettleRenders();
+            Assert.That(search.value, Is.EqualTo("target"));
+            yield return CaptureComparison(theme + "-hits-wide", 1280, 720);
+            yield return CaptureComparison(theme + "-hits-touch", 390, 844);
+            _terminal.ClearLogFilter(false);
+            yield return SettleRenders();
+        }
+
+        private IEnumerator CaptureComparison(string scenario, int width, int height)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                for (int frame = 0; frame < 14; ++frame)
+                {
+                    yield return null;
+                }
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                if (scenario.Contains("-volume-"))
+                {
+                    ScrollView scroll = root.Q<ScrollView>("LogScrollView");
+                    TestContext.Out.WriteLine($"{scenario} offset {scroll.verticalScroller.value}/{scroll.verticalScroller.highValue} children {scroll.contentContainer.childCount}");
+                }
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
+        }
+
+        private IEnumerator CapturePinnedValue(string scenario, int width, int height)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement terminal = root.Q("TerminalContainer");
+                VisualElement hud = _terminal._watchesHudDocument.rootVisualElement.Q("TerminalWatchesHud");
+                Assert.That(hud.visible, Is.True);
+                Assert.That(hud.worldBound.height, Is.GreaterThan(0f));
+                Assert.That(hud.worldBound.yMin, Is.GreaterThanOrEqualTo(0f));
+                Assert.That(hud.worldBound.yMax, Is.LessThanOrEqualTo((float)height));
+                bool overlap = hud.worldBound.Overlaps(terminal.worldBound);
+                TestContext.Out.WriteLine($"{scenario} pin {hud.worldBound} terminal {terminal.worldBound} overlap {overlap}");
+                // Verify reserved space.
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
+        }
+
+        private IEnumerator CaptureSelectedMessage(string scenario, int width, int height, string message)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                TextField field = root.Q<TextField>(className: "terminal-output-label--error");
+                Assert.That(field, Is.Not.Null);
+                Assert.That(field.value, Is.EqualTo(message));
+                field.Q("unity-text-input").Focus();
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(message.Length, message.Length);
+                yield return SettleRenders();
+                Assert.That(field.selectIndex, Is.EqualTo(message.Length));
+                CaptureOutcome collapsed = FinishCapture(scenario + "-collapsed", target, CaptureBounds.Default(), root, keepFrame: true);
+                AssertAcceptable(collapsed);
+                field.SelectRange(message.Length, 0);
+                yield return SettleRenders();
+                Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.Contains(field.worldBound.center), Is.True);
+                Assert.That(field.cursorIndex, Is.EqualTo(message.Length));
+                Assert.That(field.selectIndex, Is.Zero);
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root, keepFrame: true);
+                AssertAcceptable(_lastOutcome);
+                // Verify the selected ink.
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
+        }

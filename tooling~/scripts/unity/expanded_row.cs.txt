@@ -1,0 +1,33 @@
+        [UnityTest]
+        public IEnumerator CheckExpandedVirtualRow()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme("dx-dark-theme");
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 40; ++i)
+            {
+                Terminal.Log("Connected to relay " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            Terminal.Buffer.HandleLog("Connection failed", "  at Relay.Connect () (at Assets/Relay.cs:42)", TerminalLogType.Error);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            ListView list = root.Q<ListView>("LogList");
+            int budget = 120;
+            while (0 < budget-- && list.GetRootElementForIndex(40) == null)
+            {
+                yield return null;
+            }
+
+            VisualElement row = list.GetRootElementForIndex(40);
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.ClassListContains("terminal-log-row--error"), Is.True);
+            Assert.That(row.resolvedStyle.backgroundColor.a, Is.Zero);
+            row.Q<TextField>().Focus();
+            yield return SettleRenders();
+            Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+            Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--dxt-surface-raised"), out Color surface), Is.True);
+            Assert.That((Color32)row.resolvedStyle.backgroundColor, Is.EqualTo((Color32)surface));
+            yield return CaptureComparison("dx-dark-theme-expanded-wide", 1280, 720);
+        }
