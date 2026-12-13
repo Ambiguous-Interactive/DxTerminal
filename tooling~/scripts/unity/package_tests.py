@@ -545,12 +545,19 @@ def stage_captions(work: Path, version: str, revision: str, settings: Path) -> P
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("saved_captions.cs.txt").read_text(encoding="utf-8")
+    sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    cleanup = "            if (_renderTexturesBefore.HasValue)"
+    if source.count(sample) != 1 or source.count(cleanup) != 1:
+        raise ValueError(f"Missing leak assertion at {revision}")
+    source = source.replace(sample, "            yield return WarmCaptionPanel();\n" + sample)
+    source = source.replace(cleanup, '            yield return null;\n            ReportCaptionTextures("After");\n' + cleanup)
     fixture.write_text(source.replace(marker, method + "\n" + marker), encoding="utf-8")
     return package
 
 
 def compare_captions(unity: Path, raw: Path, out: Path, version: str) -> None:
     hashes: dict[str, list[str]] = {}
+    failures: list[str] = []
     for label, revision in (("before", CAPTION_START_CONTROL), ("after", CAPTION_END_CONTROL)):
         work = raw / "labels" / label
         evidence = out / "labels" / label
@@ -579,12 +586,17 @@ def compare_captions(unity: Path, raw: Path, out: Path, version: str) -> None:
                     pixels = png.read_bytes()
                     media_frames.pixels(pixels, size)
                     hashes.setdefault(name, []).append(hashlib.sha256(pixels).hexdigest())
-                    shutil.copyfile(png, evidence / png.name)
-                    shutil.copyfile(manifest, evidence / manifest.name)
+        except (ValueError, OSError, ET.ParseError) as error:
+            failures.append(f"{label}: {error}")
         finally:
             for file in (log, xml, console):
                 copy_text(file, evidence / file.name)
-    if any(len(set(pair)) != 2 for pair in hashes.values()):
+            for file in (package / ".artifacts/t4").glob("*/dx-*-theme-*"):
+                if file.is_file() and file.suffix in {".png", ".json"}:
+                    shutil.copyfile(file, evidence / file.name)
+    if failures:
+        raise ValueError(". ".join(failures))
+    if len(hashes) != 4 or any(len(set(pair)) != 2 for pair in hashes.values()):
         raise ValueError("Saved captions did not change both themes and sizes")
     result = {"renders": [CAPTION_START_CONTROL, CAPTION_END_CONTROL], "sha256": hashes}
     (out / "labels/control.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

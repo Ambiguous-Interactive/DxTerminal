@@ -1,3 +1,39 @@
+        private static IEnumerator WarmCaptionPanel()
+        {
+            // A standalone graphics run starts before the first panel has rendered.
+            // Let Unity initialize its shared UI resources before the leak baseline.
+            GameObject owner = new("Caption panel warm-up");
+            PanelSettings settings = ScriptableObject.CreateInstance<PanelSettings>();
+            try
+            {
+                settings.themeStyleSheet = LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
+                owner.SetActive(false);
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                owner.SetActive(true);
+                document.rootVisualElement.Add(new TextField("Command"));
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(settings);
+            }
+
+            yield return null;
+            yield return null;
+            ReportCaptionTextures("Before");
+        }
+
+        private static void ReportCaptionTextures(string phase)
+        {
+            foreach (RenderTexture target in Resources.FindObjectsOfTypeAll<RenderTexture>())
+            {
+                Debug.Log($"[Caption probe] {phase} {target.name} {target.width}x{target.height} {target.format} {target.hideFlags}");
+            }
+        }
+
         [UnityTest]
         public IEnumerator CompareSavedCaptions()
         {
