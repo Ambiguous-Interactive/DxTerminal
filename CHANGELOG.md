@@ -97,6 +97,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep the log scroll position when you change the UI document in the Inspector ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Keep the sample `ping` command registered when startup replaces the shell ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).

@@ -106,6 +106,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator EachBurstBringsTheNewestLineIntoView()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int line = 0; line < 80; ++line)
+            {
+                Terminal.Log($"initial line {line}");
+            }
+            yield return WaitForLogAtEnd("initial line 79", "The first batch reaches the bottom");
+
+            // Exercise several batch sizes near a full viewport.
+            foreach (int batch in new[] { 2, 5, 8, 9, 10, 11, 12 })
+            {
+                for (int line = 1; line <= batch; ++line)
+                {
+                    Terminal.Log($"burst {batch} line {line}");
+                }
+                yield return WaitForLogAtEnd($"burst {batch} line {batch}", $"A burst of {batch} reaches the bottom");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AScrolledUpViewIsLeftWhereTheDeveloperPutIt()
         {
             yield return SpawnOpenTerminal();
@@ -123,6 +145,49 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Log("arrived while parked");
             yield return Settle();
             Assert.That(scroller.value, Is.EqualTo(parked).Within(Tolerance), "Output that arrives at a scrolled-up view does not yank it to the end");
+        }
+
+        [UnityTest]
+        public IEnumerator AReplacementDocumentKeepsTheDetachedLogPosition()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForLogAtEnd(FillMarker, "The fill leaves the view at its end");
+
+            Scroller previous = LogScroller();
+            float parked = (previous.lowValue + previous.highValue) / 2f;
+            Assert.That(parked, Is.GreaterThan(Tolerance));
+            previous.value = parked;
+            yield return Settle();
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+            UIDocument original = _terminal._uiDocument;
+            GameObject replacement = new("Replacement log");
+            try
+            {
+                replacement.SetActive(false);
+                UIDocument document = replacement.AddComponent<UIDocument>();
+                document.panelSettings = _panelSettings;
+                replacement.SetActive(true);
+                _terminal._uiDocument = document;
+                int budget = FrameBudget;
+                while (0 < budget-- && document.rootVisualElement.Q("LogScrollView") == null)
+                {
+                    yield return null;
+                }
+
+                Assert.That(LogScroller(), Is.Not.SameAs(previous));
+                yield return WaitForLogValue(parked, "The new document restores the detached row");
+                Terminal.Log("arrived after a document change");
+                yield return Settle();
+                Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));
+                Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            }
+            finally
+            {
+                _terminal._uiDocument = original;
+                UnityEngine.Object.Destroy(replacement);
+            }
         }
 
         [UnityTest]
@@ -234,13 +299,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private string LastLogText()
         {
-            VisualElement content = LogView().contentContainer;
-            if (0 == content.childCount)
-            {
-                return string.Empty;
-            }
-
-            return content[content.childCount - 1].Q<TextField>()?.value ?? string.Empty;
+            TextField field = LogViewportProbe.LastRow(LogView());
+            return field?.value ?? string.Empty;
         }
 
         /*
@@ -303,7 +363,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Scroller settled = LogScroller();
             Assert.That(settled.highValue, Is.GreaterThan(previousExtent), $"The laid-out range must grow past {previousExtent}. Viewport {LogView().contentViewport.layout}.");
-            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. Scroll position {settled.value} of {settled.highValue}.");
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
             Assert.That(LastLogText(), Does.Contain(expectedLastLine), $"The log line '{expectedLastLine}' is the one in view at the end");
         }
