@@ -7,6 +7,13 @@ licensed.
 
 - [Install](install.md) - add the package, open the terminal.
 - [First command](first-command.md) - write and run a typed command.
+- [Open the terminal](open.md) - keyboard shortcuts, searching and scrolling the log.
+- [Actions](actions.md) - run a command from a form.
+- [Watches](watches.md) - track values during play.
+- [Touch and gamepad](touch-and-gamepad.md) - listen for controller actions and handle narrow screens.
+- [Settings](settings.md) - share session options and check the defaults.
+- [Built-in commands](builtins.md) - look up names, arguments and tiers.
+- [Build profiles](build-profiles.md) - control availability and check your release.
 - [Registering commands](commands.md) - attribute, manual, and builder forms.
 - [Typed arguments](arguments.md) - parsing, validation, custom parsers.
 - [Completion](completion.md) - static, dynamic, and engine-backed choices.
@@ -18,4 +25,4 @@ licensed.
 - [Source-generated registration](generator.md) - how the command catalog is emitted.
 - [Performance](performance.md) - the measured claims and the gates behind them.
 - [Migrating from Command Terminal](migration.md) - what changed for an existing project.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.Terminal) - generated from the Runtime sources.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.Terminal.html) - generated from the Runtime sources.

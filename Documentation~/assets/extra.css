@@ -49,6 +49,12 @@
   border-bottom: 1px solid var(--dx-line);
 }
 
+/* Repository details arrive asynchronously. Keep them legible on the first frame. */
+.md-source__repository--active .md-source__facts,
+.md-source__repository--active .md-source__fact {
+  animation: none;
+}
+
 .md-typeset h1,
 .md-typeset h2,
 .md-typeset h3,
@@ -86,4 +92,132 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--md-default-fg-color--lighter);
+}
+
+.md-typeset__scrollwrap:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -3px;
+}
+
+@media screen and (max-width: 36em) {
+  .md-typeset table:not([class]) th,
+  .md-typeset table:not([class]) td {
+    padding: 0.55em 0.75em;
+  }
+}
+
+/* Generated API headings can contain long qualified names. */
+.dx-api,
+.dx-api-heading,
+.md-nav__link {
+  overflow-wrap: anywhere;
+}
+
+.md-nav__link {
+  min-height: 24px;
+  align-items: center;
+}
+
+.md-typeset .dx-api a {
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
+
+.md-typeset h1.dx-api-heading {
+  margin-bottom: .5rem;
+}
+
+.md-typeset h2.dx-api-heading {
+  border-bottom: 1px solid var(--dx-edge);
+  padding-bottom: .4rem;
+}
+
+.md-typeset h3.dx-api-heading {
+  color: var(--dx-foreground);
+  font: 600 .86rem/1.5 var(--md-code-font), monospace;
+}
+
+.md-typeset .dx-api :is(h4, .typelist dt, .facts dt) {
+  color: var(--dx-muted);
+  font: 600 .68rem/1.5 var(--md-text-font), sans-serif;
+  margin: .75rem 0 .25rem;
+}
+
+.md-typeset .dx-api dl {
+  margin: .5rem 0 1rem;
+}
+
+.md-typeset .dx-api dd {
+  margin: 0;
+}
+
+.md-typeset .dx-api .parameters dt,
+.md-typeset .dx-api .jumplist dt {
+  font: 600 .74rem/1.6 var(--md-code-font), monospace;
+}
+
+.dx-api .inheritance dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .45em;
+}
+
+.dx-api .inheritance div:not(:last-child)::after {
+  color: var(--dx-muted);
+  content: "→";
+  margin-left: .45em;
+}
+
+.md-typeset .dx-api summary {
+  color: var(--dx-foreground);
+  background: var(--dx-fill);
+  padding: .6rem 2rem .6rem .8rem;
+  border-radius: .45rem;
+  min-height: 44px;
+  line-height: 1rem;
+}
+
+.md-typeset .dx-api summary::before,
+.dx-api .inheritedMembers dt {
+  display: none;
+}
+
+.md-typeset .dx-api summary::after {
+  background: var(--dx-green);
+}
+
+.md-typeset .dx-api .inheritedMembers {
+  font: .68rem/1.8 var(--md-code-font), monospace;
+}
+
+/* Keep examples readable beside the copy button at any zoom. */
+.md-content__inner:has(.dx-api-heading) > .highlight {
+  margin-inline: 0;
+}
+
+.md-typeset pre > code {
+  --md-code-hl-comment-color: var(--dx-muted);
+  --md-code-hl-keyword-color: var(--dx-blue);
+  --md-code-hl-function-color: var(--dx-purple);
+  --md-code-hl-special-color: var(--dx-purple);
+  --md-code-hl-string-color: var(--dx-green);
+  --md-code-hl-number-color: var(--dx-gold);
+  --md-code-hl-operator-color: var(--dx-foreground);
+  --md-code-hl-punctuation-color: var(--dx-muted);
+  --md-code-hl-name-color: var(--dx-foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-block: .85rem;
+  padding-inline-end: 2.5rem;
+  line-height: 1.65;
+  color: var(--dx-foreground);
+  background: var(--dx-panel);
+}
+
+.md-typeset .md-code__button {
+  color: var(--dx-muted);
+}
+
+.md-typeset .md-code__button:is(:hover, :focus) {
+  color: var(--dx-green);
 }

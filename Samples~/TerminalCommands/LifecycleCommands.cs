@@ -1,30 +1,23 @@
 namespace WallstopStudios.DxCommandTerminal.Samples
 {
     using Backend;
-    using UnityEngine;
 
     /*
-        The raw registration lifetime, without the shared base: OnEnable
-        registers and keeps the handle, OnDisable disposes it. Disposing
-        removes exactly this registration - never a later replacement with
-        the same name - so enable/disable cycles and re-registrations stay
-        safe. Attach alongside a TerminalUI and watch the log while
-        toggling the component.
+        TerminalCommandBehaviour repeats RegisterCommands if startup replaces
+        the shell. Keep the handle here to show how to release a single
+        registration. For ordinary scene commands, use Register as in
+        SimpleCommands and let the base class manage all the handles.
      */
-    public sealed class LifecycleCommands : MonoBehaviour
+    public sealed class LifecycleCommands : TerminalCommandBehaviour
     {
         private CommandRegistrationHandle _pingHandle;
 
-        private void OnEnable()
+        protected override void RegisterCommands()
         {
-            if (Terminal.Shell == null)
+            ReleasePing();
+            CommandShell shell = Terminal.Shell;
+            if (shell == null)
             {
-                Debug.LogError(
-                    "LifecycleCommands enabled before any TerminalUI; ping was not "
-                        + "registered. Keep the component in a scene with a TerminalUI, or "
-                        + "register from Start instead.",
-                    this
-                );
                 return;
             }
 
@@ -33,7 +26,7 @@ namespace WallstopStudios.DxCommandTerminal.Samples
                 disable path null-guards it.
              */
             if (
-                !Terminal.Shell.AddCommand(
+                !shell.AddCommand(
                     CommandBuilder
                         .Create("ping", "Replies with pong")
                         .Handler(
@@ -53,7 +46,13 @@ namespace WallstopStudios.DxCommandTerminal.Samples
             Terminal.Log("ping registered (handle disposed: {0})", _pingHandle.IsDisposed);
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            ReleasePing();
+        }
+
+        private void ReleasePing()
         {
             if (_pingHandle != null && !_pingHandle.IsDisposed)
             {

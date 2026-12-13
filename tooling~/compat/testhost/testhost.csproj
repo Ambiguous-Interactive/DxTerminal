@@ -139,6 +139,8 @@
     <Compile Remove="../../../Tests/Editor/LogTextSanitizerTests.cs" />
     <Compile Remove="../../../Tests/Editor/CommandDiscoveryProviderTests.cs" />
     <Compile Include="UnityStubs.cs" />
+    <Compile Include="../../../Samples~/TerminalCommands/LifecycleCommands.cs" />
+    <Compile Include="LifecycleSampleTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="LogSearchWorkload.cs" />
     <EmbeddedResource Include="../../../Styles/Themes/DxThemes.uss" LogicalName="Styles/Themes/DxThemes.uss" />

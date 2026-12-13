@@ -8,6 +8,8 @@ docs_dir: obj/guides
 site_dir: obj/_site
 use_directory_urls: false
 strict: true
+hooks:
+  - api_nav.py
 
 theme:
   name: material
@@ -42,6 +44,10 @@ extra_css:
   - assets/extra.css
   - assets/home.css
 
+extra_javascript:
+  - assets/tables.js
+  - assets/search.js
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -61,19 +67,27 @@ nav:
   - Get started:
       - Install: install.md
       - First command: first-command.md
+      - Open the terminal: open.md
   - Guides:
       - Commands: commands.md
       - Arguments: arguments.md
       - Completion: completion.md
+      - Actions: actions.md
+      - Watches: watches.md
+      - Build profiles: build-profiles.md
+      - Themes and fonts: theming.md
+      - Touch and gamepad: touch-and-gamepad.md
       - Paste: paste.md
       - Undo: undo.md
-      - Quick-launch bar: palette.md
-      - Themes and fonts: theming.md
+      - Quick launch: palette.md
   - Reference:
-      - Migrating from Command Terminal: migration.md
+      - Built-in commands: builtins.md
+      - Settings: settings.md
+      - Migrating to 1.0: migration.md
       - Performance: performance.md
       - Lifetime: lifecycle.md
       - Source generator: generator.md
       - Screenshots: screenshots.md
+      - README topic map: topics.md
   - API: api/index.md
   - Changelog: changelog.md

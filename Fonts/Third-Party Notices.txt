@@ -1,0 +1,56 @@
+DxTerminal third-party notices
+
+Each font family has its own license. The paths below start in Fonts.
+Each license covers the regular face and every other weight in that folder.
+
+SIL Open Font License 1.1
+-------------------------
+
+Anonymous_Pro/OFL.txt
+Atkinson_Hyperlegible_Mono/OFL.txt
+Azeret_Mono/OFL.txt
+B612_Mono/OFL.txt
+Barlow_Condensed/OFL.txt
+Courier_Prime/OFL.txt
+Cousine/LICENSE.txt
+Cutive_Mono/OFL.txt
+DM_Mono/OFL.txt
+Fira_Code/OFL.txt
+Fira_Mono/OFL.txt
+Fragment_Mono/OFL.txt
+Geist_Mono/OFL.txt
+IBM_Plex_Mono/OFL.txt
+IBM_Plex_Sans/OFL.txt
+Inconsolata/OFL.txt
+JetBrains_Mono/OFL.txt
+Kode_Mono/OFL.txt
+M_PLUS_1_Code/OFL.txt
+M_PLUS_Code_Latin/OFL.txt
+Major_Mono_Display/OFL.txt
+Martian_Mono/OFL.txt
+Nanum_Gothic_Coding/OFL.txt
+Noto_Emoji/OFL.txt
+Noto_Sans_Mono/OFL.txt
+Nova_Mono/OFL.txt
+Overpass_Mono/OFL.txt
+Oxygen_Mono/OFL.txt
+PT_Mono/OFL.txt
+Press_Start_2P/OFL.txt
+Red_Hat_Mono/OFL.txt
+Roboto_Condensed/OFL.txt
+Roboto_Mono/LICENSE.txt
+Rubik_Mono_One/OFL.txt
+Share_Tech_Mono/OFL.txt
+Silkscreen/OFL.txt
+Sono/OFL.txt
+Source_Code_Pro/OFL.txt
+Space_Mono/OFL.txt
+Syne_Mono/OFL.txt
+VT323/OFL.txt
+Varela_Round/OFL.txt
+Xanh_Mono/OFL.txt
+
+Ubuntu Font Licence 1.0
+-----------------------
+
+Ubuntu_Mono/UFL.txt
