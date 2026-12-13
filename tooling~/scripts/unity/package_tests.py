@@ -269,7 +269,7 @@ def run_process(command: list[str], timeout: int, console: Path) -> int:
                     process.wait(timeout=30)
 
 
-def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
+def prepare_profile(unity: Path, project: Path, raw: Path, out: Path, *, input_profile: int = 2) -> Path:
     # Let each supported Editor serialize its own PlayerSettings schema.
     for suffix in ("", "-retry"):
         log = raw / f"create-project{suffix}.log"
@@ -293,7 +293,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
         project = project.with_name(project.name + "-retry")
     settings = project / "ProjectSettings/ProjectSettings.asset"
     yaml = settings.read_text(encoding="utf-8-sig")
-    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", r"\g<1>2\2", yaml)
+    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", rf"\g<1>{input_profile}\2", yaml)
     if count != 1:
         raise ValueError("The generated PlayerSettings must contain one supported activeInputHandler field")
     settings.write_text(replacement, encoding="utf-8")
@@ -601,14 +601,105 @@ def verify_paging(unity: Path, raw: Path, out: Path, version: str) -> None:
             copy_text(file, evidence / file.name)
 
 
-def verify_upgrade_steps(path: Path) -> None:
-    expected = ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"]
+def install_archive(directory: Path, revision: str, version: str) -> dict[str, str]:
+    archive = directory / "local.zip"
+    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                   cwd=ROOT, check=True, timeout=90)
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(directory / "local")
+    return {
+        PACKAGE: "file:../../local",
+        **fixture_dependencies(version),
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.modules.physics": "1.0.0",
+    }
+
+
+def stage_setup(assets: Path) -> None:
+    source = ROOT / "tooling~/compat/setup-trial"
+    for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+        shutil.copyfile(source / name, assets / name)
+    install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+    snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
+    (assets / "GameCommands.cs").write_text(snippet, encoding="utf-8")
+
+
+def setup_steps(path: Path, expected: list[str]) -> list[int]:
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     if len(lines) != len(expected) or any(
         not re.fullmatch(r"[0-9]+ " + stage, line)
         for stage, line in zip(expected, lines)
     ):
         raise ValueError(f"Incomplete setup or first command: {lines!r}")
+    stamps = [int(line.split()[0]) for line in lines]
+    if stamps != sorted(stamps):
+        raise ValueError("The first command steps must be chronological")
+    return stamps
+
+
+def verify_upgrade_steps(path: Path) -> None:
+    setup_steps(path, ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"])
+
+
+def menu_timings(path: Path, started: int) -> dict[str, int]:
+    stages = ["imported", "menu", "configured", "playing", "submitted", "visible"]
+    elapsed = [stamp - started for stamp in setup_steps(path, stages)]
+    if elapsed[0] < 0 or 300_000 < elapsed[-1]:
+        raise ValueError(f"Expected all first-run steps in five minutes, got {elapsed} ms")
+    return dict(zip(stages, elapsed))
+
+
+def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    """Measure unattended setup in clean local UPM projects. This does not measure participant time or SUS."""
+    results: list[dict[str, Any]] = []
+    for attempt, profile in enumerate((2, 2, 2, 2, 2, 0, 1), start=1):
+        label = f"first-run-{attempt}"
+        directory = raw / label
+        evidence = out / label
+        directory.mkdir()
+        evidence.mkdir()
+        print(f"Checking Quick start in {label}, input {profile}", flush=True)
+        receipt: dict[str, Any] = {"commit": revision, "attempt": attempt, "profile": profile, "passed": False}
+        results.append(receipt)
+        try:
+            project = prepare_profile(unity, directory / "p", directory, evidence, input_profile=profile)
+            dependencies = install_archive(directory, revision, version)
+            manifest = project / "Packages/manifest.json"
+            if PACKAGE in manifest.read_text(encoding="utf-8"):
+                raise ValueError("The new project already has DxTerminal")
+            log = directory / "editor.log"
+            console = directory / "console.log"
+            started = time.time_ns() // 1_000_000
+            manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+            stage_setup(project / "Assets")
+            try:
+                code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart",
+                                    "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)], 300, console)
+                receipt["exit"] = code
+            finally:
+                for file in (log, console, manifest, project / "steps.txt", project / "failure.txt",
+                             project / "Packages/packages-lock.json", project / "Assets/FirstRun.unity", project / "input-profile.txt"):
+                    copy_text(file, evidence / file.name)
+                if (project / "result.png").is_file():
+                    shutil.copyfile(project / "result.png", evidence / "result.png")
+            if code or (project / "failure.txt").exists() or not (project / "Assets/FirstRun.unity").is_file():
+                raise ValueError(f"The menu trial failed, exit {code}")
+            if (evidence / "input-profile.txt").read_text(encoding="utf-8-sig") != str(profile):
+                raise ValueError(f"The compiled input symbols did not match profile {profile}")
+            receipt["elapsedMs"] = menu_timings(project / "steps.txt", started)
+            media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
+            receipt["passed"] = True
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            receipt["error"] = redact(str(exc))
+        finally:
+            (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    if failures := [entry["attempt"] for entry in results if not entry["passed"]]:
+        raise ValueError(f"Quick start failed in new projects {failures}. See first-run.json")
 
 
 def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
@@ -624,22 +715,7 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
         raise ValueError("Unexpected rc25 archive")
     with zipfile.ZipFile(legacy) as package:
         package.extractall(directory / "old")
-    archive = directory / "local.zip"
-    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
-    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
-                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
-                   cwd=ROOT, check=True, timeout=90)
-    with zipfile.ZipFile(archive) as package:
-        package.extractall(directory / "local")
-    dependencies = {
-        PACKAGE: "file:../../local",
-        **fixture_dependencies(version),
-        "com.unity.modules.uielements": "1.0.0",
-        "com.unity.modules.imageconversion": "1.0.0",
-        "com.unity.modules.jsonserialize": "1.0.0",
-        "com.unity.modules.imgui": "1.0.0",
-        "com.unity.modules.physics": "1.0.0",
-    }
+    dependencies = install_archive(directory, revision, version)
     manifest = project / "Packages/manifest.json"
     assets = project / "Assets"
     for label in ("legacy", "upgrade"):
@@ -652,11 +728,7 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
         else:
             dependencies[PACKAGE] = "file:../../local"
             (assets / "Legacy.cs").unlink()
-            for name in ("FirstRunProbe.cs", "Upgrade.cs"):
-                shutil.copyfile(source / name, assets / name)
-            install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
-            snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
-            (assets / "GameCommands.cs").write_text(snippet, encoding="utf-8")
+            stage_setup(assets)
             flags = ["-executeMethod", "FirstRun.FirstRunProbe.Setup"]
         manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
         code = run_process([str(unity), "-batchmode", "-projectPath", str(project), *flags, "-logFile", str(log)], 240, console)
@@ -670,6 +742,7 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
     if not (project / "result.png").exists() or not (project / "migrated.json").exists():
         raise ValueError("No first-command result or upgrade evidence")
     verify_upgrade_steps(project / "steps.txt")
+    media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
 
 
 def verify_pipeline(unity: Path, project: Path, raw: Path, out: Path) -> None:
@@ -815,6 +888,7 @@ def main() -> int:
                         report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
                     ("Actions control", lambda: compare_actions(unity, project, raw, out, args.version, revision)),
+                    ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
                     ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
                 ):

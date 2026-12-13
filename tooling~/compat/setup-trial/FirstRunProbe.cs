@@ -31,6 +31,16 @@ namespace FirstRun
         public static void Setup()
         {
             Record("imported");
+#if ENABLE_INPUT_SYSTEM && ENABLE_LEGACY_INPUT_MANAGER
+            const string Profile = "2";
+#elif ENABLE_INPUT_SYSTEM
+            const string Profile = "1";
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            const string Profile = "0";
+#else
+            const string Profile = "unknown";
+#endif
+            File.WriteAllText(Path.Combine(Project, "input-profile.txt"), Profile);
             // Let Unity finish editor startup. Search cannot create the first index once Play is pending.
             Application.logMessageReceived += CheckErrors;
             EditorApplication.delayCall += ScheduleCreation;
@@ -48,9 +58,80 @@ namespace FirstRun
                 EditorApplication.delayCall += Create;
                 return;
             }
-            SetupTrial.Upgrade.Check();
-            Record("migrated");
+            bool menu = Array.IndexOf(Environment.GetCommandLineArgs(), "-dxQuickStart") >= 0;
+            if (!menu)
+            {
+                SetupTrial.Upgrade.Check();
+                Record("migrated");
+            }
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            TerminalUI terminal = menu ? CreateFromMenu() : CreateFromWindow();
+            if (terminal == null)
+            {
+                throw new InvalidOperationException("The terminal could not be created.");
+            }
+            GameObject owner = terminal.gameObject;
+            UIDocument document = owner.GetComponent<UIDocument>();
+            if (document == null || document.panelSettings == null || document.panelSettings.themeStyleSheet == null)
+            {
+                throw new InvalidOperationException("The terminal needs a themed document.");
+            }
+            using (SerializedObject serialized = new(terminal))
+            {
+                UnityEngine.Object fonts = serialized.FindProperty("_fontPack").objectReferenceValue;
+                if (fonts == null || !string.Equals(fonts.name, "JetBrains Mono", StringComparison.Ordinal) || serialized.FindProperty("_themePack").objectReferenceValue == null)
+                {
+                    throw new InvalidOperationException("Expected JetBrains Mono and a theme pack.");
+                }
+            }
+#if ENABLE_INPUT_SYSTEM
+            PlayerInput player = owner.GetComponent<PlayerInput>();
+            TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+            if (
+                player == null
+                || player.actions == null
+                || player.actions.FindActionMap(player.defaultActionMap) == null
+                || controller == null
+                || controller.terminal != terminal
+                || !controller.enabled
+                || owner.GetComponent<TerminalKeyboardController>() != null
+            )
+            {
+                throw new InvalidOperationException("Input System was not configured.");
+            }
+#else
+            TerminalKeyboardController keyboard = owner.GetComponent<TerminalKeyboardController>();
+            if (keyboard == null || !keyboard.enabled || keyboard.terminal != terminal)
+            {
+                throw new InvalidOperationException("Legacy input was not configured.");
+            }
+#endif
+            Record("configured");
+            new GameObject("First run").AddComponent<FirstRunProbe>();
+            if (!EditorSceneManager.SaveScene(terminal.gameObject.scene, "Assets/FirstRun.unity"))
+            {
+                throw new InvalidOperationException("Could not save the new scene.");
+            }
+            EditorApplication.EnterPlaymode();
+        }
+
+        private static TerminalUI CreateFromMenu()
+        {
+            if (!EditorApplication.ExecuteMenuItem("GameObject/DxTerminal/Terminal"))
+            {
+                throw new InvalidOperationException("The terminal menu item is missing.");
+            }
+            GameObject owner = Selection.activeGameObject;
+            if (owner == null || !owner.TryGetComponent(out TerminalUI terminal) || terminal.windowAnchor != TerminalAnchor.Auto)
+            {
+                throw new InvalidOperationException("The menu did not select a new terminal with automatic placement.");
+            }
+            Record("menu");
+            return terminal;
+        }
+
+        private static TerminalUI CreateFromWindow()
+        {
             Type setup = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             MethodInfo open = setup.GetMethod("Open", BindingFlags.Static | BindingFlags.NonPublic);
@@ -103,47 +184,7 @@ namespace FirstRun
             {
                 throw new InvalidOperationException("Default session settings were not preloaded.");
             }
-            UIDocument document = owner.GetComponent<UIDocument>();
-            if (terminal == null || document == null || document.panelSettings == null || document.panelSettings.themeStyleSheet == null)
-            {
-                throw new InvalidOperationException("The terminal needs a themed document.");
-            }
-            using (SerializedObject serialized = new(terminal))
-            {
-                if (serialized.FindProperty("_fontPack").objectReferenceValue == null || serialized.FindProperty("_themePack").objectReferenceValue == null)
-                {
-                    throw new InvalidOperationException("A style pack was not assigned.");
-                }
-            }
-#if ENABLE_INPUT_SYSTEM
-            PlayerInput player = owner.GetComponent<PlayerInput>();
-            TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
-            if (
-                player == null
-                || player.actions == null
-                || player.actions.FindActionMap(player.defaultActionMap) == null
-                || controller == null
-                || controller.terminal != terminal
-                || !controller.enabled
-                || owner.GetComponent<TerminalKeyboardController>() != null
-            )
-            {
-                throw new InvalidOperationException("Input System was not configured.");
-            }
-#else
-            TerminalKeyboardController keyboard = owner.GetComponent<TerminalKeyboardController>();
-            if (keyboard == null || !keyboard.enabled || keyboard.terminal != terminal)
-            {
-                throw new InvalidOperationException("Legacy input was not configured.");
-            }
-#endif
-            Record("configured");
-            new GameObject("First run").AddComponent<FirstRunProbe>();
-            if (!EditorSceneManager.SaveScene(terminal.gameObject.scene, "Assets/FirstRun.unity"))
-            {
-                throw new InvalidOperationException("Could not save the new scene.");
-            }
-            EditorApplication.EnterPlaymode();
+            return terminal;
         }
 
         private static void Render(VisualElement root)
