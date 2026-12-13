@@ -816,6 +816,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
             Assert.That(messages.Q("TerminalChipFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             Assert.That(header.Q("LogSearchCount").parent, Is.SameAs(search.parent));
+            Assert.That(search.value, Is.EqualTo("check"));
+            Assert.That(header.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 1 (1/1)"), "Widening the search hint keeps the query");
             Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
             Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
             Assert.That(search.Q("TerminalSearchFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));

@@ -4614,7 +4614,8 @@
             {
                 _narrowHeader = narrow;
                 _jumpLatestButton.Q<Label>("TerminalControlText").text = narrow ? "Latest" : _jumpLatestButton.tooltip;
-                _logSearchHint.text = narrow ? "Filter" : "Filter log";
+                // A label change bubbles to the parent field and would replace the active query.
+                ((INotifyValueChanged<string>)_logSearchHint).SetValueWithoutNotify(narrow ? "Filter" : "Filter log");
                 Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
             }
 
