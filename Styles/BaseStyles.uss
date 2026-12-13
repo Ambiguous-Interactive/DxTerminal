@@ -1680,7 +1680,7 @@
 }
 
 .terminal-actions-card--unavailable {
-    opacity: 0.45;
+    border-color: var(--dxt-error-line);
 }
 
 .terminal-actions-card-header {
@@ -1698,7 +1698,7 @@
 
 .terminal-actions-card-desc {
     margin: 0;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
 }
 
@@ -1724,7 +1724,7 @@
 .terminal-actions-field-desc {
     margin: 2px 0 0 0;
     font-size: 11px;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
 }
 

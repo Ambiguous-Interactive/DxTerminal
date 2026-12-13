@@ -135,6 +135,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height
   ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Fix a theme set before the terminal's first open being lost to the persisted theme when the UI builds ([#494](https://github.com/Ambiguous-Interactive/DxTerminal/issues/494)).

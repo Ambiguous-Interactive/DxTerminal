@@ -249,7 +249,18 @@
                     Rgb? layer = fill == null ? null : colors[fill];
                     Rgb original = colors[text];
                     double before = CardContrast(original, terminal, card, layer);
-                    Rgb result = original;
+                    ThemeContrast.ActionInk ink = ThemeContrast.ChooseActionInk(original.ToColor(), terminal.ToColor(), card.ToColor(), layer?.ToColor());
+                    Assert.That(ink == ThemeContrast.ActionInk.Theme, Is.EqualTo(4.5 <= before), theme.Key + " " + text);
+                    if (ink != ThemeContrast.ActionInk.Theme)
+                    {
+                        ++corrections;
+                    }
+                    Rgb result = ink switch
+                    {
+                        ThemeContrast.ActionInk.Black => new Rgb(0),
+                        ThemeContrast.ActionInk.White => new Rgb(0xFFFFFF),
+                        _ => original,
+                    };
                     if (CardContrast(result, terminal, card, layer) < 4.5)
                     {
                         failures.Add($"{theme.Key} {text} ({before:F2})");

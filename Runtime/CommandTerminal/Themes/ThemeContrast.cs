@@ -63,12 +63,37 @@
 
         internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer)
         {
+            return Measure(foreground, surface, backdropLayer, null);
+        }
+
+        internal static ActionInk ChooseActionInk(Color foreground, Color terminal, Color card, Color? control)
+        {
+            if (TextMinimum <= Measure(foreground, terminal, card, control).Ratio)
+            {
+                return ActionInk.Theme;
+            }
+            double dark = Measure(Color.black, terminal, card, control).Ratio;
+            double light = Measure(Color.white, terminal, card, control).Ratio;
+            return dark < light ? ActionInk.White : ActionInk.Black;
+        }
+
+        internal static double Linearize(double channel)
+        {
+            return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        private static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control)
+        {
             double worstRatio = double.PositiveInfinity;
             string worstBackdrop = string.Empty;
             foreach ((string name, Color game) in Backdrops)
             {
                 Color baseColor = Over(surface, game);
                 Color background = backdropLayer is Color layer ? Over(layer, baseColor) : baseColor;
+                if (control is Color fill)
+                {
+                    background = Over(fill, background);
+                }
                 double front = Luminance(Over(foreground, background));
                 double back = Luminance(background);
                 double ratio = (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
@@ -80,11 +105,6 @@
             }
 
             return (worstRatio, worstBackdrop);
-        }
-
-        internal static double Linearize(double channel)
-        {
-            return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
         }
 
         private static Color Over(Color foreground, Color opaqueBackground)
@@ -100,6 +120,15 @@
         private static double Luminance(Color color)
         {
             return 0.2126 * Linearize(color.r) + 0.7152 * Linearize(color.g) + 0.0722 * Linearize(color.b);
+        }
+
+        internal enum ActionInk
+        {
+            [Obsolete("Use Theme for the original foreground.")]
+            Unknown = 0,
+            Theme = 1,
+            Black = 2,
+            White = 3,
         }
     }
 }

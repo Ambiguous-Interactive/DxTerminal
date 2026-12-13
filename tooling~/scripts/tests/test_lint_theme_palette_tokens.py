@@ -159,7 +159,7 @@ class ThemePaletteTests(unittest.TestCase):
             (".completion-detail-title", False),
             (".completion-type-Number", False),
             (".terminal-validation", False),
-            (".terminal-actions-run:focus", False),
+            (".terminal-actions-run:focus", True),
             (".dxt-legacy .palette-prompt", False),
         ):
             with self.subTest(selector=selector):
