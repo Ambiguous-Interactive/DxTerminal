@@ -3,29 +3,42 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 DOCS_DIR = Path(__file__).resolve().parent
-REQUIRED_API_PAGES = (
-    "WallstopStudios.DxCommandTerminal.Backend.Terminal",
-    "WallstopStudios.DxCommandTerminal.Backend.CommandShell",
-    "WallstopStudios.DxCommandTerminal.Backend.CommandArg",
-    "WallstopStudios.DxCommandTerminal.Backend.CommandBuilder",
-    "WallstopStudios.DxCommandTerminal.Backend.CommandInfo",
-    "WallstopStudios.DxCommandTerminal.Backend.CommandAutoComplete",
-    "WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute",
-    "WallstopStudios.DxCommandTerminal.UI.TerminalUI",
-    "WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI",
-    "WallstopStudios.DxCommandTerminal.Themes.TerminalThemePack",
-    "WallstopStudios.DxCommandTerminal.Themes.TerminalFontPack",
-)
+REQUIRED_API_PAGES = {
+    "WallstopStudios.DxCommandTerminal.Backend.Terminal":
+        "Access the current session and write messages to its log.",
+    "WallstopStudios.DxCommandTerminal.Backend.CommandShell":
+        "Register and run commands and manage shell variables.",
+    "WallstopStudios.DxCommandTerminal.Backend.CommandArg":
+        "Read a token as a typed value.",
+    "WallstopStudios.DxCommandTerminal.Backend.CommandBuilder":
+        "Define a command with typed arguments, validation and suggestions.",
+    "WallstopStudios.DxCommandTerminal.Backend.CommandInfo":
+        "Inspect a registered command and its help text.",
+    "WallstopStudios.DxCommandTerminal.Backend.CommandAutoComplete":
+        "Find matches for a command prefix.",
+    "WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute":
+        "Expose a C# method as a command.",
+    "WallstopStudios.DxCommandTerminal.UI.TerminalUI":
+        "Open the terminal, switch tabs and control its appearance.",
+    "WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI":
+        "Configure the quick-launch bar.",
+    "WallstopStudios.DxCommandTerminal.Themes.TerminalThemePack":
+        "Define and share terminal colors.",
+    "WallstopStudios.DxCommandTerminal.Themes.TerminalFontPack":
+        "Set the list of fonts available in the terminal.",
+}
 LINK_XREF = re.compile(r"\[([^\]]+)\]\(xref:([^)]+)\)")
 INLINE_XREF = re.compile(r"<xref:([^>]+)>")
 SAMPLE = re.compile(r"\[!code-csharp\[([^\]]+)\]\(samples/([\w.-]+\.cs)\)\]")
@@ -106,6 +119,65 @@ def build_api(docs_dir: Path) -> int:
     return len(modules)
 
 
+def api_markdown(page: Path) -> str:
+    """Keep DocFX member IDs and links, exposing the outline to Material and search."""
+    source = page.read_text(encoding="utf-8-sig")
+    # The pinned DocFX template emits XHTML inside the article, except for
+    # the presence-only attribute on overload anchors.
+    article = re.findall(r"<article\b[^>]*>.*?</article>", source, re.DOTALL)
+    if len(article) != 1:
+        raise ValueError(f"Expected one DocFX article in {page.name}")
+    try:
+        root = ET.fromstring(article[0].replace(" data-overload>", ' data-overload="">'))
+    except ET.ParseError as error:
+        raise ValueError(f"Invalid DocFX article in {page.name}: {error}") from error
+    if len(root.findall("h1")) != 1:
+        raise ValueError(f"Missing unique DocFX title in {page.name}")
+
+    # Keep prose in HTML blocks. Expose headings and fenced C# signatures
+    # so Material can highlight and copy code without changing the tokens.
+    result: list[str] = []
+    aliases: set[str] = set()
+    namespace = root.find("h2") is None
+    for node in root:
+        if node.tag in {"h1", "h2", "h3"}:
+            heading = " ".join("".join(node.itertext()).split())
+            anchor = node.get("id")
+            if not heading or not anchor or not re.fullmatch(r"[\w.-]+", anchor):
+                raise ValueError(f"Invalid DocFX heading in {page.name}")
+            level = 2 if namespace and node.tag == "h3" else int(node.tag[1])
+            title = re.sub(r"([_*\[\]])", r"\\\1", html.escape(heading, quote=False))
+            if node.tag == "h3":
+                title = re.sub(r"\((?!\))", "(<wbr>", title, count=1)
+            result.append(f"{'#' * level} {title} {{ #{anchor} .dx-api-heading }}")
+            continue
+        if node.tag == "div" and not len(node) and not (node.text or "").strip():
+            continue
+        if node.get("class") == "codewrapper":
+            signature = node.find("pre/code")
+            if signature is None:
+                raise ValueError(f"Missing DocFX signature in {page.name}")
+            code = "".join(signature.itertext()).rstrip()
+            fence = "```"
+            while fence in code:
+                fence += "`"
+            result.append(f"{fence}csharp\n{code}\n{fence}")
+            continue
+        # DocFX repeats the group ID on every overload. One link to the first
+        # signature keeps that URL and each overload's distinct heading valid.
+        if node.tag == "a" and "data-overload" in node.attrib:
+            alias = node.attrib["id"]
+            if alias in aliases:
+                continue
+            aliases.add(alias)
+        node.tail = None
+        body = ET.tostring(node, encoding="unicode", method="html")
+        if node.get("class") == "typelist inheritedMembers":
+            body = '<details data-search-exclude><summary>Inherited Members</summary>' + body + '</details>'
+        result.append(f'<div class="dx-api">{body}</div>')
+    return "\n\n".join(result) + "\n"
+
+
 def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple[int, int]:
     guides = docs_dir / "obj/guides"
     remove_tree(guides)
@@ -140,20 +212,31 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
             "(https://github.com/Ambiguous-Interactive/DxTerminal/tree/master/Runtime)",
         ))
     else:
+        rendered = docs_dir / "obj/docfx"
+        remove_tree(rendered)
         subprocess.run(["dotnet", "docfx", "build", "docfx.json"], cwd=docs_dir, check=True)
-        # This DocFX build log includes the absolute Windows checkout path.
-        (api / "manifest.json").unlink(missing_ok=True)
-        index.extend(("## Common types", ""))
-        for uid in REQUIRED_API_PAGES:
-            index.append(f"- [`{uid.rsplit('.', 1)[-1]}`]({uid}.html)")
+        # Leave the second theme and absolute checkout paths in DocFX's scratch tree.
+        shutil.copyfile(rendered / "xrefmap.yml", api / "xrefmap.yml")
+        for page in sorted(rendered.glob("*.html")):
+            if page.name != "toc.html":
+                (api / (page.stem + ".md")).write_text(api_markdown(page), encoding="utf-8")
+        index.extend((
+            "Search for a type or method such as `RunCommand`. Open a result to see",
+            "its C# signature and a link you can share with your team.",
+            "",
+            "## Common types",
+            "",
+        ))
+        for uid, description in REQUIRED_API_PAGES.items():
+            index.append(f"- [`{uid.rsplit('.', 1)[-1]}`]({uid}.md) · {description}")
         namespaces = sorted(
-            page for page in api.glob("WallstopStudios.DxCommandTerminal.*.html")
+            page for page in api.glob("WallstopStudios.DxCommandTerminal.*.md")
             if page.stem.count(".") == 2
         )
         if namespaces:
             index.extend(("", "## All namespaces", ""))
             for page in namespaces:
-                index.append(f"- [`{page.stem}`]({page.name})")
+                index.append(f"- [`{page.stem.rsplit('.', 1)[-1]}`]({page.name})")
     (api / "index.md").write_text("\n".join(index) + "\n", encoding="utf-8")
 
     def example(match: re.Match[str]) -> str:
@@ -170,8 +253,8 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
             text = LINK_XREF.sub(r"\1 (`\2`)", text)
             text = INLINE_XREF.sub(r"`\1`", text)
         else:
-            text = LINK_XREF.sub(r"[\1](api/\2.html)", text)
-            text = INLINE_XREF.sub(r"[`\1`](api/\1.html)", text)
+            text = LINK_XREF.sub(r"[\1](api/\2.md)", text)
+            text = INLINE_XREF.sub(r"[`\1`](api/\1.md)", text)
         (guides / file.name).write_bytes(SAMPLE.sub(example, text).encode("utf-8"))
     return len(sources), len(sample_sources)
 

@@ -14,6 +14,11 @@
     using UnityEditor;
 #endif
 
+    /// <summary>
+    ///     Shows the log, command input, Actions and Watches in a UI Toolkit document.
+    ///     Call <see cref="ToggleSmall"/> or <see cref="ToggleFull"/> from an input handler.
+    ///     Use <see cref="Opened"/> and <see cref="Closed"/> to suspend and restore game input.
+    /// </summary>
     [Icon("Packages/com.wallstop-studios.dxcommandterminal/Editor/Icons/DxTerminal.png")]
     [DisallowMultipleComponent]
     public sealed class TerminalUI : MonoBehaviour
@@ -49,10 +54,13 @@
          */
         private const int FindScrollFrameBudget = 4;
 
+        /// <summary>Fires when a closed terminal opens. Switching between the two open sizes keeps it open.</summary>
         public event Action<TerminalUI> Opened;
 
+        /// <summary>Fires when the terminal changes from an open state to closed.</summary>
         public event Action<TerminalUI> Closed;
 
+        /// <summary>The current terminal component, or <c>null</c>. The reference can survive disabling. Check <c>isActiveAndEnabled</c> before use.</summary>
         public static TerminalUI Instance { get; private set; }
 
         // Cache log callback to reduce allocations
@@ -71,36 +79,43 @@
         private static TerminalUI _configOwner;
 
         // ReSharper disable once MemberCanBePrivate.Global
+        /// <summary>Whether the terminal is closed and its window has finished moving.</summary>
         public bool IsClosed
         {
             get { return !IsOpenState(_state) && Mathf.Approximately(_currentWindowHeight, _targetWindowHeight); }
         }
 
+        /// <summary>The active theme identifier. Use <see cref="CurrentFriendlyTheme"/> for display.</summary>
         public string CurrentTheme
         {
             get { return !string.IsNullOrWhiteSpace(_runtimeTheme) ? _runtimeTheme : _persistedTheme; }
         }
 
+        /// <summary>The display name of the active theme.</summary>
         public string CurrentFriendlyTheme
         {
             get { return ThemeNameHelper.GetFriendlyThemeName(CurrentTheme); }
         }
 
+        /// <summary>The active font, including any runtime override.</summary>
         public Font CurrentFont
         {
             get { return _runtimeFont != null ? _runtimeFont : _persistedFont; }
         }
 
+        /// <summary>The text size in use, including any runtime override.</summary>
         public TerminalTextSize CurrentTextSize
         {
             get { return TerminalTextSizeMetrics.Normalize(_runtimeTextSize ?? _persistedTextSize); }
         }
 
+        /// <summary>The motion setting in use, including any runtime override.</summary>
         public TerminalMotionPreset CurrentMotionPreset
         {
             get { return TerminalMotionPresetMetrics.Normalize(_runtimeMotionPreset ?? _persistedMotionPreset); }
         }
 
+        /// <summary>The tab selected in this terminal.</summary>
         public TerminalTab ActiveTab
         {
             get { return _activeTab; }
@@ -159,65 +174,85 @@
             get { return keyBindings ??= new ConsoleKeyBindings(); }
         }
 
+        /// <summary>Target height of the full terminal as a fraction of the available height.</summary>
         [Header("Window")]
         [Range(0, 1)]
         public float maxHeight = 0.7f;
 
+        /// <summary>Target height of the small terminal as a fraction of the full terminal height.</summary>
         [SerializeField]
         [Range(0, 1)]
         public float smallTerminalRatio = 0.4714285f;
 
+        /// <summary>Use the narrow layout below this width in UI Toolkit points. Set it to zero to disable that layout.</summary>
         [Tooltip("Use narrow layout below this width in UI Toolkit points. Zero disables it; negative values act as zero.")]
         [Min(0)]
         public int narrowWindowBreakpoint = 480;
 
+        /// <summary>
+        ///     Minimum height of the small window in the narrow layout, in UI Toolkit points.
+        ///     Set it to zero to remove this minimum. Wrapped controls and a log row can still require more room.
+        /// </summary>
         [Tooltip(
             "Minimum small-window height in UI Toolkit points for narrow layout. Wrapped controls plus a log row may exceed the full height, up to the viewport. Zero disables the floor; negative values act as zero."
         )]
         [Min(0)]
         public int narrowWindowMinimumHeight = 288;
 
+        /// <summary>Edge where the window opens. Auto chooses the bottom on narrow screens and the top on wider screens.</summary>
         [Tooltip("Auto anchors narrow windows to the bottom and wider windows to the top.")]
         public TerminalAnchor windowAnchor = TerminalAnchor.Auto;
 
+        /// <summary>Fits the window within the screen safe area to avoid cutouts.</summary>
         public bool respectSafeArea = true;
 
+        /// <summary>Legacy opening curve. Use <see cref="SetMotionPreset"/> for new configurations.</summary>
         [HideInInspector]
         [Tooltip("Legacy curve the console followed from closed -> open; migrated to CurrentMotionPreset.")]
         public AnimationCurve easeOutCurve = new() { keys = new[] { new Keyframe(0, 0), new Keyframe(1, 1) } };
 
+        /// <summary>Legacy opening duration in seconds. The motion preset replaces this value after migration.</summary>
         [HideInInspector]
         [Tooltip("Legacy duration for the ease-out animation in seconds; migrated to CurrentMotionPreset.")]
         public float easeOutTime = TerminalMotionPresetMetrics.DefaultLegacyDurationSeconds;
 
+        /// <summary>Legacy closing curve. Use <see cref="SetMotionPreset"/> for new configurations.</summary>
         [HideInInspector]
         [Tooltip("Legacy curve the console followed from open -> closed; migrated to CurrentMotionPreset.")]
         public AnimationCurve easeInCurve = new() { keys = new[] { new Keyframe(0, 0), new Keyframe(1, 1) } };
 
+        /// <summary>Legacy closing duration in seconds. The motion preset replaces this value after migration.</summary>
         [HideInInspector]
         [Tooltip("Legacy duration for the ease-in animation in seconds; migrated to CurrentMotionPreset.")]
         public float easeInTime = TerminalMotionPresetMetrics.DefaultLegacyDurationSeconds;
 
+        /// <summary>Controls when the command input shows hints.</summary>
         [Header("Hints")]
         public HintDisplayMode hintDisplayMode = HintDisplayMode.AutoCompleteOnly;
 
+        /// <summary>Allows the user to select a hint with the pointer.</summary>
         public bool makeHintsClickable = true;
 
+        /// <summary>Shows pinned watches in a corner of the screen while the terminal is closed.</summary>
         [Header("Watches")]
         [Tooltip("Show the corner HUD with the pinned watches while the terminal is closed.")]
         public bool watchesHudEnabled = true;
 
+        /// <summary>Screen corner for the pinned watches display.</summary>
         [Tooltip("Screen corner the Watches HUD anchors to.")]
         public TerminalHudCorner watchesHudCorner = TerminalHudCorner.BottomRight;
 
+        /// <summary>Maximum number of rows in the corner display. The Watches tab retains all pins.</summary>
         [Tooltip("Maximum rows the Watches HUD shows; extra pinned watches stay in the tab.")]
         [Min(1)]
         public int watchesHudMaxRows = 6;
 
+        /// <summary>Number of times per second the main thread samples watch getters. The range is 0.5 to 30.</summary>
         [Tooltip("Times per second watch getters run on the main thread; clamped to 0.5-30 Hz.")]
         [Min(0.5f)]
         public float watchesSampleRate = 4f;
 
+        /// <summary>Input bindings for terminal shortcuts and navigation.</summary>
         public ConsoleKeyBindings keyBindings = new();
 
         [SerializeField]
@@ -276,11 +311,14 @@
         private CommandWatchRegistry _watchesPinHookedRegistry;
 #endif
 
+        /// <summary>Refreshes shared command state when the component initializes. This can replace the session shell.</summary>
         [Tooltip("Will reset static command state in OnEnable and Start when set to true")]
         public bool resetStateOnInit;
 
+        /// <summary>Skips consecutive copies of the same command when moving through history.</summary>
         public bool skipSameCommandsInHistory = true;
 
+        /// <summary>Skips built-in commands during automatic registration.</summary>
         [SerializeField]
         public bool ignoreDefaultCommands;
 
@@ -513,6 +551,7 @@
          */
         private readonly TextFieldUndo _commandUndo = new();
 
+        /// <summary>Prepares the log view cache. Add this component to a GameObject through Unity.</summary>
         public TerminalUI()
         {
             _logWindowCache = new LogWindowCache(_logFilter);
@@ -1491,11 +1530,13 @@
             return true;
         }
 
+        /// <summary>Closes the terminal if it already has the requested state. Otherwise switches to that state.</summary>
         public void ToggleState(TerminalState newState)
         {
             SetState(_state == newState ? TerminalState.Closed : newState);
         }
 
+        /// <summary>Switches between closed, small and full states. Opening the terminal closes Quick launch.</summary>
         public void SetState(TerminalState newState)
         {
             if (_isClosingForDisable && IsOpenState(newState))
@@ -1579,6 +1620,7 @@
             }
         }
 
+        /// <summary>Selects a random available font from the assigned font pack and returns the resulting font.</summary>
         public Font SetRandomFont(bool persist = false)
         {
             if (_fontPack == null)
@@ -1619,6 +1661,7 @@
             return newFont;
         }
 
+        /// <summary>Applies a font to this terminal. Set <c>persist</c> to update the stored font.</summary>
         public void SetFont(Font font, bool persist = false)
         {
             WriteFontDefinition(font);
@@ -1652,6 +1695,7 @@
             }
         }
 
+        /// <summary>Selects a random theme from the assigned theme pack and returns its identifier.</summary>
         public string SetRandomTheme(bool persist = false)
         {
             if (_themePack == null)
@@ -1678,6 +1722,7 @@
             return newTheme;
         }
 
+        /// <summary>Selects a theme by name. Set <c>persist</c> to update the stored choice.</summary>
         public void SetTheme(string theme, bool persist = false)
         {
             string friendlyThemeName = ThemeNameHelper.GetFriendlyThemeName(theme);
@@ -1775,6 +1820,7 @@
             }
         }
 
+        /// <summary>Changes the text size. Set <c>persist</c> to update the stored choice.</summary>
         public void SetTextSize(TerminalTextSize size, bool persist = false)
         {
             TerminalTextSize normalized = TerminalTextSizeMetrics.Normalize(size);
@@ -1808,6 +1854,7 @@
             }
         }
 
+        /// <summary>Changes the motion setting. Set <c>persist</c> to update the stored choice.</summary>
         public void SetMotionPreset(TerminalMotionPreset preset, bool persist = false)
         {
             TerminalMotionPreset normalized = TerminalMotionPresetMetrics.Normalize(preset);
@@ -1855,6 +1902,7 @@
             pin the caret visible so rendered pixels never depend on elapsed
             wall time; resume re-arms the normal blink schedule.
          */
+        /// <summary>Keeps the input caret visible while paused and resumes blinking when the pause ends.</summary>
         public void SetCursorBlinkPaused(bool paused)
         {
             if (!paused)
@@ -1868,6 +1916,7 @@
             _commandInput?.EnableInClassList("styled-cursor", true);
         }
 
+        /// <summary>Recalls the previous history entry into the input of an open terminal.</summary>
         public void HandlePrevious()
         {
             if (!IsOpenState(_state))
@@ -1878,6 +1927,7 @@
             RecallHistoryLine(Terminal.History?.Previous(skipSameCommandsInHistory));
         }
 
+        /// <summary>Moves forward through command history in an open terminal.</summary>
         public void HandleNext()
         {
             if (!IsOpenState(_state))
@@ -1888,21 +1938,28 @@
             RecallHistoryLine(Terminal.History?.Next(skipSameCommandsInHistory));
         }
 
+        /// <summary>Closes this terminal.</summary>
         public void Close()
         {
             SetState(TerminalState.Closed);
         }
 
+        /// <summary>Opens the small terminal, or closes it if it is already small.</summary>
         public void ToggleSmall()
         {
             ToggleState(TerminalState.OpenSmall);
         }
 
+        /// <summary>Opens the full terminal, or closes it if it is already full.</summary>
         public void ToggleFull()
         {
             ToggleState(TerminalState.OpenFull);
         }
 
+        /// <summary>
+        ///     Echoes the current input, runs the command and logs any queued errors.
+        ///     The terminal must be open and the input must contain a command.
+        /// </summary>
         public void EnterCommand()
         {
             if (!IsOpenState(_state))
@@ -2091,6 +2148,7 @@
             _actionsView?.FocusActiveCardFirstField();
         }
 
+        /// <summary>Cycles through input completions. Pass <c>false</c> to move backward.</summary>
         public void CompleteCommand(bool searchForward = true)
         {
             if (!IsOpenState(_state))
