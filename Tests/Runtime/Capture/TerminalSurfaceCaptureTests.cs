@@ -932,6 +932,7 @@
                 Terminal.Log("Checkpoint saved");
                 _terminal._commandInput.value = "help";
                 yield return SettleRenders();
+                yield return WaitForCompletionHints("help");
                 Assert.That(_terminal.CurrentFont, Is.SameAs(font));
                 yield return CaptureSurface("DefaultFont-" + font.name, CaptureBounds.Default(), 960, 420);
                 AssertAcceptable(_lastOutcome);
