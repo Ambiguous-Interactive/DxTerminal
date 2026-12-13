@@ -398,3 +398,11 @@ class PublishedGuideTests(unittest.TestCase):
         self.assertIn("topics", paths)
         for path in paths:
             self.assertTrue((self.guides / f"{path}.md").is_file(), f"README link missing: {path}")
+
+    def test_readme_keeps_links_to_the_original_media_without_embedding_them(self) -> None:
+        text = (self.root / "README.md").read_text(encoding="utf-8")
+        archive = "https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/"
+        for name in ("Hotkeys.png", "ManagedStrippingLevel.png", "demo.gif"):
+            with self.subTest(name=name):
+                self.assertTrue((self.root / "Media" / name).is_file())
+                self.assertRegex(text, rf"(?<!!)\[[^\]\n]+\]\({re.escape(archive + name)}\)")

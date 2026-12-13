@@ -63,6 +63,10 @@ For a command that belongs to a scene object, inherit from `TerminalCommandBehav
 Looking for a section from the longer README? Use the [topic map](https://ambiguous-interactive.github.io/DxTerminal/topics.html) or
 [browse the Markdown guides on GitHub](https://github.com/Ambiguous-Interactive/DxTerminal/tree/master/Documentation~).
 
+Earlier versions showed the [Hotkeys inspector](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/Hotkeys.png) and
+[Managed Stripping Level in Player Settings](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/ManagedStrippingLevel.png). You can also watch the
+[original demo (GIF, 7.5 MiB)](https://raw.githubusercontent.com/Ambiguous-Interactive/DxTerminal/master/Media/demo.gif).
+
 ## License and origin
 
 DxTerminal is a fork of [Command Terminal](https://github.com/stillwwater/command_terminal), originally inspired by [Jonathan Blow's console](https://youtu.be/N2UdveBwWY4).
