@@ -162,6 +162,52 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void AResetDuringLayoutIsRetriedUntilThePinnedRowIsVisible()
+        {
+            LogTailFollower follower = new();
+            follower.Pin(Extent, awaitingRow: true);
+            for (int pass = 0; pass < 3; ++pass)
+            {
+                Assert.That(follower.Observe(0f, Extent, false, rowReady: false), Is.True);
+                follower.Pin(Extent, awaitingRow: true);
+            }
+
+            Assert.That(follower.Observe(Extent, Extent, false, rowReady: false), Is.True);
+            Assert.That(follower.Observe(Extent, Extent, false, rowReady: true), Is.False);
+            Assert.That(follower.AwaitingRow, Is.False);
+            Assert.That(follower.Observe(0f, Extent, false), Is.False);
+            Assert.That(follower.Detached, Is.True);
+        }
+
+        [Test]
+        public void AFailedBindingCannotKeepRequestingTheTailForever()
+        {
+            LogTailFollower follower = new();
+            follower.Pin(Extent, awaitingRow: true);
+            for (int pass = 0; pass < LogTailFollower.RestoreFrameBudget; ++pass)
+            {
+                if (follower.Observe(0f, Extent, false, rowReady: false))
+                {
+                    follower.Pin(Extent, awaitingRow: true);
+                }
+            }
+
+            Assert.That(follower.AwaitingRow, Is.False);
+            Assert.That(follower.Observe(0f, Extent, false, rowReady: false), Is.False);
+        }
+
+        [Test]
+        public void APageKeyCancelsTheOutstandingRowRequest()
+        {
+            LogTailFollower follower = new();
+            follower.Pin(Extent, awaitingRow: true);
+            follower.Detach(0f, Extent);
+            Assert.That(follower.AwaitingRow, Is.False);
+            Assert.That(follower.Observe(0f, Extent, true, rowReady: false), Is.False);
+            Assert.That(follower.Detached, Is.True);
+        }
+
+        [Test]
         public void ScrollingUpDetachesTheTail()
         {
             LogTailFollower follower = AttachedFollower();

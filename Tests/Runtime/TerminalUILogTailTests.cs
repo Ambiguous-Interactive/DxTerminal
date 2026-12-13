@@ -145,6 +145,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             Assert.That(original.contentContainer.childCount, Is.EqualTo(16));
             Assert.That(LogScroller().highValue, Is.GreaterThanOrEqualTo(32f));
+            yield return WaitForLogAtEnd("sixth15", "The original log has finished following before selection");
             const float parked = 8f;
             LogScroller().value = parked;
             yield return Settle();
