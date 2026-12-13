@@ -42,6 +42,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private int _downs;
         private int _moves;
         private int _ups;
+        private int _copyPresses;
+        private string _characters;
 
         private static T Load<T>(string path)
             where T : Object
@@ -68,12 +70,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             QueueKey.Invoke(null, new object[] { key });
         }
 
-        private static void Type(string text)
+        private static void PumpKeys(int before)
         {
+            Note($"Native events before keys={before}, after keys={Event.GetEventCount()}");
+            if (!Application.isBatchMode)
+            {
+                return;
+            }
+
+            /*
+                In a batch coroutine the provider has already read this frame's
+                events. Read the native queue before the next editor update
+                clears it. Leave dispatch, focus and text handling to Unity.
+             */
+            Type provider = Type.GetType("UnityEngine.InputForUI.EventProvider, UnityEngine.InputForUIModule", true);
+            MethodInfo update = provider.GetMethod("NotifyUpdate", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(update, Is.Not.Null, "Check the input provider on this Unity version.");
+            update.Invoke(null, null);
+        }
+
+        private static void TypeCharacters(string text)
+        {
+            int before = Event.GetEventCount();
             foreach (char letter in text)
             {
                 NativeKey(new Event { type = EventType.KeyDown, character = letter });
             }
+            PumpKeys(before);
         }
 
         [UnitySetUp]
@@ -128,6 +151,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _downs = 0;
             _moves = 0;
             _ups = 0;
+            _copyPresses = 0;
+            _characters = string.Empty;
+            _root.RegisterCallback<KeyDownEvent>(
+                evt =>
+                {
+                    if (evt.ctrlKey && evt.keyCode == KeyCode.C)
+                    {
+                        ++_copyPresses;
+                    }
+                    if (evt.character != '\0' && !evt.ctrlKey)
+                    {
+                        _characters += evt.character;
+                    }
+                    Note($"Panel key={evt.keyCode}, character={(int)evt.character}, modifiers={evt.modifiers}, target={evt.target}");
+                },
+                TrickleDown.TrickleDown
+            );
             _root.RegisterCallback<PointerDownEvent>(
                 evt =>
                 {
@@ -232,6 +272,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(field.value.Substring(first, length), Is.EqualTo("MARKER"));
             Assert.That(_downs, Is.EqualTo(1));
             GUIUtility.systemCopyBuffer = "before selection";
+            int before = Event.GetEventCount();
+            NativeKey(
+                new Event
+                {
+                    type = EventType.KeyDown,
+                    keyCode = KeyCode.LeftControl,
+                    modifiers = EventModifiers.Control,
+                }
+            );
             NativeKey(
                 new Event
                 {
@@ -248,7 +297,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     modifiers = EventModifiers.Control,
                 }
             );
+            NativeKey(new Event { type = EventType.KeyUp, keyCode = KeyCode.LeftControl });
+            PumpKeys(before);
             yield return Frames();
+            Assert.That(_copyPresses, Is.EqualTo(1), "One Ctrl+C must reach the panel.");
             Assert.That(GUIUtility.systemCopyBuffer, Is.EqualTo("MARKER"));
             Note("Ctrl+C preserved the selected substring.");
         }
@@ -297,8 +349,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             TextField search = _root.Q<TextField>("LogSearchInput");
             yield return Click(search.Q("unity-text-input"));
             Assert.That(_terminal.SearchOwnsFocus, Is.True);
-            Type("marker");
+            TypeCharacters("marker");
             yield return Frames(8);
+            Assert.That(_characters, Is.EqualTo("marker"), "Each character must reach the focused panel once.");
             Assert.That(search.value, Is.EqualTo("marker"));
             VisualElement content = _root.Q<ScrollView>("LogScrollView").contentContainer;
             Assert.That(content.childCount, Is.EqualTo(2));
