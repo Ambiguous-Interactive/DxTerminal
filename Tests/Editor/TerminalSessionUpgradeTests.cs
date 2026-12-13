@@ -49,9 +49,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             string name = $"Assets/TerminalSession-{Guid.NewGuid():N}";
             string scenePath = name + ".unity";
             string assetPath = name + ".asset";
+            Scene original = SceneManager.GetActiveScene();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             try
             {
+                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
                 GameObject owner = new("Legacy");
                 owner.SetActive(false);
                 SceneManager.MoveGameObjectToScene(owner, scene);
@@ -73,6 +76,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
                 EditorSceneManager.CloseScene(scene, true);
                 scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
                 terminal = scene.GetRootGameObjects()[0].GetComponent<TerminalUI>();
                 Assert.That(terminal._settings == settings, Is.True);
                 Assert.That(terminal.id, Is.EqualTo(id));
@@ -104,6 +109,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 }
                 AssetDatabase.DeleteAsset(scenePath);
                 AssetDatabase.DeleteAsset(assetPath);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
             }
         }
 
