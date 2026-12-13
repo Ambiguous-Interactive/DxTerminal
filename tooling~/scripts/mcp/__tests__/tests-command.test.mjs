@@ -1663,6 +1663,30 @@ test("a second process cannot publish between checking ownership and removing th
   });
 });
 
+test("a replacement before cleanup prevents an empty result from counting", async () => {
+  let clock = 0;
+  let checks = 0;
+  const result = await awaitRunClaim({
+    claim: "claim",
+    request: "request",
+    token: "mine",
+    expectMode: "playmode",
+    read: (file) => file === "request" ? "token=mine mode=playmode" : "",
+    pollNoMatch: async () => noMatches,
+    consume: () => {
+      // Another process published its request before this one obtained the lock.
+      checks++;
+      return false;
+    },
+    startGraceMs: 100,
+    deadline: 1000,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; }
+  });
+  assert.equal(checks, 1);
+  assert.equal(result.state, "no-start");
+});
+
 test("a failed removal does not leave the update locked", async (t) => {
   await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 5_000 }, async (options) => {
     const { reporter } = options;
