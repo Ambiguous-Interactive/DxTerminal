@@ -337,7 +337,9 @@
 
         [TestCase("button-text", null)]
         [TestCase("button-hover-text", "button-hover-bg")]
-        public void ClassicTraceButtonsKeepReadableColorsOnEveryBackdrop(string text, string fill)
+        [TestCase("input-text-color", "input-field-bg")]
+        [TestCase("button-selected-text", "button-selected-bg")]
+        public void ClassicCardControlsKeepReadableColorsOnEveryBackdrop(string text, string fill)
         {
             int count = 0;
             int corrections = 0;
