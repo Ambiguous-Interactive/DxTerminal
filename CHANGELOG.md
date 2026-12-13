@@ -104,6 +104,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Match the scrollbars for Actions, Watches and suggestions to the active theme. Keep full touch targets behind narrow indicators ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the window controls beside Actions and show the Log tab when you search ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Scale watch readings and pins with the text size and show sources below narrow rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep disabled Actions controls readable and preserve the selection and focus ring during a press ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
