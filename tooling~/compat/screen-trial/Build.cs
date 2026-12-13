@@ -53,12 +53,15 @@ namespace DxTerminalScreenTrial
                 PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Low);
                 PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
                 PlayerSettings.runInBackground = true;
+                PlayerSettings.defaultScreenWidth = 960;
+                PlayerSettings.defaultScreenHeight = 720;
+                PlayerSettings.resizableWindow = true;
                 PlayerSettings.companyName = "DxTerminalTests";
                 PlayerSettings.productName = "InputTrial";
                 BuildPlayerOptions options = new()
                 {
-                    target = BuildTarget.StandaloneWindows64,
-                    locationPathName = Path.Combine(output, "Player", "Game.exe"),
+                    target = BuildTarget.StandaloneLinux64,
+                    locationPathName = Path.Combine(output, "Player", "Game.x86_64"),
                     scenes = new[] { scene },
                     options = BuildOptions.None,
                 };
@@ -67,7 +70,7 @@ namespace DxTerminalScreenTrial
                 {
                     throw new BuildFailedException("Screen trial build failed");
                 }
-                File.WriteAllText(Path.Combine(output, "screen-build.txt"), $"WindowsPlayer Mono Low {report.summary.totalTime} {report.summary.totalSize}");
+                File.WriteAllText(Path.Combine(output, "screen-build.txt"), $"LinuxPlayer Mono Low {report.summary.totalTime} {report.summary.totalSize}");
                 EditorApplication.Exit(0);
             }
             catch (Exception exception)

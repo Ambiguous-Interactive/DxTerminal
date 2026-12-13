@@ -6,12 +6,10 @@ namespace DxTerminalScreenTrial
     using System.IO;
     using UnityEngine;
     using UnityEngine.InputSystem;
-    using UnityEngine.InputSystem.LowLevel;
     using UnityEngine.Rendering;
     using UnityEngine.UIElements;
     using WallstopStudios.DxCommandTerminal.Backend;
     using WallstopStudios.DxCommandTerminal.UI;
-    using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
     public sealed class ScreenTrial : MonoBehaviour
     {
@@ -23,7 +21,18 @@ namespace DxTerminalScreenTrial
         public TerminalUI terminal;
         private readonly Evidence _report = new();
         private Mouse _mouse;
-        private Keyboard _keyboard;
+        private int _event;
+
+        [Serializable]
+        private sealed class Request
+        {
+            public int id;
+            public string action;
+            public int x;
+            public int y;
+            public bool down;
+        }
+
         private VisualElement _root;
         private PanelSettings _settings;
         private string _directory;
@@ -44,6 +53,8 @@ namespace DxTerminalScreenTrial
             public int characterEvents;
             public bool batchMode;
             public bool focus;
+            public bool nativeMouse;
+            public bool nativeKeyboard;
             public bool drag;
             public bool range;
             public bool line;
@@ -68,6 +79,7 @@ namespace DxTerminalScreenTrial
         private IEnumerator Start()
         {
             Application.runInBackground = true;
+            Application.targetFrameRate = 60;
             string[] args = Environment.GetCommandLineArgs();
             _directory = args[Array.IndexOf(args, "-dxScreen") + 1];
             _report.token = args[Array.IndexOf(args, "-dxToken") + 1];
@@ -119,6 +131,8 @@ namespace DxTerminalScreenTrial
                 _report.passed =
                     string.IsNullOrEmpty(_report.failure)
                     && _report.focus
+                    && _report.nativeMouse
+                    && _report.nativeKeyboard
                     && _report.drag
                     && _report.range
                     && _report.line
@@ -129,14 +143,6 @@ namespace DxTerminalScreenTrial
                     && _report.restored
                     && _report.presses == _report.releases;
                 Save();
-                if (_mouse != null)
-                {
-                    InputSystem.RemoveDevice(_mouse);
-                }
-                if (_keyboard != null)
-                {
-                    InputSystem.RemoveDevice(_keyboard);
-                }
                 Application.Quit(_report.passed ? 0 : 2);
             }
         }
@@ -177,10 +183,13 @@ namespace DxTerminalScreenTrial
             _settings = document.panelSettings;
             Check(_settings != null && _settings.targetTexture == null, "The menu terminal must render to the game screen");
             _root = document.rootVisualElement;
-            _mouse = InputSystem.AddDevice<Mouse>();
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse.MakeCurrent();
-            _keyboard.MakeCurrent();
+            yield return Desktop("focus");
+            yield return Frames(10);
+            _mouse = Mouse.current;
+            _report.nativeMouse = _mouse != null && _mouse.native;
+            _report.nativeKeyboard = Keyboard.current != null && Keyboard.current.native;
+            Check(_report.nativeMouse && _report.nativeKeyboard, "The player needs both native devices");
+            Check(Application.isFocused && !Application.isBatchMode, "A focused desktop is required");
             _root.RegisterCallback<PointerDownEvent>(
                 _ =>
                 {
@@ -264,12 +273,9 @@ namespace DxTerminalScreenTrial
             yield return Capture("selection");
             Check(_report.drag, $"Selection bounds {first} and {length} after {_report.presses} pointer presses");
             GUIUtility.systemCopyBuffer = Sentinel;
-            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.LeftCtrl));
-            yield return Frames(2);
-            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.LeftCtrl, Key.C));
-            yield return Frames(2);
-            InputSystem.QueueStateEvent(_keyboard, default(KeyboardState));
+            yield return Desktop("copy");
             yield return Frames();
+            yield return Desktop("range");
             _report.range = _report.keys == 1 && string.Equals(GUIUtility.systemCopyBuffer, Expected, StringComparison.Ordinal);
             RestoreClipboard();
             Save();
@@ -283,8 +289,10 @@ namespace DxTerminalScreenTrial
             yield return Capture("expanded");
             GUIUtility.systemCopyBuffer = Sentinel;
             yield return Click(row.Q<Button>("TerminalLogCopyLine"));
+            yield return Desktop("line");
             _report.line = string.Equals(GUIUtility.systemCopyBuffer, ErrorLine, StringComparison.Ordinal);
             yield return Click(row.Q<Button>("TerminalLogCopyTrace"));
+            yield return Desktop("trace");
             _report.trace = string.Equals(GUIUtility.systemCopyBuffer, ErrorLine + Environment.NewLine + Trace, StringComparison.Ordinal);
             RestoreClipboard();
             Save();
@@ -310,11 +318,7 @@ namespace DxTerminalScreenTrial
         {
             TextField search = _root.Q<TextField>("LogSearchInput");
             yield return Click(search.Q("unity-text-input"));
-            foreach (char character in "marker")
-            {
-                InputSystem.QueueTextEvent(_keyboard, character);
-                yield return Frames(2);
-            }
+            yield return Desktop("marker");
             yield return Frames();
             VisualElement content = _root.Q<ScrollView>("LogScrollView").contentContainer;
             if (!string.Equals(search.value, "marker", StringComparison.Ordinal) || content.childCount != 2)
@@ -376,9 +380,40 @@ namespace DxTerminalScreenTrial
             Rect viewport = _root.panel.visualTree.worldBound;
             Vector2 screen = new(point.x * Screen.width / viewport.width, Screen.height - point.y * Screen.height / viewport.height);
             Check(0 <= screen.x && screen.x < Screen.width && 0 <= screen.y && screen.y < Screen.height, $"Off-screen point {screen}");
-            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen }.WithButton(MouseButton.Left, down));
+            yield return Desktop("mouse", Mathf.RoundToInt(screen.x), Mathf.RoundToInt(Screen.height - screen.y), down);
+            yield return Frames(3);
+            Vector2 actual = _mouse.position.ReadValue();
+            Check(
+                Vector2.Distance(actual, screen) <= 1.6f && _mouse.leftButton.isPressed == down,
+                $"Expected mouse at {screen} pressed {down}, received {actual} pressed {_mouse.leftButton.isPressed}"
+            );
+        }
+
+        private IEnumerator Desktop(string action, int x = 0, int y = 0, bool down = false)
+        {
+            Request request = new()
+            {
+                id = ++_event,
+                action = action,
+                x = x,
+                y = y,
+                down = down,
+            };
+            string path = Path.Combine(_directory, "event-" + _event);
+            File.WriteAllText(path + ".tmp", JsonUtility.ToJson(request));
+            File.Move(path + ".tmp", path + ".json");
+            float limit = Time.realtimeSinceStartup + 15f;
+            while (!File.Exists(path + ".done"))
+            {
+                Check(Time.realtimeSinceStartup < limit, $"No response to {action} {_event}");
+                yield return null;
+            }
             yield return Frames(2);
-            Check(Vector2.Distance(_mouse.position.ReadValue(), screen) < 1f && _mouse.leftButton.isPressed == down, "Mouse state did not arrive");
+            if (_event > 1)
+            {
+                Check(Application.isFocused, $"Lost focus during {action} {_event}");
+            }
+            Save();
         }
 
         private IEnumerator Capture(string name)

@@ -920,52 +920,36 @@ def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: st
     media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
 
 
-def windows_session_id() -> int:
-    import ctypes
-    import ctypes.wintypes as win
-    query = ctypes.WinDLL("kernel32", use_last_error=True).ProcessIdToSessionId
-    query.argtypes = (win.DWORD, ctypes.POINTER(win.DWORD))
-    query.restype = win.BOOL
-    session = win.DWORD()
-    if not query(os.getpid(), ctypes.byref(session)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return session.value
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    bundle.mkdir()
+    payload: dict[str, str] = {}
+    target = bundle / "linux.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+        for file in sorted(source.rglob("*")):
+            if not file.is_file():
+                continue
+            name = file.relative_to(source).as_posix()
+            if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                continue
+            if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                raise ValueError("Unexpected game file")
+            if name not in {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64"} and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                raise ValueError(f"Unexpected build output {name}")
+            payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+            archive.write(file, name)
+    for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                 "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+        if name not in payload:
+            raise ValueError(f"Missing player file {name}")
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+    (bundle / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def screen_flags() -> list[str]:
-    # A Windows service has no interactive desktop. Keep the GPU enabled.
-    return ["-batchmode", "-force-d3d11"] if windows_session_id() == 0 else []
-
-
-def check_screen(evidence: Path, dest: Path, version: str, run_id: str, batch_mode: bool) -> None:
-    report = json.loads((dest / "screen.json").read_text(encoding="utf-8-sig"))
-    if (report.get("token") != run_id or report.get("version") != version or report.get("platform") != "WindowsPlayer"
-            or report.get("batchMode") is not batch_mode
-            or report.get("graphics") not in ("Direct3D11", "Direct3D12", "Vulkan")):
-        raise ValueError("Screen trial identity or graphics mismatch")
-    size = report.get("width", 0), report.get("height", 0)
-    if not (640 <= size[0] <= 1920 and 480 <= size[1] <= 1440):
-        raise ValueError(f"Unexpected rendered player dimensions {size}")
-    fields = ("focus", "drag", "range", "line", "trace", "filters", "search", "narrow", "restored", "passed")
-    missing = [key for key in fields if report.get(key) is not True]
-    if (report.get("phase") != "done" or report.get("failure") != "" or report.get("presses", 0) < 10
-            or report.get("releases") != report.get("presses") or report.get("keys") != 1 or report.get("characterEvents") != 6):
-        missing.append("input delivery")
-    if missing:
-        raise ValueError(f"Missing {missing} after {report.get('phase')}")
-    hashes = {}
-    for name in ("initial", "selection", "expanded", "filters", "matches", "narrow"):
-        png = (dest / f"{name}.png").read_bytes()
-        scanlines = media_frames.pixels(png, size)
-        if len(set(scanlines)) < 12:
-            raise ValueError(f"Blank screenshot for {name}")
-        hashes[name] = hashlib.sha256(png).hexdigest()
-    if len(set(hashes.values())) != len(hashes):
-        raise ValueError("Some player screenshots are identical")
-    (evidence / "screen-hashes.json").write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
-
-
-def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str) -> None:
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     # This is the final check on the disposable editor project. Keep the production
     # profile proof isolated and reuse the imported package and Library here.
     dest = raw / "screen"
@@ -981,41 +965,18 @@ def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str
     data = json.loads(manifest.read_text(encoding="utf-8-sig"))
     data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
     manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    run_id = os.urandom(16).hex()
     try:
         code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
-                            "-buildTarget", "Win64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-buildTarget", "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
                             "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
-        player = dest / "Player/Game.exe"
-        if code or not player.is_file() or not (dest / "screen-build.txt").is_file():
+        if code or not (dest / "screen-build.txt").is_file():
             raise ValueError(f"Menu scene build exited {code}")
-        game = dest / "Player/Game_Data/Managed"
-        payload = [player, game / "Assembly-CSharp.dll", game / "WallstopStudios.DxCommandTerminal.dll"]
-        hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in payload}
-        (evidence / "player-hashes.json").write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
-        flags = screen_flags()
-        launch = {"mode": "service" if flags else "desktop", "flags": flags}
-        record = evidence / "launch.json"
-        record.write_text(json.dumps(launch, indent=2) + "\n", encoding="utf-8")
-        code = run_process([str(player), *flags, "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "720",
-                            "-dxScreen", str(dest), "-dxToken", run_id, "-logFile", str(dest / "player.log")],
-                           100, dest / "player-console.log")
-        launch["exit"] = code
-        record.write_text(json.dumps(launch, indent=2) + "\n", encoding="utf-8")
-        if not (dest / "screen.json").is_file():
-            raise ValueError(f"No backbuffer report from the {launch['mode']} player, exit {code}")
-        check_screen(evidence, dest, version, run_id, bool(flags))
-        if code:
-            raise ValueError(f"Screen player exited {code}")
-        if any(hashes[p.name] != hashlib.sha256(p.read_bytes()).hexdigest() for p in payload):
-            raise ValueError("The player changed during the trial")
+        bundle = out.with_name(out.name + "-game")
+        save_screen_build(dest / "Player", bundle, version, revision)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
     finally:
-        for filename in ("build.log", "build-console.log", "player.log", "player-console.log", "screen.json", "screen-build.txt"):
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
             copy_text(dest / filename, evidence / filename)
-        for name in ("initial", "selection", "expanded", "filters", "matches", "search-failure", "narrow"):
-            frame = dest / f"{name}.png"
-            if frame.is_file():
-                shutil.copyfile(frame, evidence / frame.name)
 
 
 def verify_pipeline(unity: Path, project: Path, raw: Path, out: Path) -> None:
@@ -1166,7 +1127,7 @@ def main() -> int:
                     ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
                     ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
-                    ("Windows screen", lambda: verify_screen(unity, project, raw, out, args.version)),
+                    ("Linux player build", lambda: verify_screen(unity, project, raw, out, args.version, revision)),
                 ):
                     try:
                         action()
