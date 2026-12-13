@@ -136,6 +136,40 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
         }
 
         [Fact]
+        public void ExistingFlagExtensionCanForwardToTheGeneratedStaticMethod()
+        {
+            const string fixture =
+                @"
+using WallstopStudios.DxCommandTerminal.Attributes;
+namespace Fixtures
+{
+    [EnumHelpers(GenerateFlagExtension = false)]
+    public enum Mode { None = 0, Read = 1, Write = 2 }
+
+    [EnumHelpers]
+    public enum Other { None = 0, Read = 1 }
+
+    public static class Original
+    {
+        public static bool HasFlagNoAlloc(this Mode value, Mode flag)
+        {
+            return ModeHelpers.HasFlagNoAlloc(value, flag);
+        }
+
+        public static bool Check()
+        {
+            return Mode.Read.HasFlagNoAlloc(Mode.Read)
+                && !Mode.Read.HasFlagNoAlloc(Mode.Write)
+                && Other.Read.HasFlagNoAlloc(Other.Read);
+        }
+    }
+}";
+            Assembly assembly = CompileFixture(fixture);
+            Assert.Equal(true, Invoke(assembly, "Fixtures.Original", "Check"));
+            Assert.NotNull(assembly.GetType("Fixtures.ModeHelpers", throwOnError: true).GetMethod("HasFlagNoAlloc"));
+        }
+
+        [Fact]
         public void AssemblyRequestsGenerateForUnmodifiedAndReferencedEnums()
         {
             const string fixture =

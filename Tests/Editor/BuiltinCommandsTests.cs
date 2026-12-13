@@ -817,6 +817,87 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(info.tier, Is.EqualTo(expectedTier));
         }
 
+        [Test]
+        public void ExistingCommandDelegatesBindWithoutRegisteringTwice()
+        {
+            Action<CommandArg[]>[] handlers =
+            {
+                BuiltInCommands.CommandListThemes,
+                BuiltInCommands.CommandListFonts,
+                BuiltInCommands.CommandSetTheme,
+                BuiltInCommands.CommandGetTheme,
+                BuiltInCommands.CommandGetFont,
+                BuiltInCommands.CommandSetRandomTheme,
+                BuiltInCommands.CommandSetFont,
+                BuiltInCommands.CommandSetRandomFont,
+                BuiltInCommands.CommandClearConsole,
+                BuiltInCommands.CommandClearHistory,
+                BuiltInCommands.CommandCopyLast,
+                BuiltInCommands.CommandCopyLog,
+                BuiltInCommands.CommandFind,
+                BuiltInCommands.CommandClearFilter,
+                BuiltInCommands.CommandHelp,
+                BuiltInCommands.CommandTimeScale,
+                BuiltInCommands.CommandLogTerminal,
+                BuiltInCommands.CommandLog,
+                BuiltInCommands.CommandTrace,
+                BuiltInCommands.CommandClearVariable,
+                BuiltInCommands.CommandClearAllVariable,
+                BuiltInCommands.CommandSetVariable,
+                BuiltInCommands.CommandGetVariable,
+                BuiltInCommands.CommandGetAllVariables,
+                BuiltInCommands.CommandNoOperation,
+                BuiltInCommands.CommandQuit,
+            };
+            foreach (Action<CommandArg[]> handler in handlers)
+            {
+                Assert.That(handler.Method.IsDefined(typeof(Attributes.RegisterCommandAttribute), false), Is.False, handler.Method.Name);
+            }
+        }
+
+        [Test]
+        public void DirectCommandCallsKeepTheOriginalArgumentBoundaries()
+        {
+            BuiltInCommands.CommandSetVariable(new CommandArg[] { new("target"), new("red team"), new("leader") });
+            Assert.That(_shell.Variables["target"].contents, Is.EqualTo("red team leader"));
+            BuiltInCommands.CommandLogTerminal(new CommandArg[] { new("first word"), new(""), new("last") });
+            Assert.That(Newest(1)[0].message, Is.EqualTo("first word  last"));
+            BuiltInCommands.CommandClearVariable(new CommandArg[] { new("target") });
+            Assert.That(_shell.Variables.ContainsKey("target"), Is.False);
+        }
+
+        [Test]
+        public void DirectTimeScaleKeepsInvalidInputOutOfTheClock()
+        {
+            float original = Time.timeScale;
+            try
+            {
+                BuiltInCommands.CommandTimeScale(new CommandArg[] { new("0.5") });
+                Assert.That(Time.timeScale, Is.EqualTo(0.5f));
+                BuiltInCommands.CommandTimeScale(new CommandArg[] { new("fast") });
+                Assert.That(Newest(1)[0].message, Is.EqualTo("Invalid time scale fast."));
+                Assert.That(Time.timeScale, Is.EqualTo(0.5f));
+            }
+            finally
+            {
+                Time.timeScale = original;
+            }
+        }
+
+        [Test]
+        public void OriginalFlagClassAndGeneratedExtensionAgree()
+        {
+            System.Reflection.MethodInfo original = typeof(CommandExecutionContextsExtensions).GetMethod(nameof(CommandExecutionContextsExtensions.HasFlagNoAlloc));
+            Assert.That(original.IsDefined(typeof(System.Runtime.CompilerServices.ExtensionAttribute), false), Is.True);
+            foreach (CommandExecutionContexts value in new[] { default, CommandExecutionContexts.EditorPlayMode, CommandExecutionContextSets.Gameplay })
+            {
+                foreach (CommandExecutionContexts mask in new[] { default, CommandExecutionContexts.Player, CommandExecutionContextSets.Gameplay })
+                {
+                    Assert.That(CommandExecutionContextsExtensions.HasFlagNoAlloc(value, mask), Is.EqualTo(value.HasFlagNoAlloc(mask)));
+                }
+            }
+        }
+
         [TestCase("clear-console", "clear-console")]
         [TestCase("set-theme", "set-theme <theme:string>")]
         [TestCase("set-font", "set-font <fontName:string>")]

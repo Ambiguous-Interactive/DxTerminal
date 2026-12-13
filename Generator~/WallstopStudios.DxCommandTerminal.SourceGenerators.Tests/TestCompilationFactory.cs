@@ -38,6 +38,7 @@
                 "Runtime/CommandTerminal/Backend/CommandConfigurationFailure.cs",
                 "Runtime/CommandTerminal/Backend/CommandArgParsers.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContexts.cs",
+                "Runtime/CommandTerminal/Backend/CommandExecutionContextsExtensions.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContextSets.cs",
                 "Runtime/CommandTerminal/Backend/CommandExecutionContext.cs",
                 "Runtime/CommandTerminal/Backend/CommandTier.cs",
