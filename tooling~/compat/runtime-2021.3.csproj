@@ -19,6 +19,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
+    <!-- The Unity object analyzer only inspects package assemblies. -->
+    <AssemblyName>WallstopStudios.DxCommandTerminal</AssemblyName>
     <LangVersion>9.0</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -41,6 +43,13 @@
     -->
     <ProjectReference
         Include="../../Generator~/WallstopStudios.DxCommandTerminal.SourceGenerators/WallstopStudios.DxCommandTerminal.SourceGenerators.csproj"
+        OutputItemType="Analyzer"
+        ReferenceOutputAssembly="false"
+        AdditionalProperties="CopyAnalyzerPayload=false"
+    />
+    <!-- Player-only callbacks run through the same Unity object checks as a build. -->
+    <ProjectReference
+        Include="../../Generator~/WallstopStudios.DxCommandTerminal.Analyzers/WallstopStudios.DxCommandTerminal.Analyzers.csproj"
         OutputItemType="Analyzer"
         ReferenceOutputAssembly="false"
         AdditionalProperties="CopyAnalyzerPayload=false"
