@@ -78,8 +78,8 @@ row. F3 and Shift + F3 continue to move between them.
 Drag across a message to select text within one row. The timestamp and severity marker stay outside the selection. `copy-last` and `copy-log` read whole entries from the buffer.
 They omit trailing command echoes and stack traces. To inspect a trace use `trace`. Empty output or an invalid count produces a message.
 
-A platform may reject a clipboard write. The terminal compares the result with the requested text. Reading back identical old text cannot prove a second write succeeded. An
-asynchronous clipboard can still return the previous value. See [copy, cut and paste](paste.md).
+On WebGL and tvOS, the copy commands report `Could not copy`. On other platforms, the terminal reads back the clipboard immediately. A busy clipboard may still return the old
+value. If the old value already matched, the terminal cannot tell whether a new write succeeded. See [copy, cut and paste](paste.md).
 
 ## Change a shortcut
 

@@ -540,11 +540,34 @@ namespace UnityEngine
             left. Every fixture that swaps it restores it in TearDown, so
             the field is as private as the engine's.
          */
-        public static string systemCopyBuffer { get; set; } = string.Empty;
+        private static string _buffer = string.Empty;
+
+        public static bool IgnoreClipboardWrites { get; set; }
+
+        public static string systemCopyBuffer
+        {
+            get { return _buffer; }
+            set
+            {
+                if (!IgnoreClipboardWrites)
+                {
+                    _buffer = value;
+                }
+            }
+        }
+    }
+
+    public enum RuntimePlatform
+    {
+        WindowsEditor,
+        WebGLPlayer,
+        tvOS,
     }
 
     public static class Application
     {
+        public static RuntimePlatform platform { get; set; } = RuntimePlatform.WindowsEditor;
+
         /*
             The host models an EditMode session: the editor is the runtime
             (isEditor answers as it does in the editor), nothing is playing,

@@ -3838,14 +3838,7 @@
                         return;
                     }
 
-                    /*
-                        Copy and cut answer beside the paste, for the same
-                        reason the paste exists: the field has no clipboard of
-                        its own, and a selection that can be pasted over but
-                        not taken out is half an editing surface. A refused
-                        write answers false, so the key falls through and
-                        nothing - not even the selection on a cut - changes.
-                     */
+                    // Consume refused cuts as well, so the default field action leaves the selection intact.
                     if (TextFieldCopyCut.TryApply(context._commandInput, evt, out _, context.KeyBindings))
                     {
                         KeyEvents.Consume(context._commandInput, evt);
