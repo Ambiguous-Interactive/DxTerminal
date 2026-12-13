@@ -31,6 +31,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private static readonly string[] MotionPresetLabels = { "None", "Subtle", "Snappy" };
         private static readonly Dictionary<TerminalThemePack, (List<string> Names, string[] Labels)> ThemeDisplayNames = new();
 
+        private Action _refreshInput;
+
         static TerminalUIEditor()
         {
             ObjectFactory.componentWasAdded += HandleComponentAdded;
@@ -365,31 +367,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return LogTextSanitizer.Sanitize(themeName);
         }
 
-        private static void RenderSessionSettings(TerminalUI terminal)
-        {
-            if (terminal._settings != null)
-            {
-                if (GUILayout.Button("Edit session settings"))
-                {
-                    Selection.activeObject = terminal._settings;
-                }
-                return;
-            }
-            if (!EditorApplication.isPlayingOrWillChangePlaymode && terminal.HasLegacySessionValues)
-            {
-                EditorGUILayout.HelpBox("This terminal has local session settings. Move them into an asset to keep editing them.", MessageType.Info);
-                if (GUILayout.Button("Move settings to asset"))
-                {
-                    TerminalSessionUpgrade.Upgrade(terminal);
-                }
-                return;
-            }
-            if (GUILayout.Button("Open Project Settings > DxTerminal"))
-            {
-                SettingsService.OpenProjectSettings("Project/DxTerminal");
-            }
-        }
-
         private static int Problems(TerminalUI terminal)
         {
             int result = terminal._uiDocument == null || terminal._uiDocument.panelSettings == null ? MissingDocument : 0;
@@ -531,6 +508,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     validation.Clear();
                     AddRepairs(validation, terminal, problems);
+                    if (0 <= lastProblems && ((lastProblems ^ problems) & MissingController) != 0)
+                    {
+                        _refreshInput?.Invoke();
+                    }
                     lastProblems = problems;
                 }
                 bool playing = Application.isPlaying && terminal.isActiveAndEnabled && Terminal.Shell != null && Terminal.Buffer != null;
@@ -605,36 +586,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     _ => "Subtle · 120 ms ease-out. Replaces 2 curves and 3 times.",
                 };
             }
-        }
-
-        private void AddRemainingSettings(VisualElement root, TerminalUI terminal)
-        {
-            Foldout input = TerminalEditorControls.Section(root, "Input", false);
-            input.Add(
-                new IMGUIContainer(() =>
-                {
-                    if (terminal == null)
-                    {
-                        return;
-                    }
-                    serializedObject.Update();
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(TerminalUI.keyBindings)), true);
-                    serializedObject.ApplyModifiedProperties();
-                })
-            );
-            Foldout session = TerminalEditorControls.Section(root, "Session", false);
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._settings)), "Override"));
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI.id)), "Terminal ID"));
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._uiDocument)), "UI Document"));
-            session.Add(
-                new IMGUIContainer(() =>
-                {
-                    if (terminal != null)
-                    {
-                        RenderSessionSettings(terminal);
-                    }
-                })
-            );
         }
 
         private void Change(TerminalUI terminal, string label, Action action)

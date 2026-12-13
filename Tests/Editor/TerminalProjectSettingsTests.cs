@@ -110,12 +110,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 CommandPaletteUI palette = launcher.AddComponent<CommandPaletteUI>();
                 project.paletteToggleHotkey = "ctrl+p";
                 palette.toggleHotkey = "ctrl+t";
+                Assert.That(palette.ResolveShortcutSettings() == null, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+t"));
                 palette.toggleHotkey = "ctrl+space";
+                Assert.That(palette.ResolveShortcutSettings() == project, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+p"));
                 palette._settings = assigned;
+                Assert.That(palette.ResolveShortcutSettings() == assigned, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+space"));
             }

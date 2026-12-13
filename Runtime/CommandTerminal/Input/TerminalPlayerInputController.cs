@@ -73,6 +73,14 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         protected PlayerInput _playerInput;
 
+        [SerializeField]
+        [HideInInspector]
+        internal string _toggleOverride;
+
+        [SerializeField]
+        [HideInInspector]
+        internal string _fullOverride;
+
         private VisualElement _navigationRoot;
         private TerminalGamepadHints _padHints;
         private Vector2 _navigationDirection;
@@ -103,7 +111,8 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnToggleSmall(InputValue inputValue)
         {
-            if (!UsesPackageShortcut(FindAction(toggleSmallActionName), toggleFullActionName))
+            InputAction action = FindAction(toggleSmallActionName);
+            if (!RecordedKeyboard(action) && !UsesPackageShortcut(action, toggleFullActionName))
             {
                 ToggleSmall();
             }
@@ -111,7 +120,11 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         public virtual void OnToggleFull(InputValue inputValue)
         {
-            ToggleFull();
+            InputAction action = FindAction(toggleFullActionName);
+            if (!RecordedKeyboard(action))
+            {
+                ToggleFull();
+            }
         }
 
         public virtual void OnCompleteCommand(InputValue input)
@@ -340,6 +353,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
             if (IsLive())
             {
                 ObserveNavigationCancellation();
+                CheckRecordedKeys();
             }
             bool ownsNavigation = OwnsNavigation(navigateActionName);
             if (!ownsNavigation)
@@ -526,14 +540,17 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             else if (action == FindAction(toggleSmallActionName))
             {
-                if (!UsesPackageShortcut(action, toggleFullActionName))
+                if (!RecordedKeyboard(action) && !UsesPackageShortcut(action, toggleFullActionName))
                 {
                     ToggleSmall();
                 }
             }
             else if (action == FindAction(toggleFullActionName))
             {
-                ToggleFull();
+                if (!RecordedKeyboard(action))
+                {
+                    ToggleFull();
+                }
             }
             else if (action == FindAction(completeCommandActionName))
             {
@@ -750,6 +767,58 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
 
             return false;
+        }
+
+        private bool HasRecordedKeys()
+        {
+            return !string.IsNullOrEmpty(_toggleOverride) || !string.IsNullOrEmpty(_fullOverride);
+        }
+
+        private bool RecordedKeyboard(InputAction action)
+        {
+            return HasRecordedKeys() && action != null && action.actionMap != null && action.actionMap.id == PackageMapId && action.activeControl is KeyControl;
+        }
+
+        /*
+            Each terminal can use different shortcuts. Leave the shared action asset
+            and the View + Menu gamepad chord intact, even for the first PlayerInput
+            in a scene, which can hold the asset itself instead of a private copy.
+         */
+        private void CheckRecordedKeys()
+        {
+            if (!HasRecordedKeys() || terminal == null || _playerInput == null || !_playerInput.inputIsActive)
+            {
+                return;
+            }
+            InputActionMap map = _playerInput.currentActionMap;
+            Keyboard keyboard = Keyboard.current;
+            if (map == null || map.id != PackageMapId || !map.enabled || keyboard == null)
+            {
+                return;
+            }
+            bool paired = false;
+            foreach (InputDevice device in _playerInput.devices)
+            {
+                if (ReferenceEquals(keyboard, device))
+                {
+                    paired = true;
+                    break;
+                }
+            }
+            if (!paired)
+            {
+                return;
+            }
+            string full = string.IsNullOrEmpty(_fullOverride) ? "shift+`" : _fullOverride;
+            string small = string.IsNullOrEmpty(_toggleOverride) ? "`" : _toggleOverride;
+            if (InputHelpers.IsRecordedKeyPressed(full, keyboard) && map.FindAction(toggleFullActionName)?.enabled == true)
+            {
+                ToggleFull();
+            }
+            else if (InputHelpers.IsRecordedKeyPressed(small, keyboard) && map.FindAction(toggleSmallActionName)?.enabled == true)
+            {
+                ToggleSmall();
+            }
         }
 
         private bool IsLive()
