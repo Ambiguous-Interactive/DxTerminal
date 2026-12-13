@@ -9,21 +9,22 @@ metadata:
 
 ## Option 1 - Attribute registration (static methods)
 
+Import `WallstopStudios.DxCommandTerminal.Attributes` and `WallstopStudios.DxCommandTerminal.Backend`. Put this method in a class in your game assembly.
+
 ```csharp
-[RegisterCommand(Help = "Adds 2 numbers", MinArgCount = 2, MaxArgCount = 2)]
-static void CommandAdd(CommandArg[] args)
+[RegisterCommand(Help = "Add two integers.")]
+public static void CommandAdd(int left, int right)
 {
-    int a = args[0].Int;
-    int b = args[1].Int;
-    if (Terminal.IssuedError) return;
-    Terminal.Log("{0} + {1} = {2}", a, b, result);
+    Terminal.Log("{0} + {1} = {2}", left, right, (long)left + right);
 }
 ```
 
-- The method must be `static` (public or non-public) with signature `void Name(CommandArg[] args)`.
-- Command name is inferred from the method name: the substring `COMMAND` (case-insensitive, prefix/infix/suffix) is removed - `CommandAdd` -> `add`, `SpawnEnemyCommand` ->
-  `spawnenemy`. Override with `[RegisterCommand("myname")]` or `Name = "myname"` (spaces are stripped).
-- `MinArgCount` / `MaxArgCount` (`-1` = unbounded) make the shell issue an error before your handler runs when arity is wrong; you may then index `args` safely.
+Run `add 1 2`. The signature tells the shell to require two integers. A missing argument or invalid number stops the command before the method runs.
+
+- Use a static `void` method. The signature sets argument counts for typed parameters. For a raw `CommandArg[]`, set `MinArgCount` and `MaxArgCount` on the attribute. A maximum of
+  `-1` leaves the count open.
+- Name inference removes the first occurrence of `Command` without regard to case. `CommandAdd` becomes `add`. Use `[RegisterCommand("sum")]` to set a name explicitly.
+
 - Discovery is catalog-first: the bundled source generator emits one internal `WallstopStudios.DxCommandTerminal.Generated.CommandCatalog` per assembly that declares
   `[RegisterCommand]` methods, and `CommandShell` binds those catalogs without walking types. Assemblies without a catalog (precompiled DLLs, or when analyzers are unavailable)
   fall back to reflection over terminal-referencing assemblies; user assemblies take precedence over built-ins with the same name either way.
@@ -45,19 +46,35 @@ static void CommandAdd(CommandArg[] args)
 | `DevelopmentOnly` (obsolete)  | Maps to `Tier = Developer` at registration                                  |
 | `AddToHistory`                | Whether invocations enter command history (default true)                    |
 
-## Option 2 - Manual registration (instance methods)
+## Option 2 - Manual registration
+
+Pass the current shell into `RegisterSum` once per session. It returns `false` if the name is taken.
 
 ```csharp
-Terminal.Shell.AddCommand("add", CommandAdd, 2, 2, "Adds 2 numbers");
+public static bool RegisterSum(CommandShell shell)
+{
+    return shell.AddCommand("sum", Sum, 2, 2, "Add two integers.");
+}
+
+private static void Sum(CommandArg[] args)
+{
+    if (!args[0].TryGet(out int left) || !args[1].TryGet(out int right))
+    {
+        Terminal.Log(TerminalLogType.Error, "Enter two integers.");
+        return;
+    }
+
+    Terminal.Log("{0} + {1} = {2}", left, right, (long)left + right);
+}
 ```
 
-Required when the handler is non-static or registered dynamically. Invalid/duplicate names make `AddCommand` return `false` and issue a shell error - check the result in editor
-tooling.
+Use a bound instance method when a handler needs scene state. For a command that must follow a scene object's lifetime and shell changes, use `TerminalCommandBehaviour` and
+register in `RegisterCommands`.
 
 ## Ignoring commands
 
-Terminals can ignore built-in or third-party commands by name (configured on the `Terminal` component; the custom editor lists discoverable commands). Register your own conflicting
-command (e.g. a custom `help`) after enabling ignoring of the default commands.
+Terminals can ignore built-in or third-party commands by name (configured on `TerminalUI` or its settings; the custom editor lists discoverable commands). Register your own
+conflicting command (e.g. a custom `help`) after enabling ignoring of the default commands.
 
 ## Programmatic execution
 
@@ -66,8 +83,10 @@ command (e.g. a custom `help`) after enabling ignoring of the default commands.
 
 ## Gotchas
 
-- WebGL builds require Managed Stripping Level <= Minimal or attribute discovery breaks - see [webgl-command-registration](../webgl-command-registration/SKILL.md).
-- Handler exceptions are not caught for you; validate inputs (`args[i].TryGet<T>`) and let the shell's error channel (`Terminal.IssuedError`) do the reporting.
+- Generated catalogs preserve their entry points. The player compatibility bake keeps reflection-bound handlers. Check release stripping with
+  [webgl-command-registration](../webgl-command-registration/SKILL.md).
+- Validate raw arguments with `TryGet`. The shell catches handler exceptions and queues an error. Check `TryConsumeErrorMessage(out string message)` when testing failures. A
+  dispatched command can return `true` even if its handler threw.
 - Handler arguments are arbitrary strings at run time - completion choices are suggestions only. Engine APIs that throw on unknown values (`FindGameObjectsWithTag`, `FindWithTag`,
   the `GameObject.tag` setter) need an existence check first. Safe by contract: `CompareTag` and the `tag` getter (return `false` / the raw string for undefined tags - probed on
   Unity 6000.4.6f1, non-throwing docs back to 2021.3) and `LayerMask.NameToLayer` (`-1` for unknown layers). Validate before calling the throwing ones (PR #101 review).

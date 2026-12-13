@@ -196,33 +196,24 @@ assert, exception, and warning entries. `Disabled` records none. Trace extractio
 
 ## Registering Commands
 
-There are 2 options to register commands to be used in the Command Terminal.
+Use an attribute, register a delegate, or use the typed command builder.
 
 ### 1. Using the RegisterCommand attribute:
 
-The command method must be static (public or non-public).
+Import `WallstopStudios.DxCommandTerminal.Attributes` and `WallstopStudios.DxCommandTerminal.Backend`. Put this method in a class in your game assembly.
 
 ```csharp
-[RegisterCommand(Help = "Adds 2 numbers", MinArgCount = 2, MaxArgCount = 2)]
-static void CommandAdd(CommandArg[] args) {
-    int a = args[0].Int;
-    int b = args[1].Int;
-
-    if (Terminal.IssuedError) return; // Error will be handled by Terminal
-
-    int result = a + b;
-    Terminal.Log("{0} + {1} = {2}", a, b, result);
+[RegisterCommand(Help = "Add two integers.")]
+public static void CommandAdd(int left, int right)
+{
+    Terminal.Log("{0} + {1} = {2}", left, right, (long)left + right);
 }
 ```
 
-`MinArgCount` and `MaxArgCount` allows the Command Interpreter to issue an error if arguments have been passed incorrectly, this way you can index the `CommandArg` array, knowing
-the array will have the correct size.
+Run `add 1 2`. The signature tells the shell to require two integers. A missing argument or invalid number stops the command before the method runs.
 
-In this case the command name (`add`) will be inferred from the method name, you can override this by setting `Name` in `RegisterCommand`.
-
-```csharp
-[RegisterCommand(Name = "MyAdd", Help = "Adds 2 numbers", MinArgCount = 2, MaxArgCount = 2)]
-```
+The shell infers the name `add` from `CommandAdd`. Use `[RegisterCommand("sum")]` to choose a different name. A handler that takes a raw `CommandArg[]` can use `MinArgCount` and
+`MaxArgCount` to limit the number of arguments.
 
 Note: a package-internal source generator emits a command catalog for every assembly that declares `[RegisterCommand]` methods, and a non-empty catalog replaces attribute
 reflection for that whole assembly. Commands emitted into the same assembly by a _different_ source generator are invisible to this catalog and would be dropped; register those
@@ -231,10 +222,10 @@ conversion, cached names, parsing, and allocation-free flag checks; see [Source-
 
 ### 2. Manually adding Commands:
 
-`RegisterCommand` only works for static methods. If you want to use a non-static method, you may add the command manually.
+For an instance method such as `void ResetScore(CommandArg[] args)`, register the delegate with the current shell. Check the return value for duplicate names.
 
 ```csharp
-Terminal.Shell.AddCommand("add", CommandAdd, 2, 2, "Adds 2 numbers");
+bool added = Terminal.Shell.AddCommand("reset-score", ResetScore, 0, 0, "Reset the score.");
 ```
 
 ### 3. Using the typed command builder:

@@ -13,9 +13,11 @@ metadata:
 
 ```csharp
 CommandArg arg = new CommandArg("1");
-Assert.IsTrue(arg.TryGet(out int parsedInt));        // 1
-Assert.IsTrue(arg.TryGet(out Color color));          // via name or RGBA text
-Assert.IsFalse(arg.TryGet(out Vector2 invalid));     // failed parse
+Assert.IsTrue(arg.TryGet(out int number));
+Assert.AreEqual(1, number);
+Assert.IsFalse(arg.TryGet(out Vector2 _));
+Assert.IsTrue(new CommandArg("red").TryGet(out Color color));
+Assert.AreEqual(Color.red, color);
 ```
 
 Built-in support: `string`, `char`, `bool`, all numeric primitives, `decimal`, `Guid`, `DateTime`, `DateTimeOffset`, enums; Unity types `Vector2/3/4`, `Vector2Int/3Int`,
@@ -26,23 +28,34 @@ logical formats: `"RGBA(0.7, 0.5, 0.1, 1.0)"`, `"(0.7, 0.5, 0.1)"`, `"red"`.
 
 ## Custom parsers
 
-Per-call parser (highest precedence for that call):
+Pass a parser to `TryGet` to override conversion for one call. This example accepts only a positive count.
 
 ```csharp
-bool MyParser(string input, out int value) { value = 32; return true; }
-arg.TryGet(out int value, MyParser);
+bool TryReadCount(string input, out int count)
+{
+    return CommandArgParsers.Int(input, out count) && 0 < count;
+}
+
+CommandArg value = new CommandArg("32");
+Assert.IsTrue(value.TryGet(out int count, TryReadCount));
+Assert.AreEqual(32, count);
+Assert.IsFalse(new CommandArg("0").TryGet(out int _, TryReadCount));
 ```
 
-Global registration (overrides built-ins for that type):
+Register a parser for a type once per session. `CommandArgParser<T>` is the delegate type. `CommandArg` owns the registry.
 
 ```csharp
-bool ok = CommandArgParser.RegisterParser<T>(parser, force: false);  // false if already registered
-CommandArgParser.UnregisterParser<T>();
-CommandArgParser.UnregisterParser(typeof(T));
-CommandArgParser.UnregisterAllParsers();
+public static bool Install<T>(CommandArgParser<T> parser)
+{
+    return CommandArg.RegisterParser(parser, force: false);
+}
 ```
 
-Built-in parser functions cannot be unregistered; user registrations can. Custom parsers receive a _cleaned_ input string unless `T` is in `CommandArg.DoNotCleanTypes`.
+By default a second registration returns `false`. Pass `force: true` to replace the registered parser. Use `CommandArg.UnregisterParser<T>()` or
+`CommandArg.UnregisterParser(typeof(T))` to restore default behavior for one type. `CommandArg.UnregisterAllParsers()` clears every user registration. The built-in parsers remain
+available.
+
+`TryGet` passes cleaned text unless `T` is in `CommandArg.DoNotCleanTypes`. Use `TryGetRaw(out T value, parser)` to pass the original token to a specific parser.
 
 ## Input control sets (static on `CommandArg`)
 
