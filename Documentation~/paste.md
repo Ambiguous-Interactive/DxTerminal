@@ -34,3 +34,8 @@ you copied. Dropping it would lose your text; escaping it there would change the
 - [Typed arguments](arguments.md) - what a separator is.
 - [Quick-launch bar](palette.md) - the same paste in the bar.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI.html) - `CommandPaletteUI`.
+
+## Copy and cut
+
+Select text in the command line or the Quick launch field. Ctrl + C copies it. Ctrl + X removes the selection and copies it. On macOS use Command. The log is read-only. See
+[Copy a selection or transcript](open.md#copy-a-selection-or-transcript) to copy part of one row or several entries.
