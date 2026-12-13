@@ -1,4 +1,5 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import {
   DEFAULT_TEST_RUN_TIMEOUT,
@@ -1619,6 +1620,64 @@ test("consuming a claim must leave a concurrent request intact", async () => {
     fs.writeFileSync(claim, "pass=1 fail=0 skipped=0 inconclusive=0 token=mine mode=PlayMode");
     assert.equal((await awaitTestRunResult(options)).summary.total, 1);
     assert.equal(fs.readFileSync(request, "utf8"), "token=new mode=editmode");
+  });
+});
+
+test("a second process cannot publish between checking ownership and removing the request", async (t) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 10_000 }, async (options) => {
+    const { reporter } = options;
+    const cli = new URL("../unity-mcp.mjs", import.meta.url).href;
+    const other = `
+      import { runTestLeg } from ${JSON.stringify(cli)};
+      const client = { callTool: async () => {
+        console.log("started");
+        return { content: [{ text: ${JSON.stringify(emptyReply)} }] };
+      } };
+      try {
+        await runTestLeg(client, undefined, "editmode", "gone", Date.now() + 5000, ${JSON.stringify(reporter)});
+      } catch (error) {
+        console.log(error.message);
+      }
+    `;
+    const launch = () => spawnSync(process.execPath, ["--input-type=module", "-e", other], {
+      encoding: "utf8", timeout: 10_000
+    });
+    const remove = fs.rmSync;
+    let overlap;
+    t.mock.method(fs, "rmSync", (file, ...args) => {
+      if (file === reporter.request && !overlap) overlap = launch();
+      return remove(file, ...args);
+    });
+
+    const reply = await awaitTestRunResult(options);
+    assert.deepEqual(reply.summary, noMatches);
+    assert.equal(overlap.status, 0, overlap.stderr);
+    assert.match(overlap.stdout, /another process.*request/iu);
+    assert.doesNotMatch(overlap.stdout, /started/u);
+    assert.equal(fs.existsSync(reporter.request), false);
+
+    const next = launch();
+    assert.equal(next.status, 0, next.stderr);
+    assert.equal(next.stdout.trim(), "started");
+    assert.equal(fs.existsSync(reporter.request), false);
+  });
+});
+
+test("a failed removal does not leave the update locked", async (t) => {
+  await checkOwnerRun({ initial: emptyReply, deadline: Date.now() + 5_000 }, async (options) => {
+    const { reporter } = options;
+    const original = fs.rmSync;
+    const mock = t.mock.method(fs, "rmSync", (file, ...args) => {
+      if (file === reporter.request) throw new Error("request held open");
+      return original(file, ...args);
+    });
+    const first = await awaitTestRunResult(options);
+    assert.deepEqual(first.summary, noMatches);
+    assert.equal(fs.existsSync(reporter.request), true);
+    mock.mock.restore();
+    const second = await awaitTestRunResult(options);
+    assert.deepEqual(second.summary, noMatches);
+    assert.equal(fs.existsSync(reporter.request), false);
   });
 });
 
