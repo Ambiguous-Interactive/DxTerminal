@@ -2721,7 +2721,7 @@
                 _logScrollView.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
-            _actionsView?.SetVisible(showingActions);
+            SetActionsVisible(showingActions);
             _watchesView?.SetVisible(showingWatches);
             if (showingActions)
             {
@@ -3557,6 +3557,13 @@
                 definition is written after InitializeFont below.
              */
             SetFont(_persistedFont != null ? _persistedFont : CurrentFont);
+            // An Inspector document change can rebuild the tree without first calling TeardownUI.
+            if (_syntaxStyleRoot != null)
+            {
+                _syntaxStyleRoot.UnregisterCallback<CustomStyleResolvedEvent>(OnSyntaxStyleResolved);
+                _syntaxStyleRoot.RemoveFromHierarchy();
+            }
+            _actionsView = null;
             uiRoot.Clear();
             VisualElement root = new();
             uiRoot.Add(root);
@@ -3642,7 +3649,6 @@
             /* A fresh view starts at zero, so no earlier pin describes it. */
             _logTail.Attach();
 
-            _actionsView = new TerminalActionsView(_terminalContainer, RunActionsCommand, FormatSyntaxPreview);
             EnsureWatchesView();
             _watchesView?.AttachTabTo(_terminalContainer);
 
@@ -4029,6 +4035,16 @@
             tabs.Add(_watchesTabButton);
         }
 
+        private void SetActionsVisible(bool visible)
+        {
+            if (visible && _actionsView == null && _terminalContainer != null && IsOpenState(_state))
+            {
+                _actionsView = new TerminalActionsView(_terminalContainer, RunActionsCommand, FormatSyntaxPreview);
+            }
+
+            _actionsView?.SetVisible(visible);
+        }
+
         private void ApplyActiveTabVisibility(bool moveFocus)
         {
             bool actionsActive = _activeTab == TerminalTab.Actions;
@@ -4049,7 +4065,7 @@
                 _inputContainer.style.display = actionsActive || watchesActive || _currentWindowHeight <= 30 ? DisplayStyle.None : DisplayStyle.Flex;
             }
 
-            _actionsView?.SetVisible(actionsActive);
+            SetActionsVisible(actionsActive);
             _watchesView?.SetVisible(watchesActive);
 
             if (actionsActive)
