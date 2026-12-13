@@ -687,7 +687,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 string idle = DescribeHeader(header);
-                Assert.That(header.layout.height, Is.LessThanOrEqualTo(144), idle);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(360 <= width ? 96 : 144), idle);
                 Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
                 Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1"), idle);
                 Assert.That(messages.tooltip, Does.Contain("messages"));
@@ -696,7 +696,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 string active = DescribeHeader(header);
-                Assert.That(header.layout.height, Is.LessThanOrEqualTo(188), active);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(300 <= width ? 144 : 188), active);
+                if (300 <= width)
+                {
+                    Assert.That(search.worldBound.yMin, Is.EqualTo(header.Q("LogSearchNext").worldBound.yMin).Within(1f), active);
+                    Assert.That(search.Q("unity-text-input").worldBound.width, Is.GreaterThanOrEqualTo(140f), active);
+                    Assert.That(header.Q("LogSearchCount").worldBound.xMax, Is.LessThanOrEqualTo(header.Q("LogErrors").worldBound.xMin + 0.5f), active);
+                }
+                foreach (string name in new[] { "LogErrors", "LogWarnings", "LogMessages", "LogCollapse" })
+                {
+                    Button chip = header.Q<Button>(name);
+                    VisualElement face = chip.Q("TerminalChipFace");
+                    Assert.That(face, Is.Not.Null, name + active);
+                    Assert.That(face.pickingMode, Is.EqualTo(PickingMode.Ignore), name + active);
+                    Assert.That(face.worldBound.height, Is.InRange(22f, 28f), name + active);
+                    if (!string.Equals(name, "LogCollapse", System.StringComparison.Ordinal))
+                    {
+                        Assert.That(face.worldBound.width, Is.InRange(34f, 44f), name + active);
+                    }
+                    AssertButtonFitsText(chip, "TerminalChipText");
+                }
                 Assert.That(header.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 1 (1/1)"), active);
                 AssertHeaderLayoutClean(header);
                 foreach (
@@ -744,6 +763,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return WaitForRefresh();
             yield return WaitForRefresh();
             Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
+            Assert.That(messages.Q("TerminalChipFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(header.Q("LogSearchCount").parent, Is.SameAs(search.parent));
             Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
             Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
             Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
