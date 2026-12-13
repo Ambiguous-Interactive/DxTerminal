@@ -148,6 +148,101 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator FilteringBackToInlineRowsKeepsTheReadingPosition()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 16; ++i)
+            {
+                Terminal.Log("read this line\nsecond\nthird\nfourth\nfifth\nsixth " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            Terminal.Log(TerminalLogType.Warning, "last warning");
+            yield return null;
+            yield return WaitForLogAtEnd("last warning", "The virtual log starts at its end");
+            ScrollView original = LogView();
+            const float parked = 24f;
+            Assert.That(LogScroller().highValue, Is.GreaterThan(parked));
+            LogScroller().value = parked;
+            yield return WaitForLogValue(parked, "The virtual log accepts a scroll away from its end");
+            yield return Settle();
+
+            Button warnings = _terminal._uiDocument.rootVisualElement.Q<Button>("LogWarnings");
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = warnings;
+                warnings.SendEvent(evt);
+            }
+
+            int budget = FrameBudget;
+            while (0 < budget-- && (ReferenceEquals(original, LogView()) || LogView().contentContainer.childCount != 16 || LogScroller().highValue <= parked))
+            {
+                yield return null;
+            }
+
+            Assert.That(LogView(), Is.Not.SameAs(original));
+            Assert.That(LogView().contentContainer.childCount, Is.EqualTo(16));
+            Assert.That(LogScroller().highValue, Is.GreaterThan(parked));
+            yield return WaitForLogValue(parked, "The inline log restores the reading position");
+            for (int frame = 0; frame < LogTailFollower.RestoreFrameBudget + StableLayoutFrames; ++frame)
+            {
+                yield return null;
+                Assert.That(LogScroller().value, Is.EqualTo(parked).Within(Tolerance));
+            }
+
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [UnityTest]
+        public IEnumerator ASelectedHelpCardStaysInTextModeAtTheLiveTail()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 15; ++i)
+            {
+                Terminal.Log("tall line\nsecond\nthird\nfourth\nfifth " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            CommandShell shell = Terminal.Shell;
+            Terminal.Buffer.HandleHelpCard(CommandHelpCard.Create("help", shell.Commands["help"], shell));
+            int budget = FrameBudget;
+            while (0 < budget-- && (LogView().contentContainer.childCount != 16 || LogScroller().highValue <= 0f))
+            {
+                yield return null;
+            }
+
+            TextField field = LogView().contentContainer[15].Q<TextField>();
+            Button toggle = field.Q<Button>("HelpCardSelectButton");
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = toggle;
+                toggle.SendEvent(evt);
+            }
+            yield return Settle();
+            field.Focus();
+            yield return null;
+            TextSelectionFixture.PrepareCaret(field);
+            field.SelectRange(4, 0);
+            yield return Settle();
+            LogScroller().value = LogScroller().highValue;
+            yield return Settle();
+            Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(field.cursorIndex, Is.EqualTo(4));
+            Assert.That(field.selectIndex, Is.Zero);
+
+            Terminal.Log("after help");
+            yield return null;
+            yield return WaitForLogAtEnd("after help", "The new log follows output with a selected help card");
+            VisualElement row = LogView().GetFirstAncestorOfType<ListView>().GetRootElementForIndex(15);
+            TextField restored = LogViewportProbe.VisibleField(LogView(), row);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.value, Is.EqualTo(field.value));
+            Assert.That(restored.Q("unity-text-input").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(restored.cursorIndex, Is.EqualTo(4));
+            Assert.That(restored.selectIndex, Is.Zero);
+            Assert.That(_terminal.LogOwnsFocus, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ASelectedLineSurvivesTheSwitchToAVirtualLog()
         {
             yield return SpawnOpenTerminal();

@@ -88,6 +88,9 @@ class Desktop:
             xtest.fake_input(self.session, X.ButtonPress if down else X.ButtonRelease, 1)
             self.session.sync()
             self.down = down
+        physical = self.root.query_pointer()
+        require(bool(physical.mask & X.Button1Mask) == down, "X11 missed a button transition")
+        require((physical.root_x, physical.root_y) == (position.x, position.y), "X11 did not reach the target")
 
     def step(self) -> None:
         order = len(self.events) + 1
@@ -141,6 +144,8 @@ def check_player(directory: Path, token: str) -> None:
     require(report.get("phase") == "done" and report.get("failure") == "", "Player did not finish")
     require(report.get("presses") == report.get("releases") == 12 and report.get("keys") == 1 and report.get("characterEvents") == 6,
             "Missing or duplicate input")
+    require(report.get("panelPresses") == 12 and type(report.get("panelReleases")) is int
+            and 0 <= report["panelReleases"] <= 12, "Unexpected panel input")
     native = json.loads((directory / "native.json").read_text())
     expected = {name: hashlib.sha256(value.encode("utf-8")).hexdigest() for name, value in COPY.items()}
     require(native.get("clipboard") == expected, "Missing external clipboard checks")

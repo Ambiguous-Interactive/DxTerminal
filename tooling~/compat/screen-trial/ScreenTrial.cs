@@ -49,6 +49,8 @@ namespace DxTerminalScreenTrial
             public int height;
             public int presses;
             public int releases;
+            public int panelPresses;
+            public int panelReleases;
             public int keys;
             public int characterEvents;
             public bool batchMode;
@@ -73,6 +75,24 @@ namespace DxTerminalScreenTrial
             if (!okay)
             {
                 throw new InvalidOperationException(message);
+            }
+        }
+
+        // A text field can capture the pointer and receive the up event directly.
+        // Verify both physical transitions independently of the panel event path.
+        private void Update()
+        {
+            if (_mouse == null)
+            {
+                return;
+            }
+            if (_mouse.leftButton.wasPressedThisFrame)
+            {
+                ++_report.presses;
+            }
+            if (_mouse.leftButton.wasReleasedThisFrame)
+            {
+                ++_report.releases;
             }
         }
 
@@ -141,7 +161,9 @@ namespace DxTerminalScreenTrial
                     && _report.search
                     && _report.narrow
                     && _report.restored
-                    && _report.presses == _report.releases;
+                    && _report.presses == _report.releases
+                    && _report.panelPresses == _report.presses
+                    && _report.panelReleases <= _report.releases;
                 Save();
                 Application.Quit(_report.passed ? 0 : 2);
             }
@@ -193,14 +215,14 @@ namespace DxTerminalScreenTrial
             _root.RegisterCallback<PointerDownEvent>(
                 _ =>
                 {
-                    ++_report.presses;
+                    ++_report.panelPresses;
                 },
                 TrickleDown.TrickleDown
             );
             _root.RegisterCallback<PointerUpEvent>(
                 _ =>
                 {
-                    ++_report.releases;
+                    ++_report.panelReleases;
                 },
                 TrickleDown.TrickleDown
             );
@@ -269,9 +291,9 @@ namespace DxTerminalScreenTrial
             yield return MouseAt(finish, false);
             int first = Math.Min(field.cursorIndex, field.selectIndex);
             int length = Math.Abs(field.cursorIndex - field.selectIndex);
-            _report.drag = first == 5 && length == Expected.Length && _report.presses == 1 && _report.releases == 1;
+            _report.drag = first == 5 && length == Expected.Length && _report.presses == 1 && _report.releases == 1 && _report.panelPresses == 1;
             yield return Capture("selection");
-            Check(_report.drag, $"Selection bounds {first} and {length} after {_report.presses} pointer presses");
+            Check(_report.drag, $"Selected {length} at {first} after {_report.presses} presses, {_report.releases} releases and {_report.panelPresses} panel presses");
             GUIUtility.systemCopyBuffer = Sentinel;
             yield return Desktop("copy");
             yield return Frames();

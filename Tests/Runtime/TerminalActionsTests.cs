@@ -625,12 +625,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [UnityTest]
         public IEnumerator UnavailableCommandShowsReasonAndDisablesRun()
         {
-            yield return SpawnTerminal(open: true);
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
+            _terminal.SetTheme("dx-dark-theme");
 
             CommandTier originalTier = Terminal.Shell.ActiveTier;
             Terminal.Shell.ActiveTier = CommandTier.Player;
             Terminal.Shell.AddCommand(
-                CommandBuilder.Create("godmode").Help("Toggles invulnerability.").Group("Cheats").Tier(CommandTier.Tester).Handler((_, _) => { }),
+                CommandBuilder
+                    .Create("godmode")
+                    .Help("Toggles invulnerability.")
+                    .Group("Cheats")
+                    .Tier(CommandTier.Tester)
+                    .Arg<bool>("enabled", value =>
+                    {
+                        return value.BoolChoices().Default(true);
+                    })
+                    .Handler((_, _) => { }),
                 out CommandRegistrationHandle handle
             );
 
@@ -654,7 +664,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(reason != null);
                 Assert.That(card.resolvedStyle.opacity, Is.EqualTo(1f), "Keep the reason readable when Run is disabled.");
                 Assert.That(reason.text, Is.EqualTo("Unavailable in Player tier builds. Tester and Developer only."));
-                Assert.That(card.Q<Button>("ActionRunButton").enabledSelf, Is.False);
+                Button run = card.Q<Button>("ActionRunButton");
+                Toggle field = card.Q<Toggle>("ActionField-enabled");
+                Label label = field.Q<Label>(className: "unity-toggle__label");
+                VisualElement track = field.Q(className: "unity-toggle__input");
+                foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme", "phosphor-theme", "dx-high-contrast-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Assert.That(run.enabledInHierarchy, Is.False, theme);
+                    Assert.That(field.enabledInHierarchy, Is.False, theme);
+                    Assert.That(field.value, Is.True, theme);
+                    Assert.That(run.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Assert.That(field.parent.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Assert.That(field.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                    Color32 muted = ThemeColor.Read(card, "--dxt-ink-muted");
+                    Assert.AreEqual(muted, (Color32)run.resolvedStyle.color, theme);
+                    Assert.AreEqual(muted, (Color32)label.resolvedStyle.color, theme);
+                    Assert.That(run.resolvedStyle.backgroundColor.a, Is.Zero, theme);
+                    Assert.That(track.worldBound.center.x, Is.LessThan(track.Q(className: "unity-toggle__checkmark").worldBound.center.x), theme);
+                }
             }
             finally
             {

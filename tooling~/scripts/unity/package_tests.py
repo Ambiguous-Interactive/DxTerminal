@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any
+from typing import Any, TypedDict
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -43,13 +43,29 @@ BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
 SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
 SETTINGS_CONTROL = "b2a189f5f61b00dd1d2c30abeb4a65e2ee8e6111"
 WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
-ROWS_CONTROL = "a425b0096d46a848b9ca83c3ee9aa96b93473c74"
-LIST_CONTROL = "a70b2c5cebec9a55fda05d2cf3a3f95acef42306"
-COUNT_CONTROL = "73ce8c376c4464191b645a1c89f6fe99c74d48ff"
-HUD_CONTROL = "9313c0acf13d5e1275032b4a0908f190aa88d502"
-INK_CONTROL = "be55fc4c2e5fa37acb207fc0b0f87a72e518ca84"
-TRACE_CONTROL = "15807de73d99276a138fab9507c95437a4ec9367"
-MATCH_CONTROL = "e61d5c71e2be7b8e95308015e3c44a94672bfdbf"
+ROWS_CONTROL = "b02c9203092ba3d6ae0d52056dde5bb51cd42897"
+LIST_CONTROL = "2c83e41d6cf96781389df14e63936abca57da1f7"
+COUNT_CONTROL = "711952ca3a7d2b89578ea3783627d57dd8154184"
+HUD_CONTROL = "1c6b7e7398ae7df400852fa40577fbe22b07b75a"
+INK_CONTROL = "2e152ce259fd26cf1324381be70874d438e06a04"
+TRACE_CONTROL = "19ab1be52bbe0044cee4d36c95d84d4561e14ad1"
+MATCH_CONTROL = "5db073103ca3f64c03b985dcb838d760da140759"
+HOST_CONTROL = "9f454fb7d5c676a5b220303cc131a3bc3cf90908"
+ACTIONS_CONTROL = "cf25cf9278f71ce4646a531f2ddeda6d481b201c"
+CARDS_CONTROL = "ebc4c1b0d274c7d6249bd79c2dbf93fc299cfbf6"
+STATES_CONTROL = "9674f29d5b2220ec0d3e335ddf4dcce9f6199397"
+BINDINGS_CONTROL = "53acdac7271456d1ff4168f7f52365176f69dcfe"
+RESPONSIVE_CONTROL = "a10a13d969f9072ae704f680b86d14e854add7c2"
+SCROLL_CONTROL = "16b5ea7756687afdd28dc088271419d546c2084b"
+CARD_CONTROLS = {
+    "host": HOST_CONTROL,
+    "actions": ACTIONS_CONTROL,
+    "cards": CARDS_CONTROL,
+    "states": STATES_CONTROL,
+    "bindings": BINDINGS_CONTROL,
+    "responsive": RESPONSIVE_CONTROL,
+    "scroll": SCROLL_CONTROL,
+}
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
@@ -221,7 +237,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, ROWS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
+    if revision not in CARD_CONTROLS.values() and revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, ROWS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -555,6 +571,8 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8")
+    if revision == LIST_CONTROL:
+        method += Path(__file__).with_name("expanded_row.cs.txt").read_text(encoding="utf-8")
     if revision in (INK_CONTROL, MATCH_CONTROL, TRACE_CONTROL):
         check = "CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, 4.5);"
         method = method.replace("// Verify the selected ink.", check)
@@ -663,6 +681,8 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         console = work / "console.log"
         assembly = ASSEMBLIES["PlayMode"]
         names = [assembly + ".TerminalSurfaceCaptureTests." + action for action in ["CompareLogAndWatches", "CompareClassicLogs"]]
+        if revision == LIST_CONTROL:
+            names.append(assembly + ".TerminalSurfaceCaptureTests.CheckExpandedVirtualRow")
         if revision == TRACE_CONTROL:
             names = [assembly + ".TerminalUIChromeTests." + method for method in (
                 "HeaderMarkLeavesRoomForSearchAndTheNarrowFontProbe", "NarrowTraceActionsHaveRoomToTap",
@@ -677,7 +697,7 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                                 "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
                                 "-testResults", str(xml), "-logFile", str(log)], 600, console)
             tests = ET.parse(xml).findall(".//test-case")
-            if (code or len(tests) != len(names) or sorted(t.get("fullname") for t in tests) != sorted(names)
+            if (code or len(tests) != len(names) or sorted(t.get("fullname", "") for t in tests) != sorted(names)
                     or any(t.get("result") != "Passed" for t in tests)):
                 raise ValueError(f"Log and pinned values failed at {revision} (exit {code})")
             for theme in ("dx-dark-theme", "dx-paper-theme", "berry-smoothie-theme", "slime-theme"):
@@ -714,6 +734,8 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                 if file.is_file() and file.suffix in {".png", ".json"}:
                     shutil.copyfile(file, evidence / file.name)
     if failures:
+        status = {"failed": failures, "sources": controls, "sha256": hashes}
+        (out / "appearance/incomplete.json").write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
         raise ValueError(". ".join(failures))
     if len(hashes) != 24 or any(len(series) != len(controls) for series in hashes.values()):
         raise ValueError("Missing comparison frames")
@@ -730,6 +752,114 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
             if token in name and series[i] == series[i + 1]:
                 failures.append(f"No visible {token} change in {name}")
     (out / "appearance/control.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
+def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    fixture = Path(__file__).with_name("compare_cards.cs.txt").read_text(encoding="utf-8")
+    methods = []
+    layouts = []
+    if label != "host":
+        methods.extend(["S2ReviewDark", "S2ReviewClassic"])
+        layouts.extend(["dark", "classic"])
+    if label in ("host", "actions"):
+        methods.append("S2Parents")
+        layouts.append("parent")
+        test = "Is.Null" if label == "host" else "Is.Not.Null"
+        fixture = fixture.replace("// Verify the parent card.", f'Assert.That(_content.Q("ActionCard-weather"), {test});')
+    if label in ("states", "bindings", "responsive", "scroll"):
+        methods.append("S6Gamepad")
+        layouts.append("gamepad")
+    if label in ("responsive", "scroll"):
+        methods.append("CompletionReview")
+        layouts.append("suggestions")
+    if label not in ("bindings", "responsive", "scroll"):
+        fixture = fixture.replace("HasPadHints = true;", "HasPadHints = false;")
+    (package / scene).write_text(fixture, encoding="utf-8")
+    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision / "review").mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    extra = {
+        "actions": ["TerminalActionsTests.FocusTracksTheActiveCardAfterNavigationAndResize",
+                    "TerminalActionsTests.GamepadDrivesFullActionsFlowOnHealWithFocusAlwaysVisible"],
+        "cards": ["TerminalActionsTests.ActionCardsWrapWithoutLosingEditsOrTheArgumentRange"],
+        "states": ["TerminalActionsTests.UnavailableCommandShowsReasonAndDisablesRun"],
+        "bindings": ["TerminalActionsTests.GamepadHintsFollowRemappedBindingsAndLeaveWithTheController"],
+        "responsive": ["TerminalWatchesTests.PinnedValuesLeaveRoomForTheWatchesTableInEveryCorner",
+                       "TerminalWatchesTests.TextSizeReachesWatchReadingsAndTheSeparatePinnedOverlay",
+                       "TerminalUIChromeTests.ActionsKeepsWindowControlsOnTheTabRowAndSlashRevealsLogSearch"],
+        "scroll": ["TerminalUIChromeTests.NarrowTraceActionsAndWatchPinsHaveRoomToTap",
+                   "TerminalActionsTests.NarrowActionsKeepTouchTargetsInsideTheCards",
+                   "TerminalUISemanticTests.CompletionListScrollsPastSixRowsAndShowsDescriptions"],
+    }
+    tests = ["TerminalMediaCaptureTests." + name for name in methods] + extra.get(label, [])
+    return media / revision, [ASSEMBLIES["PlayMode"] + "." + name for name in tests], layouts
+
+
+class CardResult(TypedDict):
+    revision: str
+    tests: list[str]
+    sha256: dict[str, str]
+
+
+def compare_card_controls(unity: Path, raw: Path, out: Path, version: str) -> None:
+    failures = []
+    record: dict[str, CardResult] = {}
+    for label, revision in CARD_CONTROLS.items():
+        work = raw / "forms" / label
+        evidence = out / "forms" / label
+        evidence.mkdir(parents=True)
+        results = work / "PlayMode.xml"
+        log = work / "PlayMode.log"
+        console = work / "console.log"
+        try:
+            media, names, layouts = stage_cards(work, version, revision, raw / "cards/settings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            tests = list(ET.parse(results).iter("test-case"))
+            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
+                raise ValueError(f"Failed Actions tests at {revision} (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Source revision mismatch")
+            hashes = {}
+            for theme in layouts:
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    data = (media / "review" / name).read_bytes()
+                    media_frames.pixels(data, size)
+                    hashes[name] = hashlib.sha256(data).hexdigest()
+            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
+            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, results, console):
+                copy_text(file, evidence / file.name)
+            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
+                shutil.copyfile(frame, evidence / frame.name)
+    for before, after, names in (
+        ("host", "actions", ("parent-wide", "parent-touch")),
+        ("actions", "cards", ("dark-touch", "classic-touch")),
+        ("cards", "states", ("dark-wide", "classic-wide")),
+        ("states", "bindings", ("gamepad-wide", "gamepad-touch")),
+        ("bindings", "responsive", ("dark-touch", "gamepad-touch")),
+        ("responsive", "scroll", ("dark-touch", "suggestions-touch")),
+    ):
+        if before not in record or after not in record:
+            continue
+        if all(record[before]["sha256"][name + ".png"] == record[after]["sha256"][name + ".png"] for name in names):
+            failures.append(f"No visible change from {before} to {after}")
+    report = {"forms": record, "errors": failures}
+    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if failures:
         raise ValueError(". ".join(failures))
 
@@ -1166,6 +1296,7 @@ def main() -> int:
             if args.graphics and (project / "Library/ScriptAssemblies/WallstopStudios.DxCommandTerminal.Editor.dll").is_file():
                 for check, action in (
                     ("Log and pinned values", lambda: compare_log_and_watches(unity, raw, out, args.version)),
+                    ("Actions and controls", lambda: compare_card_controls(unity, raw, out, args.version)),
                     ("Linux player build", lambda: verify_screen(unity, project, raw, out, args.version, revision)),
                 ):
                     try:

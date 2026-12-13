@@ -958,6 +958,27 @@
         }
 
         [UnityTest]
+        public IEnumerator FindControlsReachAMatchBeyondTheFirstPage()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForBoundCount(FillLines / 3, "The search contains every third line");
+            yield return WaitForLogScrolledToChild(0, "The first match starts in view");
+            Button next = _terminal._uiDocument.rootVisualElement.Q<Button>("LogSearchNext");
+            const int target = 40;
+            for (int i = 0; i < target; ++i)
+            {
+                Submit(next);
+                yield return null;
+            }
+
+            yield return WaitForLogScrolledToChild(target, "Next brings the forty-first match into view");
+            Assert.That(LogContent().Query(className: "terminal-log-row--current-match").ToList().Count, Is.EqualTo(1));
+            Assert.That(RealizedText(), Does.Not.Contain("line 3 "));
+        }
+
+        [UnityTest]
         public IEnumerator ClearFilterPutsEveryLineBack()
         {
             yield return SpawnOpenTerminal();
@@ -968,6 +989,12 @@
             yield return WaitForBoundText("the hit", "The search landed");
             yield return RunCommand("clear-filter");
             yield return WaitForBoundText(MissMarker, "Clearing a search brings back the lines it hid, including the newest");
+            int budget = FrameBudget;
+            while (0 < budget-- && !VisibleLogContains(MissMarker))
+            {
+                yield return null;
+            }
+            Assert.That(VisibleLogContains(MissMarker), "A previously hidden line is back in the viewport");
         }
 
         [UnityTest]
@@ -1455,6 +1482,20 @@
                 builder.AppendLine(item.message);
             }
             return builder.ToString();
+        }
+
+        private bool VisibleLogContains(string marker)
+        {
+            ScrollView view = LogView();
+            foreach (VisualElement row in view.contentContainer.Children())
+            {
+                TextField visible = LogViewportProbe.VisibleField(view, row);
+                if (visible != null && visible.value.Contains(marker, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private string RealizedText()

@@ -1166,6 +1166,7 @@
     border-left-color: var(--dxt-accent);
 }
 
+.terminal-log-list .unity-collection-view__item.terminal-log-row--expanded,
 .terminal-log-row--expanded {
     background-color: var(--dxt-surface-raised);
     border-top-width: 1px;
@@ -2625,6 +2626,23 @@
 .terminal-header-tab:focus {
     border-width: 2px;
     border-color: var(--dxt-accent);
+}
+
+.terminal-actions .terminal-actions-run:disabled,
+.terminal-actions-field:disabled,
+.terminal-actions-field:disabled .terminal-actions-toggle {
+    opacity: 1;
+}
+
+.terminal-actions .terminal-actions-run:disabled {
+    color: var(--dxt-ink-muted);
+    background-color: transparent;
+    border-color: var(--dxt-line);
+}
+
+.terminal-actions-field:disabled .terminal-actions-toggle > .unity-toggle__label,
+.terminal-actions-field:disabled .terminal-actions-field-label {
+    color: var(--dxt-ink-muted);
 }
 
 .terminal-motion--snappy .terminal-scroll-view .unity-scroller .unity-base-slider__tracker,
