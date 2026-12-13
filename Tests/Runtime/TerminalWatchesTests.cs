@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using System;
     using System.Collections;
     using System.Collections.Generic;
+    using System.Globalization;
     using Backend;
     using NUnit.Framework;
     using Themes;
@@ -225,6 +226,118 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Shell.RunCommand("watch nope.missing");
             Assert.That(Terminal.Watches.IsPinned("nope.missing"), Is.False, "An unknown watch never pins");
             Assert.That(LastLoggedError(), Does.Contain("No watch named 'nope.missing'"), "The command names the unknown watch");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HiddenTableShowsCurrentReadingsOnFirstOpen(bool attachAfterSampling)
+        {
+            const string key = "tests.first-reading";
+            int value = 12;
+            CommandWatchRegistry registry = new();
+            using WatchHandle watch = registry.Watch(
+                key,
+                () =>
+                {
+                    return value;
+                },
+                tier: CommandTier.Player
+            );
+            Assert.That(registry.SetPinned(key, true), Is.True);
+            VisualElement parent = new();
+            TerminalWatchesView view = new(attachAfterSampling ? null : parent, new VisualElement(), null);
+            registry.Sample(CommandTier.Player);
+            view.RefreshIfNeeded(registry, CommandTier.Player, true, 4, TerminalHudCorner.BottomRight);
+            Assert.That(view.HudRoot.Q<Label>("TerminalWatchesHudValue").text, Is.EqualTo("12"));
+            view.AttachTabTo(parent);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Null, "Opening the log does not build hidden watch rows");
+            Assert.That(parent.Q("TerminalWatchesScroll"), Is.Null, "The hidden grid needs no scroll view");
+            Assert.That(parent.Q("TerminalWatchesGridHeader"), Is.Null);
+
+            value = 34;
+            registry.Sample(CommandTier.Player);
+            view.RefreshValues();
+            Assert.That(view.HudRoot.Q<Label>("TerminalWatchesHudValue").text, Is.EqualTo("34"));
+            view.SetVisible(true);
+            ScrollView scroll = parent.Q<ScrollView>("TerminalWatchesScroll");
+            Assert.That(scroll, Is.Not.Null);
+            Assert.That(scroll.Q("TerminalWatchesGridHeader"), Is.Not.Null);
+            Label rowName = parent
+                .Query<Label>("TerminalWatchesName")
+                .Where(label =>
+                {
+                    return string.Equals(label.text, key, StringComparison.Ordinal);
+                })
+                .First();
+            Assert.That(rowName, Is.Not.Null, "A HUD sample before opening must not leave the table empty");
+            Assert.That(rowName.parent.Q<Label>("TerminalWatchesValue").text, Is.EqualTo("34"));
+
+            view.SetVisible(false);
+            view.SetVisible(true);
+            Assert.That(parent.Q<ScrollView>("TerminalWatchesScroll"), Is.SameAs(scroll));
+            Assert.That(parent.Contains(rowName), Is.True, "Switching tabs reuses unchanged rows");
+            view.SetVisible(false);
+            Assert.That(registry.SetPinned(key, false), Is.True);
+            view.RefreshIfNeeded(registry, CommandTier.Player, true, 4, TerminalHudCorner.BottomRight);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Null, "Discard stale bindings until the next open");
+            Assert.That(view.HudRoot.Q("TerminalWatchesHudRow"), Is.Null);
+            view.SetVisible(true);
+            Assert.That(parent.Q("TerminalWatchesRow"), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator TabCountTracksTheActiveRegistryAndTierWithTheHudOff()
+        {
+            yield return SpawnTerminal(open: true);
+            _terminal.watchesHudEnabled = false;
+            CommandWatchRegistry previous = Terminal.Watches;
+            CommandTier tier = Terminal.Shell.ActiveTier;
+            Label count = _terminal._uiDocument.rootVisualElement.Q<Label>("TerminalWatchesTabCount");
+            int reads = 0;
+            int Read()
+            {
+                ++reads;
+                return 42;
+            }
+
+            CommandWatchRegistry first = new();
+            CommandWatchRegistry second = new();
+            using WatchHandle available = first.Watch<int>("visible", Read, tier: CommandTier.Player);
+            using WatchHandle restricted = second.Watch<int>("restricted", Read, tier: CommandTier.Developer);
+            List<WatchEntry> entries = new();
+            try
+            {
+                Terminal.Shell.ActiveTier = CommandTier.Player;
+                Terminal.Watches = first;
+                _terminal.UpdateWatchesSampling();
+                first.CollectVisibleEntries(CommandTier.Player, entries);
+                int visible = entries.Count;
+                Assert.That(count.text, Is.EqualTo(visible.ToString(CultureInfo.InvariantCulture)));
+
+                Terminal.Watches = second;
+                _terminal.UpdateWatchesSampling();
+                Assert.That(second.Version, Is.EqualTo(first.Version), "Different registries can have the same version");
+                Assert.That(count.text, Is.EqualTo((visible - 1).ToString(CultureInfo.InvariantCulture)));
+
+                Terminal.Shell.ActiveTier = CommandTier.Developer;
+                _terminal.UpdateWatchesSampling();
+                second.CollectVisibleEntries(CommandTier.Developer, entries);
+                Assert.That(count.text, Is.EqualTo(entries.Count.ToString(CultureInfo.InvariantCulture)));
+                using (WatchHandle added = second.Watch<int>("extra", Read))
+                {
+                    _terminal.UpdateWatchesSampling();
+                    Assert.That(count.text, Is.EqualTo((entries.Count + 1).ToString(CultureInfo.InvariantCulture)));
+                }
+                _terminal.UpdateWatchesSampling();
+                Assert.That(count.text, Is.EqualTo(entries.Count.ToString(CultureInfo.InvariantCulture)));
+                Assert.That(reads, Is.Zero, "Updating a tab count must not sample hidden watches");
+            }
+            finally
+            {
+                Terminal.Watches = previous;
+                Terminal.Shell.ActiveTier = tier;
+                _terminal.UpdateWatchesSampling();
+            }
         }
 
         [UnityTest]
