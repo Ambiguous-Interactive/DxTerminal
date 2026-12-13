@@ -71,6 +71,60 @@ class CompatibilityDocsTests(unittest.TestCase):
                 self.assertEqual(os.environ["UNITY_EDITOR_MANAGED"], "stale")
 
 
+class ReleaseProfileTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.version = "6000.5.2f1"
+        self.windows = dict(version=self.version, platform="WindowsPlayer", aot=True, symbols=True, catalog=True,
+                            calls=True, filtered=True, playerTier=True, passed=True, clipboard="", error="")
+        self.web = dict(self.windows, platform="WebGLPlayer", browserUserAgent="Chromium fixture",
+                        clipboard="The platform did not keep the text.")
+
+    def test_recommended_requires_the_right_player_and_all_runtime_checks(self) -> None:
+        for platform, report in (("Win64", self.windows), ("WebGL", self.web)):
+            runner.check_release_report(report, self.version, platform)
+            for key in ("aot", "symbols", "catalog", "calls", "filtered", "playerTier", "passed"):
+                for bad in (False, None, 1, "true"):
+                    with self.subTest(platform=platform, key=key, bad=bad):
+                        with self.assertRaisesRegex(ValueError, key):
+                            runner.check_release_report({**report, key: bad}, self.version, platform)
+            for bad_report in (None, [], {"passed": True}, {**report, "version": "2021.3.45f1"},
+                               {**report, "platform": "WindowsEditor"}, {**report, "error": "Trial failed"}):
+                with self.subTest(platform=platform, bad_report=bad_report):
+                    with self.assertRaises(ValueError):
+                        runner.check_release_report(bad_report, self.version, platform)
+
+    def test_browser_report_requires_real_browser_and_clipboard_refusal(self) -> None:
+        for key, value in (("clipboard", None), ("clipboard", "Copied"), ("browserUserAgent", ""),
+                           ("browserUserAgent", 1)):
+            with self.subTest(key=key, value=value):
+                with self.assertRaisesRegex(ValueError, key):
+                    runner.check_release_report({**self.web, key: value}, self.version, "WebGL")
+
+    def test_stripped_outputs_agree_about_private_direct_and_unrooted_methods(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            library = root / "Library/Bee/artifacts/Win/ManagedStripped/Assembly-CSharp.dll"
+            metadata = root / "Player/Data/il2cpp_data/Metadata/global-metadata.dat"
+            browser = root / "Player/Build/Trial.data"
+            kept = b"ProfileTrialPlayerKept\0ProfileTrialPrivateKept\0"
+            for file in (library, metadata, browser):
+                file.parent.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                runner.verify_methods(root, root, root)
+            browser.write_bytes(kept)
+            runner.verify_methods(root, root, root)
+            metadata.write_bytes(kept)
+            library.write_bytes(kept)
+            runner.verify_methods(root, root, root)
+            for invalid in (b"ProfileTrialPlayerKept", b"ProfileTrialPrivateKept", kept + b"ProfileTrialUnusedRemoved",
+                            kept + b"ProfileTrialDeveloperRemoved", kept + b"ProfileTrialTesterRemoved",
+                            kept + b"ProfileTrialEditorRemoved"):
+                with self.subTest(invalid=invalid):
+                    metadata.write_bytes(invalid)
+                    with self.assertRaises(ValueError):
+                        runner.verify_methods(root, root, root)
+
+
 class PackageTests(unittest.TestCase):
     def test_fixture_node_setup_uses_the_job_matrix_flag(self) -> None:
         workflow = (runner.ROOT / ".github/workflows/unity-tests.yml").read_text(encoding="utf-8")
