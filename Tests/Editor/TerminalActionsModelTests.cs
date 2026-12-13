@@ -65,6 +65,47 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void BuildGroupsKeepsParentCommandsWithHandlersAndSkipsRoutingOnlyPaths()
+        {
+            _shell.AddCommand(
+                CommandBuilder
+                    .Create("game", "Game help")
+                    .Handler((_, _) => { })
+                    .Subcommand("time", time =>
+                    {
+                        time.Subcommand("set", set =>
+                        {
+                            set.Handler((_, _) => { });
+                        });
+                    })
+                    .Subcommand("weather", weather =>
+                    {
+                        weather
+                            .Handler((_, _) => { })
+                            .Subcommand("reset", reset =>
+                            {
+                                reset.Handler((_, _) => { });
+                            });
+                    }),
+                out _
+            );
+
+            List<ActionGroup> groups = new();
+            TerminalActionsModel.BuildGroups(_shell, new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode), CommandTier.Developer, null, groups);
+            Assert.That(groups.Count, Is.EqualTo(1));
+            List<ActionCard> cards = groups[0].Cards;
+            Assert.That(cards.Count, Is.EqualTo(4));
+            Assert.That(cards[0].Description, Is.EqualTo("Game help"));
+            string[] expected = { "game", "game time set", "game weather", "game weather reset" };
+            for (int i = 0; i < expected.Length; ++i)
+            {
+                Assert.That(cards[i].Fields, Is.Empty, expected[i]);
+                Assert.That(TerminalActionsModel.CanRun(cards[i], null), Is.True, expected[i]);
+                Assert.That(TerminalActionsModel.BuildCommandLine(cards[i], null), Is.EqualTo(expected[i]));
+            }
+        }
+
+        [Test]
         public void ClassifyFieldMapsEverySpecToExpectedControlKind()
         {
             _shell.AddCommand(
