@@ -2,15 +2,25 @@
 
 A `TerminalSettings` asset holds shared session options. The **Panel Settings** field on `UIDocument` controls how Unity renders the UI. These two assets have different jobs.
 
+## Set project defaults
+
+1. Open **Edit > Project Settings > DxTerminal**. Unity creates a settings asset under `Assets` and adds it to the player's preloaded assets. Existing preloads stay in place.
+2. Set the log capacity, history capacity and log forwarding policy. Use **Select settings asset** to find the file.
+3. Save the project. Commit the asset, its `.meta` file and the updated `ProjectSettings/ProjectSettings.asset` together.
+
+A new terminal and Quick launch use those settings without a component assignment. If you never open the settings page, the package uses the built-in defaults.
+
 ## Share a configuration
 
-1. Choose **Assets > Create > Wallstop Studios > DxTerminal > Terminal Settings**.
-2. Name the asset and set a log capacity, history capacity and log forwarding policy.
+1. Choose **Assets > Create > DxTerminal > Terminal Settings**.
+2. Name the asset and edit the session options.
 3. Assign the same asset to the settings slot on your `TerminalUI` and `CommandPaletteUI` components.
 4. Start Play Mode and run a command. Use the other surface to recall the same command.
 
-The assigned asset takes precedence over the corresponding component fields at initialization. An empty slot uses the component's configuration. Multiple terminals share a session.
-Give them the same configuration to avoid a change in capacities when another terminal enables.
+A settings asset on a component takes precedence over the project default. Terminals share a session. Give them the same configuration to keep capacities consistent.
+
+An existing terminal with customized session fields and an empty settings slot keeps its local configuration. Quick launch also keeps a customized local shortcut. An assigned asset
+overrides those local values. The window size, theme and font stay on the terminal.
 
 ## Defaults
 
