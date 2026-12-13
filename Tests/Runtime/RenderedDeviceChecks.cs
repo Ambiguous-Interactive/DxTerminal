@@ -32,6 +32,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private GameObject _host;
         private PanelSettings _settings;
         private Mouse _mouse;
+        private Mouse _previousMouse;
+        private InputSettings _input;
+        private InputSettings.BackgroundBehavior _background;
+        private InputSettings.EditorInputBehaviorInPlayMode _routing;
+        private PropertyInfo _updateMode;
+        private object _previousMode;
         private string _clipboard;
         private int _downs;
         private int _moves;
@@ -79,6 +85,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
             Directory.CreateDirectory(Output);
             _clipboard = GUIUtility.systemCopyBuffer;
+            _previousMouse = Mouse.current;
+            if (Application.isBatchMode)
+            {
+                /*
+                    The Windows batch editor has no focused Game view. Route the device to Play Mode
+                    and let UI Toolkit consume its normal input queue without taking desktop focus.
+                 */
+                _input = InputSystem.settings;
+                _background = _input.backgroundBehavior;
+                _routing = _input.editorInputBehaviorInPlayMode;
+                _input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                _input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                Type panels = typeof(PanelSettings).Assembly.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility", true);
+                _updateMode = panels.GetProperty("eventSystemUpdateMode", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(_updateMode, Is.Not.Null, "Check the batch input policy on this Unity version.");
+                _previousMode = _updateMode.GetValue(null);
+                _updateMode.SetValue(null, Enum.Parse(_updateMode.PropertyType, "Always"));
+                Note($"Batch input routing {_routing} to {_input.editorInputBehaviorInPlayMode}, panel updates {_previousMode} to {_updateMode.GetValue(null)}");
+            }
             _mouse = InputSystem.AddDevice<Mouse>();
             _settings = ScriptableObject.CreateInstance<PanelSettings>();
             _settings.themeStyleSheet = Load<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
@@ -126,7 +151,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 TrickleDown.TrickleDown
             );
             Terminal.Buffer.Clear();
-            Terminal.Log(Message);
+            Terminal.Buffer.HandleLog(Message, string.Empty, TerminalLogType.Message);
             Terminal.Buffer.HandleLog("repeat", string.Empty, TerminalLogType.Warning);
             Terminal.Buffer.HandleLog("repeat", string.Empty, TerminalLogType.Warning);
             Terminal.Buffer.HandleLog(ErrorLine, Trace, TerminalLogType.Error);
@@ -139,12 +164,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [UnityTearDown]
         public IEnumerator Reclaim()
         {
-            if (_mouse != null)
+            try
             {
-                Note($"end {_moves} moves {_downs} presses {_ups} releases");
-                InputSystem.RemoveDevice(_mouse);
-                _mouse = null;
-                GUIUtility.systemCopyBuffer = _clipboard;
+                if (_mouse != null)
+                {
+                    Note($"end {_moves} moves {_downs} presses {_ups} releases");
+                    InputSystem.RemoveDevice(_mouse);
+                    _mouse = null;
+                    _previousMouse?.MakeCurrent();
+                    GUIUtility.systemCopyBuffer = _clipboard;
+                }
+            }
+            finally
+            {
+                if (_input != null)
+                {
+                    _input.backgroundBehavior = _background;
+                    _input.editorInputBehaviorInPlayMode = _routing;
+                    _input = null;
+                }
+                if (_previousMode != null)
+                {
+                    _updateMode.SetValue(null, _previousMode);
+                    _previousMode = null;
+                }
             }
             if (_host != null)
             {
@@ -161,15 +204,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public IEnumerator PointerSelectsCharactersAndCopiesToSystemClipboard()
         {
             VisualElement row = _root.Q(className: "terminal-log-row--message");
+            Assert.That(row, Is.Not.Null, "The sample line uses the message style");
             TextField field = row.Q<TextField>();
             Assert.That(field.value, Is.EqualTo(Message));
             VisualElement input = field.Q("unity-text-input");
             TextElement text = input.Q<TextElement>(className: "unity-text-element") ?? input as TextElement;
-            float width = text.MeasureTextSize(Message, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            Assert.That(text, Is.Not.Null);
+            float Prefix(string value)
+            {
+                return text.MeasureTextSize(value, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            }
             Vector2 origin = text.LocalToWorld(new Vector2(text.contentRect.xMin, text.contentRect.center.y));
-            Vector2 start = origin + new Vector2(width * 5f / Message.Length, 0);
-            Vector2 finish = origin + new Vector2(width * 11f / Message.Length, 0);
-            Note($"text bounds={text.worldBound} width={width} drag {start} to {finish}");
+            Vector2 start = origin + new Vector2(Prefix("open "), 0);
+            Vector2 finish = origin + new Vector2(Prefix("open MARKER"), 0);
+            Note($"text bounds={text.worldBound} width={Prefix(Message)} drag {start} to {finish}");
             yield return MouseAt(start, false);
             yield return MouseAt(start, true);
             for (int step = 1; step <= 8; ++step)
@@ -320,6 +368,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             MouseState state = new MouseState { position = screen }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down);
             InputSystem.QueueStateEvent(_mouse, state);
             yield return Frames(2);
+            Vector2 position = _mouse.position.ReadValue();
+            Note($"mouse {_mouse.deviceId} target={screen} actual={position} left={_mouse.leftButton.isPressed} panel={_moves}/{_downs}/{_ups}");
+            Assert.That(Vector2.Distance(position, screen), Is.LessThan(1f), "The player consumed the mouse coordinates");
+            Assert.That(_mouse.leftButton.isPressed, Is.EqualTo(down), "The player consumed the mouse button state");
         }
 
         private IEnumerator Capture(string name)
