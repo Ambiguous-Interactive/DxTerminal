@@ -57,6 +57,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly List<RecentEntry> _recent = new();
         private readonly List<Button> _groupButtons = new();
         private readonly List<CardBinding> _cardBindings = new();
+        private readonly List<(VisualElement Row, VisualElement Control)> _focusRows = new();
         private readonly List<CommandCompletion> _dynamicBuffer = new();
         private readonly List<CommandArg> _precedingArgs = new();
 
@@ -69,6 +70,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _lastRecentVersion = -1;
         private long _lastPaletteVersion = -1;
         private bool _visible;
+        private bool _revealFocus;
 
         internal TerminalActionsView(VisualElement parent, Action<string, string, string[]> onRun, Func<string, string> formatPreview)
         {
@@ -89,6 +91,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
             DisableScrollerFocus(_cardsScroll);
             _root.Add(_cardsScroll);
 
+            _root.RegisterCallback<FocusInEvent>(RequestFocusScroll);
+            _cardsScroll.RegisterCallback<NavigationMoveEvent>(MoveBetweenFields, TrickleDown.TrickleDown);
+            _sidebar.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
+            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             parent.Add(_root);
         }
 
@@ -187,6 +193,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
             if (!_visible || shell == null)
             {
                 return;
+            }
+
+            if (_revealFocus)
+            {
+                _revealFocus = false;
+                RevealFocusedControl();
             }
 
             long commandsVersion = shell.CommandsVersion;
@@ -297,6 +309,74 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return false;
         }
 
+        /*
+            Spatial navigation can jump from an offscreen field to a tab.
+            Give each argument one vertical stop and leave horizontal movement
+            to its own slider, segments or text fields.
+         */
+        private void MoveBetweenFields(NavigationMoveEvent evt)
+        {
+            int step = evt.direction switch
+            {
+                NavigationMoveEvent.Direction.Down => 1,
+                NavigationMoveEvent.Direction.Up => -1,
+                _ => 0,
+            };
+            if (step == 0 || evt.target is not VisualElement focused)
+            {
+                return;
+            }
+
+            int count = _focusRows.Count;
+            for (int i = 0; i < count; ++i)
+            {
+                VisualElement row = _focusRows[i].Row;
+                if (row != focused && !row.Contains(focused))
+                {
+                    continue;
+                }
+
+                for (int next = i + step; 0 <= next && next < count; next += step)
+                {
+                    VisualElement control = _focusRows[next].Control;
+                    if (control.enabledInHierarchy && control.focusable && control.resolvedStyle.display != DisplayStyle.None)
+                    {
+                        KeyEvents.Consume(_cardsScroll, evt);
+                        control.Focus();
+                        return;
+                    }
+                }
+                return;
+            }
+        }
+
+        private void RequestFocusScroll(EventBase evt)
+        {
+            // The focus event can precede layout. Read the current target and viewport on the next refresh.
+            _revealFocus = true;
+        }
+
+        private void RevealFocusedControl()
+        {
+            if (_root.panel?.focusController?.focusedElement is not VisualElement focused)
+            {
+                return;
+            }
+
+            ScrollView view = _sidebar.contentContainer.Contains(focused) ? _sidebar : _cardsScroll;
+            if (!view.contentContainer.Contains(focused))
+            {
+                return;
+            }
+
+            Rect viewport = view.contentViewport.worldBound;
+            Rect control = focused.worldBound;
+            if (0f < viewport.height && (control.yMin < viewport.yMin || viewport.yMax < control.yMax))
+            {
+                view.ScrollTo(focused);
+            }
+        }
+
         private void Rebuild(CommandShell shell, CommandExecutionContext context, CommandTier tier, bool preserveCards = false)
         {
             TerminalActionsModel.BuildGroups(shell, context, tier, _recent, _groups);
@@ -309,6 +389,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _selectedGroup = null;
                 _cardsScroll.Clear();
                 _cardBindings.Clear();
+                _focusRows.Clear();
                 return;
             }
 
@@ -378,6 +459,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             _cardsScroll.Clear();
             _cardBindings.Clear();
+            _focusRows.Clear();
 
             ActionGroup activeGroup = null;
             int groupCount = _groups.Count;
@@ -467,9 +549,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 for (int i = 0; i < fieldCount; ++i)
                 {
                     VisualElement fieldRow = BuildFieldRow(binding, i, shell, context, out VisualElement focusableControl);
-                    if (binding.FirstFocusableControl == null && focusableControl != null)
+                    if (focusableControl != null)
                     {
-                        binding.FirstFocusableControl = focusableControl;
+                        binding.FirstFocusableControl ??= focusableControl;
+                        _focusRows.Add((fieldRow, focusableControl));
                     }
 
                     fieldsRoot.Add(fieldRow);
@@ -482,6 +565,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             footer.AddToClassList("terminal-actions-card-footer");
             footer.Add(previewLabel);
             footer.Add(runButton);
+            _focusRows.Add((runButton, runButton));
             cardElement.Add(footer);
 
             UpdateCardPreviewAndRun(binding);

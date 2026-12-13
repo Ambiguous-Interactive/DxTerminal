@@ -32,6 +32,8 @@ ASSEMBLIES = {"EditMode": "WallstopStudios.DxCommandTerminal.Tests.Editor",
 
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 INPUT_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.InputHelpersDeviceTests.ModifierChordsRequireTheModifierHeld"
+PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
+SAMPLE_TEST = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ImportedSampleCommandsExposeTheExpectedControls"
 
 T13_LEGS = {
     "2021.3.45f1": ("unity-2021",),
@@ -112,10 +114,11 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
-    if assembly == ASSEMBLIES["PlayMode"] and not any(
-        case.get("fullname") == INPUT_TEST and case.get("result") == "Passed" for case in cases
-    ):
-        raise ValueError("PlayMode lacks a passing Input System device test under the Both profile")
+    if assembly == ASSEMBLIES["PlayMode"]:
+        for required in (INPUT_TEST, PAD_TEST, SAMPLE_TEST):
+            results = [case.get("result") for case in cases if case.get("fullname") == required]
+            if results != ["Passed"]:
+                raise ValueError(f"Expected one pass for {required} under the Both profile, got {results}")
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
 
 
@@ -175,15 +178,22 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
                    cwd=ROOT, check=True, timeout=90)
     with zipfile.ZipFile(archive) as source:
         source.extractall(package)
+    runtime = package / "Tests/Runtime"
     if needs_panel_clipboard(version, graphics):
         # Compile the same cases in Play Mode with a live panel. Leave the Edit Mode cases in place.
-        runtime = package / "Tests/Runtime"
         shutil.copyfile(runtime / "Fixture~/PanelClipboard.cs", runtime / "PanelClipboard.cs")
         for fixture in CLIPBOARD_CLASSES:
             name = fixture + ".cs"
             shutil.copyfile(package / "Tests/Editor" / name, runtime / name)
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
+    # Only this disposable test project opts into InputTestFixture.
+    definition = runtime / (ASSEMBLIES["PlayMode"] + ".asmdef")
+    assembly = json.loads(definition.read_text(encoding="utf-8"))
+    assembly["references"].append("Unity.InputSystem.TestFramework")
+    definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
+    for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
+        shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -196,7 +206,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
         "com.unity.modules.physics": "1.0.0",
     }
     (project / "Packages/manifest.json").write_text(
-        json.dumps({"dependencies": dependencies, "testables": [PACKAGE]}, indent=2) + "\n", encoding="utf-8")
+        json.dumps({"dependencies": dependencies, "testables": [PACKAGE, "com.unity.inputsystem"]}, indent=2) + "\n", encoding="utf-8")
     return package
 
 

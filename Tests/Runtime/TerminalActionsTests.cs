@@ -24,7 +24,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         Actions tab (#243) and gamepad-only Actions flow (T7, #245).
         Committed red first before the Actions view lands.
      */
-    public sealed class TerminalActionsTests
+    public sealed partial class TerminalActionsTests
     {
         private const string PackageRoot = "Packages/com.wallstop-studios.dxcommandterminal";
         private const int FrameBudget = 600;
@@ -58,6 +58,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #else
             return null;
 #endif
+        }
+
+        private static void AssertVisibleFocus(VisualElement root, string message)
+        {
+            VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
+            Assert.That(focused, Is.Not.Null, message);
+            Assert.That(root.Contains(focused), Is.True, message);
+            Rect bounds = focused.worldBound;
+            message += $" Focused {focused.name} ({focused.GetType().Name}) at {bounds}, screen {root.panel.visualTree.worldBound}.";
+            Assert.That(bounds.width, Is.GreaterThan(0f), message);
+            Assert.That(bounds.height, Is.GreaterThan(0f), message);
+            Vector2 center = bounds.center;
+            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
+            for (VisualElement element = focused; element != null; element = element.parent)
+            {
+                Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
+                Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible), message);
+                Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
+                if (element is ScrollView view)
+                {
+                    Assert.That(
+                        view.contentViewport.worldBound.Contains(center),
+                        Is.True,
+                        $"{message} {view.name} viewport {view.contentViewport.worldBound}, offset {view.scrollOffset}."
+                    );
+                }
+            }
         }
 
         [SetUp]
@@ -232,6 +259,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 VisualElement card = actionsView.Q("ActionCard-heal");
                 Assert.That(card != null, "The heal command card renders under Cheats.");
+                Toggle full = card.Q<Toggle>("ActionField-full");
+                Assert.That(full, Is.Not.Null);
+                SliderInt amountRange = card.Q<SliderInt>("ActionSlider-amount");
+                Button runAction = card.Q<Button>("ActionRunButton");
+                _terminal.EditActionsValues();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(amountRange));
+                foreach (VisualElement target in new VisualElement[] { full, runAction })
+                {
+                    _terminal.Navigate(Vector2.down);
+                    yield return Settle();
+                    Assert.That(root.panel.focusController.focusedElement, Is.SameAs(target), target.name);
+                    AssertVisibleFocus(root, "Moving down follows the field order.");
+                }
+                foreach (VisualElement target in new VisualElement[] { full, amountRange })
+                {
+                    _terminal.Navigate(Vector2.up);
+                    yield return Settle();
+                    Assert.That(root.panel.focusController.focusedElement, Is.SameAs(target), target.name);
+                    AssertVisibleFocus(root, "Moving up reverses the field order.");
+                }
+                Assert.That(amountRange.value, Is.EqualTo(50));
+                Assert.That(healCount, Is.Zero);
 
                 Label preview = card.Q<Label>("ActionPreviewLine");
                 Assert.That(preview != null, "The card renders a syntax-colored preview line.");
@@ -302,10 +352,72 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        [UnityTest]
+        public IEnumerator FocusTracksTheActiveCardAfterNavigationAndResize()
+        {
+            yield return SpawnTerminal(open: true);
+            List<CommandRegistrationHandle> handles = new();
+            try
+            {
+                for (int i = 0; i < 5; ++i)
+                {
+                    CommandBuilder action = CommandBuilder
+                        .Create($"focus{i}")
+                        .Group("Focus")
+                        .Arg<bool>("apply", arg =>
+                        {
+                            return arg.BoolChoices().Default(true);
+                        })
+                        .Handler((_, _) => { });
+                    Assert.That(Terminal.Shell.AddCommand(action, out CommandRegistrationHandle handle), Is.True);
+                    handles.Add(handle);
+                }
+
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                root.Q("TerminalRoot").style.width = 540f;
+                _terminal.SelectTab(TerminalTab.Actions);
+                yield return Settle();
+                VisualElement view = root.Q("TerminalActionsView");
+                view.style.maxHeight = 160f;
+                Submit(view.Q<Button>("ActionGroup-Focus"));
+                yield return Settle();
+                ScrollView scroll = view.Q<ScrollView>("ActionsCardsScroll");
+                Button last = view.Q("ActionCard-focus4").Q<Button>("ActionRunButton");
+                Button first = view.Q("ActionCard-focus0").Q<Button>("ActionRunButton");
+                Assert.That(last.worldBound.yMin, Is.GreaterThan(scroll.contentViewport.worldBound.yMax), "Start with the last command offscreen");
+                last.Focus();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(last));
+                AssertVisibleFocus(root, "The last Run control scrolls into view");
+                Assert.That(scroll.scrollOffset.y, Is.GreaterThan(0f));
+                view.style.maxHeight = 94f;
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(last));
+                AssertVisibleFocus(root, "Resizing keeps the current control visible");
+                first.Focus();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(first));
+                AssertVisibleFocus(root, "Returning to the first card scrolls back");
+            }
+            finally
+            {
+                foreach (CommandRegistrationHandle handle in handles)
+                {
+                    handle.Dispose();
+                }
+            }
+        }
+
 #if ENABLE_INPUT_SYSTEM
         [UnityTest]
         public IEnumerator GamepadDrivesFullActionsFlowOnHealWithFocusAlwaysVisible()
         {
+            yield return DrivePad(null);
+        }
+
+        internal IEnumerator DrivePad(Action advanceHold)
+        {
+            bool shipped = advanceHold != null;
             Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
             CommandRegistrationHandle handle = default;
             int healRuns = 0;
@@ -314,7 +426,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             try
             {
-                yield return SpawnTerminalWithPlayerInput();
+                yield return SpawnTerminalWithPlayerInput(shipped);
                 Terminal.Shell.AddCommand(
                     CommandBuilder
                         .Create("heal")
@@ -339,26 +451,39 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     out handle
                 );
 
-                // Open terminal with gamepad ToggleFull (Start / Menu).
-                yield return PressGamepadButton(gamepad, GamepadButton.Start);
-                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenFull), "Pad opens the terminal.");
+                if (shipped)
+                {
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.Select, GamepadButton.Start));
+                    yield return Settle();
+                    Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed), "A brief chord must not toggle.");
+                    advanceHold();
+                    yield return Settle();
+                    InputSystem.QueueStateEvent(gamepad, default(GamepadState));
+                    yield return Settle();
+                    Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall), "Hold View + Menu once.");
+                }
+                else
+                {
+                    yield return PressGamepadButton(gamepad, GamepadButton.Start);
+                    Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenFull), "Pad opens the terminal.");
+                }
 
                 VisualElement root = _terminal._uiDocument.rootVisualElement;
-                Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus is visible after open.");
+                AssertVisibleFocus(root, "Focus is visible after open.");
 
                 // Switch to Actions tab with NextTab (RightShoulder / RB).
                 yield return PressGamepadButton(gamepad, GamepadButton.RightShoulder);
                 VisualElement actionsView = root.Q("TerminalActionsView");
                 Assert.That(actionsView != null && actionsView.resolvedStyle.display == DisplayStyle.Flex, "RB switches to the Actions tab.");
-                Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus stays visible on tab switch.");
+                AssertVisibleFocus(root, "Focus stays visible on tab switch.");
 
                 // Walk groups with D-pad down until Cheats is focused, then Submit.
                 Button cheatsGroup = actionsView.Q<Button>("ActionGroup-Cheats");
                 Assert.That(cheatsGroup != null, "Cheats group button exists.");
                 for (int step = 0; step < 32 && root.panel.focusController.focusedElement != cheatsGroup; ++step)
                 {
-                    yield return MoveGamepad(gamepad, Vector2.down);
-                    Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus is never lost while navigating groups.");
+                    yield return MoveDown(gamepad, shipped);
+                    AssertVisibleFocus(root, "Focus is never lost while navigating groups.");
                 }
 
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(cheatsGroup), "Pad reaches the Cheats group.");
@@ -369,29 +494,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 // Jump into the card's fields with EditValues (North / Y).
                 yield return PressGamepadButton(gamepad, GamepadButton.North);
-                Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus enters card fields on Y.");
+                AssertVisibleFocus(root, "Focus enters card fields on Y.");
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(healCard.Q<SliderInt>("ActionSlider-amount")), "Edit Values enters the amount control.");
 
                 // Navigate to the bool switch and toggle it with Submit (South / A).
                 Toggle fullToggle = healCard.Q<Toggle>("ActionField-full");
                 Assert.That(fullToggle != null, "The bool argument renders as a Toggle.");
-                for (int step = 0; step < 12 && root.panel.focusController.focusedElement != fullToggle; ++step)
-                {
-                    yield return MoveGamepad(gamepad, Vector2.down);
-                    Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus stays visible across fields.");
-                }
-
+                yield return MoveDown(gamepad, shipped);
+                AssertVisibleFocus(root, "Focus stays visible across fields.");
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(fullToggle), "Pad reaches the full toggle.");
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
                 Assert.That(fullToggle.value, Is.True, "Submit toggles the bool switch.");
+                AssertVisibleFocus(root, "The changed switch stays visible.");
 
                 // Navigate to the Run button and press Submit (South / A).
                 Button runButton = healCard.Q<Button>("ActionRunButton");
-                for (int step = 0; step < 12 && root.panel.focusController.focusedElement != runButton; ++step)
-                {
-                    yield return MoveGamepad(gamepad, Vector2.down);
-                    Assert.That(root.panel.focusController.focusedElement, Is.Not.Null, "Focus stays visible moving to Run.");
-                }
-
+                yield return MoveDown(gamepad, shipped);
+                AssertVisibleFocus(root, "Focus stays visible moving to Run.");
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(runButton), "Pad reaches the Run button.");
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
 
@@ -410,7 +529,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
-        private IEnumerator SpawnTerminalWithPlayerInput()
+        private IEnumerator SpawnTerminalWithPlayerInput(bool shipped)
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -427,20 +546,27 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._themePack = LoadAsset<TerminalThemePack>("Packs/Themes/Medium.asset");
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
 
-            _asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            InputActionMap map = new("Console");
-            map.AddAction("ToggleFull", InputActionType.Button, "<Gamepad>/start");
-            map.AddAction("Navigate", InputActionType.Value, "<Gamepad>/leftStick").expectedControlType = "Vector2";
-            map.AddAction("Submit", InputActionType.Button, "<Gamepad>/buttonSouth");
-            map.AddAction("Cancel", InputActionType.Button, "<Gamepad>/buttonEast");
-            map.AddAction("NextTab", InputActionType.Button, "<Gamepad>/rightShoulder");
-            map.AddAction("PreviousTab", InputActionType.Button, "<Gamepad>/leftShoulder");
-            map.AddAction("EditValues", InputActionType.Button, "<Gamepad>/buttonNorth");
-            _asset.AddActionMap(map);
+            if (shipped)
+            {
+                _asset = Object.Instantiate(LoadAsset<InputActionAsset>("Runtime/CommandTerminal/Input/DxTerminal.inputactions"));
+            }
+            else
+            {
+                _asset = ScriptableObject.CreateInstance<InputActionAsset>();
+                InputActionMap map = new("Console");
+                map.AddAction("ToggleFull", InputActionType.Button, "<Gamepad>/start");
+                map.AddAction("Navigate", InputActionType.Value, "<Gamepad>/leftStick").expectedControlType = "Vector2";
+                map.AddAction("Submit", InputActionType.Button, "<Gamepad>/buttonSouth");
+                map.AddAction("Cancel", InputActionType.Button, "<Gamepad>/buttonEast");
+                map.AddAction("NextTab", InputActionType.Button, "<Gamepad>/rightShoulder");
+                map.AddAction("PreviousTab", InputActionType.Button, "<Gamepad>/leftShoulder");
+                map.AddAction("EditValues", InputActionType.Button, "<Gamepad>/buttonNorth");
+                _asset.AddActionMap(map);
+            }
 
             PlayerInput playerInput = _terminalObject.AddComponent<PlayerInput>();
             playerInput.actions = _asset;
-            playerInput.defaultActionMap = "Console";
+            playerInput.defaultActionMap = shipped ? "DxTerminal" : "Console";
             playerInput.notificationBehavior = PlayerNotifications.InvokeCSharpEvents;
             _terminalObject.AddComponent<TerminalPlayerInputController>();
             _terminalObject.SetActive(true);
@@ -459,9 +585,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return Settle();
         }
 
-        private IEnumerator MoveGamepad(Gamepad gamepad, Vector2 direction)
+        private IEnumerator MoveDown(Gamepad gamepad, bool shipped)
         {
-            InputSystem.QueueStateEvent(gamepad, new GamepadState { leftStick = direction });
+            if (shipped)
+            {
+                yield return PressGamepadButton(gamepad, GamepadButton.DpadDown);
+                yield break;
+            }
+            InputSystem.QueueStateEvent(gamepad, new GamepadState { leftStick = Vector2.down });
             yield return Settle();
             InputSystem.QueueStateEvent(gamepad, default(GamepadState));
             yield return Settle();
