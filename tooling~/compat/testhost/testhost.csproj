@@ -84,6 +84,8 @@
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalActionsView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalWatchesView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalScrollBar.cs" />
+    <!-- Dynamic TextCore atlases require a Unity player or an editor. -->
+    <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalGlyphFallback.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/CommandPaletteUI.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/KeyEvents.cs" />
     <!-- UI/TerminalSignatureCard.cs: the pooled signature card behind both
