@@ -21,7 +21,7 @@
         full states, completion hints, the command palette, the closed state)
         plus the blank negative control that proves the bounds can fail - the
         closed-state capture shares that expected-incomplete contract - and
-        the light and dark theme surfaces, and the IMGUI inspector surfaces
+        the light and dark theme surfaces, and the UI Toolkit inspector surfaces
         of the package's custom editors. Each capture writes a PNG and a
         manifest under .artifacts/t4/ and asserts the pixel bounds; teardown
         asserts zero RenderTexture leaks. Requires a graphics device, so a
@@ -91,17 +91,6 @@
          */
         private const int SelectionChannelDelta = 8;
         private const int MinimumSelectionPixels = 100;
-
-        private const float InspectorWidth = 520f;
-        private const float InspectorHeight = 780f;
-        private const int InspectorRepaintFloor = 3;
-
-        /*
-            Repaint-probe headroom: a visible Game View repaints within a few
-            frames; anything longer means the game view is missing or
-            occluded, which the inspector capture needs.
-         */
-        private const int InspectorRepaintProbeFrames = 30;
 
         /*
             Keep in sync with T4_DEFAULT_SCENARIOS in
@@ -548,6 +537,74 @@
             yield return CaptureSurface(nameof(CapturesTerminalSmallSurface), CaptureBounds.Default());
             AssertAcceptable(_lastOutcome);
         }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CapturesSetupWindowAt300And480()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            _terminal.SetCursorBlinkPaused(true);
+            Type type = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
+            foreach (int width in new[] { 300, 480 })
+            {
+                string name = "CapturesSetupWindow" + width;
+                RenderTexture target = AttachRenderTarget(name, width, 584);
+                UnityEditor.EditorWindow window = (UnityEditor.EditorWindow)ScriptableObject.CreateInstance(type);
+                GameObject host = new("Setup preview");
+                try
+                {
+                    host.SetActive(false);
+                    UIDocument document = host.AddComponent<UIDocument>();
+                    document.panelSettings = _panelSettings;
+                    document.sortingOrder = 1000;
+                    host.SetActive(true);
+                    const System.Reflection.BindingFlags flags =
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    type.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
+                    VisualElement content = window.rootVisualElement;
+                    VisualElement root = document.rootVisualElement;
+                    root.Add(content);
+                    content.style.width = width;
+                    content.style.height = 584;
+                    content.style.flexShrink = 0;
+                    yield return SettleRenders();
+                    DropdownField choice = content.Q<DropdownField>("Theme");
+                    Assert.That(choice.panel, Is.Not.Null);
+                    choice.index = 1;
+                    Assert.That(content.Q("ThemePreview").ClassListContains("dx-paper-theme"), Is.True);
+                    if (width == 300)
+                    {
+                        choice.index = 0;
+                    }
+                    yield return SettleRenders();
+                    _lastOutcome = FinishCapture(name, target, CaptureBounds.Default(), root);
+                    AssertAcceptable(_lastOutcome);
+                    foreach (Button button in content.Query<Button>().ToList())
+                    {
+                        if (string.IsNullOrEmpty(button.text))
+                        {
+                            continue;
+                        }
+
+                        Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(-1), button.text);
+                        Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(width + 1), button.text);
+                        Assert.That(button.layout.height, Is.GreaterThan(0), button.text);
+                    }
+                    Assert.That(content.Q<Button>("CreateTerminal").worldBound.yMax, Is.LessThanOrEqualTo(585));
+                    content.RemoveFromHierarchy();
+                }
+                finally
+                {
+                    Object.DestroyImmediate(window);
+                    Object.Destroy(host);
+                    DetachRenderTarget(target);
+                }
+                yield return null;
+            }
+        }
+#endif
 
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
@@ -1734,13 +1791,6 @@
             );
         }
 
-        /*
-            IMGUI inspector surfaces of the package's custom editors, drawn
-            through an InspectorDrawSurface that redirects the game view's
-            IMGUI pass into the capture target. The closed terminal
-            contributes no pixels, so each capture shows only the inspector
-            surface under test.
-         */
         [UnityTest]
         public IEnumerator CapturesTerminalUIInspectorSurface()
         {
@@ -1749,7 +1799,7 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
             yield return CaptureInspectorSurface(nameof(CapturesTerminalUIInspectorSurface), _terminal);
             AssertAcceptable(_lastOutcome);
         }
@@ -1762,8 +1812,8 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
-            yield return CaptureInspectorSurface(nameof(CapturesThemePackInspectorSurface), LoadPack<TerminalThemePack>(ThemePackPath));
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            yield return CaptureInspectorSurface(nameof(CapturesThemePackInspectorSurface), LoadPack<TerminalThemePack>(DxThemePackPath));
             AssertAcceptable(_lastOutcome);
         }
 
@@ -1775,8 +1825,8 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
-            yield return CaptureInspectorSurface(nameof(CapturesFontPackInspectorSurface), LoadPack<TerminalFontPack>(FontPackPath));
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            yield return CaptureInspectorSurface(nameof(CapturesFontPackInspectorSurface), LoadPack<TerminalFontPack>(TargetFontPackPath));
             AssertAcceptable(_lastOutcome);
         }
 
@@ -1786,6 +1836,33 @@
             harness can reject blank output instead of approving every
             capture.
          */
+        [UnityTest]
+        public IEnumerator CapturesPaletteAndAssetInspectorSurfaces()
+        {
+            if (!EditorInspectorCapture.IsSupported)
+            {
+                Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
+            }
+
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            CommandPaletteUI palette = _surfaceObject.AddComponent<CommandPaletteUI>();
+            palette._uiDocument = _terminal._uiDocument;
+            palette._themePack = _terminal._themePack;
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            TerminalBuildProfile build = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                yield return CaptureInspectorSurface("CapturesQuickLaunchInspector", palette);
+                yield return CaptureInspectorSurface("CapturesSemanticThemeInspector", theme);
+                yield return CaptureInspectorSurface("CapturesBuildProfileInspector", build);
+            }
+            finally
+            {
+                Object.Destroy(theme);
+                Object.Destroy(build);
+            }
+        }
+
         [UnityTest]
         public IEnumerator BlankRenderFailsBounds()
         {
@@ -2660,43 +2737,29 @@
             yield return SelectTextRange(field, cursorIndex, selectIndex);
         }
 
-        /*
-            Inspector captures bypass the panel entirely: the draw surface
-            paints the inspector into a standalone target during game view
-            repaints, so the wait floors on real repaint passes instead of
-            frame counts, and a missing or occluded Game View fails fast
-            with its own diagnostic.
-         */
         private IEnumerator CaptureInspectorSurface(string scenario, UnityEngine.Object target)
         {
-            RenderTexture renderTarget = CreateRenderTarget(scenario);
-            EditorInspectorCapture.InspectorScope inspector = EditorInspectorCapture.Attach(_surfaceObject, target, renderTarget, InspectorWidth, InspectorHeight);
-            try
+            foreach ((int width, int height, string suffix) in new[] { (397, 489, ""), (300, 1560, "-300"), (480, 1480, "-480") })
             {
-                InspectorDrawSurface surface = _surfaceObject.GetComponent<InspectorDrawSurface>();
-                Assert.That(surface != null, "Sanity: the inspector draw surface attached");
-                yield return WaitFrames(InspectorRepaintProbeFrames);
-                Assert.GreaterOrEqual(surface.RepaintCount, 1, "The Game View repainted the inspector; inspector capture needs a " + "visible Game View");
-                int frameBudget = FrameBudget;
-                while (0 < frameBudget-- && surface.RepaintCount < InspectorRepaintFloor)
-                {
-                    yield return null;
-                }
-
-                Assert.GreaterOrEqual(surface.RepaintCount, InspectorRepaintFloor, "The game view painted the inspector into the capture target");
-                yield return WaitFrames(SettleFrames);
-                _lastOutcome = FinishCapture(scenario, renderTarget, CaptureBounds.Default(), null);
-            }
-            finally
-            {
+                string name = scenario + suffix;
+                RenderTexture surface = AttachRenderTarget(name, width, height);
                 try
                 {
-                    inspector.Dispose();
+                    using EditorInspectorCapture.InspectorScope inspector = new(target, _panelSettings);
+                    VisualElement content = inspector.Content;
+                    content.style.width = width;
+                    yield return SettleRenders();
+                    Assert.That(content.panel, Is.Not.Null);
+                    Assert.That(content.layout.width, Is.EqualTo(width).Within(1f));
+                    Assert.That(content.Q<Label>(className: "dx-title"), Is.Not.Null);
+                    _lastOutcome = FinishCapture(name, surface, CaptureBounds.Default(), content);
+                    AssertAcceptable(_lastOutcome);
                 }
                 finally
                 {
-                    DetachRenderTarget(renderTarget);
+                    DetachRenderTarget(surface);
                 }
+                yield return null;
             }
         }
 
