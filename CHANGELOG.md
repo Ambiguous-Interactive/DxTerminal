@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add a keyboard and gamepad action map with a one-second View and Menu hold to toggle the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add API search, member links and copyable C# signatures to the documentation ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
@@ -22,6 +23,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Keep 1.0.2 command delegates and flag checks available alongside the typed handlers ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).

@@ -132,6 +132,40 @@
             get { return _state; }
         }
 
+        /*
+            Legacy scenes still deserialize their original session fields.
+            Keep local overrides effective until the scene is explicitly
+            upgraded, even if someone opens Project Settings first.
+         */
+        internal bool HasLegacySessionValues
+        {
+            get
+            {
+                return _logBufferSize != TerminalSession.Config.DefaultLogBufferSize
+                    || _historyBufferSize != TerminalSession.Config.DefaultHistoryBufferSize
+                    || !string.Equals(_inputCaret, "›", StringComparison.Ordinal)
+                    || _cursorBlinkRateMilliseconds != 666
+                    || hintDisplayMode != HintDisplayMode.AutoCompleteOnly
+                    || !makeHintsClickable
+                    || showGUIButtons
+                    || !string.Equals(runButtonText, "run", StringComparison.Ordinal)
+                    || !string.Equals(closeButtonText, "close", StringComparison.Ordinal)
+                    || !string.Equals(smallButtonText, "small", StringComparison.Ordinal)
+                    || !string.Equals(fullButtonText, "full", StringComparison.Ordinal)
+                    || resetStateOnInit
+                    || !skipSameCommandsInHistory
+                    || ignoreDefaultCommands
+                    || _ignoredLogTypes is { Count: not 0 }
+                    || _disabledCommands is { Count: not 0 }
+                    || _logUnityMessages
+                    || _stackTraceMode != TerminalStackTraceMode.All
+                    || !watchesHudEnabled
+                    || watchesHudCorner != TerminalHudCorner.BottomRight
+                    || watchesHudMaxRows != 6
+                    || watchesSampleRate != 4f;
+            }
+        }
+
         internal long NavigationCancellationVersion { get; private set; }
 
         /*
@@ -359,7 +393,7 @@
         internal TerminalStackTraceMode _stackTraceMode = TerminalStackTraceMode.All;
 
         [SerializeField]
-        [Tooltip("Shared settings asset applied when this component wakes; its values win over the serialized component values. Empty = component values.")]
+        [Tooltip("An assigned asset overrides local settings. Leave empty to keep customized session values or use the project default.")]
         internal TerminalSettings _settings;
 
         private IInputHandler[] _inputHandlers;
@@ -515,6 +549,7 @@
         private long _lastWatchesVersion = -1;
         private CommandTier _lastWatchesTabTier;
         private readonly List<CommandWatchRegistry.WatchEntry> _watchesVisibleBuffer = new();
+        private bool _appliedSessionAsset;
         private float _watchesSampleInterval = 0.25f;
         private float _lastWatchesSampleTime;
         private string _lastHudTheme;
@@ -584,6 +619,53 @@
         private static List<T> CopyList<T>(List<T> source)
         {
             return source == null ? new List<T>() : new List<T>(source);
+        }
+
+        internal void LoadSessionValues(TerminalSettings settings)
+        {
+            _logBufferSize = settings.logBufferSize;
+            _historyBufferSize = settings.historyBufferSize;
+            _inputCaret = settings.inputCaret;
+            _cursorBlinkRateMilliseconds = settings.cursorBlinkRateMilliseconds;
+            hintDisplayMode = settings.hintDisplayMode;
+            makeHintsClickable = settings.makeHintsClickable;
+            showGUIButtons = settings.showGUIButtons;
+            runButtonText = settings.runButtonText;
+            closeButtonText = settings.closeButtonText;
+            smallButtonText = settings.smallButtonText;
+            fullButtonText = settings.fullButtonText;
+            resetStateOnInit = settings.resetStateOnInit;
+            skipSameCommandsInHistory = settings.skipSameCommandsInHistory;
+            ignoreDefaultCommands = settings.ignoreDefaultCommands;
+            _ignoredLogTypes = CopyList(settings.ignoredLogTypes);
+            _disabledCommands = CopyList(settings.disabledCommands);
+            _logUnityMessages = settings.logUnityMessages;
+            _stackTraceMode = settings.stackTraceMode;
+            watchesHudEnabled = settings.watchesHudEnabled;
+            watchesHudCorner = settings.watchesHudCorner;
+            watchesHudMaxRows = settings.watchesHudMaxRows;
+            watchesSampleRate = settings.watchesSampleRate;
+            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
+        }
+
+        /*
+            An assigned asset always wins. On the next UI build, values
+            copied from a project asset must not look like local overrides.
+            Copy lists to keep scripted changes local to the component.
+         */
+        internal void ApplySharedSettings()
+        {
+            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
+            if (_settings == null && !_appliedSessionAsset && HasLegacySessionValues)
+            {
+                return;
+            }
+            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            if (settings != null)
+            {
+                _appliedSessionAsset = true;
+                LoadSessionValues(settings);
+            }
         }
 
         private void Awake()
@@ -899,45 +981,6 @@
             UpdateWatchesSampling();
 
             _commandIssuedThisFrame = false;
-        }
-
-        /*
-            Shared settings asset wins over the serialized component values
-            (issue #72 option B). Runs at wake and before every UI build;
-            idempotent. Lists are copied so a scripted mutation of the
-            component fields can never edit the shared asset.
-         */
-        private void ApplySharedSettings()
-        {
-            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
-            if (_settings == null)
-            {
-                return;
-            }
-
-            _logBufferSize = _settings.logBufferSize;
-            _historyBufferSize = _settings.historyBufferSize;
-            _inputCaret = _settings.inputCaret;
-            _cursorBlinkRateMilliseconds = _settings.cursorBlinkRateMilliseconds;
-            hintDisplayMode = _settings.hintDisplayMode;
-            makeHintsClickable = _settings.makeHintsClickable;
-            showGUIButtons = _settings.showGUIButtons;
-            runButtonText = _settings.runButtonText;
-            closeButtonText = _settings.closeButtonText;
-            smallButtonText = _settings.smallButtonText;
-            fullButtonText = _settings.fullButtonText;
-            resetStateOnInit = _settings.resetStateOnInit;
-            skipSameCommandsInHistory = _settings.skipSameCommandsInHistory;
-            ignoreDefaultCommands = _settings.ignoreDefaultCommands;
-            _ignoredLogTypes = CopyList(_settings.ignoredLogTypes);
-            _disabledCommands = CopyList(_settings.disabledCommands);
-            _logUnityMessages = _settings.logUnityMessages;
-            _stackTraceMode = _settings.stackTraceMode;
-            watchesHudEnabled = _settings.watchesHudEnabled;
-            watchesHudCorner = _settings.watchesHudCorner;
-            watchesHudMaxRows = _settings.watchesHudMaxRows;
-            watchesSampleRate = _settings.watchesSampleRate;
-            _watchesSampleInterval = 1f / Mathf.Clamp(watchesSampleRate, 0.5f, 30f);
         }
 
         private void RefreshStaticState(bool force)
