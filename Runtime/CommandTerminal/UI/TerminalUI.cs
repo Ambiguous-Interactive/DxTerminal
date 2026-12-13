@@ -24,6 +24,7 @@
         // A short log fits a small panel and can keep its native selection without a recycler.
         private const int InlineLogLimit = 16;
 
+        private const string SizeButtonTooltip = "Toggle small and full height.";
         private const string TerminalRootName = "TerminalRoot";
         private const string InputFocusedClass = "input-container--focused";
         private const string SearchFocusedClass = "terminal-search-field--focused";
@@ -1356,6 +1357,16 @@
             }
             parent.Add(button);
             return button;
+        }
+
+        private static void SetControlCaption(Label face, string caption, string tooltip)
+        {
+            face.text = caption;
+            VisualElement control = face.parent;
+            if (control != null && !string.Equals(control.tooltip, tooltip, StringComparison.Ordinal))
+            {
+                control.tooltip = tooltip;
+            }
         }
 
         private static void ConsumeAndLogErrors()
@@ -4103,7 +4114,7 @@
             });
             _sizeButtonText = _sizeButton.Q<Label>("TerminalControlText");
             _sizeButton.AddToClassList("terminal-header-size");
-            _sizeButton.tooltip = "Toggle small and full height.";
+            _sizeButton.tooltip = SizeButtonTooltip;
             Button close = AddToolbarButton(controls, "TerminalCloseButton", "×", () =>
             {
                 SetState(TerminalState.Closed);
@@ -5911,13 +5922,17 @@
         {
             if (_sizeButtonText != null)
             {
+                _logToolbar.EnableInClassList("terminal-toolbar--custom-captions", showGUIButtons);
                 bool full = _state == TerminalState.OpenFull;
                 string legacySize = full ? smallButtonText : fullButtonText;
-                _sizeButtonText.text =
-                    showGUIButtons && !string.IsNullOrWhiteSpace(legacySize) ? legacySize
+                bool customSize = showGUIButtons && !string.IsNullOrWhiteSpace(legacySize);
+                bool customClose = showGUIButtons && !string.IsNullOrWhiteSpace(closeButtonText);
+                string sizeCaption =
+                    customSize ? legacySize
                     : full ? "Small"
                     : "Full";
-                _closeButtonLabel.text = showGUIButtons && !string.IsNullOrWhiteSpace(closeButtonText) ? closeButtonText : "×";
+                SetControlCaption(_sizeButtonText, sizeCaption, customSize ? legacySize : SizeButtonTooltip);
+                SetControlCaption(_closeButtonLabel, customClose ? closeButtonText : "×", customClose ? closeButtonText : "Close terminal.");
             }
 
             bool showRun = showGUIButtons && !string.IsNullOrWhiteSpace(runButtonText) && !string.IsNullOrWhiteSpace(_input.CommandText);
@@ -5929,7 +5944,10 @@
             }
             if (_runButton != null)
             {
-                _runButtonLabel.text = runButtonText;
+                if (showRun)
+                {
+                    SetControlCaption(_runButtonLabel, runButtonText, runButtonText);
+                }
                 _runButton.style.display = showRun ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
