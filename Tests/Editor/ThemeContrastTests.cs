@@ -229,6 +229,65 @@
             return worst;
         }
 
+        [TestCase("text-message", false)]
+        [TestCase("text-shell", false)]
+        [TestCase("text-error", false)]
+        [TestCase("text-warning", false)]
+        [TestCase("text-input-echo", false)]
+        [TestCase("caret-color", false)]
+        [TestCase("button-text", false)]
+        [TestCase("text-shell", true)]
+        [TestCase("text-error", true)]
+        [TestCase("text-message", true)]
+        [TestCase("caret-color", true)]
+        [TestCase("button-text", true)]
+        public void ClassicLogRowsStayReadableOnEveryBackdrop(string text, bool expanded)
+        {
+            int count = 0;
+            int changed = 0;
+            List<string> failures = new();
+            bool marker = string.Equals(text, "caret-color", StringComparison.Ordinal);
+            bool badge = string.Equals(text, "button-text", StringComparison.Ordinal);
+            double threshold = marker ? 3.0 : 4.5;
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color surface = panel;
+                    Rgb background = new(surface.r, surface.g, surface.b, surface.a);
+                    Rgb card = expanded ? colors["button-bg"] : new Rgb(0, 0);
+                    Rgb? badgeFill = badge ? colors["button-bg"] : null;
+                    Rgb original = colors[text];
+                    double before = CardContrast(original, background, card, badgeFill);
+                    Color result = original.ToColor();
+                    Assert.That(result.Equals(original.ToColor()), Is.EqualTo(threshold <= before), theme.Key + " " + text);
+                    if (before < threshold)
+                    {
+                        ++changed;
+                    }
+
+                    Rgb actual = new(result.r, result.g, result.b, result.a);
+                    double after = CardContrast(actual, background, card, badgeFill);
+                    if (after < threshold)
+                    {
+                        failures.Add($"{theme.Key} {text} ({before:F2} to {after:F2})");
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            TestContext.WriteLine($"{text} on expanded={expanded} changed for {changed} of {count} Classic sheets.");
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
+        }
+
         [TestCase("input-text-color", null)]
         [TestCase("text-shell", null)]
         [TestCase("text-error", null)]
