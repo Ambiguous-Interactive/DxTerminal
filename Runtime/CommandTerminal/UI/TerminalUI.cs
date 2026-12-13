@@ -51,7 +51,7 @@
             ones that can act on it: a closed terminal runs no log refresh at
             all, and a frame budget would never be spent while it stayed shut.
          */
-        private const int FindScrollFrameBudget = 4;
+        private const int FindScrollFrameBudget = 8;
 
         public event Action<TerminalUI> Opened;
 
@@ -487,6 +487,7 @@
         private int? _pendingFindScroll;
 
         private int _findScrollPasses;
+        private int _findScrollAlignedFrames;
 
         private bool _paletteHeldSurface;
         private bool _needsInitialRefresh;
@@ -5433,6 +5434,7 @@
 
             _pendingFindScroll = match;
             _findScrollPasses = FindScrollFrameBudget;
+            _findScrollAlignedFrames = 0;
             _needsScrollToEnd = false;
         }
 
@@ -5445,6 +5447,7 @@
         {
             _pendingFindScroll = null;
             _findScrollPasses = 0;
+            _findScrollAlignedFrames = 0;
         }
 
         /*
@@ -5464,10 +5467,8 @@
             kept list can have shifted between the request and this pass, so a
             cached index would name a different match than the one asked for.
 
-            `content` is the reconciled container and `logCount` how many
-            children it holds, so the index is in range by construction - the
-            check is the clamp, and a match the search no longer has ends the
-            request rather than scrolling somewhere arbitrary.
+            A recycled row can keep its previous geometry for a frame. Wait
+            for the requested entry and let the panel confirm its position.
          */
         private void ApplyPendingFindScroll(int logCount)
         {
@@ -5490,22 +5491,38 @@
                 return;
             }
 
-            VisualElement match = RealizedLogRow(index);
-            if (match != null && 0f < match.layout.height)
+            TerminalLogRow match = RealizedLogRow(index);
+            if (
+                match != null
+                && 0f < match.layout.height
+                && (_logList == null || (match.resolvedStyle.display != DisplayStyle.None && match.Sequence == _logItems[index].Sequence))
+            )
+            {
+                bool aligned = ScrollToLogLine(match);
+                _findScrollAlignedFrames = aligned ? _findScrollAlignedFrames + 1 : 0;
+                if (_logList == null || 2 <= _findScrollAlignedFrames)
+                {
+                    DropFindScroll();
+                    return;
+                }
+            }
+            else if (_logList != null)
+            {
+                _findScrollAlignedFrames = 0;
+                if (index == 0)
+                {
+                    _logScrollView.verticalScroller.value = 0f;
+                }
+                else
+                {
+                    _logList.ScrollToItem(index);
+                }
+            }
+
+            if (--_findScrollPasses <= 0)
             {
                 DropFindScroll();
-                ScrollToLogLine(match);
-                return;
             }
-
-            if (0 < _findScrollPasses)
-            {
-                _logList?.ScrollToItem(index);
-                --_findScrollPasses;
-                return;
-            }
-
-            DropFindScroll();
         }
 
         /*
@@ -5520,17 +5537,15 @@
             extent the scroller holds now - a content that grew after the
             layout this read would otherwise leave the view past its end.
          */
-        private void ScrollToLogLine(VisualElement line)
+        private bool ScrollToLogLine(VisualElement line)
         {
-            Scroller scroller = _logScrollView?.verticalScroller;
-            if (scroller == null)
-            {
-                return;
-            }
-
-            scroller.value = Math.Max(0f, Math.Min(line.layout.yMin, scroller.highValue));
+            Scroller scroller = _logScrollView.verticalScroller;
+            float target = Math.Max(0f, Math.Min(line.layout.yMin, scroller.highValue));
+            bool aligned = Mathf.Abs(scroller.value - target) <= LogTailFollower.EndTolerance;
+            scroller.value = target;
             _logTail.Detach(scroller.value, scroller.highValue);
             _needsScrollToEnd = false;
+            return aligned;
         }
 
         /*
@@ -5543,6 +5558,11 @@
          */
         private bool ObserveLogTail(bool newLogs)
         {
+            if (_pendingFindScroll.HasValue)
+            {
+                return false;
+            }
+
             Scroller scroller = _logScrollView?.verticalScroller;
             if (scroller == null)
             {
@@ -5593,6 +5613,7 @@
                 that has not been laid out, where there is nothing to page
                 through and the clamp leaves the view where it is.
              */
+            DropFindScroll();
             float target = LogScrollKeys.Target(intent, scroller.value, scroller.highValue, _logScrollView.contentViewport.layout.height);
 
             scroller.value = target;
@@ -5640,7 +5661,7 @@
 
         private void JumpToLatest()
         {
-            _pendingFindScroll = null;
+            DropFindScroll();
             _logTail.Attach();
             _needsScrollToEnd = true;
             _needsFocus = true;
@@ -5656,7 +5677,7 @@
                 return;
             }
 
-            _logList?.ScrollToItem(-1);
+            // ListView can replay ScrollToItem after the next layout, undoing a page or a search.
             scroller.value = highValue;
             /*
                 Read the value back rather than assuming the write landed on
