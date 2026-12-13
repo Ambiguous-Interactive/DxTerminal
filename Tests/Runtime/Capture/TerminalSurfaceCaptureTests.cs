@@ -444,6 +444,27 @@
 
 #if UNITY_6000_5_OR_NEWER
         [UnityTest]
+        public IEnumerator CapturesOptionalRunButton()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall);
+            _terminal.SetCursorBlinkPaused(true);
+            Terminal.Log("Server ready");
+            _terminal._commandInput.value = "help";
+            yield return CaptureSurface("LegacyButtonsOff", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+            _terminal.showGUIButtons = true;
+            _terminal.runButtonText = "Send";
+            _terminal.closeButtonText = "Hide";
+            _terminal.fullButtonText = "Grow";
+            yield return CaptureSurface("LegacyButtonsOn", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
+            AssertAcceptable(_lastOutcome);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Assert.That(root.Q<Button>("RunCommandButton").text, Is.EqualTo("Send"));
+            Assert.That(root.Q<Button>("TerminalCloseButton").text, Is.EqualTo("Hide"));
+            Assert.That(root.Q<Button>("TerminalSizeButton").text, Is.EqualTo("Grow"));
+        }
+
+        [UnityTest]
         public IEnumerator CapturesEmojiAbsentFromPlatform()
         {
             yield return SpawnTerminal(useEditorDefaults: true);

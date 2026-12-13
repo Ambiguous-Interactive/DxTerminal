@@ -29,6 +29,11 @@ namespace SetupTrial
                 serialized.FindProperty("_logUnityMessages").boolValue = true;
                 serialized.FindProperty("skipSameCommandsInHistory").boolValue = false;
                 serialized.FindProperty("makeHintsClickable").boolValue = false;
+                serialized.FindProperty("showGUIButtons").boolValue = true;
+                serialized.FindProperty("runButtonText").stringValue = "Send";
+                serialized.FindProperty("closeButtonText").stringValue = "Hide";
+                serialized.FindProperty("smallButtonText").stringValue = "Shrink";
+                serialized.FindProperty("fullButtonText").stringValue = "Grow";
                 serialized.FindProperty("maxHeight").floatValue = 0.56f;
                 SerializedProperty logTypes = serialized.FindProperty("_ignoredLogTypes");
                 logTypes.arraySize = 1;

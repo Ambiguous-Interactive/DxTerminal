@@ -34,6 +34,11 @@ namespace SetupTrial
                 || settings.cursorBlinkRateMilliseconds != 422
                 || !settings.logUnityMessages
                 || settings.makeHintsClickable
+                || !settings.showGUIButtons
+                || !string.Equals(settings.runButtonText, "Send", StringComparison.Ordinal)
+                || !string.Equals(settings.closeButtonText, "Hide", StringComparison.Ordinal)
+                || !string.Equals(settings.smallButtonText, "Shrink", StringComparison.Ordinal)
+                || !string.Equals(settings.fullButtonText, "Grow", StringComparison.Ordinal)
                 || settings.skipSameCommandsInHistory
                 || !string.Equals(settings.inputCaret, ">", StringComparison.Ordinal)
                 || settings.ignoredLogTypes.Count != 1

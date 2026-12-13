@@ -40,6 +40,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 settings.cursorBlinkRateMilliseconds = terminal._cursorBlinkRateMilliseconds;
                 settings.hintDisplayMode = terminal.hintDisplayMode;
                 settings.makeHintsClickable = terminal.makeHintsClickable;
+                settings.showGUIButtons = terminal.showGUIButtons;
+                settings.runButtonText = terminal.runButtonText;
+                settings.closeButtonText = terminal.closeButtonText;
+                settings.smallButtonText = terminal.smallButtonText;
+                settings.fullButtonText = terminal.fullButtonText;
                 settings.resetStateOnInit = terminal.resetStateOnInit;
                 settings.skipSameCommandsInHistory = terminal.skipSameCommandsInHistory;
                 settings.ignoreDefaultCommands = terminal.ignoreDefaultCommands;

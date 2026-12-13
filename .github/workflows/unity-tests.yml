@@ -120,8 +120,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The second parent is the pre-virtualization paging control.
-          fetch-depth: 3
+          # Include the pre-virtualization control and both compatibility branches.
+          fetch-depth: 18
 
       - name: Set up portable Python
         timeout-minutes: 5
