@@ -29,6 +29,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
             get { return _hudRoot; }
         }
 
+        internal int VisibleCount
+        {
+            get { return _entries.Count; }
+        }
+
         private readonly VisualElement _root;
         private VisualElement _tabParent;
         private readonly VisualElement _hudSpace;

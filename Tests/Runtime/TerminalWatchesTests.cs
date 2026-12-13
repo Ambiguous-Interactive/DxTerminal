@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using System;
     using System.Collections;
     using System.Collections.Generic;
+    using System.Globalization;
     using Backend;
     using NUnit.Framework;
     using Themes;
@@ -276,6 +277,61 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(view.HudRoot.Q("TerminalWatchesHudRow"), Is.Null);
             view.SetVisible(true);
             Assert.That(parent.Q("TerminalWatchesRow"), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator TabCountTracksTheActiveRegistryAndTierWithTheHudOff()
+        {
+            yield return SpawnTerminal(open: true);
+            _terminal.watchesHudEnabled = false;
+            CommandWatchRegistry previous = Terminal.Watches;
+            CommandTier tier = Terminal.Shell.ActiveTier;
+            Label count = _terminal._uiDocument.rootVisualElement.Q<Label>("TerminalWatchesTabCount");
+            int reads = 0;
+            int Read()
+            {
+                ++reads;
+                return 42;
+            }
+
+            CommandWatchRegistry first = new();
+            CommandWatchRegistry second = new();
+            using WatchHandle available = first.Watch<int>("visible", Read, tier: CommandTier.Player);
+            using WatchHandle restricted = second.Watch<int>("restricted", Read, tier: CommandTier.Developer);
+            List<WatchEntry> entries = new();
+            try
+            {
+                Terminal.Shell.ActiveTier = CommandTier.Player;
+                Terminal.Watches = first;
+                _terminal.UpdateWatchesSampling();
+                first.CollectVisibleEntries(CommandTier.Player, entries);
+                int visible = entries.Count;
+                Assert.That(count.text, Is.EqualTo(visible.ToString(CultureInfo.InvariantCulture)));
+
+                Terminal.Watches = second;
+                _terminal.UpdateWatchesSampling();
+                Assert.That(second.Version, Is.EqualTo(first.Version), "Different registries can have the same version");
+                Assert.That(count.text, Is.EqualTo((visible - 1).ToString(CultureInfo.InvariantCulture)));
+
+                Terminal.Shell.ActiveTier = CommandTier.Developer;
+                _terminal.UpdateWatchesSampling();
+                second.CollectVisibleEntries(CommandTier.Developer, entries);
+                Assert.That(count.text, Is.EqualTo(entries.Count.ToString(CultureInfo.InvariantCulture)));
+                using (WatchHandle added = second.Watch<int>("extra", Read))
+                {
+                    _terminal.UpdateWatchesSampling();
+                    Assert.That(count.text, Is.EqualTo((entries.Count + 1).ToString(CultureInfo.InvariantCulture)));
+                }
+                _terminal.UpdateWatchesSampling();
+                Assert.That(count.text, Is.EqualTo(entries.Count.ToString(CultureInfo.InvariantCulture)));
+                Assert.That(reads, Is.Zero, "Updating a tab count must not sample hidden watches");
+            }
+            finally
+            {
+                Terminal.Watches = previous;
+                Terminal.Shell.ActiveTier = tier;
+                _terminal.UpdateWatchesSampling();
+            }
         }
 
         [UnityTest]

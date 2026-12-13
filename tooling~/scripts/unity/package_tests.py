@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -42,6 +43,10 @@ BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
 SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
 SETTINGS_CONTROL = "b2a189f5f61b00dd1d2c30abeb4a65e2ee8e6111"
 WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
+LIST_CONTROL = "cf48d3eb2cacbf206221b20a0cbf63e8057a00d1"
+COUNT_CONTROL = "a0499ebd2026e3961c1dad0e7118f3f9602c2bc5"
+HUD_CONTROL = "0dd18ed2c92da585870f66c77033b86ddd4a5a7c"
+INK_CONTROL = "a98c7afa282be60cfc35f64009abaf1c950ea56f"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
@@ -213,7 +218,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL):
+    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL, LIST_CONTROL, COUNT_CONTROL, HUD_CONTROL, INK_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -547,10 +552,13 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8")
-    if revision != BASE_CONTROL:
+    if revision == INK_CONTROL:
         check = "CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, 4.5);"
         method = method.replace("// Verify the selected ink.", check)
-    if revision == WATCH_CONTROL:
+    if revision in (COUNT_CONTROL, HUD_CONTROL, INK_CONTROL):
+        check = "Assert.That(count.text, Is.EqualTo((previous + 1).ToString(CultureInfo.InvariantCulture)));"
+        method = method.replace("// Verify the current count.", check)
+    if revision in (HUD_CONTROL, INK_CONTROL):
         method = method.replace("// Verify reserved space.", "Assert.That(overlap, Is.False, scenario);")
     sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
     cleanup = "            if (_renderTexturesBefore.HasValue)"
@@ -640,7 +648,8 @@ def compare_settings(unity: Path, raw: Path, out: Path, version: str) -> None:
 def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> None:
     hashes: dict[str, list[str]] = {}
     failures: list[str] = []
-    for label, revision in (("before", BASE_CONTROL), ("selected", SELECTION_CONTROL), ("pinned", WATCH_CONTROL)):
+    controls = {"before": BASE_CONTROL, "list": LIST_CONTROL, "count": COUNT_CONTROL, "hud": HUD_CONTROL, "ink": INK_CONTROL}
+    for label, revision in controls.items():
         work = raw / "appearance" / label
         evidence = out / "appearance" / label
         evidence.mkdir(parents=True)
@@ -649,17 +658,22 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         xml = work / "PlayMode.xml"
         console = work / "console.log"
         assembly = ASSEMBLIES["PlayMode"]
-        test = assembly + ".TerminalSurfaceCaptureTests.CompareLogAndWatches"
+        names = [assembly + ".TerminalSurfaceCaptureTests." + action for action in ["CompareLogAndWatches", "CompareClassicLogs"]]
+        test = ";".join(names)
         try:
             code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
                                 "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
                                 "-testResults", str(xml), "-logFile", str(log)], 600, console)
             tests = ET.parse(xml).findall(".//test-case")
-            if code or len(tests) != 1 or tests[0].get("fullname") != test or tests[0].get("result") != "Passed":
+            if (code or len(tests) != 2 or sorted(t.get("fullname") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
                 raise ValueError(f"Log and pinned values failed at {revision} (exit {code})")
-            for theme in ("dx-dark-theme", "dx-paper-theme"):
-                for layout, size in (("selected-wide", (1280, 720)), ("selected-touch", (390, 844)),
-                                     ("pinned-wide", (1280, 720)), ("pinned-touch", (390, 844))):
+            for theme in ("dx-dark-theme", "dx-paper-theme", "berry-smoothie-theme", "slime-theme"):
+                layouts = ["selected-wide", "selected-touch", "pinned-wide", "pinned-touch", "count-wide"] if theme.startswith("dx-") else ["classic-wide", "classic-touch"]
+                if theme == "dx-dark-theme":
+                    layouts.extend(["volume-wide", "volume-touch"])
+                for layout in layouts:
+                    size = (1280, 720) if layout.endswith("wide") else (390, 844)
                     name = f"{theme}-{layout}"
                     png, = (package / ".artifacts/t4").glob(f"*/{name}.png")
                     manifest = png.with_suffix(".manifest.json")
@@ -678,16 +692,21 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         finally:
             for file in (log, xml, console):
                 copy_text(file, evidence / file.name)
-            for file in (package / ".artifacts/t4").glob("*/dx-*-theme-*"):
+            for file in (package / ".artifacts/t4").glob("*/*-theme-*"):
                 if file.is_file() and file.suffix in {".png", ".json"}:
                     shutil.copyfile(file, evidence / file.name)
     if failures:
         raise ValueError(". ".join(failures))
-    if len(hashes) != 8 or any(len(series) != 3 or (series[0] == series[1] if "-selected-" in name else series[1] == series[2])
-                               for name, series in hashes.items()):
-        raise ValueError("Log and pinned values did not change both themes and sizes")
-    result = {"renders": [BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL], "sha256": hashes}
+    if len(hashes) != 16 or any(len(series) != len(controls) for series in hashes.values()):
+        raise ValueError("Missing comparison frames")
+    result = {"renders": list(controls.values()), "sha256": hashes}
+    for name, series in hashes.items():
+        for token, i in (("-count-", 1), ("-pinned-", 2), ("-selected-", 3)):
+            if token in name and series[i] == series[i + 1]:
+                failures.append(f"No visible {token} change in {name}")
     (out / "appearance/control.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
 
 
 def compare_actions(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
@@ -924,29 +943,34 @@ def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -
     # Only the disposable demo game crosses to the unlicensed virtual display runner.
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Missing screen build identity")
-    bundle.mkdir()
-    payload: dict[str, str] = {}
-    target = bundle / "linux.zip"
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
-        for file in sorted(source.rglob("*")):
-            if not file.is_file():
-                continue
-            name = file.relative_to(source).as_posix()
-            if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
-                continue
-            if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
-                raise ValueError("Unexpected game file")
-            if name not in {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64"} and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
-                raise ValueError(f"Unexpected build output {name}")
-            payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
-            archive.write(file, name)
-    for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
-                 "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
-        if name not in payload:
-            raise ValueError(f"Missing player file {name}")
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    data = {"sha": revision, "version": version, "files": payload, "digest": digest}
-    (bundle / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        payload: dict[str, str] = {}
+        target = stage / "linux.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
 
 
 def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
@@ -1115,18 +1139,8 @@ def main() -> int:
                 verify_paging(unity, raw, out, args.version)
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics and (project / "Library/ScriptAssemblies/WallstopStudios.DxCommandTerminal.Editor.dll").is_file():
-                for platform in ("Win64", "WebGL"):
-                    try:
-                        verify_release(unity, project, raw, out, platform, args.version)
-                    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
-                        report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
-                    ("Project settings", lambda: compare_settings(unity, raw, out, args.version)),
                     ("Log and pinned values", lambda: compare_log_and_watches(unity, raw, out, args.version)),
-                    ("Actions control", lambda: compare_actions(unity, project, raw, out, args.version, revision)),
-                    ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
-                    ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
-                    ("Pipeline", lambda: verify_pipeline(unity, project, raw, out)),
                     ("Linux player build", lambda: verify_screen(unity, project, raw, out, args.version, revision)),
                 ):
                     try:

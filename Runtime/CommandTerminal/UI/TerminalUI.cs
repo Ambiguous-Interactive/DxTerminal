@@ -514,6 +514,7 @@
         private ScrollView _logScrollView;
         private VisualElement _logHost;
         private ListView _logList;
+        private LogTextField _focusedLogField;
         private readonly List<LogItem> _logItems = new();
         private readonly List<int> _logRepeats = new();
         private int _highlightedIndex = -1;
@@ -555,9 +556,6 @@
         private Button _watchesTabButton;
         private Label _watchesTabCount;
         private int? _lastWatchesTabCount;
-        private long _lastWatchesVersion = -1;
-        private CommandTier _lastWatchesTabTier;
-        private readonly List<CommandWatchRegistry.WatchEntry> _watchesVisibleBuffer = new();
         private bool _appliedSessionAsset;
         private float _watchesSampleInterval = 0.25f;
         private float _lastWatchesSampleTime;
@@ -2607,7 +2605,6 @@
             EnsureWatchesView();
             RefreshWatchesView();
             _watchesView?.RefreshValues();
-            RefreshWatchesTabCount(watches);
         }
 
         internal void EnsureUI()
@@ -2633,6 +2630,7 @@
             _logScrollView = null;
             _pendingLogSelection = null;
             _logHost = null;
+            _focusedLogField = null;
             _logList = null;
             _logItems.Clear();
             _logRepeats.Clear();
@@ -2666,7 +2664,6 @@
             _watchesTabButton = null;
             _watchesTabCount = null;
             _lastWatchesTabCount = null;
-            _lastWatchesVersion = -1;
             _watchesView = null;
             _cornerButton = null;
             _touchKeys = null;
@@ -4433,28 +4430,15 @@
             CommandShell shell = Terminal.Shell;
             CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
             SyncHudTheme();
-            _watchesView?.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
-        }
-
-        private void RefreshWatchesTabCount(CommandWatchRegistry watches)
-        {
-            if (_watchesTabCount == null)
+            if (_watchesView == null)
             {
                 return;
             }
 
-            CommandShell shell = Terminal.Shell;
-            CommandTier tier = shell != null ? shell.ActiveTier : CommandTier.Developer;
-            if (watches.Version == _lastWatchesVersion && tier == _lastWatchesTabTier)
-            {
-                return;
-            }
-
-            _lastWatchesVersion = watches.Version;
-            _lastWatchesTabTier = tier;
-            watches.CollectVisibleEntries(tier, _watchesVisibleBuffer);
-            int visibleCount = _watchesVisibleBuffer.Count;
-            if (_lastWatchesTabCount != visibleCount)
+            _watchesView.RefreshIfNeeded(watches, tier, watchesHudEnabled, watchesHudMaxRows, watchesHudCorner);
+            // The grid and counter share the same tier filter, even between samples or with the HUD off.
+            int visibleCount = _watchesView.VisibleCount;
+            if (_watchesTabCount != null && _lastWatchesTabCount != visibleCount)
             {
                 _watchesTabCount.text = visibleCount.ToString(CultureInfo.InvariantCulture);
                 _lastWatchesTabCount = visibleCount;
@@ -5127,12 +5111,25 @@
                 .Every(_cursorBlinkRateMilliseconds);
         }
 
+        /*
+            The panel reports the enclosing ListView when a child field owns
+            focus. Keep the actual field only while it belongs to this view.
+         */
+        private LogTextField FocusedLogField(VisualElement focused)
+        {
+            if (_logList != null && ReferenceEquals(focused, _logList))
+            {
+                return _focusedLogField != null && _logScrollView.Contains(_focusedLogField) ? _focusedLogField : null;
+            }
+            return focused as LogTextField ?? focused?.GetFirstAncestorOfType<LogTextField>();
+        }
+
         private bool IsLogFocusTarget(VisualElement focused)
         {
             return focused != null
                 && (
-                    focused == _logScrollView
-                    || (_logScrollView != null && _logScrollView.Contains(focused))
+                    focused == _logHost
+                    || (_logHost != null && _logHost.Contains(focused))
                     || (_logToolbar != null && _logToolbar.Contains(focused))
                     || focused == _jumpLatestButton
                     || (_jumpLatestButton != null && _jumpLatestButton.Contains(focused))
@@ -5286,6 +5283,7 @@
             }
 
             _logHost?.RemoveFromHierarchy();
+            _focusedLogField = null;
             _highlightedLogRow = null;
             _logItems.Clear();
             _logRepeats.Clear();
@@ -5374,6 +5372,25 @@
                     }
 
                     terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.Field.RegisterCallback<FocusInEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    terminal._focusedLogField = evt.currentTarget as LogTextField;
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.Field.RegisterCallback<FocusOutEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (ReferenceEquals(terminal._focusedLogField, evt.currentTarget))
+                    {
+                        terminal._focusedLogField = null;
+                    }
                 },
                 this,
                 TrickleDown.TrickleDown
@@ -5643,7 +5660,7 @@
             {
                 bool virtualize = InlineLogLimit < logCount;
                 VisualElement focused = _logScrollView.panel?.focusController?.focusedElement as VisualElement;
-                LogTextField field = focused as LogTextField ?? focused?.GetFirstAncestorOfType<LogTextField>();
+                LogTextField field = FocusedLogField(focused);
                 bool restoring = field != null && (virtualize || _logList != null) && _logScrollView.Contains(field);
                 long selected = restoring ? field.Sequence : 0;
                 int cursor = restoring ? field.cursorIndex : 0;
@@ -6548,6 +6565,13 @@
                     the layout.
                  */
                 labelElement.style.display = DisplayStyle.None;
+#if UNITY_6000_3_OR_NEWER
+                // A plain row can be selected before it needs a rich overlay or an ink override.
+                if (textSelection is TextElement text)
+                {
+                    text.generateVisualContent += DrawSelectionEdge;
+                }
+#endif
             }
 
             private static Label CreateCardLabel(string name, string className, bool richText)
@@ -6777,12 +6801,6 @@
                 if (_nativeText == null && _textInputContainer != null)
                 {
                     _nativeText = _textInputContainer.Q<TextElement>(className: "unity-text-element") ?? _textInputContainer;
-#if UNITY_6000_3_OR_NEWER
-                    if (_nativeText is TextElement text)
-                    {
-                        text.generateVisualContent += DrawSelectionEdge;
-                    }
-#endif
                 }
             }
 
@@ -6808,11 +6826,7 @@
 
                 int start = Math.Min(range.cursorIndex, range.selectIndex);
                 int end = Math.Max(range.cursorIndex, range.selectIndex);
-                if (
-                    start < 0
-                    || text.text.Length < end
-                    || (!text.customStyle.TryGetValue(SelectionAccent, out Color color) && !text.customStyle.TryGetValue(ClassicInk, out color))
-                )
+                if (start < 0 || text.text.Length < end || !TryGetSelectionColor(text, out Color color))
                 {
                     return;
                 }
@@ -6830,6 +6844,20 @@
                 }
                 PaintEdge(context, color, bounds, first.x, bounds.xMax, first.y);
                 PaintEdge(context, color, bounds, bounds.xMin, last.x, last.y);
+            }
+
+            private static bool TryGetSelectionColor(TextElement text, out Color color)
+            {
+                // A theme can declare its variables on a parent without exposing them on the native field.
+                for (VisualElement scope = text; scope != null; scope = scope.parent)
+                {
+                    if (scope.customStyle.TryGetValue(SelectionAccent, out color) || scope.customStyle.TryGetValue(ClassicInk, out color))
+                    {
+                        return true;
+                    }
+                }
+                color = default;
+                return false;
             }
 
             private static void PaintEdge(MeshGenerationContext context, Color color, Rect bounds, float start, float end, float baseline)

@@ -55,6 +55,10 @@
             Terminal.Buffer.Clear();
             Terminal.Log("Player joined");
             _terminal._commandInput.Focus();
+            _terminal.watchesHudEnabled = false;
+            _terminal.SampleWatchesNow();
+            Label count = _terminal._uiDocument.rootVisualElement.Q<Label>("TerminalWatchesTabCount");
+            int previous = int.Parse(count.text, CultureInfo.InvariantCulture);
             using WatchHandle hitPoints = Terminal.Watches.Watch(
                 "player.hp",
                 () =>
@@ -64,6 +68,17 @@
                 source: "PlayerStats.Health",
                 tier: CommandTier.Player
             );
+            yield return SettleRenders();
+            _terminal.UpdateWatchesSampling();
+            TestContext.Out.WriteLine($"HUD off count {previous} to {count.text}");
+            // Verify the current count.
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return SettleRenders();
+                yield return CaptureComparison(theme + "-count-wide", 1280, 720);
+            }
+            _terminal.watchesHudEnabled = true;
             Assert.That(Terminal.Watches.SetPinned("player.hp", true), Is.True);
             try
             {
@@ -86,6 +101,62 @@
             finally
             {
                 Terminal.Watches.SetPinned("player.hp", false);
+            }
+
+            _terminal.watchesHudEnabled = false;
+            _terminal.SetTheme("dx-dark-theme");
+            Terminal.Buffer.Clear();
+            for (int i = 1; i <= 200; ++i)
+            {
+                Terminal.Log("Connected to relay " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            yield return CaptureComparison("dx-dark-theme-volume-wide", 1280, 720);
+            yield return CaptureComparison("dx-dark-theme-volume-touch", 390, 844);
+        }
+
+        [UnityTest]
+        public IEnumerator CompareClassicLogs()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: ClassicThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme" })
+            {
+                _terminal.SetTheme(theme);
+                Terminal.Buffer.Clear();
+                Terminal.Log("Connected to the server");
+                Terminal.Buffer.HandleLog("Network response delayed", TerminalLogType.Warning, includeStackTrace: false);
+                Terminal.Buffer.HandleLog("Enemy target is missing", TerminalLogType.Error, includeStackTrace: false);
+                _terminal.RefreshUI();
+                yield return SettleRenders();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                yield return CaptureComparison(theme + "-classic-wide", 1280, 720);
+                yield return CaptureComparison(theme + "-classic-touch", 390, 844);
+            }
+        }
+
+        private IEnumerator CaptureComparison(string scenario, int width, int height)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                for (int frame = 0; frame < 14; ++frame)
+                {
+                    yield return null;
+                }
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                if (scenario.Contains("-volume-"))
+                {
+                    ScrollView scroll = root.Q<ScrollView>("LogScrollView");
+                    TestContext.Out.WriteLine($"{scenario} offset {scroll.verticalScroller.value}/{scroll.verticalScroller.highValue} children {scroll.contentContainer.childCount}");
+                }
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+            }
+            finally
+            {
+                DetachRenderTarget(target);
             }
         }
 
