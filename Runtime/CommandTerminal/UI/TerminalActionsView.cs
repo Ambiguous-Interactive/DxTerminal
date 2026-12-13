@@ -71,6 +71,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _lastRecentVersion = -1;
         private long _lastPaletteVersion = -1;
         private bool _visible;
+        private bool _revealFocus;
 
         internal TerminalActionsView(VisualElement parent, Action<string, string, string[]> onRun, Func<string, string> formatPreview)
         {
@@ -96,6 +97,9 @@ namespace WallstopStudios.DxCommandTerminal.UI
             DisableScrollerFocus(_cardsScroll);
             _root.Add(_cardsScroll);
 
+            _root.RegisterCallback<FocusInEvent>(RequestFocusScroll);
+            _sidebar.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
+            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             parent.Add(_root);
         }
 
@@ -216,6 +220,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return;
             }
 
+            if (_revealFocus)
+            {
+                _revealFocus = false;
+                RevealFocusedControl();
+            }
+
             long commandsVersion = shell.CommandsVersion;
             CommandTier tier = shell.ActiveTier;
             CommandExecutionContexts env = context.Environment;
@@ -322,6 +332,33 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             return false;
+        }
+
+        private void RequestFocusScroll(EventBase evt)
+        {
+            // The focus event can precede layout. Read the current target and viewport on the next refresh.
+            _revealFocus = true;
+        }
+
+        private void RevealFocusedControl()
+        {
+            if (_root.panel?.focusController?.focusedElement is not VisualElement focused)
+            {
+                return;
+            }
+
+            ScrollView view = _sidebar.contentContainer.Contains(focused) ? _sidebar : _cardsScroll;
+            if (!view.contentContainer.Contains(focused))
+            {
+                return;
+            }
+
+            Rect viewport = view.contentViewport.worldBound;
+            Rect control = focused.worldBound;
+            if (0f < viewport.height && (control.yMin < viewport.yMin || viewport.yMax < control.yMax))
+            {
+                view.ScrollTo(focused);
+            }
         }
 
         private void Rebuild(CommandShell shell, CommandExecutionContext context, CommandTier tier, bool preserveCards = false)

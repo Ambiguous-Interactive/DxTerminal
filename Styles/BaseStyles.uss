@@ -1776,12 +1776,14 @@
 
 .terminal-actions {
     flex-direction: row;
+    flex-basis: 0;
     flex-grow: 1;
     min-height: 0;
     padding: 8px;
 }
 
 .terminal-actions-sidebar {
+    min-height: 0;
     width: 170px;
     flex-shrink: 0;
     margin-right: 8px;
@@ -1821,6 +1823,8 @@
 }
 
 .terminal-actions-cards {
+    flex-basis: 0;
+    min-height: 0;
     flex-grow: 1;
     min-width: 0;
 }
