@@ -189,6 +189,12 @@
   margin-inline: 0;
 }
 
+/* Break after a method's opening parenthesis without adding text to copied code. */
+.md-content__inner:has(.dx-api-heading) pre .nf + .p::after {
+  content: "";
+  display: inline-block;
+}
+
 .md-typeset pre > code {
   --md-code-hl-comment-color: var(--dx-muted);
   --md-code-hl-keyword-color: var(--dx-blue);

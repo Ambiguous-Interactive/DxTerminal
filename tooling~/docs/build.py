@@ -147,6 +147,8 @@ def api_markdown(page: Path) -> str:
                 raise ValueError(f"Invalid DocFX heading in {page.name}")
             level = 2 if namespace and node.tag == "h3" else int(node.tag[1])
             title = re.sub(r"([_*\[\]])", r"\\\1", html.escape(heading, quote=False))
+            if node.tag == "h3":
+                title = re.sub(r"\((?!\))", "(<wbr>", title, count=1)
             result.append(f"{'#' * level} {title} {{ #{anchor} .dx-api-heading }}")
             continue
         if node.tag == "div" and not len(node) and not (node.text or "").strip():
