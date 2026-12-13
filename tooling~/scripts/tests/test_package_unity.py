@@ -156,13 +156,15 @@ class PackageTests(unittest.TestCase):
         ):
             with self.subTest(version=version, graphics=graphics), TemporaryDirectory() as directory:
                 raw = Path(directory)
-                files = ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs", "ImportedActionTests.cs")
+                files = ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs", "ImportedActionTests.cs", "PanelClipboard.cs")
                 with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
                     archive.writestr("Samples~/TerminalCommands/Example.cs", "sample")
                     archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
                                      json.dumps({"references": ["Unity.InputSystem"]}))
                     for name in (*files, "ShippedPadTests.cs"):
                         archive.writestr("Tests/Runtime/Fixture~/" + name, name)
+                    for name in ("TextFieldPasteTests.cs", "TextFieldCopyCutTests.cs"):
+                        archive.writestr("Tests/Editor/" + name, "detached " + name)
                 project = raw / "project"
                 with patch.object(runner.subprocess, "run"):
                     package = runner.create_project(project, version, "test-revision", graphics=graphics)
@@ -170,6 +172,35 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual("com.unity.modules.accessibility" in manifest["dependencies"], expected)
                 for name in files:
                     self.assertEqual((package / "Tests/Runtime" / name).is_file(), expected)
+                for name in ("TextFieldPasteTests.cs", "TextFieldCopyCutTests.cs"):
+                    staged = package / "Tests/Runtime" / name
+                    self.assertEqual(staged.is_file(), expected)
+                    if expected:
+                        self.assertEqual(staged.read_bytes(), (package / "Tests/Editor" / name).read_bytes())
+
+    def test_panel_clipboard_requires_the_same_cases_and_no_skips(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            detached = root / "EditMode.xml"
+            panel = root / "PlayMode.xml"
+            simple = "WallstopStudios.DxCommandTerminal.Tests.Runtime.TextFieldCopyCutTests"
+            paste = "WallstopStudios.DxCommandTerminal.Tests.Runtime.TextFieldPasteTests"
+            first = f'<test-case classname="{simple}" fullname="{simple}.Copy" result="Passed"/>'
+            second = f'<test-case classname="{paste}" fullname="{paste}.Paste(1)" result="Passed"/>'
+            block = "<test-run>{}</test-run>"
+            detached.write_text(block.format(first + second.replace("Passed", "Skipped")), encoding="utf-8")
+            for body in ("", first, first * 2, first + second * 2, first + second.replace("Passed", "Skipped"),
+                         first + second.replace("Paste(1)", "Paste(2)")):
+                with self.subTest(body=body):
+                    panel.write_text(block.format(body), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "clipboard"):
+                        runner.verify_panel_clipboard(detached, panel)
+            panel.write_text(block.format(second + first), encoding="utf-8")
+            self.assertEqual(2, runner.verify_panel_clipboard(detached, panel))
+            detached.write_text(block.format(first), encoding="utf-8")
+            panel.write_text(block.format(first), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "clipboard"):
+                runner.verify_panel_clipboard(detached, panel)
 
     def test_action_control_does_not_need_the_later_sample_fixture(self) -> None:
         with TemporaryDirectory() as directory:
