@@ -26,6 +26,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
