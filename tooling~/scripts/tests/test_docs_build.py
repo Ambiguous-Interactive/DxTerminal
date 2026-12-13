@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from docs import api_nav
 from docs import build as docs_build
 
 
@@ -87,10 +88,23 @@ class DocsBuildTests(unittest.TestCase):
             return
         self.assertEqual(cwd, self.docs)
         if command == ["dotnet", "docfx", "build", "docfx.json"]:
-            self.write("tooling~/docs/obj/guides/api/manifest.json", b'{"source_base_path":"/home/user"}')
+            self.write("tooling~/docs/obj/docfx/manifest.json", b'{"source_base_path":"/home/user"}')
+            self.write("tooling~/docs/obj/docfx/xrefmap.yml", b"references: []")
+            self.write("tooling~/docs/obj/docfx/public/main.js", b"old theme")
             for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg",
-                         "WallstopStudios.DxCommandTerminal.Backend", "WallstopStudios.DxCommandTerminal.Backend.CommandArg"]:
-                self.write(f"tooling~/docs/obj/guides/api/{name}.html", b"api")
+                         "WallstopStudios.DxCommandTerminal.Backend"]:
+                self.write(f"tooling~/docs/obj/docfx/{name}.html", (
+                    f'<header>Old menu</header><article data-uid="{name}">'
+                    f'<h1 id="type"><span>Class {name}</span></h1>'
+                    '<dl class="typelist inheritedMembers"><dt>Inherited Members</dt>'
+                    '<dd><div>Base.GetHashCode()</div></dd></dl>'
+                    '<h2 id="methods">Methods</h2><a id="group" data-overload></a>'
+                    '<h3 id="method"><span>Get&lt;T&gt;(int[])</span></h3>'
+                    '<div class="codewrapper"><pre><code>Get&lt;T&gt;(int[] data)</code></pre></div>'
+                    '<a id="group" data-overload></a><h3 id="number">Get(int)</h3>'
+                    '<div><a href="CommandArg.html#type">Argument</a></div>'
+                    '</article><footer>Footer</footer>'
+                ).encode("utf-8"))
             return
 
         self.assertEqual(command[0:2], ["uv", "run"])
@@ -100,7 +114,7 @@ class DocsBuildTests(unittest.TestCase):
         self.assertFalse((self.obj / "_site").exists())
         self.assertFalse((self.guides / "api/manifest.json").exists())
         self.write("tooling~/docs/obj/_site/index.html", b"<html></html>")
-        if (self.guides / "api/Terminal.html").exists():
+        if (self.guides / "api/Terminal.md").exists():
             for name in docs_build.REQUIRED_API_PAGES:
                 self.write(f"tooling~/docs/obj/_site/api/{name}.html", b"api")
 
@@ -171,15 +185,66 @@ class DocsBuildTests(unittest.TestCase):
                     else:
                         docs_build.build(self.docs, guides_only=False)
                         guide = (self.guides / "guide.md").read_text(encoding="utf-8")
-                        self.assertIn("[Terminal](api/Terminal.html)", guide)
-                        self.assertIn("[`CommandArg`](api/CommandArg.html)", guide)
+                        self.assertIn("[Terminal](api/Terminal.md)", guide)
+                        self.assertIn("[`CommandArg`](api/CommandArg.md)", guide)
                         index = (self.guides / "api/index.md").read_text(encoding="utf-8")
-                        self.assertIn("Terminal.html", index)
+                        self.assertIn("Terminal.md", index)
                         namespaces = index.split("## All namespaces")[1]
-                        self.assertIn("(WallstopStudios.DxCommandTerminal.Backend.html)", namespaces)
+                        self.assertIn("(WallstopStudios.DxCommandTerminal.Backend.md)", namespaces)
                         self.assertNotIn("Backend.CommandArg", namespaces)
                 self.assertEqual(child.call_count, 2 if failure else 4)
                 self.assertFalse(self.refs.exists())
+
+    def test_api_preserves_member_links_and_removes_the_second_theme(self) -> None:
+        self.write("tooling~/docs/obj/docfx/Stale.html", b"stale")
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            docs_build.stage_guides(self.root, self.docs, guides_only=False)
+        api = self.guides / "api"
+        page = (api / "Terminal.md").read_text(encoding="utf-8")
+        self.assertIn("# Class Terminal", page)
+        self.assertIn("## Methods", page)
+        self.assertIn("#method", page)
+        self.assertEqual(page.count('id="group"'), 1)
+        self.assertIn("#number", page)
+        self.assertIn('href="CommandArg.html#type"', page)
+        self.assertIn("```csharp\nGet<T>(int[] data)\n```", page)
+        self.assertIn("Base.GetHashCode()", page)
+        self.assertIn("<summary>Inherited Members</summary>", page)
+        self.assertNotIn("Old menu", page)
+        self.assertNotIn("Footer", page)
+        self.assertEqual((api / "xrefmap.yml").read_bytes(), b"references: []")
+        for name in ("Stale.md", "manifest.json", "public", "Terminal.html"):
+            self.assertFalse((api / name).exists(), name)
+
+    def test_api_navigation_keeps_namespaces_and_nested_types_together(self) -> None:
+        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [{"API": "api/index.md"}]}
+        api_nav.on_config(config)
+        self.assertEqual(config["nav"], [{"API": "api/index.md"}])
+        prefix = "WallstopStudios.DxCommandTerminal."
+        for name in ("UI", "UI.Bindings.Key", "Backend", "Backend.Parser-1"):
+            self.write(f"tooling~/docs/obj/guides/api/{prefix}{name}.md", b"# Example")
+        api_nav.on_config(config)
+        self.assertEqual(config["nav"], [{"API": [
+            {"API reference": "api/index.md"},
+            {"Namespaces": [
+                {"Backend": [
+                    {"Backend namespace": f"api/{prefix}Backend.md"},
+                    {"Parser&lt;T&gt;": f"api/{prefix}Backend.Parser-1.md"},
+                ]},
+                {"UI": [
+                    {"UI namespace": f"api/{prefix}UI.md"},
+                    {"Bindings.Key": f"api/{prefix}UI.Bindings.Key.md"},
+                ]},
+            ]},
+        ]}])
+
+    def test_missing_or_incomplete_api_body_aborts_build(self) -> None:
+        for body in ("", "<article></article>", '<article><h1 id="a">Broken</h1>'):
+            with self.subTest(body=body):
+                page = self.obj / "Terminal.html"
+                self.write("tooling~/docs/obj/Terminal.html", body.encode("utf-8"))
+                with self.assertRaisesRegex(ValueError, "Terminal.html"):
+                    docs_build.api_markdown(page)
 
     def test_strict_build_failure_propagates(self) -> None:
         def reject(command: list[str], *, cwd: Path, check: bool) -> None:

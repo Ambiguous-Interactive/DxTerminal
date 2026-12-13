@@ -3,7 +3,7 @@
   {{ super() }}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="DxTerminal">
-  <meta property="og:title" content="{{ page.title | e if page and not page.is_homepage else 'DxTerminal · Your game, one command away.' }}">
+  <meta property="og:title" content="{{ page.title | striptags | e if page and not page.is_homepage else 'DxTerminal · Your game, one command away.' }}">
   <meta property="og:description" content="{{ config.site_description | e }}">
   <meta property="og:image" content="{{ config.site_url }}assets/brand/dxterminal-og.png">
   <meta property="og:image:width" content="1200">
