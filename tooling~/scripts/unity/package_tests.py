@@ -539,10 +539,14 @@ def install_archive(directory: Path, revision: str, version: str, *, with_tests:
     }
 
 
-def stage_setup(assets: Path) -> None:
+def stage_setup(assets: Path, *, historical: bool = False) -> None:
     source = ROOT / "tooling~/compat/setup-trial"
-    for name in ("FirstRunProbe.cs", "Upgrade.cs"):
-        shutil.copyfile(source / name, assets / name)
+    if historical:
+        # Exercise the Add Component instructions from the pre-menu package.
+        shutil.copyfile(source / "component.cs.txt", assets / "FirstRunProbe.cs")
+    else:
+        for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+            shutil.copyfile(source / name, assets / name)
     install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
     snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
     (assets / "HelloGameCommand.cs").write_text(snippet, encoding="utf-8")
@@ -565,19 +569,25 @@ def verify_upgrade_steps(path: Path) -> None:
     setup_steps(path, ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"])
 
 
-def menu_timings(path: Path, started: int) -> dict[str, int]:
-    stages = ["imported", "menu", "configured", "playing", "submitted", "visible"]
+def menu_timings(path: Path, started: int, creation: str = "menu") -> dict[str, int]:
+    stages = ["imported", creation, "configured", "playing", "submitted", "visible"]
     elapsed = [stamp - started for stamp in setup_steps(path, stages)]
     if elapsed[0] < 0 or 300_000 < elapsed[-1]:
         raise ValueError(f"Expected all first-run steps in five minutes, got {elapsed} ms")
     return dict(zip(stages, elapsed))
 
 
+STUDY_CONTROL = "f3d775f08f9d516891e8a33e1892166e32c3d034"
+
+
 def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     """Measure unattended setup in clean local UPM projects. This does not measure participant time or SUS."""
     results: list[dict[str, Any]] = []
-    for attempt, profile in enumerate((2, 2, 2, 2, 2, 0, 1, 0), start=1):
-        label = f"first-run-{attempt}"
+    historical = revision == STUDY_CONTROL
+    prefix = "component" if historical else "first-run"
+    profiles = (2,) * 5 if historical else (2, 2, 2, 2, 2, 0, 1, 0)
+    for attempt, profile in enumerate(profiles, start=1):
+        label = f"{prefix}-{attempt}"
         directory = raw / label
         evidence = out / label
         directory.mkdir()
@@ -604,7 +614,7 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
             console = directory / "console.log"
             started = time.time_ns() // 1_000_000
             manifest.write_text(json.dumps(options) + "\n", encoding="utf-8")
-            stage_setup(project / "Assets")
+            stage_setup(project / "Assets", historical=historical)
             try:
                 code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart", *extra,
                                     "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)], 300, console)
@@ -625,15 +635,15 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
                 raise ValueError("Unexpected Input System dependency")
             if legacy_only and (evidence / "editor-tests.txt").read_text(encoding="utf-8-sig") != "Tests.Editor":
                 raise ValueError("Editor tests missing from the legacy-only package")
-            receipt["elapsedMs"] = menu_timings(project / "steps.txt", started)
+            receipt["elapsedMs"] = menu_timings(project / "steps.txt", started, "component" if historical else "menu")
             media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
             receipt["passed"] = True
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             receipt["error"] = redact(str(exc))
         finally:
-            (out / "first-run.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            (out / f"{prefix}.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     if failures := [entry["attempt"] for entry in results if not entry["passed"]]:
-        raise ValueError(f"Quick start failed in new projects {failures}. See first-run.json")
+        raise ValueError(f"Quick start failed in new projects {failures}. See {prefix}.json")
 
 
 def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
@@ -1298,6 +1308,7 @@ def main() -> int:
                     ("Project settings", lambda: compare_settings(unity, raw, out, args.version)),
                     ("Win64", lambda: verify_release(unity, project, raw, out, "Win64", args.version)),
                     ("WebGL", lambda: verify_release(unity, project, raw, out, "WebGL", args.version)),
+                    ("Component setup", lambda: verify_menu(unity, raw, out, args.version, STUDY_CONTROL)),
                     ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
                     ("Quick launch", lambda: compare_play(unity, raw, out, args.version, project)),
