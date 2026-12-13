@@ -101,6 +101,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Move through Actions fields in order with the gamepad and scroll the focused control into view ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Show runnable parent commands such as `game` and `inventory` in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep the trace copy buttons readable and easy to tap on narrow screens ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Keep pinned watches clear of the command line and use the selected terminal font ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the Watches count current when the HUD is off, the command tier changes, or the session resets ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

@@ -279,6 +279,19 @@ class PackageTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "ImportedSampleCommands"):
                     runner.read_results(path, assembly)
 
+    def test_required_gamepad_trial_must_be_unambiguous(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "PlayMode.xml"
+            assembly = runner.ASSEMBLIES["PlayMode"]
+            path.write_text(f'<test-run result="Passed" total="4" passed="4" failed="0" skipped="0" inconclusive="0">'
+                            f'<test-suite type="Assembly" name="{assembly}.dll" result="Passed">'
+                            f'<test-case fullname="{runner.INPUT_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.PAD_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.PAD_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.SAMPLE_TEST}" result="Passed"/></test-suite></test-run>')
+            with self.assertRaisesRegex(ValueError, "ShippedPadTests"):
+                runner.read_results(path, assembly)
+
     def test_both_modes_run_and_keep_the_failing_assembly_result(self) -> None:
         for failed_mode in ("EditMode", "PlayMode", None):
             with self.subTest(failed_mode=failed_mode), TemporaryDirectory() as directory:
