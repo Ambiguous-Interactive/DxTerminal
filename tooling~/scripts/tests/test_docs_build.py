@@ -349,11 +349,11 @@ class PublishedGuideTests(unittest.TestCase):
         self.assertTrue(titles)
         self.assertEqual(len(titles), len(set(titles)))
 
-    def test_search_and_table_scripts_load_together(self) -> None:
+    def test_guide_scripts_load_together(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
         sections = re.findall(r"^extra_javascript:\n((?: +[^\n]+\n)+)", config, re.MULTILINE)
         self.assertEqual(len(sections), 1)
-        for script in ("assets/search.js", "assets/tables.js"):
+        for script in ("assets/search.js", "assets/tables.js", "assets/navigation.js"):
             self.assertIn(f"- {script}\n", sections[0])
             self.assertTrue((self.guides / script).is_file())
 
