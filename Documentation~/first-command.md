@@ -7,7 +7,7 @@ Commands are plain C#. The typed builder below registers a `heal` command with a
 The typed-builder sample ships with the package (`Package Manager > DxTerminal > Samples > Import`). Its simplest component (staged at build time from
 `Samples~/TerminalCommands/SimpleCommands.cs`, so this excerpt is always the shipped code):
 
-[!code-csharp[SimpleCommands](samples/SimpleCommands.cs)]
+[SimpleCommands.cs](../Samples~/TerminalCommands/SimpleCommands.cs)
 
 What this registers:
 
@@ -41,4 +41,5 @@ Both are documented in [Registering commands](commands.md).
 - [Registering commands](commands.md) - every registration form, side by side.
 - [Typed arguments](arguments.md) - parsing, validation, custom parsers.
 - [Quick-launch bar](palette.md) - run commands without the terminal.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandBuilder) - `CommandBuilder`, `CommandDefinition`, `CommandShell`, and the rest of the Runtime API.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandBuilder.html) - `CommandBuilder`, `CommandDefinition`,
+  `CommandShell`, and the rest of the Runtime API.

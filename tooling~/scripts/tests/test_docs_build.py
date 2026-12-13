@@ -27,7 +27,10 @@ class DocsBuildTests(unittest.TestCase):
         self.guides = self.obj / "guides"
         self.api = self.obj / "api"
         self.refs = self.obj / "unity-refs"
-        self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
+        self.guide = (
+            b"See [Terminal](https://ambiguous-interactive.github.io/DxTerminal/api/Terminal.html)"
+            b" and [`CommandArg`](https://ambiguous-interactive.github.io/DxTerminal/api/CommandArg.html).\r\n"
+        )
         self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
         for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
@@ -40,7 +43,7 @@ class DocsBuildTests(unittest.TestCase):
         self.write("Documentation~/assets/brand/dxterminal-banner.png", b"\x89PNG\r\n\x1a\n")
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
         self.write("Documentation~/index.md", b"# Start here")
-        self.write("Documentation~/sample.md", b"[!code-csharp[Example](samples/Example.cs)]")
+        self.write("Documentation~/sample.md", b"[Example.cs](../Samples~/TerminalCommands/Example.cs)")
         self.write("CHANGELOG.md", b"# Changelog\n\n[Guide](Documentation~/guide.md)")
 
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
@@ -87,7 +90,7 @@ class DocsBuildTests(unittest.TestCase):
             self.write("tooling~/docs/obj/docfx/manifest.json", b'{"source_base_path":"/home/user"}')
             self.write("tooling~/docs/obj/docfx/xrefmap.yml", b"references: []")
             self.write("tooling~/docs/obj/docfx/public/main.js", b"old theme")
-            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg", "Parser-1"]:
                 self.write(f"tooling~/docs/obj/docfx/{name}.html", (
                     f'<header>Old menu</header><article data-uid="{name}">'
                     f'<h1 id="type"><span>Class {name}</span></h1>'
@@ -119,7 +122,7 @@ class DocsBuildTests(unittest.TestCase):
         with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
             docs_build.build(self.docs, guides_only=True)
         self.assertEqual(
-            (self.guides / "guide.md").read_bytes(), b"See Terminal (`Terminal`) and `CommandArg`.\r\n"
+            (self.guides / "guide.md").read_bytes(), b"See [Terminal](api/index.md) and [`CommandArg`](api/index.md).\r\n"
         )
         fonts = self.guides / "assets/fonts"
         self.assertEqual((fonts / "IBM_Plex_Sans/IBMPlexSans-Regular.ttf").read_bytes(), b"plex")
@@ -128,6 +131,7 @@ class DocsBuildTests(unittest.TestCase):
             self.assertEqual((fonts / family / "OFL.txt").read_bytes(), b"OFL")
         self.assertNotIn("stale", (self.guides / "api/index.md").read_text(encoding="utf-8"))
         self.assertIn("```csharp\n// sample\n```", (self.guides / "sample.md").read_text(encoding="utf-8"))
+        self.assertIn("[Example.cs](samples/Example.cs)", (self.guides / "sample.md").read_text(encoding="utf-8"))
         self.assertIn("[Guide](guide.md)", (self.guides / "changelog.md").read_text(encoding="utf-8"))
         self.assertEqual((self.guides / "samples/Example.cs").read_bytes(), b"// sample\r\n")
         self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
@@ -245,6 +249,24 @@ class DocsBuildTests(unittest.TestCase):
         with patch.object(docs_build.subprocess, "run", side_effect=reject):
             with self.assertRaises(subprocess.CalledProcessError):
                 docs_build.build(self.docs, guides_only=True)
+
+    def test_public_generic_api_link_keeps_its_member_anchor(self) -> None:
+        self.write(
+            "Documentation~/guide.md",
+            b"[Parser](https://ambiguous-interactive.github.io/DxTerminal/api/Parser-1.html#type)",
+        )
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            docs_build.stage_guides(self.root, self.docs, guides_only=False)
+        self.assertEqual((self.guides / "guide.md").read_text(encoding="utf-8"), "[Parser](api/Parser-1.md#type)")
+
+    def test_unknown_public_api_link_aborts_the_complete_site(self) -> None:
+        self.write(
+            "Documentation~/missing.md",
+            b"[Missing](https://ambiguous-interactive.github.io/DxTerminal/api/Unknown.Type.html)",
+        )
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            with self.assertRaisesRegex(ValueError, "Unknown.Type"):
+                docs_build.stage_guides(self.root, self.docs, guides_only=False)
 
     def test_missing_example_is_an_error(self) -> None:
         (self.root / "Samples~/TerminalCommands/Example.cs").unlink()

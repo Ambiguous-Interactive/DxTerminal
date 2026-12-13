@@ -59,7 +59,15 @@
 .md-header__title { margin-inline-start: .35rem; }
 .md-typeset h1 { color: var(--dx-foreground); }
 .md-header__source { width: 14.6rem; max-width: 14.6rem; }
-.md-header .md-search__form { border: 1px solid var(--dx-edge); border-radius: .4rem; }
+.md-header .md-search__form {
+  background-color: var(--dx-panel);
+  border: 1px solid var(--dx-edge);
+  border-radius: .4rem;
+}
+.md-header .md-search__form:hover,
+.md-header .md-search__form:focus-within { border-color: var(--dx-green); }
+.md-header .md-search__input::placeholder,
+.md-header .md-search__input + .md-search__icon { color: var(--md-default-fg-color--light); }
 .md-tabs { border-bottom: 1px solid var(--dx-line); }
 .md-tabs__item--active { color: var(--dx-green); }
 .md-typeset a:hover, .md-nav__link:hover { text-decoration: underline; text-underline-offset: .18em; }

@@ -61,6 +61,18 @@ class DocsCatalogTests(unittest.TestCase):
         for message in messages:
             self.assertIn(message, result.stderr)
 
+    def test_public_api_urls_still_match_the_generated_type_inventory(self) -> None:
+        text = (
+            "[Shell](https://ambiguous-interactive.github.io/DxTerminal/api/Some.Api.Type.html)\n"
+            "[Broken](https://ambiguous-interactive.github.io/DxTerminal/api/Missing.Type.html#member)\n"
+            "[Parser](https://ambiguous-interactive.github.io/DxTerminal/api/Some.Parser-1.html#type)\n"
+            "[Other](https://example.com/DxTerminal/api/Missing.Type.html)"
+        )
+        problems = guide_problems(text, "test.md", self.guides, self.samples, {"Some.Api.Type", "Some.Parser`1"})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("test.md:2", problems[0])
+        self.assertIn("Missing.Type", problems[0])
+
     def test_clean_catalog_store_and_guides_with_no_api(self) -> None:
         result = self.run_gate()
         self.assertEqual(result.returncode, 0, result.stderr)

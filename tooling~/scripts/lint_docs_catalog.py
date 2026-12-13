@@ -17,6 +17,7 @@ SNIPPET = re.compile(r"\[!code-(?a:\w+)\[[^\]]*\]\(([^)]+)\)\]")
 LINK = re.compile(r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 REFERENCE = re.compile(r"^[^\S\n]*\[[^\]]+\]:\s*(\S+)\s*$", re.MULTILINE)
 XREF = re.compile(r"<xref:([^>]+)>")
+PUBLIC_API = "https://ambiguous-interactive.github.io/DxTerminal/api/"
 EXTERNAL = re.compile(r"^(https?:|mailto:|#|/)", re.IGNORECASE)
 URI_RESERVED = re.compile(r"%(?:23|24|26|2[bBcCfF]|3[aAbBdDfF]|40)")
 
@@ -175,6 +176,13 @@ def guide_problems(
     for pattern in (LINK, REFERENCE):
         for match in pattern.finditer(without_snippets):
             target = match[1]
+            if target.startswith(PUBLIC_API):
+                page = target.removeprefix(PUBLIC_API).split("#", 1)[0]
+                if page and page != "index.html":
+                    # DocFX writes a generic arity as -1 in a filename and `1 in a UID.
+                    uid = re.sub(r"-(?=\d)", "`", page.removesuffix(".html"))
+                    check_xref(uid, match.start())
+                continue
             if EXTERNAL.match(target):
                 continue
             if target.startswith("xref:"):

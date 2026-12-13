@@ -18,4 +18,4 @@ licensed.
 - [Source-generated registration](generator.md) - how the command catalog is emitted.
 - [Performance](performance.md) - the measured claims and the gates behind them.
 - [Migrating from Command Terminal](migration.md) - what changed for an existing project.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.Terminal) - generated from the Runtime sources.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.Terminal.html) - generated from the Runtime sources.

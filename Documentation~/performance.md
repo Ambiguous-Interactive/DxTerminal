@@ -51,4 +51,5 @@ strings with interpolation, not long `+` chains. Register once, not per frame.
 ## Where next
 
 - [Source-generated registration](generator.md) - no reflection sweeps at startup.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandShell) - `TryComplete`, borrowed views, and history buffers.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html) - `TryComplete`, borrowed views, and history
+  buffers.

@@ -39,9 +39,12 @@ REQUIRED_API_PAGES = {
     "WallstopStudios.DxCommandTerminal.Themes.TerminalFontPack":
         "Set the list of fonts available in the terminal.",
 }
-LINK_XREF = re.compile(r"\[([^\]]+)\]\(xref:([^)]+)\)")
-INLINE_XREF = re.compile(r"<xref:([^>]+)>")
-SAMPLE = re.compile(r"\[!code-csharp\[([^\]]+)\]\(samples/([\w.-]+\.cs)\)\]")
+API_LINK = re.compile(
+    r"\[([^\]]+)\]\(https://ambiguous-interactive\.github\.io/DxTerminal/api/([\w.-]+)\.html(#[^)]*)?\)"
+)
+SAMPLE = re.compile(
+    r"^\[([^\]]+)\]\(\.\./Samples~/TerminalCommands/([\w.-]+\.cs)\)(?=\r?$)", re.MULTILINE
+)
 
 
 class CatalogEntry(TypedDict):
@@ -244,18 +247,24 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
         if not source.is_file():
             raise ValueError(f"Missing sample file: {source.name}")
         code = source.read_text(encoding="utf-8-sig").rstrip()
-        return f"```csharp\n{code}\n```\n\n[{match[1]}.cs](samples/{source.name})"
+        return f"```csharp\n{code}\n```\n\n[{match[1]}](samples/{source.name})"
+
+    def api_link(match: re.Match[str]) -> str:
+        if guides_only:
+            return f"[{match[1]}](api/index.md)"
+        filename = f"{match[2]}.md"
+        if not (api / filename).is_file():
+            raise ValueError(f"Missing API page: {filename}")
+        return f"[{match[1]}](api/{filename}{match[3] or ''})"
 
     sources = sorted((repo_root / "Documentation~").glob("*.md"))
     for file in sources:
         text = file.read_bytes().decode("utf-8")
-        if guides_only:
-            text = LINK_XREF.sub(r"\1 (`\2`)", text)
-            text = INLINE_XREF.sub(r"`\1`", text)
-        else:
-            text = LINK_XREF.sub(r"[\1](api/\2.md)", text)
-            text = INLINE_XREF.sub(r"[`\1`](api/\1.md)", text)
-        (guides / file.name).write_bytes(SAMPLE.sub(example, text).encode("utf-8"))
+        if "[!code-" in text or "](xref:" in text or "<xref:" in text:
+            raise ValueError(f"Use GitHub Markdown links in {file.name}")
+        text = API_LINK.sub(api_link, text)
+        text = SAMPLE.sub(example, text).replace("](../Samples~/TerminalCommands/", "](samples/")
+        (guides / file.name).write_bytes(text.encode("utf-8"))
     return len(sources), len(sample_sources)
 
 

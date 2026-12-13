@@ -531,7 +531,7 @@ variable expansion: quote names that contain whitespace and use the shared compl
 If a parsing function is common enough, it can be registered via:
 
 ```csharp
-bool CommandArgParser.RegisterParser<T>(CommandArgParser<T> parser, bool force);
+bool CommandArg.RegisterParser<T>(CommandArgParser<T> parser, bool force = false);
 ```
 
 This function will return true if the parser was registered successfully. You can provide an optional `force` flag to override any pre-existing registered parsers for that type.
@@ -541,19 +541,19 @@ Parsers registered in this way will be used instead of any built-in parsing func
 Parsers can be unregistered via:
 
 ```csharp
-bool CommandArgParser.UnregisterParser<T>();
+bool CommandArg.UnregisterParser<T>();
 ```
 
 or
 
 ```csharp
-bool CommandArgParser.UnregisterParser(Type parserType);
+bool CommandArg.UnregisterParser(Type type);
 ```
 
 or even
 
 ```csharp
-int CommandArgParser.UnregisterAllParsers();
+int CommandArg.UnregisterAllParsers();
 ```
 
 All of these unregistration functions will return you information on whether the unregistration functions were successful.
@@ -621,8 +621,8 @@ A pasted block arrives as the arguments it reads as. Every run of whitespace - n
 command - collapses to the single space that separates arguments, so `give item 42` pastes as three arguments instead of one token holding two newlines. A run at the start of the
 field separates nothing and is dropped.
 
-A quote still groups after a paste, so `set name "two words"` is one argument, not two. What the paste changes is the text inside the quotes: a newline inside a quoted argument
-becomes a space, because the paste normalizes the text before the tokenizer sees it. Quoted whitespace survives when you type, not when you paste.
+In `set-variable name "two words"`, the quotes keep `two words` together as the second argument. When you paste text, the field turns a newline inside the quotes into a space
+before the command runs.
 
 A completion candidate that contains whitespace is quoted rather than inserted bare, so a candidate like `two lines` still lands as one argument.
 

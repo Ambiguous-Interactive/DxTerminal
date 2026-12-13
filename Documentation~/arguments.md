@@ -16,7 +16,7 @@ if (args[0].TryGet<int>(out int count))
 
 Inside a builder handler, parsed values come typed and validated:
 
-[!code-csharp[ArgumentKinds](samples/ArgumentKinds.cs)]
+[ArgumentKinds.cs](../Samples~/TerminalCommands/ArgumentKinds.cs)
 
 `god` uses bool choices, `weather` completes and validates enum names, `timescale` clamps rejection to a 0-10 range. Out-of-range or unparsable input stops the command with a
 descriptive shell error.
@@ -32,17 +32,18 @@ argument.
 Quote a value that must hold whitespace:
 
 ```text
-set name "two words"
+set-variable name "two words"
 ```
 
 Both quote characters open a quoted argument, a quoted value keeps its whitespace, and an unmatched quote takes the rest of the line.
 
 ## Custom parsers
 
-Register a parser once for your own types; builder arguments and `[RegisterCommand]` methods use it through the same path:
+Call `CommandArg.RegisterParser<T>` once per session. Builder arguments and `[RegisterCommand]` methods both use the parser. This example assumes your game defines
+`AccountId.TryCreate(long, out AccountId)` and imports `WallstopStudios.DxCommandTerminal.Backend`.
 
 ```csharp
-CommandArgParser.RegisterParser<AccountId>(
+CommandArg.RegisterParser<AccountId>(
     (string input, out AccountId value) =>
     {
         value = default;
@@ -58,4 +59,6 @@ CommandArgParser.RegisterParser<AccountId>(
 
 - [Registering commands](commands.md) - the three registration forms.
 - [Completion](completion.md) - Tab completion for argument values.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandArg) - `CommandArg`, `CommandArgParsers`, `CommandArgParser`.
+- [`CommandArg`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArg.html) parses a value and registers parsers.
+- [`CommandArgParsers`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParsers.html) lists the built-in parsers.
+- [`CommandArgParser<T>`](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandArgParser-1.html) defines the parser signature.
