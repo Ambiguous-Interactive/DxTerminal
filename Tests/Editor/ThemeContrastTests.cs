@@ -285,6 +285,44 @@
             Assert.That(failures, Is.Empty, string.Join(", ", failures));
         }
 
+        [Test]
+        public void ClassicSearchUsesUnderlinesWhenTintWouldObscureTheHit()
+        {
+            int sheets = 0;
+            int underlines = 0;
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++sheets;
+                    Rgb ink = colors["input-text-color"];
+                    Color text = ink.ToColor();
+                    Color tint = new(text.r, text.g, text.b, 41f / 255f);
+                    Rgb card = colors["button-bg"];
+                    Color surface = ThemeContrast.ResultSurface(colors["terminal-bg"].ToColor(), card.ToColor(), null);
+                    Rgb panel = new(surface.r, surface.g, surface.b, surface.a);
+                    Rgb mark = new(tint.r, tint.g, tint.b, tint.a);
+                    double plain = CardContrast(ink, panel, new Rgb(0, 0), mark);
+                    double raised = CardContrast(ink, panel, card, mark);
+                    bool readable = 4.5 <= Math.Min(plain, raised);
+                    bool useTint = ThemeContrast.CanTintLogMatches(text, tint, surface, card.ToColor());
+                    Assert.That(useTint, Is.EqualTo(readable), theme.Key);
+                    if (!useTint)
+                    {
+                        ++underlines;
+                    }
+                }
+            }
+            Assert.That(sheets, Is.EqualTo(124));
+            Assert.That(underlines, Is.GreaterThan(0).And.LessThan(sheets));
+            TestContext.WriteLine($"Underline search hits in {underlines} of {sheets} Classic sheets.");
+        }
+
         [TestCase("dx-dark-theme")]
         [TestCase("dx-paper-theme")]
         [TestCase("phosphor-theme")]

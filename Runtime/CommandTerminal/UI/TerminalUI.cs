@@ -413,7 +413,8 @@
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
         private VisualElement _syntaxStyleRoot;
-        private long _lastSeenSyntaxPaletteVersion = -1;
+        private long _logPaletteVersion;
+        private long _lastSeenLogPaletteVersion = -1;
         private string _lastSeenEchoMonoTag;
 
         private TerminalState _state = TerminalState.Closed;
@@ -2663,7 +2664,7 @@
                 _syntaxStyleRoot = null;
             }
 
-            _lastSeenSyntaxPaletteVersion = -1;
+            _lastSeenLogPaletteVersion = -1;
             _lastSeenEchoMonoTag = null;
             _inputContainer = null;
             _jumpLatestButton = null;
@@ -3613,7 +3614,7 @@
             LegacyThemeStyles.Register(root);
             _syntaxStyleRoot = root;
             _syntaxStyleRoot.RegisterCallback<CustomStyleResolvedEvent>(OnSyntaxStyleResolved);
-            _lastSeenSyntaxPaletteVersion = -1;
+            _lastSeenLogPaletteVersion = -1;
             _lastSeenEchoMonoTag = null;
             root.RegisterCallback<NavigationMoveEvent, TerminalUI>(
                 static (evt, terminal) =>
@@ -5163,9 +5164,16 @@
                 logText.SelectRange(0, 0);
             }
 
-            if (sequenceChanged || row.PaletteVersion != _syntaxPalette.Version || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal))
+            // Cache each visible entry's marked ranges on its existing overlay. Stepping only moves the row marker.
+            if (
+                sequenceChanged
+                || row.PaletteVersion != _logPaletteVersion
+                || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal)
+                || !string.Equals(row.Query, _logFilter.Query, StringComparison.OrdinalIgnoreCase)
+            )
             {
-                row.PaletteVersion = _syntaxPalette.Version;
+                row.Query = _logFilter.Query;
+                row.PaletteVersion = _logPaletteVersion;
                 row.MonoTag = echoMonoTag;
                 ApplyLogRichContent(logText, logItem, echoMonoTag);
             }
@@ -5352,7 +5360,7 @@
             long bufferVersion = buffer.Version;
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
             string echoMonoTag = _commandInputHighlight?.MonoTag;
-            bool styleChanged = _lastSeenSyntaxPaletteVersion != _syntaxPalette.Version || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
+            bool styleChanged = _lastSeenLogPaletteVersion != _logPaletteVersion || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
             bool dirty = newLogs || styleChanged || _lastSeenFilterGeneration != _logFilter.Generation || _lastSeenCollapse != _collapseLogs;
 
             /*
@@ -5413,7 +5421,7 @@
                 _lastSeenBufferVersion = bufferVersion;
                 _lastSeenFilterGeneration = _logFilter.Generation;
                 _lastSeenCollapse = _collapseLogs;
-                _lastSeenSyntaxPaletteVersion = _syntaxPalette.Version;
+                _lastSeenLogPaletteVersion = _logPaletteVersion;
                 _lastSeenEchoMonoTag = echoMonoTag;
             }
 
@@ -5967,10 +5975,10 @@
 
         private void OnSyntaxStyleResolved(CustomStyleResolvedEvent evt)
         {
-            _syntaxPalette.Apply(evt.customStyle);
-            if (_logColors.Apply(evt.customStyle))
+            bool syntaxChanged = _syntaxPalette.Apply(evt.customStyle);
+            if (_logColors.Apply(evt.customStyle, _syntaxPalette.Ink, _syntaxPalette.MatchTint) || syntaxChanged)
             {
-                _lastSeenSyntaxPaletteVersion = -1;
+                ++_logPaletteVersion;
             }
         }
 
@@ -6002,6 +6010,17 @@
 
         private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag)
         {
+            if (_logFilter.HasQuery && logItem.type != TerminalLogType.Input)
+            {
+                string marked = _logColors.UnderlineMatches
+                    ? TerminalRichText.FormatLogMatches(logItem.message, _logFilter.Query, "<u>", "</u>")
+                    : _syntaxPalette.FormatLogMatches(logItem.message, _logFilter.Query);
+                if (marked != null)
+                {
+                    logText.SetSearchMatches(marked);
+                    return;
+                }
+            }
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette);
@@ -6013,7 +6032,7 @@
                 _echoClassifier.Classify(logItem.message, shell, _echoSpans);
                 string richText = _syntaxPalette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
                 Color echoInk = _syntaxPalette.Ink;
-                logText.SetEchoHighlight(richText, echoInk);
+                logText.SetTextOverlay(richText, echoInk);
                 return;
             }
 
@@ -6036,6 +6055,7 @@
         {
             public long PaletteVersion { get; set; }
             public string MonoTag { get; set; }
+            public string Query { get; set; }
 
             public long Sequence
             {
@@ -6243,6 +6263,7 @@
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
             private StyleColor _logInk = StyleKeyword.Null;
+            private bool _showingMatches;
             private Label _echoHighlight;
             private VisualElement _helpCardRoot;
             private VisualElement _helpCardBody;
@@ -6301,6 +6322,11 @@
                     return;
                 }
                 _logInk = ink;
+                if (_showingMatches && _echoHighlight != null)
+                {
+                    _echoHighlight.style.color = ink;
+                    return;
+                }
                 EnsureTextInputReferences();
                 if (_nativeText != null && (_echoHighlight == null || _echoHighlight.style.display == DisplayStyle.None))
                 {
@@ -6308,7 +6334,13 @@
                 }
             }
 
-            public void SetEchoHighlight(string richText, Color defaultColor)
+            public void SetSearchMatches(string marked)
+            {
+                SetTextOverlay(marked, _logInk);
+                _showingMatches = true;
+            }
+
+            public void SetTextOverlay(string richText, StyleColor defaultColor)
             {
                 ClearRichContent();
                 EnsureTextInputReferences();
@@ -6418,6 +6450,7 @@
 
             public void ClearRichContent()
             {
+                _showingMatches = false;
                 _helpPlainTextMode = false;
                 if (_echoHighlight != null)
                 {
