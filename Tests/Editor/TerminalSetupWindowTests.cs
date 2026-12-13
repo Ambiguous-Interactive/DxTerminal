@@ -13,6 +13,52 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
     public sealed class TerminalSetupWindowTests
     {
+        [Test]
+        public void TheSetupCommandAppliesTheWindowChoicesBeforeTheWindowCloses()
+        {
+            TerminalSetupWindow window = ScriptableObject.CreateInstance<TerminalSetupWindow>();
+            Object previous = Selection.activeObject;
+            Object[] preloaded = PlayerSettings.GetPreloadedAssets();
+            string path = $"Assets/SetupTest-{System.Guid.NewGuid():N}.asset";
+            TerminalUI created = null;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                TerminalSettings settings = TerminalSettingsProvider.GetOrCreate(path);
+                window.CreateGUI();
+                window.SelectTheme(2);
+                window.SelectAnchor(TerminalAnchor.Bottom);
+                created = window.CreateTerminal();
+                Assert.That(created != null, Is.True);
+                Assert.That(Selection.activeGameObject == created.gameObject, Is.True);
+                Assert.That(created.windowAnchor, Is.EqualTo(TerminalAnchor.Bottom));
+                Assert.That(created.CurrentTheme, Is.EqualTo("phosphor-theme"));
+                Assert.That(created.TryGetComponent(out CommandPaletteUI palette), Is.True);
+                Assert.That(palette._uiDocument == created._uiDocument, Is.True);
+                Assert.That(TerminalSettings.Resolve(null) == settings, Is.True);
+                Assert.That(window != null, Is.True);
+            }
+            finally
+            {
+                Undo.RevertAllDownToGroup(group);
+                if (created != null)
+                {
+                    Object.DestroyImmediate(created.gameObject);
+                }
+                PlayerSettings.SetPreloadedAssets(preloaded);
+                if (AssetDatabase.LoadMainAssetAtPath(path) != null)
+                {
+                    AssetDatabase.DeleteAsset(path);
+                }
+                Selection.activeObject = previous;
+                if (window != null)
+                {
+                    Object.DestroyImmediate(window);
+                }
+            }
+        }
+
         [TestCase(TerminalAnchor.Top, "dx-paper-theme", true)]
         [TestCase(TerminalAnchor.Bottom, "phosphor-theme", false)]
         [TestCase(TerminalAnchor.Auto, "dx-high-contrast-theme", true)]
