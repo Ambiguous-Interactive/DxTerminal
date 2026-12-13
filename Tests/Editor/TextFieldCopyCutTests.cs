@@ -13,49 +13,13 @@
         covered in Play Mode, and everything decidable from the field and
         the event is decided here.
      */
-    public sealed class TextFieldCopyCutTests
+    public sealed partial class TextFieldCopyCutTests
     {
         private string _originalClipboard;
 
         private static KeyDownEvent KeyDown(KeyCode keyCode, EventModifiers modifiers)
         {
             return KeyDownEvent.GetPooled('\0', keyCode, modifiers);
-        }
-
-        /*
-            Arranges a selection on a detached field. 2022.1 made the caret
-            settable (the same verified constant TextFieldPaste itself
-            guards); 2021.3 exposes the getters only and the engine owns
-            placement, so no public path builds an arbitrary selection on a
-            field that is not in a panel there. A fixture that needs an
-            arranged selection therefore ignores itself on 2021.3 with that
-            reason and runs unchanged everywhere the setter exists.
-
-            The read-back is part of the arrange, the same two-way rule the
-            clipboard write follows: a caret write the field does not report
-            back means the fixture's selection cannot be built here, which
-            is the environment (#250's degraded host clamps detached-field
-            caret writes to 0), not a product verdict. Ignoring names it.
-         */
-        private static TextField FieldWithArrangedSelection(string value, int selectIndex, int cursorIndex)
-        {
-            TextField field = new TextField();
-            field.value = value;
-#if UNITY_2022_1_OR_NEWER
-            field.selectIndex = selectIndex;
-            field.cursorIndex = cursorIndex;
-            if (field.selectIndex != selectIndex || field.cursorIndex != cursorIndex)
-            {
-                Assert.Ignore(
-                    $"The field did not hold the arranged selection (wanted [{selectIndex}, {cursorIndex}], "
-                        + $"holds [{field.selectIndex}, {field.cursorIndex}]); the caret fixtures need a host "
-                        + "whose detached fields hold caret writes (#250)"
-                );
-            }
-#else
-            Assert.Ignore("2021.3 exposes the caret getters only; the engine owns placement, " + "so this fixture's arranged selection cannot be built here");
-#endif
-            return field;
         }
 
         /*
@@ -246,7 +210,7 @@
         public void FieldsAndEventsThatCannotAnswerAreLeftAlone()
         {
             Assert.That(!TextFieldCopyCut.TryApply(null, KeyDown(KeyCode.C, EventModifiers.Control), out _));
-            Assert.That(!TextFieldCopyCut.TryApply(new TextField(), null, out _));
+            Assert.That(!TextFieldCopyCut.TryApply(CreateField(), null, out _));
         }
 
         [Test]
@@ -264,5 +228,51 @@
             AssertCopyAnswered(answered, "A Ctrl+C inside a surrogate pair");
             Assert.AreEqual("\ud83d\ude00b", TerminalClipboard.Read());
         }
+
+        private TextField CreateField()
+        {
+            TextField field = null;
+            UsePanelField(ref field);
+            return field ?? new TextField();
+        }
+
+        /*
+            Arranges a selection on a detached field. 2022.1 made the caret
+            settable (the same verified constant TextFieldPaste itself
+            guards); 2021.3 exposes the getters only and the engine owns
+            placement, so no public path builds an arbitrary selection on a
+            field that is not in a panel there. A fixture that needs an
+            arranged selection therefore ignores itself on 2021.3 with that
+            reason and runs unchanged everywhere the setter exists.
+
+            The read-back is part of the arrange, the same two-way rule the
+            clipboard write follows: a caret write the field does not report
+            back means the fixture's selection cannot be built here, which
+            is the environment (#250's degraded host clamps detached-field
+            caret writes to 0), not a product verdict. Ignoring names it.
+         */
+        private TextField FieldWithArrangedSelection(string value, int selectIndex, int cursorIndex)
+        {
+            TextField field = CreateField();
+            field.value = value;
+#if UNITY_2022_1_OR_NEWER
+            field.selectIndex = selectIndex;
+            field.cursorIndex = cursorIndex;
+            if (field.selectIndex != selectIndex || field.cursorIndex != cursorIndex)
+            {
+                Assert.Ignore(
+                    $"The field did not hold the arranged selection (wanted [{selectIndex}, {cursorIndex}], "
+                        + $"holds [{field.selectIndex}, {field.cursorIndex}]); the caret fixtures need a host "
+                        + "whose detached fields hold caret writes (#250)"
+                );
+            }
+#else
+            Assert.Ignore("2021.3 exposes the caret getters only; the engine owns placement, " + "so this fixture's arranged selection cannot be built here");
+#endif
+            return field;
+        }
+
+        /* Only the additional Play Mode assembly supplies a rendered field. */
+        partial void UsePanelField(ref TextField field);
     }
 }
