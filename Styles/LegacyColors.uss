@@ -169,6 +169,7 @@
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
+.dxt-legacy.terminal-root--narrow .terminal-button-run .terminal-control-text,
 .dxt-legacy.terminal-root--narrow .terminal-button-jump-latest .terminal-control-text {
     background-color: var(--button-bg);
     border-color: var(--button-hover-bg);

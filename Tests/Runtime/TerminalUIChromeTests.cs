@@ -426,6 +426,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Button close = root.Q<Button>("TerminalCloseButton");
             Assert.That(root.Q<Button>("RunCommandButton"), Is.Null);
 
+            root.Q("TerminalRoot").style.width = 300;
             _terminal.showGUIButtons = true;
             _terminal.runButtonText = "Send";
             _terminal.closeButtonText = "Hide";
@@ -434,12 +435,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._commandInput.value = "help";
             yield return WaitForRefresh();
 
+            yield return WaitForRefresh();
             Button run = root.Q<Button>("RunCommandButton");
             Assert.That(run, Is.Not.Null);
             Assert.That(run.Q<Label>("TerminalControlText").text, Is.EqualTo("Send"));
             Assert.That(run.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(close.Q<Label>("TerminalControlText").text, Is.EqualTo("Hide"));
             Assert.That(size.Q<Label>("TerminalControlText").text, Is.EqualTo("Shrink"));
+            AssertButtonFitsText(size, "TerminalControlText");
+            AssertButtonFitsText(close, "TerminalControlText");
+            AssertButtonFitsText(run, "TerminalControlText");
             Submit(run);
             yield return WaitForRefresh();
             Assert.That(_terminal._commandInput.value, Is.Empty);
