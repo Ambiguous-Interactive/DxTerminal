@@ -5142,6 +5142,22 @@
                 _logList.AddToClassList("terminal-log-list");
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
+                _logScrollView.RegisterCallback<WheelEvent, TerminalUI>(
+                    static (_, context) =>
+                    {
+                        context._logTail.CancelRowRequest();
+                    },
+                    this,
+                    TrickleDown.TrickleDown
+                );
+                _logScrollView.RegisterCallback<PointerDownEvent, TerminalUI>(
+                    static (_, context) =>
+                    {
+                        context._logTail.CancelRowRequest();
+                    },
+                    this,
+                    TrickleDown.TrickleDown
+                );
             }
             else
             {
@@ -5520,6 +5536,7 @@
                 return;
             }
 
+            _logTail.CancelRowRequest();
             _pendingFindScroll = match;
             _findScrollPasses = FindScrollFrameBudget;
             _findScrollAlignedFrames = 0;
@@ -5662,7 +5679,8 @@
                 scroller.value = offset;
             }
 
-            return _logTail.Observe(scroller.value, scroller.highValue, newLogs);
+            bool ready = !_logTail.AwaitingRow || IsTailRowReady();
+            return _logTail.Observe(scroller.value, scroller.highValue, newLogs, ready);
         }
 
         /*
@@ -5756,6 +5774,18 @@
             _jumpLatestButton.style.display = DisplayStyle.None;
         }
 
+        private bool IsTailRowReady()
+        {
+            if (_logList == null || _logItems.Count == 0)
+            {
+                return true;
+            }
+
+            int index = _logItems.Count - 1;
+            TerminalLogRow row = RealizedLogRow(index);
+            return row != null && row.Sequence == _logItems[index].Sequence && 0f < row.layout.height && row.resolvedStyle.display != DisplayStyle.None;
+        }
+
         private void ScrollToEnd()
         {
             Scroller scroller = _logScrollView?.verticalScroller;
@@ -5766,7 +5796,14 @@
             }
 
             // ListView can replay ScrollToItem after the next layout, undoing a page or a search.
-            scroller.value = highValue;
+            bool awaitingRow = !IsTailRowReady();
+            if (awaitingRow)
+            {
+                // A scroller offset alone does not tell a resizing dynamic list which item to realize.
+                _logList.ScrollToItem(_logItems.Count - 1);
+            }
+
+            scroller.value = scroller.highValue;
             /*
                 Read the value back rather than assuming the write landed on
                 the high value: the scroller clamps to the extent it holds
@@ -5776,7 +5813,7 @@
                 reassigned it, so the read is not a repeated read of one
                 source.
              */
-            _logTail.Pin(scroller.value);
+            _logTail.Pin(scroller.value, awaitingRow);
         }
 
         private bool RouteCompletionKey(KeyDownEvent evt)
