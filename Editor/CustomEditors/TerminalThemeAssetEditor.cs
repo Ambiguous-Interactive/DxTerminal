@@ -18,7 +18,7 @@
 
         private List<string> _contrastWarnings;
 
-        [MenuItem("Assets/Create/Wallstop Studios/DxTerminal/Theme Asset", false, 1_111_124)]
+        [MenuItem("Assets/Create/DxTerminal/Theme Asset", false, 1_111_124)]
         private static void CreateAsset()
         {
             ProjectWindowUtil.CreateAsset(TerminalThemeAsset.CreateSemantic(), "NewTerminalTheme.asset");

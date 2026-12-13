@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Show the bound gamepad controls and outline the active card in Actions ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Highlight each matching phrase in log search while keeping the original text selectable ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add a keyboard and gamepad action map with a one-second View and Menu hold to toggle the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
@@ -24,6 +25,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
