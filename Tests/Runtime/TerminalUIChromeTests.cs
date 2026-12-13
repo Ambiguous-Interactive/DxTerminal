@@ -587,9 +587,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             TerminalBuildOptions original = TerminalBuildProfile.Current;
             bool enabledBefore = UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled;
-            Touchscreen screen = InputSystem.AddDevice<Touchscreen>();
+            InputSettings input = InputSystem.settings;
+            InputSettings.BackgroundBehavior background = input.backgroundBehavior;
+            InputSettings.EditorInputBehaviorInPlayMode routing = input.editorInputBehaviorInPlayMode;
+            Touchscreen previous = Touchscreen.current;
+            Touchscreen screen = null;
             try
             {
+                // Input System routes pointer events to the Editor when the batch Game View lacks focus.
+                input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                screen = InputSystem.AddDevice<Touchscreen>();
                 TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
                 settings.OpenGestures |= OpenGestures.ThreeFingerTap;
                 TerminalBuildProfile.Current = settings;
@@ -598,6 +606,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled, Is.True);
                 QueueTouches(UnityEngine.InputSystem.TouchPhase.Began);
                 yield return null;
+                int active = 0;
+                foreach (UnityEngine.InputSystem.EnhancedTouch.Touch contact in UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches)
+                {
+                    if (ReferenceEquals(contact.finger.screen, screen) && contact.inProgress)
+                    {
+                        ++active;
+                    }
+                }
+                Assert.That(active, Is.EqualTo(3), "All three queued contacts must reach the player before release");
                 Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
                 QueueTouches(UnityEngine.InputSystem.TouchPhase.Ended);
                 yield return null;
@@ -609,7 +626,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             finally
             {
                 TerminalBuildProfile.Current = original;
-                InputSystem.RemoveDevice(screen);
+                if (screen != null && screen.added)
+                {
+                    InputSystem.RemoveDevice(screen);
+                }
+                if (previous != null && previous.added)
+                {
+                    previous.MakeCurrent();
+                }
+                input.editorInputBehaviorInPlayMode = routing;
+                input.backgroundBehavior = background;
             }
 
             void QueueTouches(UnityEngine.InputSystem.TouchPhase phase)
