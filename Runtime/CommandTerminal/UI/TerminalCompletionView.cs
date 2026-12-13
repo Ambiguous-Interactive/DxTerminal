@@ -153,7 +153,7 @@
 
             if (string.IsNullOrEmpty(query))
             {
-                CommandInputHighlight.AppendLiteral(builder, text, 0, text.Length);
+                TerminalRichText.AppendLiteral(builder, text, 0, text.Length);
                 return;
             }
 
@@ -174,7 +174,7 @@
                     builder.Append(hit ? matchTag : matchEnd);
                     insideMatch = hit;
                 }
-                CommandInputHighlight.AppendLiteral(builder, text, index, index + width);
+                TerminalRichText.AppendLiteral(builder, text, index, index + width);
                 index += width;
             }
 

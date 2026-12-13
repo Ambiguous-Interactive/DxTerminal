@@ -1002,6 +1002,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SearchKeepsTheRowInkAndAdaptsToClassicThemeChanges()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            Terminal.Buffer.Clear();
+            const string message = "Enemy target is missing";
+            Terminal.Buffer.HandleLog(message, "  at Test.Site ()", TerminalLogType.Error);
+            yield return WaitForRows(1);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            search.value = "target";
+            yield return WaitForRefresh();
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                yield return WaitForRefresh();
+                VisualElement row = root.Q(className: "terminal-log-row--error");
+                TextField field = row.Q<TextField>();
+                Label overlay = field.Q<Label>("LogSyntaxHighlight");
+                Assert.That(field.value, Is.EqualTo(message), theme);
+                Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
+                if (string.Equals(theme, "dark-theme", System.StringComparison.Ordinal))
+                {
+                    Assert.That(overlay.text, Does.Contain(">target</color></mark>"));
+                }
+                else
+                {
+                    Assert.That(overlay.text, Is.EqualTo("Enemy <u>target</u> is missing"), theme);
+                }
+
+                field.Focus();
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True, theme);
+                Assert.AreEqual((Color32)row.Q<Label>("TerminalLogGlyph").resolvedStyle.color, (Color32)overlay.resolvedStyle.color, theme);
+                search.Focus();
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.False, theme);
+                Assert.AreEqual((Color32)row.Q<Label>("TerminalLogGlyph").resolvedStyle.color, (Color32)overlay.resolvedStyle.color, theme);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClassicLogInkTracksTheThemeAndExpandedError()
         {
             yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");

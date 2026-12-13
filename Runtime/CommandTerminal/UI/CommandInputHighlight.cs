@@ -110,25 +110,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _label.generateVisualContent += DrawWaves;
         }
 
-        internal static void AppendLiteral(StringBuilder builder, string line, int start, int end)
-        {
-            foreach (char value in line.AsSpan(start, end - start))
-            {
-                switch (value)
-                {
-                    case '<':
-                        builder.Append("<noparse><</noparse>");
-                        break;
-                    case '>':
-                        builder.Append("<noparse>></noparse>");
-                        break;
-                    default:
-                        builder.Append(value);
-                        break;
-                }
-            }
-        }
-
         internal static int CountRegularColumns(string line)
         {
             int regularColumns = 0;
@@ -429,7 +410,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 if (hasGhost)
                 {
                     string safeGhost = LogTextSanitizer.Sanitize(_ghost);
-                    AppendLiteral(builder, safeGhost, 0, safeGhost.Length);
+                    TerminalRichText.AppendLiteral(builder, safeGhost, 0, safeGhost.Length);
                 }
 
                 if (_unclosedQuote is char closingQuote)
@@ -505,6 +486,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         internal sealed class Palette
         {
+            private static readonly CustomStyleProperty<Color> AccentProperty = new("--dxt-accent");
             private static readonly CustomStyleProperty<Color> InkBodyProperty = new("--dxt-ink-body");
             private static readonly CustomStyleProperty<Color> InkProperty = new("--dxt-ink");
             private static readonly CustomStyleProperty<Color> MutedProperty = new("--dxt-ink-muted");
@@ -526,6 +508,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
             internal long Version
             {
                 get { return _version; }
+            }
+
+            internal Color MatchTint
+            {
+                get
+                {
+                    Color tint = _accent;
+                    tint.a = 41f / 255f;
+                    return tint;
+                }
             }
 
             internal Color Ink
@@ -554,11 +546,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
             private readonly Color[] _colors = new Color[CommandSyntaxClassifier_CommandSyntaxRoleHelpers.Slots];
             private readonly string[] _tags = new string[CommandSyntaxClassifier_CommandSyntaxRoleHelpers.Slots];
             private string _ghostTag;
+            private Color _accent;
+            private string _hitTag;
             private long _version;
 
             internal Palette()
             {
-                ApplyColors(DefaultInk, DefaultInkBody, DefaultMuted, DefaultNumber, DefaultText, DefaultChoice, DefaultError);
+                ApplyColors(DefaultInk, DefaultInkBody, DefaultMuted, DefaultNumber, DefaultText, DefaultChoice, DefaultError, DefaultNumber);
             }
 
             private static Color Read(ICustomStyle styles, CustomStyleProperty<Color> property, Color fallback)
@@ -577,13 +571,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 Color number = Read(styles, NumberProperty, ink);
                 Color text = Read(styles, StringProperty, ink);
                 Color choice = Read(styles, ChoiceProperty, ink);
-                return ApplyColors(ink, inkBody, muted, number, text, choice, error);
+                return ApplyColors(ink, inkBody, muted, number, text, choice, error, Read(styles, AccentProperty, number));
             }
 
             internal void ApplyClassic((Color Command, Color Muted, Color Error) colors)
             {
                 Color ink = colors.Command;
-                ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error);
+                ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error, ink);
             }
 
             internal void AppendHighlighted(StringBuilder builder, string line, List<CommandSyntaxSpan> spans, bool forceBold, string monoTag, int regularColumns)
@@ -595,7 +589,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
 
                 int lineLength = line.Length;
-                AppendLiteral(builder, line, start, lineLength);
+                TerminalRichText.AppendLiteral(builder, line, start, lineLength);
+            }
+
+            internal string FormatLogMatches(string line, string query)
+            {
+                return TerminalRichText.FormatLogMatches(line, query, _hitTag);
             }
 
             internal string FormatEchoLine(string line, List<CommandSyntaxSpan> spans, string monoTag)
@@ -643,7 +642,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     }
 
                     int safeLength = safeText.Length;
-                    AppendLiteral(builder, safeText, 0, safeLength);
+                    TerminalRichText.AppendLiteral(builder, safeText, 0, safeLength);
                     string closeTag = isCommand ? "</b></color>" : "</color>";
                     builder.Append(closeTag);
                 }
@@ -673,11 +672,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
 
                 int exampleLength = example.Length;
-                AppendLiteral(builder, example, start, exampleLength);
+                TerminalRichText.AppendLiteral(builder, example, start, exampleLength);
                 return builder.ToString();
             }
 
-            private bool ApplyColors(Color ink, Color inkBody, Color muted, Color number, Color text, Color choice, Color error)
+            private bool ApplyColors(Color ink, Color inkBody, Color muted, Color number, Color text, Color choice, Color error, Color accent)
             {
                 bool changed = SetRole(CommandSyntaxRole.Command, ink);
                 changed |= SetRole(CommandSyntaxRole.UnknownCommand, error);
@@ -688,11 +687,14 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 changed |= SetRole(CommandSyntaxRole.Punctuation, muted);
                 changed |= SetRole(CommandSyntaxRole.Invalid, error);
                 changed |= SetRole(CommandSyntaxRole.PendingCommand, ink);
-                if (!changed)
+                if (!changed && _accent == accent)
                 {
                     return false;
                 }
 
+                _accent = accent;
+                // TextCore draws the tint over the text. Keep the foreground legible underneath.
+                _hitTag = "<mark=#" + ColorUtility.ToHtmlStringRGBA(MatchTint) + ">" + _tags[CommandSyntaxRole.Command.ToIndex()];
                 int punctuationIndex = CommandSyntaxRole.Punctuation.ToIndex();
                 string punctuationTag = _tags[punctuationIndex];
                 _ghostTag = "<i>" + punctuationTag;
@@ -718,7 +720,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 int spanStart = span.Start;
                 int spanEnd = span.End;
-                AppendLiteral(builder, line, start, spanStart);
+                TerminalRichText.AppendLiteral(builder, line, start, spanStart);
                 int textStart = spanStart;
                 bool italic = span.Role == CommandSyntaxRole.Variable && textStart < line.Length && line[textStart] == '$';
                 if (italic)
@@ -750,7 +752,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     builder.Append("<i>");
                 }
 
-                AppendLiteral(builder, line, textStart, spanEnd);
+                TerminalRichText.AppendLiteral(builder, line, textStart, spanEnd);
                 if (italic)
                 {
                     builder.Append("</i>");

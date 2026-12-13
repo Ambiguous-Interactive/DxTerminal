@@ -100,6 +100,13 @@
             return terminal;
         }
 
+        internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card)
+        {
+            // TextCore paints the mark over the letters and the rest of the row.
+            Color marked = Over(tint, ink);
+            return 1f <= ink.a && TextMinimum <= Measure(marked, panel, null, tint).Ratio && TextMinimum <= Measure(marked, panel, card, tint).Ratio;
+        }
+
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;

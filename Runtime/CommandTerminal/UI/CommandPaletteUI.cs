@@ -2178,17 +2178,17 @@
             StringBuilder builder = scope.Builder;
             if (!marked)
             {
-                CommandInputHighlight.AppendLiteral(builder, text, 0, text.Length);
+                TerminalRichText.AppendLiteral(builder, text, 0, text.Length);
                 _feedbackMessage.text = builder.ToString();
                 return;
             }
 
             int end = start + word.Length;
-            CommandInputHighlight.AppendLiteral(builder, text, 0, start);
+            TerminalRichText.AppendLiteral(builder, text, 0, start);
             builder.Append(_inkTag);
-            CommandInputHighlight.AppendLiteral(builder, text, start, end);
+            TerminalRichText.AppendLiteral(builder, text, start, end);
             builder.Append("</color>");
-            CommandInputHighlight.AppendLiteral(builder, text, end, text.Length);
+            TerminalRichText.AppendLiteral(builder, text, end, text.Length);
             _feedbackMessage.text = builder.ToString();
         }
 
