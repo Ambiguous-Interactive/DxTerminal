@@ -30,14 +30,9 @@
                 "dest": "."
             }
         ],
-        "dest": "obj/guides/api",
+        "dest": "obj/docfx",
         "globalMetadata": {
-            "_appTitle": "DxTerminal",
-            "_appName": "DxTerminal",
-            "_appFooter": "<a href=\"../index.html\">DxTerminal guides</a> &middot; Wallstop Studios &middot; MIT",
-            "_disableContribution": true,
-            "_appFaviconPath": "../assets/brand/dxterminal-favicon.svg",
-            "_appLogoPath": "../assets/brand/dxterminal-mark.svg"
+            "_disableContribution": true
         },
         "template": [
             "default",
