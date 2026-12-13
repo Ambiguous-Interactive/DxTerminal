@@ -19,6 +19,7 @@
     --dxt-syn-number: rgba(108, 182, 255, 1);
     --dxt-syn-string: rgba(250, 192, 98, 1);
     --dxt-text-selection: rgba(59, 59, 64, 1);
+    --text-selection-overlay: rgba(198, 198, 203, 0.12);
     --dxt-warning: rgba(168, 169, 158, 1);
 
     --terminal-bg: rgba(40, 40, 45, 0.9);
