@@ -294,6 +294,7 @@
             root.Q("TerminalRoot").style.width = compactWidth;
             yield return Settle();
             Assert.That(root.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Run"));
+            Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"), "Shortening the search hint keeps the query");
             UIDocument previousDocument = _terminal._uiDocument;
             TextField previousSearch = previousDocument.rootVisualElement.Q<TextField>("LogSearchInput");
             GameObject swapObject = new("TerminalRebuildSwapDocument");
