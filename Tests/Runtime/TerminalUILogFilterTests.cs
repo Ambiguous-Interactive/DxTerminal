@@ -27,11 +27,9 @@
         view, that the view draws only the matches, and that the key the
         command line holds focus for arrives where it is routed.
 
-        The drawn lines are read straight off the view's children, so most of
-        this suite answers on a host that lays out no UI at all. What it cannot
-        answer is the scroll to the match: a child's position is a layout
-        result, so the jump tests skip with the reason rather than asserting
-        into geometry the host never produced.
+        The complete set of results is the data source bound to the log.
+        Only the rows in the viewport and its overscan have text fields.
+        The scroll tests also check the bound fields on a rendered panel.
      */
     public sealed class TerminalUILogFilterTests
     {
@@ -321,6 +319,9 @@
                 yield return Settle();
                 Assert.That(root.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Run"), "The replacement toolbar also fits the same width");
                 Assert.That(root.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watch"));
+                ScrollView swappedLog = root.Q<ScrollView>("LogScrollView");
+                Assert.That(swappedLog.parent, Is.SameAs(root.Q("TerminalContainer")));
+                Assert.That(swappedLog.contentContainer.childCount, Is.EqualTo(2), "The replacement document shows both matches");
                 Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"), "A new toolbar repopulates unchanged counts");
             }
             finally
@@ -621,7 +622,7 @@
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForDrawnCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find " + HitMarker);
             yield return WaitForDrawnText("the hit", "A search draws the line it found");
@@ -857,16 +858,94 @@
         }
 
         [UnityTest]
+        public IEnumerator LongLogsKeepTheFullSourceAndRecycleWrappedRows()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForDrawnCount(FillLines, "Every line is available");
+            ListView list = LogList();
+            Assert.That(list, Is.Not.Null, "A long log must not build one text field per entry");
+            Assert.That(list.virtualizationMethod, Is.EqualTo(CollectionVirtualizationMethod.DynamicHeight));
+            Assert.That(list.selectionType, Is.EqualTo(SelectionType.None));
+            Assert.That(((LogItem)list.itemsSource[0]).message, Does.StartWith("line 1 "));
+            Assert.That(((LogItem)list.itemsSource[FillLines - 1]).message, Does.StartWith("line 240 "));
+            Assert.That(LogContent().childCount, Is.LessThan(FillLines));
+
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForDrawnCount(FillLines / 3, "The query narrows the virtual source");
+            Assert.That(LogList(), Is.SameAs(list));
+            for (int i = 0; i < list.itemsSource.Count; ++i)
+            {
+                Assert.That(((LogItem)list.itemsSource[i]).message, Does.Contain(HitMarker));
+            }
+
+            Terminal.Buffer.Clear();
+            Terminal.Log("one row");
+            yield return RunCommand("clear-filter");
+            yield return WaitForDrawnText("one row", "Returning to a short log recovers the new entry");
+            Assert.That(LogContent()[0].Q<TextField>().value, Is.EqualTo("one row"));
+        }
+
+        [UnityTest]
+        public IEnumerator AJumpToALaterPageBindsTheActualTargetAndDropsTheOldHighlight()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForDrawnCount(FillLines / 3, "The search contains every third line");
+            yield return RequireLaidOutLog();
+            Assert.That(LogContent().Q(className: "terminal-log-row--current-match").Q<TextField>().value, Does.StartWith("line 3 "));
+            LogList().ScrollToItem(FillLines / 3 - 1);
+            int budget = FrameBudget;
+            while (0 < budget-- && !RealizedText().Contains("line 240 ", StringComparison.Ordinal))
+            {
+                yield return null;
+            }
+
+            Assert.That(RealizedText(), Does.Contain("line 240 "));
+            Assert.That(RealizedText(), Does.Not.Contain("line 3 "));
+            Assert.That(LogContent().Q(className: "terminal-log-row--current-match"), Is.Null);
+            Assert.That(LogContent().childCount, Is.LessThan(FillLines / 3));
+        }
+
+        [UnityTest]
+        public IEnumerator FindControlsReachAMatchBeyondTheFirstPage()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return RunCommand("find " + HitMarker);
+            yield return WaitForDrawnCount(FillLines / 3, "The search contains every third line");
+            yield return WaitForLogScrolledToChild(0, "The first match starts in view");
+            Button next = _terminal._uiDocument.rootVisualElement.Q<Button>("LogSearchNext");
+            const int target = 40;
+            for (int i = 0; i < target; ++i)
+            {
+                Submit(next);
+                yield return null;
+            }
+
+            yield return WaitForLogScrolledToChild(target, "Next brings the forty-first match into view");
+            Assert.That(LogContent().Query(className: "terminal-log-row--current-match").ToList().Count, Is.EqualTo(1));
+            Assert.That(RealizedText(), Does.Not.Contain("line 3 "));
+        }
+
+        [UnityTest]
         public IEnumerator ClearFilterPutsEveryLineBack()
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForDrawnCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find " + HitMarker);
             yield return WaitForDrawnText("the hit", "The search landed");
             yield return RunCommand("clear-filter");
             yield return WaitForDrawnText(MissMarker, "Clearing a search brings back the lines it hid, including the newest");
+            int budget = FrameBudget;
+            while (0 < budget-- && !VisibleLogContains(MissMarker))
+            {
+                yield return null;
+            }
+            Assert.That(VisibleLogContains(MissMarker), "A previously hidden line is back in the viewport");
         }
 
         [UnityTest]
@@ -901,7 +980,7 @@
         {
             yield return SpawnOpenTerminal();
             yield return FillTheLog();
-            yield return WaitForDrawnCount(FillLines, "The log draws every line before a search");
+            yield return WaitForDrawnCount(FillLines, "The log binds every line before a search");
 
             yield return RunCommand("find nothing-holds-this-text");
             yield return WaitForLastLogLine("No log line matches", "A search that hit nothing says so");
@@ -1159,19 +1238,23 @@
             Assert.That(LogScroller().value, Is.GreaterThan(0f), "The second match is below the first, so the view left the top for it");
         }
 
+        // Recycling makes a visual child index different from its source index.
         private IEnumerator WaitForLogScrolledToChild(int index, string message)
         {
             const int requiredFrames = 5;
             int stableFrames = 0;
             int frameBudget = FrameBudget;
             ScrollView view = LogView();
+            ListView list = LogList();
+            Assert.That(list, Is.Not.Null);
             // FillTheLog puts a match on every third line, starting at line three.
             string number = (3 * (index + 1)).ToString(CultureInfo.InvariantCulture);
             string expected = $"line {number} with {HitMarker} in it";
+            Assert.That(((LogItem)list.itemsSource[index]).message, Is.EqualTo(expected));
             while (0 < frameBudget-- && stableFrames < requiredFrames)
             {
                 yield return null;
-                VisualElement row = index < view.contentContainer.childCount ? view.contentContainer[index] : null;
+                VisualElement row = list.GetRootElementForIndex(index);
                 TextField field = LogViewportProbe.VisibleField(view, row);
                 bool aligned =
                     field != null
@@ -1329,12 +1412,48 @@
             return logView.verticalScroller;
         }
 
+        private ListView LogList()
+        {
+            return _terminal._uiDocument.rootVisualElement.Q<ListView>("LogList");
+        }
+
+        // A virtual list draws only the active rows. Read its full source for search and count assertions.
         private int DrawnCount()
         {
-            return LogContent().childCount;
+            return LogList()?.itemsSource.Count ?? LogContent().childCount;
         }
 
         private string DrawnText()
+        {
+            ListView list = LogList();
+            if (list == null)
+            {
+                return RealizedText();
+            }
+
+            StringBuilder builder = new();
+            foreach (LogItem item in list.itemsSource)
+            {
+                builder.AppendLine(item.message);
+            }
+            return builder.ToString();
+        }
+
+        private bool VisibleLogContains(string marker)
+        {
+            ScrollView view = LogView();
+            foreach (VisualElement row in view.contentContainer.Children())
+            {
+                TextField visible = LogViewportProbe.VisibleField(view, row);
+                if (visible != null && visible.value.Contains(marker, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private string RealizedText()
         {
             VisualElement content = LogContent();
             int childCount = content.childCount;
