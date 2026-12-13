@@ -49,6 +49,20 @@ test("Tab replaces the last partial command or choice and then leaves the input"
   }
 });
 
+test("Tab on an empty choice preserves spacing and lets the next Tab leave", () => {
+  for (const [line, expected] of [
+    ["spawn ", "spawn goblin "], ["  SPAWN   ", "  SPAWN   goblin "],
+    ["help ", "help heal "], ["heal   5  ", "heal   5  self "]
+  ]) {
+    assert.equal(complete(line), expected);
+    assert.equal(complete(expected), null);
+  }
+  assert.equal(complete(complete("spa")), "spawn goblin ");
+  for (const line of ["", "   ", "heal ", "heal 0 ", "heal abc ", "clear ", "unknown "]) {
+    assert.equal(complete(line), null);
+  }
+});
+
 test("watch plots show real samples, including flat readings", () => {
   assert.equal(watchPoints([3]), "96,12");
   assert.equal(watchPoints([3, 3]), "0,12 96,12");
