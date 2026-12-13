@@ -202,6 +202,48 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicActionTextFollowsTheThemeWithoutChangingOtherControls()
+        {
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
+            Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("probe-color").Group("Preview").Handler((_, _) => { }), out CommandRegistrationHandle handle), Is.True);
+            try
+            {
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Preview"));
+                yield return Settle();
+                CustomStyleProperty<Color> text = new("--button-text");
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    // The root class change from the first style pass affects the Actions subtree on the second.
+                    root.panel.Pick(Vector2.zero);
+                    root.panel.Pick(Vector2.zero);
+                    Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                    Assert.That(root.customStyle.TryGetValue(text, out Color original), Is.True);
+                    Label title = root.Q("ActionCard-probe-color").Q<Label>("ActionCardTitle");
+                    Color expected = theme switch
+                    {
+                        "berry-smoothie-theme" => Color.black,
+                        "commodore64-theme" => Color.white,
+                        _ => original,
+                    };
+                    Assert.AreEqual((Color32)expected, (Color32)title.resolvedStyle.color, theme);
+                    if (!string.Equals(theme, "dracula-theme", StringComparison.Ordinal))
+                    {
+                        Assert.AreNotEqual((Color32)expected, (Color32)original, "Keep the terminal's original foreground outside Actions.");
+                    }
+                }
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnavailableCommandShowsReasonAndDisablesRun()
         {
             yield return SpawnTerminal(open: true);
@@ -231,6 +273,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(card.ClassListContains("terminal-actions-card--unavailable"), Is.True);
                 Label reason = card.Q<Label>("ActionUnavailableReason");
                 Assert.That(reason != null);
+                Assert.That(card.resolvedStyle.opacity, Is.EqualTo(1f), "Keep the reason readable when Run is disabled.");
                 Assert.That(reason.text, Is.EqualTo("Unavailable in Player tier builds. Tester and Developer only."));
                 Assert.That(card.Q<Button>("ActionRunButton").enabledSelf, Is.False);
             }
@@ -407,7 +450,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 #endif
 
-        private IEnumerator SpawnTerminal(bool open)
+        private IEnumerator SpawnTerminal(bool open, string themePack = "Packs/Themes/Medium.asset")
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -421,7 +464,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal.resetStateOnInit = true;
             _terminal.easeOutTime = 0f;
             _terminal.easeInTime = 0f;
-            _terminal._themePack = LoadAsset<TerminalThemePack>("Packs/Themes/Medium.asset");
+            _terminal._themePack = LoadAsset<TerminalThemePack>(themePack);
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             _terminalObject.SetActive(true);
             yield return Settle();
