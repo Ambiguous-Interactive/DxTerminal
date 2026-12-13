@@ -5001,10 +5001,12 @@
 
         private void SetUpLogView(bool virtualize)
         {
-            int position = _logHost == null ? _terminalContainer.childCount : _terminalContainer.IndexOf(_logHost);
-            DisplayStyle display = _logHost?.style.display.value ?? DisplayStyle.Flex;
+            // Inspector edits can replace the whole document before the old log is torn down.
+            bool replacing = _logHost != null && ReferenceEquals(_logHost.parent, _terminalContainer);
+            int position = replacing ? _terminalContainer.IndexOf(_logHost) : _terminalContainer.childCount;
+            DisplayStyle display = replacing ? _logHost.style.display.value : DisplayStyle.Flex;
             _pendingLogSelection = null;
-            if (virtualize && _logScrollView != null && !_pendingFindScroll.HasValue)
+            if (replacing && virtualize && _logScrollView != null && !_pendingFindScroll.HasValue)
             {
                 Scroller previous = _logScrollView.verticalScroller;
                 _logTail.ReplaceView(previous.value, previous.highValue);
