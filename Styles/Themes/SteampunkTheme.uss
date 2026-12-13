@@ -1,5 +1,6 @@
 .steampunk-theme {
     /* Backgrounds */
+    --text-selection-overlay: rgba(0, 0, 255, 0.05);
     --terminal-bg: rgba(100, 80, 60, 0.85);
     --button-bg: rgba(125, 100, 75, 1);
     --input-field-bg: rgba(85, 65, 45, 0.7);

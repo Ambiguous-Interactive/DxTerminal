@@ -510,6 +510,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 get { return _version; }
             }
 
+            internal Color MatchTint
+            {
+                get
+                {
+                    Color tint = _accent;
+                    tint.a = 41f / 255f;
+                    return tint;
+                }
+            }
+
             internal Color Ink
             {
                 get
@@ -684,8 +694,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
                 _accent = accent;
                 // TextCore draws the tint over the text. Keep the foreground legible underneath.
-                accent.a = 0.16f;
-                _hitTag = "<mark=#" + ColorUtility.ToHtmlStringRGBA(accent) + ">" + _tags[CommandSyntaxRole.Command.ToIndex()];
+                _hitTag = "<mark=#" + ColorUtility.ToHtmlStringRGBA(MatchTint) + ">" + _tags[CommandSyntaxRole.Command.ToIndex()];
                 int punctuationIndex = CommandSyntaxRole.Punctuation.ToIndex();
                 string punctuationTag = _tags[punctuationIndex];
                 _ghostTag = "<i>" + punctuationTag;

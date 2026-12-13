@@ -578,6 +578,13 @@
     -unity-font-style: bold;
 }
 
+/* The host scrolls the inspector. Keep the wrapped columns and their help at natural height. */
+.dx-build-profile > .dx-row,
+.dx-build-profile > .dx-detail,
+.dx-build-profile > .dx-build-kinds {
+    flex-shrink: 0;
+}
+
 .dx-inspector .dx-build-kinds {
     flex-direction: row;
     flex-wrap: wrap;

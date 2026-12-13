@@ -271,7 +271,16 @@
             private static readonly CustomStyleProperty<Color> BadgeInk = new("--button-text");
             private static readonly CustomStyleProperty<Color> MarkerInk = new("--caret-color");
 
+            private static readonly CustomStyleProperty<Color> Selection = new("--text-selection-overlay");
+
             internal int Version { get; private set; }
+            internal bool IsClassic
+            {
+                get { return _previous.HasValue; }
+            }
+            internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
+            internal (Color Command, Color Muted, Color Error) HelpText { get; private set; }
+            internal bool UnderlineMatches { get; private set; }
             internal StyleColor Background { get; private set; } = StyleKeyword.Null;
             internal StyleColor Message { get; private set; } = StyleKeyword.Null;
             internal StyleColor Warning { get; private set; } = StyleKeyword.Null;
@@ -285,17 +294,10 @@
             internal StyleColor ExpandedBadge { get; private set; } = StyleKeyword.Null;
             internal StyleColor ExpandedMarker { get; private set; } = StyleKeyword.Null;
             internal StyleColor Trace { get; private set; } = StyleKeyword.Null;
-            internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
-            internal (Color Command, Color Muted, Color Error) HelpText { get; private set; }
 
-            internal bool IsClassic
-            {
-                get { return _previous.HasValue; }
-            }
+            private (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color)? _previous;
 
-            private (Color, Color, Color, Color, Color, Color, Color, Color, Color)? _previous;
-
-            internal bool Apply(ICustomStyle styles)
+            internal bool Apply(ICustomStyle styles, Color matchInk, Color matchTint)
             {
                 if (
                     HasSemanticColors(styles)
@@ -317,13 +319,31 @@
 
                     _previous = null;
                     EchoText = HelpText = default;
+                    UnderlineMatches = false;
                     Background = Message = Warning = Echo = Time = Error = Badge = Marker = StyleKeyword.Null;
                     ExpandedTime = ExpandedError = ExpandedBadge = ExpandedMarker = Trace = StyleKeyword.Null;
                     ++Version;
                     return true;
                 }
 
-                (Color, Color, Color, Color, Color, Color, Color, Color, Color) tokens = (terminal, card, message, warning, echo, time, error, badge, marker);
+                if (!styles.TryGetValue(Selection, out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
+                (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color) tokens = (
+                    terminal,
+                    card,
+                    message,
+                    warning,
+                    echo,
+                    time,
+                    error,
+                    badge,
+                    marker,
+                    selection,
+                    matchInk,
+                    matchTint
+                );
                 if (_previous.HasValue && _previous.Value.Equals(tokens))
                 {
                     return false;
@@ -332,6 +352,7 @@
                 _previous = tokens;
                 Color surface = ThemeContrast.ResultSurface(terminal, card, null);
                 Background = surface.a == terminal.a ? StyleKeyword.Null : new StyleColor(surface);
+                UnderlineMatches = !ThemeContrast.CanTintLogMatches(matchInk, matchTint, surface, card);
                 Message = Adjust(message);
                 Warning = Adjust(warning);
                 Echo = Adjust(echo);
@@ -357,7 +378,7 @@
 
                 StyleColor Adjust(Color original, Color? raised = null, Color? layer = null, bool outline = false)
                 {
-                    Color ink = ThemeContrast.LogInk(original, surface, raised, layer, outline);
+                    Color ink = ThemeContrast.LogInk(original, surface, raised, layer, outline, outline || layer.HasValue ? null : selection);
                     return ink.Equals(original) ? StyleKeyword.Null : new StyleColor(ink);
                 }
             }

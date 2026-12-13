@@ -25,7 +25,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
-        internal static string FormatLogMatches(string line, string query, string hitTag)
+        internal static string FormatLogMatches(string line, string query, string hitTag, string endTag = "</color></mark>")
         {
             if (string.IsNullOrEmpty(line) || string.IsNullOrEmpty(query))
             {
@@ -46,7 +46,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 builder.Append(hitTag);
                 start = match + query.Length;
                 AppendLiteral(builder, line, match, start);
-                builder.Append("</color></mark>");
+                builder.Append(endTag);
                 match = line.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
             }
             AppendLiteral(builder, line, start, line.Length);

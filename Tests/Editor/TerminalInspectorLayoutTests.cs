@@ -531,6 +531,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     yield return null;
                     AssertFits(contents, width);
                 }
+                // A short capture can clip the profile, but its help text must stay below every column.
+                Label footer = contents.Q<Label>("BuildProfileHelp");
+                Assert.That(footer, Is.Not.Null);
+                foreach ((int width, int height) in new[] { (397, 489), (640, 360) })
+                {
+                    host.SetWidth(contents, width);
+                    contents.style.height = height;
+                    yield return null;
+                    yield return null;
+                    AssertFits(contents, width);
+                    foreach (string name in new[] { "Editor", "Development", "Release" })
+                    {
+                        Foldout section = contents.Q<Foldout>(name);
+                        Assert.That(section, Is.Not.Null, name);
+                        Assert.That(footer.worldBound.yMin, Is.GreaterThanOrEqualTo(section.worldBound.yMax - 0.5f), name);
+                    }
+                }
+
                 Toggle tester = contents.Q<Toggle>("ReleaseTester");
                 tester.value = true;
                 Assert.That(profile.Release.Allows(CommandTier.Tester), Is.True);

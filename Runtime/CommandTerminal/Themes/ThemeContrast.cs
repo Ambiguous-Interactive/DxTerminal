@@ -64,9 +64,9 @@
             ("white", Color.white),
         };
 
-        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer)
+        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control = null, Color? selection = null)
         {
-            (double ratio, string backdrop, _, _) = MeasureComposite(foreground, surface, backdropLayer);
+            (double ratio, string backdrop, _, _) = MeasureComposite(foreground, surface, backdropLayer, control, selection);
             return (ratio, backdrop);
         }
 
@@ -74,7 +74,8 @@
             Color foreground,
             Color surface,
             Color? backdropLayer,
-            Color? control = null
+            Color? control = null,
+            Color? selection = null
         )
         {
             Color worstForeground = default;
@@ -89,16 +90,27 @@
                 {
                     background = Over(fill, background);
                 }
-                Color composite = Over(foreground, background);
-                double front = Luminance(composite);
-                double back = Luminance(background);
-                double ratio = (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
+                Color letters = Over(foreground, background);
+                double ratio = Ratio(letters, background);
+                if (selection is Color overlay)
+                {
+                    // Unity tints both the letters and the surface. Keep the weaker of the two states.
+                    Color selectedLetters = Over(overlay, letters);
+                    Color selectedFill = Over(overlay, background);
+                    double selectedRatio = Ratio(selectedLetters, selectedFill);
+                    if (selectedRatio < ratio)
+                    {
+                        ratio = selectedRatio;
+                        letters = selectedLetters;
+                        background = selectedFill;
+                    }
+                }
                 if (ratio < worstRatio)
                 {
                     worstRatio = ratio;
-                    worstForeground = composite;
-                    worstBackground = background;
                     worstBackdrop = name;
+                    worstForeground = letters;
+                    worstBackground = background;
                 }
             }
 
@@ -121,9 +133,16 @@
             return 1f <= card.a && terminal.a != ResultSurface(terminal, card, selected).a;
         }
 
+        internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card)
+        {
+            // TextCore paints the mark over the letters and the rest of the row.
+            Color marked = Over(tint, ink);
+            return 1f <= ink.a && TextMinimum <= Measure(marked, panel, null, tint).Ratio && TextMinimum <= Measure(marked, panel, card, tint).Ratio;
+        }
+
         internal static bool IsReadable(Color foreground, Color terminal, Color? surface, Color? control = null)
         {
-            return TextMinimum <= MeasureComposite(foreground, terminal, surface, control).Ratio;
+            return TextMinimum <= Measure(foreground, terminal, surface, control).Ratio;
         }
 
         internal static TextInk ChooseInk(Color foreground, Color terminal, Color? card, Color? control = null)
@@ -132,15 +151,15 @@
             {
                 return TextInk.Theme;
             }
-            double dark = MeasureComposite(Color.black, terminal, card, control).Ratio;
-            double light = MeasureComposite(Color.white, terminal, card, control).Ratio;
+            double dark = Measure(Color.black, terminal, card, control).Ratio;
+            double light = Measure(Color.white, terminal, card, control).Ratio;
             return dark < light ? TextInk.White : TextInk.Black;
         }
 
-        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
+        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;
-            if (minimum <= MeasureComposite(ink, panel, raised, badge).Ratio)
+            if (minimum <= Measure(ink, panel, raised, badge, selection).Ratio)
             {
                 return ink;
             }
@@ -150,8 +169,8 @@
                 eight-bit color so a channel rounded at draw time cannot drop it
                 below the target. Keep the lightest change that passes.
              */
-            double dark = MeasureComposite(Color.black, panel, raised, badge).Ratio;
-            double light = MeasureComposite(Color.white, panel, raised, badge).Ratio;
+            double dark = Measure(Color.black, panel, raised, badge, selection).Ratio;
+            double light = Measure(Color.white, panel, raised, badge, selection).Ratio;
             Color best = dark < light ? Color.white : Color.black;
             int endpoint = dark < light ? 255 : 0;
             int low = -1;
@@ -160,7 +179,7 @@
             {
                 int step = (low + high) / 2;
                 Color candidate = new(Mix(ink.r, step), Mix(ink.g, step), Mix(ink.b, step));
-                if (minimum <= MeasureComposite(candidate, panel, raised, badge).Ratio)
+                if (minimum <= Measure(candidate, panel, raised, badge, selection).Ratio)
                 {
                     best = candidate;
                     high = step;
@@ -186,7 +205,7 @@
 
         private static bool NeedsSolidSurface(Color terminal, Color? fill)
         {
-            return !IsReadable(Color.black, terminal, fill) && !IsReadable(Color.white, terminal, fill);
+            return Measure(Color.black, terminal, fill).Ratio < TextMinimum && Measure(Color.white, terminal, fill).Ratio < TextMinimum;
         }
 
         private static Color Over(Color foreground, Color opaqueBackground)
@@ -197,6 +216,13 @@
                 foreground.g * foreground.a + opaqueBackground.g * remaining,
                 foreground.b * foreground.a + opaqueBackground.b * remaining
             );
+        }
+
+        private static double Ratio(Color ink, Color fill)
+        {
+            double front = Luminance(ink);
+            double back = Luminance(fill);
+            return (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
         }
 
         private static double Luminance(Color color)

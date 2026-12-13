@@ -6280,7 +6280,7 @@
             VisualElement root = (VisualElement)evt.currentTarget;
             root.EnableInClassList("terminal-root--light", evt.customStyle.TryGetValue(HeaderSurface, out Color surface) && 0.5f <= surface.grayscale);
             bool syntaxChanged = _syntaxPalette.Apply(evt.customStyle);
-            bool logChanged = _logColors.Apply(evt.customStyle);
+            bool logChanged = _logColors.Apply(evt.customStyle, _syntaxPalette.Ink, _syntaxPalette.MatchTint);
             if (logChanged && _logColors.IsClassic)
             {
                 _classicEcho ??= new CommandInputHighlight.Palette();
@@ -6337,10 +6337,12 @@
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (_logFilter.HasQuery && logItem.type != TerminalLogType.Input)
             {
-                string marked = _syntaxPalette.FormatLogMatches(logItem.message, _logFilter.Query);
+                string marked = _logColors.UnderlineMatches
+                    ? TerminalRichText.FormatLogMatches(logItem.message, _logFilter.Query, "<u>", "</u>")
+                    : _syntaxPalette.FormatLogMatches(logItem.message, _logFilter.Query);
                 if (marked != null)
                 {
-                    logText.SetTextOverlay(marked, StyleKeyword.Null);
+                    logText.SetSearchMatches(marked);
                     return;
                 }
             }
@@ -6591,6 +6593,7 @@
             private StyleEnum<TextGeneratorType> _originalGenerator;
             private bool _usingSymbols;
 #endif
+            private bool _showingMatches;
             private Label _echoHighlight;
             private VisualElement _helpCardRoot;
             private VisualElement _helpCardBody;
@@ -6649,11 +6652,22 @@
                     return;
                 }
                 _logInk = ink;
+                if (_showingMatches && _echoHighlight != null)
+                {
+                    _echoHighlight.style.color = ink;
+                    return;
+                }
                 EnsureTextInputReferences();
                 if (_nativeText != null && (_echoHighlight == null || _echoHighlight.style.display == DisplayStyle.None))
                 {
                     _nativeText.style.color = ink;
                 }
+            }
+
+            public void SetSearchMatches(string marked)
+            {
+                SetTextOverlay(marked, _logInk);
+                _showingMatches = true;
             }
 
             public void SetTextOverlay(string richText, StyleColor defaultColor)
@@ -6768,6 +6782,7 @@
 
             public void ClearRichContent()
             {
+                _showingMatches = false;
                 _helpPlainTextMode = false;
                 if (_echoHighlight != null)
                 {
@@ -6900,6 +6915,42 @@
                     return;
                 }
                 PaintEdge(context, color, bounds, first.x, bounds.xMax, first.y);
+                /*
+                    Find the first caret on each following line. Soft wraps have no newline in the string,
+                    and the line heights can differ. Search by baseline to avoid measuring every glyph.
+                */
+                float baseline = first.y;
+                while (start + 1 < end)
+                {
+                    int low = start + 1;
+                    int high = end;
+                    float next = last.y;
+                    while (low < high)
+                    {
+                        int middle = low + (high - low) / 2;
+                        float y = range.GetCursorPositionFromStringIndex(middle).y;
+                        if (!float.IsFinite(y))
+                        {
+                            return;
+                        }
+                        if (Mathf.Approximately(y, baseline))
+                        {
+                            low = middle + 1;
+                        }
+                        else
+                        {
+                            high = middle;
+                            next = y;
+                        }
+                    }
+                    if (Mathf.Approximately(next, last.y))
+                    {
+                        break;
+                    }
+                    PaintEdge(context, color, bounds, bounds.xMin, bounds.xMax, next);
+                    baseline = next;
+                    start = low;
+                }
                 PaintEdge(context, color, bounds, bounds.xMin, last.x, last.y);
             }
 

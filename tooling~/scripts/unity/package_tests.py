@@ -39,24 +39,24 @@ PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
-BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
+BASE_CONTROL = "e1df06d9860fe17629491cae34be23ecb08ceac9"
 SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
-SETTINGS_CONTROL = "b2a189f5f61b00dd1d2c30abeb4a65e2ee8e6111"
+SETTINGS_CONTROL = "663446adcd40f06d499d7c2c241b3c16a9b3b930"
 WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
 ROWS_CONTROL = "b02c9203092ba3d6ae0d52056dde5bb51cd42897"
 LIST_CONTROL = "2c83e41d6cf96781389df14e63936abca57da1f7"
 COUNT_CONTROL = "711952ca3a7d2b89578ea3783627d57dd8154184"
 HUD_CONTROL = "1c6b7e7398ae7df400852fa40577fbe22b07b75a"
-INK_CONTROL = "2e152ce259fd26cf1324381be70874d438e06a04"
-TRACE_CONTROL = "19ab1be52bbe0044cee4d36c95d84d4561e14ad1"
-MATCH_CONTROL = "5db073103ca3f64c03b985dcb838d760da140759"
-HOST_CONTROL = "9f454fb7d5c676a5b220303cc131a3bc3cf90908"
-ACTIONS_CONTROL = "cf25cf9278f71ce4646a531f2ddeda6d481b201c"
-CARDS_CONTROL = "ebc4c1b0d274c7d6249bd79c2dbf93fc299cfbf6"
-STATES_CONTROL = "9674f29d5b2220ec0d3e335ddf4dcce9f6199397"
-BINDINGS_CONTROL = "53acdac7271456d1ff4168f7f52365176f69dcfe"
-RESPONSIVE_CONTROL = "a10a13d969f9072ae704f680b86d14e854add7c2"
-SCROLL_CONTROL = "16b5ea7756687afdd28dc088271419d546c2084b"
+INK_CONTROL = "f5b9c0fb365d91d83d9711a0d1dd722b126e5f3f"
+TRACE_CONTROL = "f873ebb159bb225a1eb9cf726fa99191671a99ee"
+MATCH_CONTROL = "87d381397029bb3c53f0f782724406c2e9767d6f"
+HOST_CONTROL = "c3bb546db0f4ca54f8128268819afef76b931882"
+ACTIONS_CONTROL = "d3a0324242961797e33591eff4ac4687e5f2403b"
+CARDS_CONTROL = "8f255002d1ba2e821cd1782da75698b373b0e117"
+STATES_CONTROL = "219c5e34d03c55b5c28eb1e046e72b0d0610c49e"
+BINDINGS_CONTROL = "2e02b097f9f8bf492206979986975f80d844e751"
+RESPONSIVE_CONTROL = "079f66e5f869f310c938e1a8cadd69eaef7018c3"
+SCROLL_CONTROL = "e1df06d9860fe17629491cae34be23ecb08ceac9"
 CARD_CONTROLS = {
     "host": HOST_CONTROL,
     "actions": ACTIONS_CONTROL,
@@ -681,6 +681,8 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
         console = work / "console.log"
         assembly = ASSEMBLIES["PlayMode"]
         names = [assembly + ".TerminalSurfaceCaptureTests." + action for action in ["CompareLogAndWatches", "CompareClassicLogs"]]
+        if revision == INK_CONTROL:
+            names.append(assembly + ".TerminalSurfaceCaptureTests.EachSelectedLogLineHasAContrastingEdge")
         if revision == LIST_CONTROL:
             names.append(assembly + ".TerminalSurfaceCaptureTests.CheckExpandedVirtualRow")
         if revision == TRACE_CONTROL:
@@ -1297,6 +1299,7 @@ def main() -> int:
                 for check, action in (
                     ("Log and pinned values", lambda: compare_log_and_watches(unity, raw, out, args.version)),
                     ("Actions and controls", lambda: compare_card_controls(unity, raw, out, args.version)),
+                    ("Project settings", lambda: compare_settings(unity, raw, out, args.version)),
                     ("Linux player build", lambda: verify_screen(unity, project, raw, out, args.version, revision)),
                 ):
                     try:

@@ -14,6 +14,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         {
             TerminalBuildProfile profile = (TerminalBuildProfile)serialized.targetObject;
             VisualElement root = TerminalEditorControls.Inspector("Build profile", "Choose who can run commands in each build.");
+            root.AddToClassList("dx-build-profile");
             VisualElement presets = TerminalEditorControls.Row(root);
             Preset("Recommended", "Recommended", profile.UseRecommended);
             Preset("PlayerConsole", "Player console", profile.UsePlayerConsole);
@@ -50,12 +51,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             Kind(nameof(TerminalBuildProfile.Editor));
             Kind(nameof(TerminalBuildProfile.Development));
             Kind(nameof(TerminalBuildProfile.Release));
-            root.Add(
-                TerminalEditorStyles.Text(
-                    "Strip removes catalog and linker references. Disable keeps the code and rejects calls. Mono can keep the IL. Builder commands remain in the build.",
-                    "dx-detail"
-                )
+            Label help = TerminalEditorStyles.Text(
+                "Strip removes catalog and linker references. Disable keeps the code and rejects calls. Mono can keep the IL. Builder commands remain in the build.",
+                "dx-detail"
             );
+            help.name = "BuildProfileHelp";
+            root.Add(help);
             return root;
 
             void Preset(string name, string caption, Action action)
