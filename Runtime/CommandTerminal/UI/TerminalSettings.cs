@@ -145,7 +145,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         internal void OnDisable()
         {
-            if (ReferenceEquals(_preloaded, this))
+            if (_preloaded == this)
             {
                 _preloaded = null;
             }
