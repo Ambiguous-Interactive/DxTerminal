@@ -3853,7 +3853,7 @@ export async function awaitTestRunResult({
  * result: the bridge can answer `run_tests` without starting anything, and
  * without that guard the command would print the last run's numbers.
  */
-async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
+export async function runTestLeg(client, signal, leg, filter, deadline, reporter = null, evalCall = null) {
   const paths = reporter ?? null;
   let previousKey = null;
   let token = null;
