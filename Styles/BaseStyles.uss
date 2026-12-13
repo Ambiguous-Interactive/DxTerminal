@@ -2335,6 +2335,7 @@
 }
 
 .terminal-watches-scroll {
+    min-height: 0;
     flex-grow: 1;
 }
 
@@ -2525,10 +2526,12 @@
 }
 
 .terminal-watches-hud-rows {
+    overflow: hidden;
     flex-direction: column;
 }
 
 .terminal-watches-hud-row {
+    flex-shrink: 0;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;

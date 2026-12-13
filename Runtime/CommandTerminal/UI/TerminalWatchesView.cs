@@ -3,6 +3,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System;
     using System.Collections.Generic;
     using Backend;
+    using UnityEngine;
     using UnityEngine.UIElements;
     using WatchEntry = Backend.CommandWatchRegistry.WatchEntry;
     using WatchValueRole = Backend.CommandWatchRegistry.WatchValueRole;
@@ -32,6 +33,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private VisualElement _tabParent;
         private readonly VisualElement _hudRoot;
         private readonly VisualElement _hudRows;
+        private readonly ScrollView _scroll;
         private readonly VisualElement _rows;
         private readonly Label _emptyLabel;
         private readonly Action<string, bool> _onPinToggled;
@@ -64,12 +66,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
             header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
             header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
             header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
-            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
-            scroll.AddToClassList("terminal-watches-scroll");
-            scroll.Add(header);
+            _scroll = new ScrollView { name = "TerminalWatchesScroll", focusable = false };
+            _scroll.AddToClassList("terminal-watches-scroll");
+            _scroll.Add(header);
             _rows = new VisualElement { name = "TerminalWatchesRows" };
-            scroll.Add(_rows);
-            _root.Add(scroll);
+            _scroll.Add(_rows);
+            _root.Add(_scroll);
 
             _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
             _emptyLabel.AddToClassList("terminal-watches-empty");
@@ -106,6 +108,9 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 hudParent.Add(_hudRoot);
             }
+
+            _root.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
+            _hudRoot.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
         }
 
         private static Label CreateHeaderLabel(string elementName, string text, string columnClass)
@@ -119,8 +124,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
         internal void SetVisible(bool visible)
         {
             EnsureAttached();
+            if (_visible == visible)
+            {
+                return;
+            }
             _visible = visible;
             _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            FitTable();
         }
 
         /// <summary>
@@ -294,6 +304,85 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _hudRoot.EnableInClassList("terminal-watches-hud--top-right", corner == TerminalHudCorner.TopRight);
             _hudRoot.EnableInClassList("terminal-watches-hud--top-left", corner == TerminalHudCorner.TopLeft);
             _hudRoot.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            FitTable();
+        }
+
+        private void OnBoundsChanged(GeometryChangedEvent evt)
+        {
+            FitTable();
+        }
+
+        /*
+            The HUD belongs to a separate document on the same panel. Use
+            panel coordinates to reserve only the intersecting edge. The
+            outer tab keeps its size so changing the scroll margins cannot
+            feed its own measurement back into the next layout.
+         */
+        private void FitTable()
+        {
+            const float Gap = 6f;
+            const float FullTableWidth = 620f;
+            const float HeaderAndOneRow = 90f;
+            bool top = _lastHudCorner is TerminalHudCorner.TopLeft or TerminalHudCorner.TopRight;
+            bool left = _lastHudCorner is TerminalHudCorner.TopLeft or TerminalHudCorner.BottomLeft;
+            float horizontal = 0f;
+            float vertical = 0f;
+            StyleLength topOffset = StyleKeyword.Null;
+            StyleLength rowLimit = StyleKeyword.Null;
+            StyleEnum<Visibility> visibility = StyleKeyword.Null;
+            if (_visible && _lastHudEnabled && _hudEntries.Count != 0 && _hudRoot.parent != null && _root.panel != null && _root.panel == _hudRoot.panel)
+            {
+                Rect grid = _root.worldBound;
+                Rect hud = _hudRoot.worldBound;
+                float rowHeight = _hudRows.childCount == 0 ? 0f : _hudRows[0].layout.height;
+                float expandedHeight = hud.height - _hudRows.layout.height + rowHeight * _hudEntries.Count;
+                if (top && 0f < grid.height && 0f < hud.height)
+                {
+                    float offset = grid.yMin - _hudRoot.parent.worldBound.yMin;
+                    if (0f < offset && offset < expandedHeight + 20f)
+                    {
+                        // Leave the tab buttons above the top HUD accessible.
+                        topOffset = offset;
+                        hud.y = grid.yMin;
+                    }
+                }
+                if (grid.Overlaps(hud))
+                {
+                    float side = (left ? hud.xMax - grid.xMin : grid.xMax - hud.xMin) + Gap;
+                    if (FullTableWidth <= grid.width - side)
+                    {
+                        horizontal = side;
+                    }
+                    else
+                    {
+                        vertical = (top ? hud.yMax - grid.yMin : grid.yMax - hud.yMin) + Gap;
+                        if (0f < rowHeight)
+                        {
+                            // Reserve at least one usable row. Extra pins remain in the scrollable table.
+                            float available = grid.height - HeaderAndOneRow - (vertical - _hudRows.layout.height);
+                            int rows = Mathf.FloorToInt(available / rowHeight);
+                            if (rows < 1)
+                            {
+                                visibility = Visibility.Hidden;
+                                vertical = 0f;
+                            }
+                            else if (rows < _hudEntries.Count)
+                            {
+                                rowLimit = rows * rowHeight;
+                                vertical = vertical - _hudRows.layout.height + rows * rowHeight;
+                            }
+                        }
+                    }
+                }
+            }
+
+            _hudRoot.style.top = topOffset;
+            _hudRoot.style.visibility = visibility;
+            _hudRows.style.maxHeight = rowLimit;
+            _scroll.style.marginLeft = left ? horizontal : 0f;
+            _scroll.style.marginRight = left ? 0f : horizontal;
+            _scroll.style.marginTop = top ? vertical : 0f;
+            _scroll.style.marginBottom = top ? 0f : vertical;
         }
 
         private void EnsureAttached()

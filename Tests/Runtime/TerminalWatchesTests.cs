@@ -340,6 +340,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 }
             }
 
+            List<WatchHandle> extras = new();
+            for (int index = 0; index < 12; ++index)
+            {
+                string key = $"pinned.{index}";
+                extras.Add(registry.Watch(key, () =>
+                    {
+                        return "value";
+                    }));
+                registry.SetPinned(key, true);
+            }
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 14, TerminalHudCorner.BottomLeft);
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.That(table.worldBound.height, Is.GreaterThan(75f));
+            Assert.That(view.HudRoot.worldBound.Overlaps(table.worldBound), Is.False);
+            Assert.That(view.HudRoot.visible, Is.True);
+            VisualElement pinned = view.HudRoot.Q("TerminalWatchesHudRows");
+            Assert.That(pinned.layout.height, Is.LessThan(pinned[0].layout.height * pinned.childCount));
+            foreach (WatchHandle extra in extras)
+            {
+                extra.Dispose();
+            }
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, TerminalHudCorner.BottomLeft);
             view.SetVisible(false);
             yield return null;
             Assert.That(view.HudRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));

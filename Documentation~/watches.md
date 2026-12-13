@@ -11,8 +11,10 @@ A watch samples a value without writing a new log entry every frame. Open **Watc
 | `watch frame` | Pin Unity's frame counter.                              |
 | `unwatch fps` | Remove the frame rate from the HUD.                     |
 
-Close the terminal to see the pinned HUD. If it stays hidden, check **Watches HUD Enabled**, the corner and the row limit in [Settings](settings.md). Additional pinned values stay
-in the tab.
+The table leaves room for pinned values beside it on wide screens and above or below it on narrow screens. With **Watches** open, the HUD shows only the rows that fit. Scroll the
+table to see every value. Closing the terminal restores the configured HUD row limit.
+
+If the HUD stays hidden after you close the terminal, check **Watches HUD Enabled**, the corner and the row limit in [Settings](settings.md).
 
 ## Expose a game value
 
