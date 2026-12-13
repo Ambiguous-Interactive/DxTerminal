@@ -311,6 +311,36 @@
             Assert.That(letters, Is.GreaterThanOrEqualTo(3), $"{scenario} lost the selected letters on {fill} at {minimum}:1");
         }
 
+#if UNITY_6000_3_OR_NEWER
+        private static void AssertSelectionEdge(string scenario, Color32[] before, Color32[] after, int width)
+        {
+            int longest = 0;
+            int run = 0;
+            for (int index = 0; index < after.Length; ++index)
+            {
+                if (index % width == 0)
+                {
+                    run = 0;
+                }
+                Color32 color = after[index];
+                Color32 background = before[index];
+                if (color.r == background.r && color.g == background.g && color.b == background.b)
+                {
+                    run = 0;
+                    continue;
+                }
+                background.a = 255;
+                if (ThemeContrast.Measure(color, background, null).Ratio < 3.0)
+                {
+                    run = 0;
+                    continue;
+                }
+                longest = Math.Max(longest, ++run);
+            }
+            Assert.That(longest, Is.GreaterThanOrEqualTo(60), scenario + " needs a contrasting edge below the selected range.");
+        }
+#endif
+
         private static int CountPixelsNear(Color32[] pixels, Color32 color)
         {
             int count = 0;
@@ -3117,6 +3147,12 @@
             Assert.That(field.selectIndex, Is.Zero);
             Assert.That(field.cursorIndex, Is.EqualTo(length));
             CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, minimum);
+#if UNITY_6000_3_OR_NEWER
+            if (scenario.StartsWith("LogSelection-", StringComparison.Ordinal))
+            {
+                AssertSelectionEdge(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, _lastOutcome.Frame.Value.Width);
+            }
+#endif
         }
 
         private IEnumerator CapturePaletteTextSelection(string scenario, Color32 textSelection)

@@ -6515,6 +6515,10 @@
 
         private sealed class LogTextField : TextField
         {
+#if UNITY_6000_3_OR_NEWER
+            private static readonly CustomStyleProperty<Color> SelectionAccent = new("--dxt-accent");
+            private static readonly CustomStyleProperty<Color> ClassicInk = new("--text-message");
+#endif
             public long Sequence { get; set; }
 
             private VisualElement _textInputContainer;
@@ -6773,8 +6777,83 @@
                 if (_nativeText == null && _textInputContainer != null)
                 {
                     _nativeText = _textInputContainer.Q<TextElement>(className: "unity-text-element") ?? _textInputContainer;
+#if UNITY_6000_3_OR_NEWER
+                    if (_nativeText is TextElement text)
+                    {
+                        text.generateVisualContent += DrawSelectionEdge;
+                    }
+#endif
                 }
             }
+
+#if UNITY_6000_3_OR_NEWER
+            /*
+                The native fill covers both the glyphs and the surface. Mark the
+                exact ends of the selection without darkening that fill. Follow
+                Unity's caret positions so wraps and variable-width text agree
+                with the range the user can copy.
+             */
+            private static void DrawSelectionEdge(MeshGenerationContext context)
+            {
+                TextElement text = (TextElement)context.visualElement;
+                ITextSelection range = text.selection;
+                if (
+                    !range.HasSelection()
+                    || text.panel?.focusController.focusedElement is not VisualElement focused
+                    || (!ReferenceEquals(focused, text) && !focused.Contains(text))
+                )
+                {
+                    return;
+                }
+
+                int start = Math.Min(range.cursorIndex, range.selectIndex);
+                int end = Math.Max(range.cursorIndex, range.selectIndex);
+                if (
+                    start < 0
+                    || text.text.Length < end
+                    || (!text.customStyle.TryGetValue(SelectionAccent, out Color color) && !text.customStyle.TryGetValue(ClassicInk, out color))
+                )
+                {
+                    return;
+                }
+                Vector2 first = range.GetCursorPositionFromStringIndex(start);
+                Vector2 last = range.GetCursorPositionFromStringIndex(end);
+                if (!float.IsFinite(first.x) || !float.IsFinite(first.y) || !float.IsFinite(last.x) || !float.IsFinite(last.y))
+                {
+                    return;
+                }
+                Rect bounds = text.contentRect;
+                if (Mathf.Approximately(first.y, last.y))
+                {
+                    PaintEdge(context, color, bounds, Math.Min(first.x, last.x), Math.Max(first.x, last.x), first.y);
+                    return;
+                }
+                PaintEdge(context, color, bounds, first.x, bounds.xMax, first.y);
+                PaintEdge(context, color, bounds, bounds.xMin, last.x, last.y);
+            }
+
+            private static void PaintEdge(MeshGenerationContext context, Color color, Rect bounds, float start, float end, float baseline)
+            {
+                float left = Mathf.Max(bounds.xMin, start);
+                float right = Mathf.Min(bounds.xMax, end);
+                float bottom = Mathf.Floor(Mathf.Min(baseline, bounds.yMax));
+                if (right <= left || bottom < bounds.yMin + 1f)
+                {
+                    return;
+                }
+                MeshWriteData mesh = context.Allocate(4, 6);
+                mesh.SetNextVertex(new Vertex { position = new Vector3(left, bottom - 1f, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(right, bottom - 1f, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(right, bottom, Vertex.nearZ), tint = color });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(left, bottom, Vertex.nearZ), tint = color });
+                mesh.SetNextIndex(0);
+                mesh.SetNextIndex(1);
+                mesh.SetNextIndex(2);
+                mesh.SetNextIndex(0);
+                mesh.SetNextIndex(2);
+                mesh.SetNextIndex(3);
+            }
+#endif
 
             private void EnsureHelpCardView()
             {
