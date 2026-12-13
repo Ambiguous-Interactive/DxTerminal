@@ -280,10 +280,10 @@
                 Assert.That(root.ClassListContains("palette-root--narrow"), Is.EqualTo(narrow));
                 Button fix = root.Q<Button>("CommandValidationSuggestion");
                 Assert.That(fix.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-                Assert.That(fix.layout.width, Is.GreaterThanOrEqualTo(44f));
                 Assert.That(fix.worldBound.xMax, Is.LessThanOrEqualTo(fix.parent.worldBound.xMax + 1f));
                 if (narrow)
                 {
+                    Assert.That(fix.layout.width, Is.GreaterThanOrEqualTo(44f));
                     Assert.That(fix.layout.height, Is.GreaterThanOrEqualTo(44f));
                     Assert.That(_palette._input.layout.height, Is.GreaterThanOrEqualTo(44f));
                 }

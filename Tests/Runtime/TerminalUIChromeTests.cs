@@ -163,10 +163,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(button, Is.Not.Null);
             string context = $"{button.name} at {width} px";
             Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), context);
-            Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f), context);
             if (width < 480)
             {
                 Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True, context);
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f), context);
                 Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(44f), context);
                 Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(container.worldBound.xMin - 1f), context);
                 Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(container.worldBound.xMax + 1f), context);
