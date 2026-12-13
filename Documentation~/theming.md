@@ -1,6 +1,6 @@
 # Themes and fonts
 
-Themes are style sheets; fonts are TrueType assets. Both ship as ScriptableObject packs, and the terminal reads everything through them - no per-code style mutations.
+Select a theme and font in the Terminal UI Inspector. Change them in Play Mode to test the result against your game.
 
 ## Theme and font packs
 
@@ -11,6 +11,28 @@ New terminals use the Dx pack. To use the older themes, select **Classic Themes*
 references. The theme picker shows the lowest text contrast for themes that keep their legacy colors.
 
 `list-themes` and `list-fonts` print every entry in the active packs.
+
+## High Contrast, text size and motion
+
+The Dx pack includes **Dx Dark**, **Dx Paper**, **Phosphor** and **Dx High Contrast**. To increase separation between text and its background, run `set-theme dx-high-contrast`.
+Return to the default with `set-theme dx-dark`. Try the result with the log, a selected command and the completion list.
+
+| Size   | Text  | Log row | Hint row |
+| ------ | ----- | ------- | -------- |
+| Small  | 13 px | 22 px   | 24 px    |
+| Medium | 15 px | 26 px   | 28 px    |
+| Large  | 18 px | 32 px   | 34 px    |
+
+**Text** applies to log messages and command input. **Log row** and **Hint row** show the base heights for messages and completion suggestions. All sizes use UI Toolkit points at
+1x scale. Wrapped text can increase row height. Narrow windows use taller rows at the smaller sizes.
+
+**None** removes motion. **Subtle** opens in 120 ms and closes in 100 ms. **Snappy** opens in 60 ms and closes in 50 ms. Use **None** for an immediate transition. The runtime name
+for **None** is `TerminalMotionPreset.Off`.
+
+```csharp
+terminal.SetTextSize(TerminalTextSize.Large);
+terminal.SetMotionPreset(TerminalMotionPreset.Off);
+```
 
 ## Choose a font for your game
 
@@ -37,7 +59,7 @@ A font with individual symbols may still lack the combined glyph or its color la
 `TerminalUI` exposes both switches. `persist: true` stores the choice for next session:
 
 ```csharp
-terminal.SetTheme("Dracula", persist: true);
+terminal.SetTheme("dx-paper", persist: true);
 terminal.SetFont(myFont, persist: true);
 ```
 
@@ -49,7 +71,7 @@ Theme names are matched with `ThemeNameHelper`, so case does not matter.
 
 ## Persisting across sessions
 
-Add a `TerminalThemePersister` component next to the `TerminalUI`:
+Check for a `TerminalThemePersister` next to `TerminalUI`. Add one if it is missing.
 
 - It saves the terminal's font and theme to `Application.persistentDataPath/DxCommandTerminal/TerminalTheme.json`.
 - On start it hydrates the terminal from that file.

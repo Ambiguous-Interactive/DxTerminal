@@ -189,8 +189,8 @@
   margin-inline: 0;
 }
 
-/* Break after a method's opening parenthesis without adding text to copied code. */
-.md-content__inner:has(.dx-api-heading) pre .nf + .p::after {
+/* Let long calls wrap at punctuation without changing copied code. */
+.md-typeset pre .p::after {
   content: "";
   display: inline-block;
 }
@@ -220,4 +220,87 @@
 
 .md-typeset .md-code__button:is(:hover, :focus) {
   color: var(--dx-green);
+}
+
+.md-typeset__scrollwrap:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -3px;
+}
+
+@media screen and (max-width: 36em) {
+  .md-typeset table:not([class]) th,
+  .md-typeset table:not([class]) td {
+    padding: 0.55em 0.75em;
+  }
+
+  .md-typeset table:not([class]):has(th:nth-child(4):last-child) :is(th, td) {
+    min-width: 0;
+    padding: .6em .55em;
+  }
+  .md-typeset__table:has(th:nth-child(4):last-child) {
+    min-width: 100%;
+  }
+  .md-typeset table:not([class]):has(th:nth-child(4):last-child) {
+    display: table;
+    width: 100%;
+  }
+
+  .dx-table .md-typeset__table {
+    display: block;
+    width: 100%;
+  }
+  .md-typeset .dx-table table:not([class]) {
+    display: block;
+    width: 100%;
+    background: var(--dx-panel);
+    border: 1px solid var(--dx-edge);
+    border-radius: .45rem;
+    overflow: hidden;
+  }
+  .md-typeset .dx-table :is(thead, tbody) {
+    display: block;
+  }
+  .md-typeset .dx-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .22rem .5rem;
+    padding: .55rem .65rem;
+  }
+  .md-typeset .dx-table thead tr {
+    background: var(--dx-fill);
+    color: var(--dx-muted);
+  }
+  .md-typeset .dx-table table:not([class]) :is(th, td) {
+    display: block;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+  }
+  .md-typeset .dx-table table:not([class]) th:not(:first-child)::before {
+    content: "";
+    display: inline-block;
+    width: .14rem;
+    height: .14rem;
+    margin: 0 .5rem .12rem 0;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .md-typeset .dx-table tbody tr {
+    border-top: 1px solid var(--dx-edge);
+  }
+  .md-typeset .dx-table td:first-child {
+    color: var(--dx-foreground);
+    font-weight: 600;
+  }
+  .md-typeset .dx-table td:first-child code {
+    color: var(--dx-green);
+  }
+  .md-typeset .dx-table td:last-child {
+    flex: 1 1 100%;
+  }
+  .md-typeset .dx-table td:nth-child(2):not(:last-child) {
+    color: var(--dx-muted);
+    margin-inline-start: auto;
+  }
 }
