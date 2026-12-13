@@ -2878,6 +2878,121 @@
             RefreshInputHints();
         }
 
+#if UNITY_EDITOR
+        // Trial only. Keep the stopwatch calls out of the unmodified T5 timing path.
+        internal void TraceRefreshSteps(long[] marks)
+        {
+            marks[0] = System.Diagnostics.Stopwatch.GetTimestamp();
+            marks[1] = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_terminalContainer == null)
+            {
+                return;
+            }
+
+            if (IsPaletteSurfaceOpen())
+            {
+                return;
+            }
+
+            marks[2] = System.Diagnostics.Stopwatch.GetTimestamp();
+            _uiDocument.rootVisualElement.style.height = _currentWindowHeight;
+            _terminalContainer.style.height = _currentWindowHeight;
+            _logToolbar.style.display = IsOpenState(_state) ? DisplayStyle.Flex : DisplayStyle.None;
+            bool showingActions = IsOpenState(_state) && _activeTab == TerminalTab.Actions;
+            bool showingWatches = IsOpenState(_state) && _activeTab == TerminalTab.Watches;
+            bool showingLog = !showingActions && !showingWatches;
+            DisplayStyle commandInputStyle = _currentWindowHeight <= 30 || showingActions || showingWatches ? DisplayStyle.None : DisplayStyle.Flex;
+            _needsFocus |= showingLog && _inputContainer.resolvedStyle.display != commandInputStyle && commandInputStyle == DisplayStyle.Flex;
+            _inputContainer.style.display = commandInputStyle;
+            marks[3] = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_focusSearchWhenVisible)
+            {
+                // A tab change can leave the search row hidden until UI Toolkit resolves the new styles.
+                _needsFocus = false;
+                bool searchAvailable = showingLog && IsOpenState(_state) && !IsPaletteSurfaceOpen();
+                _focusSearchWhenVisible = searchAvailable && _logSearchInput.parent.resolvedStyle.display == DisplayStyle.None;
+                if (searchAvailable && !_focusSearchWhenVisible)
+                {
+                    _logSearchInput.Focus();
+                }
+            }
+            if (_logScrollView != null)
+            {
+                _logHost.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            _actionsView?.SetVisible(showingActions);
+            _watchesView?.SetVisible(showingWatches);
+            if (showingActions)
+            {
+                _actionsView?.RefreshIfNeeded(Terminal.Shell, CommandExecutionContext.Current, _syntaxPalette.Version);
+            }
+            else if (showingWatches)
+            {
+                RefreshWatchesView();
+            }
+            if (_commandIssuedThisFrame)
+            {
+                return;
+            }
+            marks[4] = System.Diagnostics.Stopwatch.GetTimestamp();
+            RefreshLogs();
+            marks[5] = System.Diagnostics.Stopwatch.GetTimestamp();
+            string commandInput = _input.CommandText;
+            if (!string.Equals(_commandInput.value, commandInput))
+            {
+                _isCommandFromCode = true;
+                _lastCodeSyncedValue = commandInput;
+                _commandInput.value = commandInput;
+            }
+            else if (
+                _needsFocus
+                && _textInput != null
+                && _textInput.focusController != null
+                && _textInput.focusable
+                && _textInput.resolvedStyle.display != DisplayStyle.None
+                && _commandInput.resolvedStyle.display != DisplayStyle.None
+            )
+            {
+                if (_textInput.focusController.focusedElement != _textInput)
+                {
+                    _textInput.schedule.Execute(RetryInputFocus).ExecuteLater(0);
+                    FocusInput();
+                }
+                _needsFocus = false;
+            }
+            else if (_needsScrollToEnd && _logScrollView != null && _logHost.style.display != DisplayStyle.None)
+            {
+                ScrollToEnd();
+                _needsScrollToEnd = false;
+            }
+
+            marks[6] = System.Diagnostics.Stopwatch.GetTimestamp();
+            ApplyPendingCaret();
+            marks[7] = System.Diagnostics.Stopwatch.GetTimestamp();
+            RefreshCompletion();
+            marks[8] = System.Diagnostics.Stopwatch.GetTimestamp();
+            RefreshValidation();
+            marks[9] = System.Diagnostics.Stopwatch.GetTimestamp();
+            _glyphFallback.ObserveInput(_terminalContainer, _commandInput.value);
+            marks[10] = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool inputOwnsFocus = InputOwnsFocus;
+            _commandInputHighlight?.Refresh(
+                _commandInput.value,
+                Terminal.Shell,
+                inputOwnsFocus,
+                _commandInput.selectIndex == _commandInput.cursorIndex ? _completionView?.Ghost : null,
+                _validationView?.UnclosedQuote
+            );
+            marks[11] = System.Diagnostics.Stopwatch.GetTimestamp();
+            _commandInputCaret?.Refresh(inputOwnsFocus);
+            marks[12] = System.Diagnostics.Stopwatch.GetTimestamp();
+            RefreshHeaderState();
+            marks[13] = System.Diagnostics.Stopwatch.GetTimestamp();
+            RefreshInputHints();
+            marks[14] = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+#endif
+
         internal void ApplyHint(int index)
         {
             if (AcceptCompletion(index, oneWord: false))

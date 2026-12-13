@@ -1235,6 +1235,9 @@
                 Terminal.Buffer.Clear();
                 Terminal.Buffer.Resize(10000);
                 yield return MeasurePanelOpen(root, true);
+#if UNITY_EDITOR
+                TracePanelElements(root, 0);
+#endif
                 _terminal.SetState(TerminalState.Closed);
                 _terminal.StepHeightAnimation(0f);
                 _terminal.RefreshUI();
@@ -1303,6 +1306,7 @@
                 TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
 #if UNITY_EDITOR
                 yield return MeasureIdleRefreshFrames(refresh, list, view);
+                TraceIdleBranches();
 #endif
                 Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
             }
@@ -1801,6 +1805,62 @@
             {
                 Assert.That(events[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]} allocated {bytes[index]} bytes");
                 Assert.That(bytes[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]}");
+            }
+        }
+#endif
+
+#if UNITY_EDITOR
+        private void TraceIdleBranches()
+        {
+            string[] sections =
+            {
+                "overhead",
+                "palette",
+                "window",
+                "panels",
+                "logs",
+                "input",
+                "caret",
+                "completion",
+                "validation",
+                "glyphs",
+                "highlight",
+                "caret-draw",
+                "header",
+                "hints",
+            };
+            long[] marks = new long[sections.Length + 1];
+            const int samples = 512;
+            long[][] elapsed = new long[sections.Length][];
+            for (int part = 0; part < sections.Length; ++part)
+            {
+                elapsed[part] = new long[samples];
+            }
+            for (int run = -32; run < samples; ++run)
+            {
+                marks[sections.Length] = -1;
+                _terminal.TraceRefreshSteps(marks);
+                Assert.That(marks[sections.Length], Is.GreaterThan(0), "The whole panel refresh must run");
+                if (0 <= run)
+                {
+                    for (int part = 0; part < sections.Length; ++part)
+                    {
+                        elapsed[part][run] = marks[part + 1] - marks[part];
+                    }
+                }
+            }
+            for (int part = 0; part < sections.Length; ++part)
+            {
+                TestContext.Out.WriteLine($"Refresh probe {sections[part]} {string.Join(",", elapsed[part])}");
+            }
+        }
+
+        private static void TracePanelElements(VisualElement root, int depth)
+        {
+            TestContext.Out.WriteLine($"T5 element {depth} {root.GetType().Name} {root.name} {root.resolvedStyle.display}");
+            for (int i = 0; i < root.hierarchy.childCount; ++i)
+            {
+                TracePanelElements(root.hierarchy[i], depth + 1);
             }
         }
 #endif
