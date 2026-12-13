@@ -29,6 +29,7 @@ M_PLUS_Code_Latin/OFL.txt
 Major_Mono_Display/OFL.txt
 Martian_Mono/OFL.txt
 Nanum_Gothic_Coding/OFL.txt
+Noto_Emoji/OFL.txt
 Noto_Sans_Mono/OFL.txt
 Nova_Mono/OFL.txt
 Overpass_Mono/OFL.txt
