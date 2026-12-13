@@ -1081,6 +1081,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyTrace"), width);
             }
 
+            const string watchName = "layout.score";
+            using WatchHandle handle = Terminal.Watches.Watch(
+                watchName,
+                () =>
+                {
+                    return 42;
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
             _terminal.SelectTab(TerminalTab.Watches);
             _terminal.SampleWatchesNow();
             yield return WaitForRefresh();
@@ -1089,7 +1099,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 panel.style.width = width;
                 yield return WaitForRefresh();
-                Button pin = watches.Q<Button>("TerminalWatchesPin");
+                Label name = watches
+                    .Query<Label>("TerminalWatchesName")
+                    .Where(label =>
+                    {
+                        return string.Equals(label.text, watchName, System.StringComparison.Ordinal);
+                    })
+                    .First();
+                Assert.That(name, Is.Not.Null, "The registered score must be visible in the watch list");
+                Button pin = name.parent.Q<Button>("TerminalWatchesPin");
                 CheckResponsiveControl(panel, watches.contentViewport, pin, width);
                 Assert.That(pin.parent.layout.height, Is.GreaterThanOrEqualTo(pin.layout.height), "Keep each touch area in its own watch row.");
             }
