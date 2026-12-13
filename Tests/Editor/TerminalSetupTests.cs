@@ -14,9 +14,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
     using PackageInfo = UnityEditor.PackageManager.PackageInfo;
-#if ENABLE_INPUT_SYSTEM
-    using UnityEngine.InputSystem;
-#endif
 
     public sealed class TerminalSetupTests
     {
@@ -43,10 +40,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(terminal.GetComponent<TerminalThemePersister>().terminal == terminal, Is.True);
 #if ENABLE_INPUT_SYSTEM
                 Assert.That(created.GetComponent<TerminalKeyboardController>() == null, Is.True);
-                PlayerInput player = created.GetComponent<PlayerInput>();
-                Assert.That(player != null && player.enabled && player.actions != null, Is.True);
-                Assert.That(player.defaultActionMap, Is.EqualTo("DxTerminal"));
-                Assert.That(player.actions.FindActionMap(player.defaultActionMap).FindAction("ToggleSmall"), Is.Not.Null);
+                // Check the scene data without an Input System reference in the Editor test assembly.
+                Behaviour player = created.GetComponent("PlayerInput") as Behaviour;
+                Assert.That(player != null && player.enabled, Is.True);
+                using (SerializedObject input = new(player))
+                {
+                    SerializedProperty actions = input.FindProperty("m_Actions");
+                    SerializedProperty map = input.FindProperty("m_DefaultActionMap");
+                    Assert.That(actions, Is.Not.Null);
+                    Assert.That(map, Is.Not.Null);
+                    Assert.That(actions.objectReferenceValue != null, Is.True);
+                    Assert.That(map.stringValue, Is.EqualTo("DxTerminal"));
+                }
                 TerminalPlayerInputController controller = created.GetComponent<TerminalPlayerInputController>();
                 Assert.That(controller != null && controller.enabled && controller.terminal == terminal, Is.True);
 #else

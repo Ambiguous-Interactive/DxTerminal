@@ -26,7 +26,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 StageUtility.PlaceGameObjectInCurrentStage(owner);
                 GameObjectUtility.SetParentAndAlign(owner, parent);
 #if ENABLE_INPUT_SYSTEM
-                if (!TerminalUIEditor.TryLoadDefault(DefaultActionsGuid, out InputActionAsset actions) || actions.FindActionMap("DxTerminal") == null)
+                if (!TerminalUIEditor.TryLoadDefault(DefaultActionsGuid, out InputActionAsset actions) || actions.FindActionMap("DxTerminal")?.FindAction("ToggleSmall") == null)
                 {
                     throw new InvalidOperationException("DxTerminal could not load the default input actions. Reimport DxTerminal.inputactions and try again.");
                 }
