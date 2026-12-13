@@ -417,7 +417,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_NO_UI"));
                 Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
                 options.options = BuildOptions.Development;
-                Assert.That(TerminalBuild.Configure(options).extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
+                BuildPlayerOptions development = TerminalBuild.Configure(options);
+                Assert.That(development.extraScriptingDefines, Is.EquivalentTo(new[] { "GAME", "DXTERMINAL_THREE_FINGER_TAP" }));
+                Assert.That(release.extraScriptingDefines, Does.Not.Contain("DXTERMINAL_THREE_FINGER_TAP"));
+                development.options = BuildOptions.None;
+                Assert.That(
+                    TerminalBuild.Configure(development).extraScriptingDefines,
+                    Is.EquivalentTo(release.extraScriptingDefines),
+                    "Reusing options drops the development gesture"
+                );
+                Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
             }
             finally
             {
