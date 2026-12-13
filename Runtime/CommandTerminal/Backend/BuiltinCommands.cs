@@ -11,7 +11,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     using UnityEngine;
 
     // ReSharper disable once UnusedType.Global
-    public static class BuiltInCommands
+    public static partial class BuiltInCommands
     {
         /*
             The one refusal a failed clipboard copy reports, verbatim here so

@@ -26,22 +26,38 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             isEnabledByDefault: true
         );
 
-        private static bool HasAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType)
+        private static bool TryFindAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType, out AttributeData attribute)
         {
-            if (attributeType == null)
+            if (attributeType != null)
             {
-                return false;
-            }
-
-            foreach (AttributeData attribute in enumType.GetAttributes())
-            {
-                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType))
+                foreach (AttributeData candidate in enumType.GetAttributes())
                 {
-                    return true;
+                    if (SymbolEqualityComparer.Default.Equals(candidate.AttributeClass, attributeType))
+                    {
+                        attribute = candidate;
+                        return true;
+                    }
                 }
             }
 
+            attribute = null;
             return false;
+        }
+
+        private static bool GenerateFlagExtension(AttributeData marker)
+        {
+            if (marker != null)
+            {
+                foreach (KeyValuePair<string, TypedConstant> argument in marker.NamedArguments)
+                {
+                    if (string.Equals(argument.Key, "GenerateFlagExtension", StringComparison.Ordinal) && argument.Value.Value is bool enabled)
+                    {
+                        return enabled;
+                    }
+                }
+            }
+
+            return true;
         }
 
         public void Initialize(GeneratorInitializationContext context)
@@ -113,7 +129,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 }
 
 #pragma warning disable RS1035
-                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && HasAttribute(enumType, attributeType))
+                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && TryFindAttribute(enumType, attributeType, out _))
 #pragma warning restore RS1035
                 {
                     // A declaration keeps its original visibility even if also requested by the assembly.
@@ -142,7 +158,16 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
                 AttributeData request = enums[enumType];
-                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(enumType, HasAttribute(enumType, flagsAttribute), request, compilation, reservedClassNames, out string reason);
+                TryFindAttribute(enumType, attributeType, out AttributeData marker);
+                EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(
+                    enumType,
+                    TryFindAttribute(enumType, flagsAttribute, out _),
+                    GenerateFlagExtension(marker),
+                    request,
+                    compilation,
+                    reservedClassNames,
+                    out string reason
+                );
                 if (plan == null)
                 {
                     if (request != null)
