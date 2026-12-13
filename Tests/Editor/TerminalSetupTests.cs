@@ -100,6 +100,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void AddingTerminalLeavesUnrelatedPanelEditsUnsaved()
+        {
+            string path = $"Assets/DxTerminalSetup-{Guid.NewGuid():N}.asset";
+            GameObject owner = new("Add terminal with unrelated edits");
+            PanelSettings other = ScriptableObject.CreateInstance<PanelSettings>();
+            try
+            {
+                AssetDatabase.CreateAsset(other, path);
+                other.scale = 2f;
+                EditorUtility.SetDirty(other);
+                Assert.That(EditorUtility.IsDirty(other), Is.True);
+
+                ObjectFactory.AddComponent<TerminalUI>(owner);
+
+                Assert.That(EditorUtility.IsDirty(other), Is.True, "Adding a component must leave other assets unsaved");
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                if (!AssetDatabase.DeleteAsset(path) && other != null)
+                {
+                    Object.DestroyImmediate(other);
+                }
+            }
+        }
+
+        [Test]
         public void AddingTerminalPreservesTheExistingDocumentAndBindings()
         {
             GameObject owner = new("Configured terminal");
