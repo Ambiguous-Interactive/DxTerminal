@@ -1781,7 +1781,7 @@
 }
 
 .terminal-actions-card--unavailable {
-    opacity: 0.45;
+    border-color: var(--dxt-error-line);
 }
 
 .terminal-actions-card-header {
@@ -1799,7 +1799,7 @@
 
 .terminal-actions-card-desc {
     margin: 0;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
 }
 
@@ -1825,8 +1825,68 @@
 .terminal-actions-field-desc {
     margin: 2px 0 0 0;
     font-size: 11px;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
+}
+
+/* Keep Toggle's label, input and submit handling. Position carries the state without color. */
+.terminal-actions-toggle {
+    min-height: 32px;
+    align-items: center;
+    border-width: 2px;
+    border-color: transparent;
+    border-radius: 6px;
+    margin: 2px 0;
+}
+
+.terminal-actions-toggle > .unity-toggle__label {
+    min-width: 0;
+    width: auto;
+    flex-grow: 1;
+    white-space: normal;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-actions-toggle > .unity-toggle__input {
+    width: 44px;
+    height: 26px;
+    min-width: 44px;
+    min-height: 26px;
+    margin: 0;
+    padding: 2px;
+    border-width: 1px;
+    border-radius: 13px;
+    border-color: var(--dxt-ink-muted);
+    background-color: var(--dxt-input);
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.terminal-actions-toggle:checked > .unity-toggle__input {
+    justify-content: flex-end;
+    background-color: var(--dxt-selection);
+    border-color: var(--dxt-ink-body);
+}
+
+.terminal-actions-toggle #unity-checkmark {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 10px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    background-image: none;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-actions-toggle:checked #unity-checkmark {
+    background-image: none;
+    background-color: var(--dxt-ink);
 }
 
 .terminal-actions-segmented,

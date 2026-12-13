@@ -446,3 +446,120 @@
 .dxt-legacy .completion-argument-active .completion-signature-part {
     color: var(--button-selected-text);
 }
+
+.dxt-legacy .terminal-actions-toggle > .unity-toggle__label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-toggle > .unity-toggle__input {
+    border-color: var(--button-text);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-actions-toggle:checked > .unity-toggle__input {
+    border-color: var(--button-text);
+    background-color: var(--button-selected-bg);
+}
+
+.dxt-legacy .terminal-actions-toggle #unity-checkmark {
+    background-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-toggle:checked #unity-checkmark {
+    background-color: var(--button-selected-text);
+}
+
+/* Replace only the foreground that misses the text minimum, inside Actions. */
+.dxt-legacy.dxt-card-black .terminal-actions {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-card-white .terminal-actions {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-field-black .terminal-actions {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-field-white .terminal-actions {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-choice-black .terminal-actions {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-choice-white .terminal-actions {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-hover-black .terminal-actions {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-hover-white .terminal-actions {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-actions-sidebar,
+.dxt-legacy .terminal-actions-card {
+    border-color: var(--button-bg);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-actions-group,
+.dxt-legacy .terminal-actions-card-title,
+.dxt-legacy .terminal-actions-card-desc,
+.dxt-legacy .terminal-actions-unavailable-reason,
+.dxt-legacy .terminal-actions-field-label,
+.dxt-legacy .terminal-actions-field-desc,
+.dxt-legacy .terminal-actions .unity-base-field__label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-segment,
+.dxt-legacy .terminal-actions-menu {
+    color: var(--button-text);
+    border-color: var(--button-text);
+    background-color: transparent;
+}
+
+.dxt-legacy .terminal-actions-group:hover,
+.dxt-legacy .terminal-actions-segment:hover,
+.dxt-legacy .terminal-actions-menu:hover {
+    background-color: var(--button-hover-bg);
+    color: var(--button-hover-text);
+}
+
+.dxt-legacy .terminal-actions-group--active,
+.dxt-legacy .terminal-actions-run,
+.dxt-legacy .terminal-actions-segment--selected {
+    background-color: var(--button-selected-bg);
+    color: var(--button-selected-text);
+    border-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-card--unavailable,
+.dxt-legacy .terminal-actions-group:focus,
+.dxt-legacy .terminal-actions-segment:focus,
+.dxt-legacy .terminal-actions-menu:focus,
+.dxt-legacy .terminal-actions-toggle:focus,
+.dxt-legacy .terminal-actions-slider:focus,
+.dxt-legacy .terminal-actions-run:focus {
+    border-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-card-footer {
+    border-top-color: var(--input-field-bg);
+}
+
+.dxt-legacy .terminal-actions-preview,
+.dxt-legacy .terminal-actions .unity-base-text-field__input {
+    background-color: var(--input-field-bg);
+    color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-actions .unity-base-text-field__input > .unity-text-element {
+    color: var(--input-text-color);
+}

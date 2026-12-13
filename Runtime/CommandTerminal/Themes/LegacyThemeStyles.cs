@@ -24,10 +24,21 @@
             new("--dxt-surface-raised"),
             new("--dxt-warning"),
         };
+        private static readonly CustomStyleProperty<Color> TerminalFill = new("--terminal-bg");
+        private static readonly CustomStyleProperty<Color> CardFill = new("--button-bg");
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] ActionColors =
+        {
+            (new("--button-text"), null, "dxt-card-black", "dxt-card-white"),
+            (new("--input-text-color"), new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white"),
+            (new("--button-selected-text"), new CustomStyleProperty<Color>("--button-selected-bg"), "dxt-choice-black", "dxt-choice-white"),
+            (new("--button-hover-text"), new CustomStyleProperty<Color>("--button-hover-bg"), "dxt-hover-black", "dxt-hover-white"),
+        };
+
         private static readonly CustomStyleProperty<Color>[] LegacyColors =
         {
-            new("--terminal-bg"),
-            new("--button-bg"),
+            TerminalFill,
+            CardFill,
             new("--input-field-bg"),
             new("--button-selected-bg"),
             new("--button-hover-bg"),
@@ -61,6 +72,10 @@
             ICustomStyle styles = evt.customStyle;
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
+            if (root.ClassListContains("terminal-root"))
+            {
+                ApplyActionContrast(root, styles, semantic);
+            }
             if (semantic || _reportedLegacyTheme)
             {
                 return;
@@ -74,6 +89,28 @@
                     Debug.LogWarning("A legacy terminal theme is in use. Convert its colors to semantic roles.");
                     return;
                 }
+            }
+        }
+
+        private static void ApplyActionContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        {
+            /*
+                Resolve original values on the terminal. The overrides live on its Actions
+                child so another style pass never measures our replacement as the original.
+             */
+            Color terminal = default;
+            Color card = default;
+            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card);
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in ActionColors)
+            {
+                ThemeContrast.ActionInk ink = ThemeContrast.ActionInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseActionInk(foreground, terminal, card, layer);
+                }
+                root.EnableInClassList(black, ink == ThemeContrast.ActionInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.ActionInk.White);
             }
         }
 

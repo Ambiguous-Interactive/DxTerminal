@@ -67,7 +67,12 @@
             return (ratio, backdrop);
         }
 
-        internal static (double Ratio, string Backdrop, Color Foreground, Color Background) MeasureComposite(Color foreground, Color surface, Color? backdropLayer)
+        internal static (double Ratio, string Backdrop, Color Foreground, Color Background) MeasureComposite(
+            Color foreground,
+            Color surface,
+            Color? backdropLayer,
+            Color? control = null
+        )
         {
             Color worstForeground = default;
             Color worstBackground = default;
@@ -77,6 +82,10 @@
             {
                 Color baseColor = Over(surface, game);
                 Color background = backdropLayer is Color layer ? Over(layer, baseColor) : baseColor;
+                if (control is Color fill)
+                {
+                    background = Over(fill, background);
+                }
                 Color composite = Over(foreground, background);
                 double front = Luminance(composite);
                 double back = Luminance(background);
@@ -91,6 +100,17 @@
             }
 
             return (worstRatio, worstBackdrop, worstForeground, worstBackground);
+        }
+
+        internal static ActionInk ChooseActionInk(Color foreground, Color terminal, Color card, Color? control)
+        {
+            if (TextMinimum <= MeasureComposite(foreground, terminal, card, control).Ratio)
+            {
+                return ActionInk.Theme;
+            }
+            double dark = MeasureComposite(Color.black, terminal, card, control).Ratio;
+            double light = MeasureComposite(Color.white, terminal, card, control).Ratio;
+            return dark < light ? ActionInk.White : ActionInk.Black;
         }
 
         internal static double Linearize(double channel)
@@ -111,6 +131,15 @@
         private static double Luminance(Color color)
         {
             return 0.2126 * Linearize(color.r) + 0.7152 * Linearize(color.g) + 0.0722 * Linearize(color.b);
+        }
+
+        internal enum ActionInk
+        {
+            [Obsolete("Use Theme for the original foreground.")]
+            Unknown = 0,
+            Theme = 1,
+            Black = 2,
+            White = 3,
         }
     }
 }
