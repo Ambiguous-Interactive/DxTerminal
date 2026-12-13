@@ -26,22 +26,22 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
             isEnabledByDefault: true
         );
 
-        private static AttributeData FindAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType)
+        private static bool TryFindAttribute(INamedTypeSymbol enumType, INamedTypeSymbol attributeType, out AttributeData attribute)
         {
-            if (attributeType == null)
+            if (attributeType != null)
             {
-                return null;
-            }
-
-            foreach (AttributeData attribute in enumType.GetAttributes())
-            {
-                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType))
+                foreach (AttributeData candidate in enumType.GetAttributes())
                 {
-                    return attribute;
+                    if (SymbolEqualityComparer.Default.Equals(candidate.AttributeClass, attributeType))
+                    {
+                        attribute = candidate;
+                        return true;
+                    }
                 }
             }
 
-            return null;
+            attribute = null;
+            return false;
         }
 
         private static bool GenerateFlagExtension(AttributeData marker)
@@ -129,7 +129,7 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 }
 
 #pragma warning disable RS1035
-                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && FindAttribute(enumType, attributeType) != null)
+                if (model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol enumType && TryFindAttribute(enumType, attributeType, out _))
 #pragma warning restore RS1035
                 {
                     // A declaration keeps its original visibility even if also requested by the assembly.
@@ -158,10 +158,11 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators
                 context.CancellationToken.ThrowIfCancellationRequested();
 #pragma warning restore RS1035
                 AttributeData request = enums[enumType];
+                TryFindAttribute(enumType, attributeType, out AttributeData marker);
                 EnumHelpersPlan plan = EnumHelpersPlan.TryCreate(
                     enumType,
-                    FindAttribute(enumType, flagsAttribute) != null,
-                    GenerateFlagExtension(FindAttribute(enumType, attributeType)),
+                    TryFindAttribute(enumType, flagsAttribute, out _),
+                    GenerateFlagExtension(marker),
                     request,
                     compilation,
                     reservedClassNames,

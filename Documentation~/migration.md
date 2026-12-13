@@ -38,6 +38,14 @@ For new projects, [install](install.md) from `https://github.com/Ambiguous-Inter
 Play Mode now initializes the default session before scene objects load. Register a value with `Terminal.Watch("score", () => score)` and dispose the returned handle when its owner
 goes away. See the [DxTerminal roadmap](https://github.com/Ambiguous-Interactive/DxTerminal/issues/228) for the remaining inspector and input work.
 
+### Calling built-in commands from C#
+
+Keep existing `Action<CommandArg[]>` delegates from 1.0.2. Pass `Array.Empty<CommandArg>()` for a command with no arguments. Only the typed overload registers with the shell.
+
+If you tried the typed API before 1.1.0, a bare `null` now matches both the string and array overloads. Replace `BuiltInCommands.CommandHelp(null)` with
+`BuiltInCommands.CommandHelp()` to list commands. Use `BuiltInCommands.CommandCopyLog()` to copy the whole log. To pass a null string explicitly, use
+`BuiltInCommands.CommandHelp((string)null)` or `BuiltInCommands.CommandCopyLog((string)null)`. For a variable argument list such as `CommandLog`, pass a typed array.
+
 ## Where next
 
 - [Install](install.md) - package setup.
