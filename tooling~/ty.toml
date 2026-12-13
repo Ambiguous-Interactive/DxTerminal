@@ -7,6 +7,7 @@
 include = [
   'tooling\~/scripts',
   'tooling\~/docs/build.py',
+  'tooling\~/docs/api_nav.py',
   ".devcontainer/verify_opencode.py",
   ".devcontainer/install_env_autoload.py",
   ".devcontainer/install_agent_clis.py",

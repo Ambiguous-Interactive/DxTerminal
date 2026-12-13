@@ -8,6 +8,8 @@ docs_dir: obj/guides
 site_dir: obj/_site
 use_directory_urls: false
 strict: true
+hooks:
+  - api_nav.py
 
 theme:
   name: material
@@ -37,6 +39,9 @@ theme:
     - search.suggest
     - content.code.copy
     - content.tabs.link
+
+extra_javascript:
+  - assets/search.js
 
 extra_css:
   - assets/extra.css
