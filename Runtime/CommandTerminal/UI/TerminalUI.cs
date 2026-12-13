@@ -712,6 +712,12 @@
 
         private void Awake()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             /*
                 Shared settings asset wins over the serialized component
                 values (issue #72 option B). Applied before any validation so
@@ -844,6 +850,12 @@
 
         private void OnEnable()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             EnsureMotionPresetMigrated();
             RefreshStaticState(force: resetStateOnInit);
             _configOwner = this;
@@ -1268,8 +1280,7 @@
             LiveTerminals.Clear();
             CommandPaletteUI.ResetForNextPlaySession();
             CommandArg.ResetForNextPlaySession();
-            TerminalSession.Current.ResetState();
-            TerminalSession.Current.Apply(TerminalSession.Config.Default, force: true, markConfigured: false);
+            TerminalSession.Current.BeginPlaySession();
 
             /*
                 No live component exists here (scene Awake has not run and the
@@ -1680,7 +1691,7 @@
         /// <summary>Switches between closed, small and full states. Opening the terminal closes Quick launch.</summary>
         public void SetState(TerminalState newState)
         {
-            if (_isClosingForDisable && IsOpenState(newState))
+            if ((_isClosingForDisable || !TerminalBuildProfile.Current.IncludeTerminalUI) && IsOpenState(newState))
             {
                 return;
             }
