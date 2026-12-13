@@ -60,6 +60,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #endif
         }
 
+        private static void AssertRangeColors(VisualElement range, string handleRole, string trackRole)
+        {
+            VisualElement handle = range.Q(className: "unity-base-slider__dragger");
+            VisualElement track = range.Q(className: "unity-base-slider__tracker");
+            Assert.That(handle != null && track != null, range.name);
+            Assert.That(range.customStyle.TryGetValue(new CustomStyleProperty<Color>(handleRole), out Color fill), Is.True, handleRole);
+            Assert.That(range.customStyle.TryGetValue(new CustomStyleProperty<Color>(trackRole), out Color line), Is.True, trackRole);
+            Assert.AreEqual((Color32)fill, (Color32)handle.resolvedStyle.backgroundColor, range.name);
+            Assert.AreEqual((Color32)line, (Color32)track.resolvedStyle.backgroundColor, range.name);
+            Assert.That(handle.worldBound.width, Is.InRange(15f, 17f), range.name);
+            Assert.That(handle.worldBound.height, Is.InRange(15f, 17f), range.name);
+            Assert.That(handle.worldBound.center.y, Is.EqualTo(track.worldBound.center.y).Within(1f), range.name);
+        }
+
         private static void CheckTargets(ScrollView scroll, VisualElement parent, string className, int width, int minimum = 1)
         {
             List<VisualElement> controls = parent.Query(className: className).ToList();
@@ -313,6 +327,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     CheckTargets(groups, groups, "terminal-actions-group", width);
                     CheckTargets(cards, card, "terminal-actions-run", width);
                     CheckTargets(cards, card, "terminal-actions-slider", width);
+                    AssertRangeColors(card.Q(className: "terminal-actions-slider"), "--button-text", "--button-text");
                     CheckTargets(cards, card, "terminal-actions-number", width);
                     CheckTargets(cards, card, "terminal-actions-segment", width, 3);
                     CheckTargets(cards, card, "terminal-actions-menu", width);
@@ -337,7 +352,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [UnityTest]
         public IEnumerator ActionCardsWrapWithoutLosingEditsOrTheArgumentRange()
         {
-            yield return SpawnTerminal(open: true);
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
+            _terminal.SetTheme("dx-dark-theme");
             CommandBuilder heal = CommandBuilder
                 .Create("restore")
                 .Group("First aid")
@@ -368,7 +384,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(restore.Q<Label>("ActionType-target").text, Is.EqualTo("choice"));
 
                 TextField amount = restore.Q<TextField>("ActionField-amount");
+                SliderInt slider = restore.Q<SliderInt>("ActionSlider-amount");
+                AssertRangeColors(slider, "--dxt-accent", "--dxt-ink-muted");
+                slider.Focus();
+                yield return Settle();
+                Assert.That(slider.panel.focusController.focusedElement, Is.SameAs(slider));
+                Assert.AreEqual((Color32)slider.Q(className: "unity-base-slider__dragger").resolvedStyle.backgroundColor, (Color32)slider.resolvedStyle.borderTopColor);
+                slider.value = 64;
+                Assert.That(amount.value, Is.EqualTo("64"));
                 amount.value = "50";
+                Assert.That(slider.value, Is.EqualTo(50));
                 Submit(restore.Q<Button>("ActionField-target-ally"));
                 yield return Settle();
                 Assert.That(restore.Q<Button>("ActionField-target-ally").ClassListContains("terminal-actions-segment--selected"), Is.True);
