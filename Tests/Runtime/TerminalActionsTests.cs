@@ -741,6 +741,52 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return DrivePad(null);
         }
 
+        [UnityTest]
+        public IEnumerator GamepadHintsFollowRemappedBindingsAndLeaveWithTheController()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: false);
+                PlayerInput player = _terminalObject.GetComponent<PlayerInput>();
+                InputActionMap map = player.currentActionMap;
+                map.FindAction("Submit", true).ApplyBindingOverride("<Gamepad>/buttonWest");
+                map.FindAction("EditValues", true).Disable();
+                _terminal.SetState(TerminalState.OpenFull);
+                _terminal.SelectTab(TerminalTab.Actions);
+                yield return Settle();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Assert.That(root.Q("ActionPadHints"), Is.Null, "Opening the tab alone does not imply a pad.");
+                yield return MoveDown(pad, shipped: false);
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(hints, Is.Not.Null);
+                Assert.That(hints.Q<Label>("PadSubmitKey").text, Is.EqualTo("X"));
+                Assert.That(hints.Q("PadEdit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                _terminal.SelectTab(TerminalTab.Log);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                map.FindAction("Submit", true).ApplyBindingOverride("<Gamepad>/buttonSouth");
+                yield return Settle();
+                Assert.That(hints.Q<Label>("PadSubmitKey").text, Is.EqualTo("A"), "Refresh a visible binding without moving focus.");
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(root.Q("TerminalRoot").ClassListContains("terminal-root--gamepad"), Is.False);
+                _terminalObject.GetComponent<TerminalPlayerInputController>().enabled = false;
+                yield return Settle();
+                Assert.That(root.Q("ActionPadHints"), Is.Null);
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
         internal IEnumerator DrivePad(Action advanceHold)
         {
             bool shipped = advanceHold != null;
@@ -802,6 +848,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 VisualElement actionsView = root.Q("TerminalActionsView");
                 Assert.That(actionsView != null && actionsView.resolvedStyle.display == DisplayStyle.Flex, "RB switches to the Actions tab.");
                 AssertVisibleFocus(root, "Focus stays visible on tab switch.");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(hints, Is.Not.Null);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hints.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(hints.Q<Label>("PadSubmitKey").text, Is.EqualTo("A"));
+                Assert.That(hints.Q<Label>("PadSubmitAction").text, Is.EqualTo("Select"));
+                Assert.That(hints.Q<Label>("PadCancelKey").text, Is.EqualTo("B"));
+                Assert.That(hints.Q<Label>("PadEditKey").text, Is.EqualTo("Y"));
+                Assert.That(hints.Q<Label>("PadPreviousKey").text, Is.EqualTo("LB"));
+                Assert.That(hints.Q<Label>("PadNextKey").text, Is.EqualTo("RB"));
+                Assert.That(hints.Q("PadChord").resolvedStyle.display, Is.EqualTo(shipped ? DisplayStyle.Flex : DisplayStyle.None));
 
                 // Walk groups with D-pad down until Cheats is focused, then Submit.
                 Button cheatsGroup = actionsView.Q<Button>("ActionGroup-Cheats");
@@ -832,12 +889,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
                 Assert.That(fullToggle.value, Is.True, "Submit toggles the bool switch.");
                 AssertVisibleFocus(root, "The changed switch stays visible.");
+                Assert.That(hints.Q<Label>("PadSubmitAction").text, Is.EqualTo("Toggle"));
 
                 // Navigate to the Run button and press Submit (South / A).
                 Button runButton = healCard.Q<Button>("ActionRunButton");
                 yield return MoveDown(gamepad, shipped);
                 AssertVisibleFocus(root, "Focus stays visible moving to Run.");
                 Assert.That(root.panel.focusController.focusedElement, Is.SameAs(runButton), "Pad reaches the Run button.");
+                Assert.That(hints.Q<Label>("PadSubmitAction").text, Is.EqualTo("Run"));
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
 
                 Assert.That(healRuns, Is.EqualTo(1), "Pad Run executes heal.");
