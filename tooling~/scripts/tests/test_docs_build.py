@@ -91,7 +91,8 @@ class DocsBuildTests(unittest.TestCase):
             self.write("tooling~/docs/obj/docfx/manifest.json", b'{"source_base_path":"/home/user"}')
             self.write("tooling~/docs/obj/docfx/xrefmap.yml", b"references: []")
             self.write("tooling~/docs/obj/docfx/public/main.js", b"old theme")
-            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg", "Parser-1"]:
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg", "Parser-1",
+                         "WallstopStudios.DxCommandTerminal.Backend"]:
                 self.write(f"tooling~/docs/obj/docfx/{name}.html", (
                     f'<header>Old menu</header><article data-uid="{name}">'
                     f'<h1 id="type"><span>Class {name}</span></h1>'
@@ -223,7 +224,11 @@ class DocsBuildTests(unittest.TestCase):
                         guide = (self.guides / "guide.md").read_text(encoding="utf-8")
                         self.assertIn("[Terminal](api/Terminal.md)", guide)
                         self.assertIn("[`CommandArg`](api/CommandArg.md)", guide)
-                        self.assertIn("Terminal.md", (self.guides / "api/index.md").read_text(encoding="utf-8"))
+                        index = (self.guides / "api/index.md").read_text(encoding="utf-8")
+                        self.assertIn("Terminal.md", index)
+                        namespaces = index.split("## All namespaces")[1]
+                        self.assertIn("(WallstopStudios.DxCommandTerminal.Backend.md)", namespaces)
+                        self.assertNotIn("Backend.CommandArg", namespaces)
                 self.assertEqual(child.call_count, 2 if failure else 4)
                 self.assertFalse(self.refs.exists())
 
