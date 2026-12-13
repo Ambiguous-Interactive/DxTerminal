@@ -543,8 +543,17 @@ namespace UnityEngine
         public static string systemCopyBuffer { get; set; } = string.Empty;
     }
 
+    public enum RuntimePlatform
+    {
+        WindowsEditor,
+        WebGLPlayer,
+        tvOS,
+    }
+
     public static class Application
     {
+        public static RuntimePlatform platform { get; set; } = RuntimePlatform.WindowsEditor;
+
         /*
             The host models an EditMode session: the editor is the runtime
             (isEditor answers as it does in the editor), nothing is playing,

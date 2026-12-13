@@ -143,6 +143,7 @@
     <Compile Include="../../../Samples~/TerminalCommands/LifecycleCommands.cs" />
     <Compile Include="LifecycleSampleTests.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="ClipboardPlatformTests.cs" />
     <Compile Include="LogSearchWorkload.cs" />
     <EmbeddedResource Include="../../../Styles/Themes/*.uss" LogicalName="Styles/Themes/%(Filename)%(Extension)" />
   </ItemGroup>
