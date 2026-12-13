@@ -15,11 +15,37 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
     public sealed class TerminalSessionUpgradeTests
     {
-        // Serialized field names and enum ordinals from the 1.0.0-rc25.0 tag.
-        private const string Rc25 =
-            "{\"_logBufferSize\":87,\"_historyBufferSize\":93,\"_inputCaret\":\">\",\"hintDisplayMode\":3,\"makeHintsClickable\":false,"
-            + "\"_cursorBlinkRateMilliseconds\":721,\"resetStateOnInit\":true,\"skipSameCommandsInHistory\":false,\"ignoreDefaultCommands\":true,"
-            + "\"_ignoredLogTypes\":[2,0],\"_disabledCommands\":[\"help\",\"clear\"],\"_logUnityMessages\":true,\"maxHeight\":0.625}";
+        private static void SetRc25Values(TerminalUI terminal)
+        {
+            // Use the same serialized fields and enum ordinals as the rc25 scene trial.
+            using SerializedObject serialized = new(terminal);
+            serialized.FindProperty("id").stringValue = "legacy-upgrade";
+            serialized.FindProperty("maxHeight").floatValue = 0.625f;
+            serialized.FindProperty("_logBufferSize").intValue = 87;
+            serialized.FindProperty("_historyBufferSize").intValue = 93;
+            serialized.FindProperty("_inputCaret").stringValue = "$";
+            serialized.FindProperty("_cursorBlinkRateMilliseconds").intValue = 721;
+            serialized.FindProperty("hintDisplayMode").intValue = 3;
+            serialized.FindProperty("makeHintsClickable").boolValue = false;
+            serialized.FindProperty("showGUIButtons").boolValue = true;
+            serialized.FindProperty("runButtonText").stringValue = "Send";
+            serialized.FindProperty("closeButtonText").stringValue = "Hide";
+            serialized.FindProperty("smallButtonText").stringValue = "Shrink";
+            serialized.FindProperty("fullButtonText").stringValue = "Grow";
+            serialized.FindProperty("resetStateOnInit").boolValue = true;
+            serialized.FindProperty("skipSameCommandsInHistory").boolValue = false;
+            serialized.FindProperty("ignoreDefaultCommands").boolValue = true;
+            serialized.FindProperty("_logUnityMessages").boolValue = true;
+            SerializedProperty ignored = serialized.FindProperty("_ignoredLogTypes");
+            ignored.arraySize = 2;
+            ignored.GetArrayElementAtIndex(0).intValue = 2;
+            ignored.GetArrayElementAtIndex(1).intValue = 0;
+            SerializedProperty disabled = serialized.FindProperty("_disabledCommands");
+            disabled.arraySize = 2;
+            disabled.GetArrayElementAtIndex(0).stringValue = "help";
+            disabled.GetArrayElementAtIndex(1).stringValue = "clear";
+            Assert.That(serialized.ApplyModifiedPropertiesWithoutUndo(), Is.True);
+        }
 
         [Test]
         public void CommandPickerEditsTheSettingsAssetAndKeepsBuilderCommands()
@@ -66,12 +92,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 owner.SetActive(false);
                 SceneManager.MoveGameObjectToScene(owner, scene);
                 TerminalUI terminal = owner.AddComponent<TerminalUI>();
-                EditorJsonUtility.FromJsonOverwrite(Rc25, terminal);
-                terminal.showGUIButtons = true;
-                terminal.runButtonText = "Send";
-                terminal.closeButtonText = "Hide";
-                terminal.smallButtonText = "Shrink";
-                terminal.fullButtonText = "Grow";
+                SetRc25Values(terminal);
+                Assert.That(terminal.maxHeight, Is.EqualTo(0.625f), "Legacy values applied");
                 string id = terminal.id;
                 Assert.That(PrefabUtility.SaveAsPrefabAsset(owner, prefabPath) != null, Is.True);
                 Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
@@ -80,10 +102,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 contents = PrefabUtility.LoadPrefabContents(prefabPath);
                 terminal = contents.GetComponent<TerminalUI>();
                 Assert.That(terminal.id, Is.EqualTo(id));
+                Assert.That(terminal.maxHeight, Is.EqualTo(0.625f), "Saved legacy prefab");
                 Assert.That(terminal.HasLegacySessionValues, Is.True);
 
                 TerminalSettings settings = TerminalSessionUpgrade.Upgrade(terminal, assetPath);
                 Assert.That(settings != null && terminal._settings == settings, Is.True);
+                Assert.That(terminal.maxHeight, Is.EqualTo(0.625f), "Upgrade keeps local window settings");
                 Assert.That(contents.scene.isDirty, Is.True);
                 Assert.That(TerminalSessionUpgrade.Upgrade(terminal, assetPath) == null, Is.True, "Already upgraded");
                 Assert.That(PrefabUtility.SaveAsPrefabAsset(contents, prefabPath) != null, Is.True);
@@ -98,7 +122,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.625f));
                 Assert.That(settings.logBufferSize, Is.EqualTo(87));
                 Assert.That(settings.historyBufferSize, Is.EqualTo(93));
-                Assert.That(settings.inputCaret, Is.EqualTo(">"));
+                Assert.That(settings.inputCaret, Is.EqualTo("$"));
                 Assert.That(settings.cursorBlinkRateMilliseconds, Is.EqualTo(721));
                 Assert.That(settings.hintDisplayMode, Is.EqualTo(HintDisplayMode.Never));
                 Assert.That(settings.makeHintsClickable, Is.False);
