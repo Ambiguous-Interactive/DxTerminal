@@ -322,9 +322,10 @@
         }
 
 #if UNITY_6000_3_OR_NEWER
-        private static void AssertSelectionEdge(string scenario, Color32[] before, Color32[] after, int width)
+        private static void AssertSelectionEdges(string scenario, Color32[] before, Color32[] after, int width, int minimumLines)
         {
-            int longest = 0;
+            int lines = 0;
+            int lastRow = -1;
             int run = 0;
             for (int index = 0; index < after.Length; ++index)
             {
@@ -345,9 +346,13 @@
                     run = 0;
                     continue;
                 }
-                longest = Math.Max(longest, ++run);
+                if (++run == 60 && index / width != lastRow)
+                {
+                    lastRow = index / width;
+                    ++lines;
+                }
             }
-            Assert.That(longest, Is.GreaterThanOrEqualTo(60), scenario + " needs a contrasting edge below the selected range.");
+            Assert.That(lines, Is.GreaterThanOrEqualTo(minimumLines), scenario + " needs a contrasting edge below each selected line.");
         }
 #endif
 
@@ -1491,6 +1496,25 @@
             yield return CaptureLogSelection("dx-high-contrast-theme", new Color32(255, 255, 255, 31));
         }
 
+#if UNITY_6000_3_OR_NEWER
+        [UnityTest]
+        public IEnumerator EachSelectedLogLineHasAContrastingEdge()
+        {
+            const string message = "First selected line\nSecond selected line\nThird selected line\nLast selected line";
+            yield return SpawnCalibratedTerminal(TerminalState.OpenFull, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            _terminal.SetTheme("dx-dark-theme");
+            Terminal.Buffer.Clear();
+            Assert.That(Terminal.Buffer.HandleLog(message, TerminalLogType.Error, includeStackTrace: false), Is.True);
+            _terminal.RefreshUI();
+            yield return SettleRenders();
+            TextField field = _terminal._uiDocument.rootVisualElement.Q<TextField>(className: "terminal-output-label--error");
+            Assert.That(field, Is.Not.Null);
+            Assert.That(field.value, Is.EqualTo(message));
+            yield return CaptureNativeSelection(field, "MultilineSelection", new Color32(255, 255, 255, 31), 4.5, minimumLines: 4);
+        }
+#endif
+
         [UnityTest]
         public IEnumerator SelectedErrorTextRemainsVisibleInClassic()
         {
@@ -2547,7 +2571,7 @@
             Assert.That(field.worldBound.height, Is.GreaterThan(0f));
             Assert.That(log.contentViewport.worldBound.Contains(field.worldBound.center), Is.True, "The selected message must be on screen");
             double minimum = string.Equals(theme, "dx-high-contrast-theme", StringComparison.Ordinal) ? 7.0 : 4.5;
-            yield return CaptureNativeSelection(field, "LogSelection-" + theme, textSelection, minimum);
+            yield return CaptureNativeSelection(field, "LogSelection-" + theme, textSelection, minimum, minimumLines: 1);
 
             TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
             search.value = "Enemy";
@@ -2556,7 +2580,7 @@
             _terminal.ClearLogFilter(report: false);
         }
 
-        private IEnumerator CaptureNativeSelection(TextField field, string scenario, Color32 overlay, double minimum)
+        private IEnumerator CaptureNativeSelection(TextField field, string scenario, Color32 overlay, double minimum, int minimumLines = 0)
         {
             VisualElement input = field.Q("unity-text-input");
             Assert.That(input.customStyle.TryGetValue(new CustomStyleProperty<Color>("--unity-selection-color"), out Color resolved), Is.True);
@@ -2579,9 +2603,9 @@
             Assert.That(field.cursorIndex, Is.EqualTo(length));
             CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, minimum);
 #if UNITY_6000_3_OR_NEWER
-            if (scenario.StartsWith("LogSelection-", StringComparison.Ordinal))
+            if (0 < minimumLines)
             {
-                AssertSelectionEdge(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, _lastOutcome.Frame.Value.Width);
+                AssertSelectionEdges(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, _lastOutcome.Frame.Value.Width, minimumLines);
             }
 #endif
         }

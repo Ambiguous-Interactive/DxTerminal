@@ -6513,6 +6513,42 @@
                     return;
                 }
                 PaintEdge(context, color, bounds, first.x, bounds.xMax, first.y);
+                /*
+                    Find the first caret on each following line. Soft wraps have no newline in the string,
+                    and the line heights can differ. Search by baseline to avoid measuring every glyph.
+                */
+                float baseline = first.y;
+                while (start + 1 < end)
+                {
+                    int low = start + 1;
+                    int high = end;
+                    float next = last.y;
+                    while (low < high)
+                    {
+                        int middle = low + (high - low) / 2;
+                        float y = range.GetCursorPositionFromStringIndex(middle).y;
+                        if (!float.IsFinite(y))
+                        {
+                            return;
+                        }
+                        if (Mathf.Approximately(y, baseline))
+                        {
+                            low = middle + 1;
+                        }
+                        else
+                        {
+                            high = middle;
+                            next = y;
+                        }
+                    }
+                    if (Mathf.Approximately(next, last.y))
+                    {
+                        break;
+                    }
+                    PaintEdge(context, color, bounds, bounds.xMin, bounds.xMax, next);
+                    baseline = next;
+                    start = low;
+                }
                 PaintEdge(context, color, bounds, bounds.xMin, last.x, last.y);
             }
 
