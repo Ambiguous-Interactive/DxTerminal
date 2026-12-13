@@ -28,6 +28,8 @@ Enter. The command draft stays intact. The search remains active when you close 
 - Choose **Collapse** to group consecutive repeats. The badge counts the originals.
 - Scroll up to read older output. New messages leave the view where you put it. **Jump to latest** resumes following the tail.
 
+On narrow screens, look for **Filter** and **Latest**. The three severity buttons show counts alone, in order from left to right for errors, warnings and messages.
+
 The timestamp shows UTC. Select text in a row and copy it with Ctrl + C or Command + C. For a whole transcript run `copy-log`. Use `copy-log 10` for the last ten lines. See
 [Built-in commands](builtins.md), [Paste](paste.md) and [Undo](undo.md).
 
