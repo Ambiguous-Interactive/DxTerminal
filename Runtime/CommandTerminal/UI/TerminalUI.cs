@@ -4946,6 +4946,87 @@
             return document != null && CommandPaletteUI.IsOpenOn(document);
         }
 
+        private VisualElement MakeLogRow()
+        {
+            TerminalLogRow row = new(this);
+            row.Field.isReadOnly = true;
+            row.Field.multiline = true;
+            row.Field.tabIndex = -1;
+            row.Field.AddToClassList("terminal-output-label");
+            row.Field.RegisterCallback<KeyDownEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (evt.currentTarget is not TextField field || !ConsoleKeyBindings.Matches(evt, terminal.KeyBindings.copy) || field.cursorIndex == field.selectIndex)
+                    {
+                        return;
+                    }
+
+                    terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            row.RegisterCallback<FocusInEvent, TerminalUI>(
+                static (evt, terminal) =>
+                {
+                    if (evt.currentTarget is TerminalLogRow focused)
+                    {
+                        terminal.OnLogRowFocused(focused);
+                    }
+                },
+                this
+            );
+            return row;
+        }
+
+        private void BindLogRow(TerminalLogRow row, LogItem logItem, int repeatCount, string echoMonoTag, bool styleChanged)
+        {
+            row.Bind(logItem, repeatCount, _expandedSequence);
+            LogTextField logText = row.Field;
+            bool sequenceChanged = logText.Sequence != logItem.Sequence;
+            if (sequenceChanged)
+            {
+                if (!string.Equals(logText.value, logItem.message, StringComparison.Ordinal))
+                {
+                    logText.SetValueWithoutNotify(logItem.message);
+                }
+
+                logText.Sequence = logItem.Sequence;
+                logText.SelectRange(0, 0);
+            }
+
+            if (sequenceChanged || styleChanged)
+            {
+                ApplyLogRichContent(logText, logItem, echoMonoTag);
+            }
+        }
+
+        private void BindInlineLogs(LogItem[] rendered, int logCount, string echoMonoTag, bool styleChanged)
+        {
+            VisualElement content = _logScrollView.contentContainer;
+            while (content.childCount < logCount)
+            {
+                content.Add(MakeLogRow());
+            }
+
+            PreserveFocusedLog(content, rendered, logCount);
+            for (int i = content.childCount - 1; logCount <= i; --i)
+            {
+                content.RemoveAt(i);
+            }
+
+            int childCount = content.childCount;
+            for (int i = 0; i < logCount && i < childCount; ++i)
+            {
+                if (content[i] is not TerminalLogRow row)
+                {
+                    continue;
+                }
+
+                BindLogRow(row, rendered[i], _logWindowCache.GetRepeatCount(i), echoMonoTag, styleChanged);
+            }
+        }
+
         private void RefreshLogs()
         {
             /*
@@ -4989,87 +5070,9 @@
             {
                 RefreshLogSeverities(buffer);
             }
-            if (content.childCount != logCount)
+            if (dirty || content.childCount != logCount)
             {
-                dirty = true;
-                if (content.childCount < logCount)
-                {
-                    while (content.childCount < logCount)
-                    {
-                        TerminalLogRow row = new(this);
-                        row.Field.isReadOnly = true;
-                        row.Field.multiline = true;
-                        row.Field.tabIndex = -1;
-                        row.Field.AddToClassList("terminal-output-label");
-                        row.Field.RegisterCallback<KeyDownEvent, TerminalUI>(
-                            static (evt, terminal) =>
-                            {
-                                if (
-                                    evt.currentTarget is not TextField field
-                                    || !ConsoleKeyBindings.Matches(evt, terminal.KeyBindings.copy)
-                                    || field.cursorIndex == field.selectIndex
-                                )
-                                {
-                                    return;
-                                }
-
-                                terminal.HandleLogCopyResult(field, evt, TextFieldCopyCut.TryApply(field, evt, out _, terminal.KeyBindings));
-                            },
-                            this,
-                            TrickleDown.TrickleDown
-                        );
-                        row.RegisterCallback<FocusInEvent, TerminalUI>(
-                            static (evt, terminal) =>
-                            {
-                                if (evt.currentTarget is TerminalLogRow focused)
-                                {
-                                    terminal.OnLogRowFocused(focused);
-                                }
-                            },
-                            this
-                        );
-                        content.Add(row);
-                    }
-                }
-            }
-
-            if (dirty)
-            {
-                PreserveFocusedLog(content, rendered, logCount);
-                for (int i = content.childCount - 1; logCount <= i; --i)
-                {
-                    content.RemoveAt(i);
-                }
-
-                int childCount = content.childCount;
-                for (int i = 0; i < logCount && i < childCount; ++i)
-                {
-                    if (content[i] is not TerminalLogRow row)
-                    {
-                        continue;
-                    }
-
-                    LogItem logItem = rendered[i];
-                    row.Bind(logItem, _logWindowCache.GetRepeatCount(i), _expandedSequence);
-                    LogTextField logText = row.Field;
-                    bool sequenceChanged = logText.Sequence != logItem.Sequence;
-                    if (sequenceChanged)
-                    {
-                        if (!string.Equals(logText.value, logItem.message, StringComparison.Ordinal))
-                        {
-                            logText.SetValueWithoutNotify(logItem.message);
-                        }
-
-                        logText.Sequence = logItem.Sequence;
-                        logText.SelectRange(0, 0);
-                    }
-
-                    if (sequenceChanged || styleChanged)
-                    {
-                        ApplyLogRichContent(logText, logItem, echoMonoTag);
-                    }
-                }
-
+                BindInlineLogs(rendered, logCount, echoMonoTag, styleChanged);
                 if (logCount == content.childCount)
                 {
                     _lastSeenBuffer = buffer;

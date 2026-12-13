@@ -648,6 +648,9 @@
                 "The closed rebuild lands in the swapped document"
             );
 
+            VisualElement swapContainer = swapDocument.rootVisualElement.Q("TerminalContainer");
+            Assert.That(swapContainer.Q<ScrollView>("LogScrollView"), Is.Not.Null, "A closed rebuild creates the log inside its new container");
+
             TextField swapInput = _terminal._commandInput;
             SwapDocumentInInspector(_terminalObject.GetComponent<UIDocument>());
             frameBudget = 600;

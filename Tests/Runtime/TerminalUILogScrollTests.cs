@@ -90,6 +90,17 @@
 
             yield return WaitForLogValue(expected: atEnd - LogView().contentViewport.layout.height, message: "Page Up moves the log back by what one viewport shows");
             Assert.That(LogScroller().value, Is.LessThan(atEnd), "A key the log answered moved it, so the route is not just a consumed key");
+            int budget = FrameBudget;
+            TextField visible = null;
+            while (0 < budget-- && visible == null)
+            {
+                yield return null;
+                visible = LogViewportProbe.FirstFullyVisibleField(LogView());
+            }
+
+            Assert.That(visible, Is.Not.Null, LogViewportProbe.Describe(LogView()));
+            Assert.That(visible.value, Does.Contain("fill line"));
+            Assert.That(LogScroller().value, Is.EqualTo(atEnd - LogView().contentViewport.layout.height).Within(Tolerance));
             _terminal.keyBindings.pageUp = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F6) };
             float before = LogScroller().value;
             yield return SendKey(KeyCode.F6);
@@ -100,6 +111,54 @@
             yield return null;
             yield return null;
             Assert.That(LogScroller().value, Is.EqualTo(before).Within(0.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator PageUpDuringAResizeStaysDetachedAsNewLinesArrive()
+        {
+            yield return SpawnOpenTerminal();
+            yield return FillTheLog();
+            yield return WaitForLogAtEnd(FillMarker, "The log starts at the end");
+
+            // Queue the height change and page before the next layout pass.
+            ScrollView log = LogView();
+            Scroller bar = LogScroller();
+            float page = log.contentViewport.layout.height;
+            float target = bar.value - page;
+            Assert.That(target, Is.GreaterThan(page));
+            log.style.maxHeight = page - Mathf.Min(46f, page * 0.25f);
+            using (KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.PageUp, EventModifiers.None))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(key);
+            }
+
+            Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), "Use the page height at key delivery");
+            int remaining = FrameBudget;
+            int stable = 0;
+            float lastHeight = page;
+            float lastRange = bar.highValue;
+            while (0 < remaining-- && stable < StableLayoutFrames)
+            {
+                yield return null;
+                float height = log.contentViewport.layout.height;
+                bool smaller = 0f < height && height + Tolerance < page;
+                bool settled = Mathf.Abs(height - lastHeight) < Tolerance && Mathf.Abs(bar.highValue - lastRange) < Tolerance;
+                stable = smaller && settled ? stable + 1 : 0;
+                lastHeight = height;
+                lastRange = bar.highValue;
+            }
+
+            Assert.That(stable, Is.EqualTo(StableLayoutFrames), LogViewportProbe.Describe(log));
+            Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), "The resize cannot turn Page Up into a jump to the end. " + LogViewportProbe.Describe(log));
+            Assert.That(LogViewportProbe.FirstFullyVisibleField(log), Is.Not.Null);
+            Terminal.Log(LateLine);
+            for (int frame = 0; frame < StableLayoutFrames; ++frame)
+            {
+                yield return null;
+                Assert.That(bar.value, Is.EqualTo(target).Within(Tolerance), LogViewportProbe.Describe(log));
+            }
+            Button latest = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
+            Assert.That(latest.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
         }
 
         [UnityTest]
@@ -123,12 +182,11 @@
                 Is.True
             );
             DefaultTerminalInput.Instance.CommandText = draft;
-            yield return null;
-            yield return null;
+            yield return WaitForLogAtEnd(FillMarker, "The draft and its completion hints have finished resizing the log");
 
-            float atEnd = LogScroller().value;
+            float target = LogScroller().value - LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "Paging away shows the jump control");
+            yield return WaitForLogValue(target, "Paging away shows the jump control");
             Button button = _terminal._uiDocument.rootVisualElement.Q<Button>("JumpToLatestButton");
             Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             button.Focus();
@@ -169,22 +227,16 @@
             yield return WaitForLogAtEnd(FillMarker, "The log starts at the end");
             const string draft = "unfinished command";
             DefaultTerminalInput.Instance.CommandText = draft;
-            yield return null;
-            yield return null;
+            // Completing a draft can resize the viewport and replace the last realized row.
+            yield return WaitForLogAtEnd(FillMarker, "The final line is still visible after editing the draft");
 
-            VisualElement content = LogView().contentContainer;
-            TextField row = content[content.childCount - 1].Q<TextField>();
-            row.Focus();
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && !_terminal.LogOwnsFocus)
-            {
-                yield return null;
-            }
-
+            TextField row = LogViewportProbe.LastRow(LogView());
+            Assert.That(row, Is.Not.Null, LogViewportProbe.Describe(LogView()));
+            yield return LogViewportProbe.FocusText(LogView(), row, FrameBudget);
             Assert.That(_terminal.LogOwnsFocus, Is.True, "A selected log row owns panel focus");
-            float atEnd = LogScroller().value;
+            float target = LogScroller().value - LogView().contentViewport.layout.height;
             yield return SendKey(KeyCode.PageUp);
-            yield return WaitForLogValue(atEnd - LogView().contentViewport.layout.height, "Page Up still scrolls when a log row owns focus");
+            yield return WaitForLogValue(target, "Page Up still scrolls when a log row owns focus");
             yield return SendKey(KeyCode.Home, EventModifiers.Control);
             yield return WaitForLogValue(0f, "Control Home reaches the oldest line from a log row");
             yield return SendKey(KeyCode.End, EventModifiers.Control);
@@ -205,7 +257,7 @@
             controller.Pressed = "escape";
             Assert.That(controller.ShouldHandleInputThisFrame, Is.True, "Close remains available while selecting a log line");
             controller.Tick();
-            frameBudget = FrameBudget;
+            int frameBudget = FrameBudget;
             while (0 < frameBudget-- && !_terminal.IsClosed)
             {
                 yield return null;
@@ -428,18 +480,23 @@
 
         private IEnumerator WaitForLogAtEnd(string expectedLastLine, string message)
         {
+            int stableFrames = 0;
             int frameBudget = FrameBudget;
-            while (0 < frameBudget--)
+            float lastHeight = -1f;
+            float lastRange = -1f;
+            while (0 < frameBudget-- && stableFrames < StableLayoutFrames)
             {
-                Scroller scroller = LogScroller();
-                if (0f < scroller.highValue && scroller.highValue - scroller.value < Tolerance && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal))
-                {
-                    break;
-                }
-
                 yield return null;
+                Scroller scroller = LogScroller();
+                float height = LogView().contentViewport.layout.height;
+                bool sized = 0f < height && Mathf.Abs(lastHeight - height) < Tolerance && Mathf.Abs(lastRange - scroller.highValue) < Tolerance;
+                bool atEnd = 0f < scroller.highValue && Mathf.Abs(scroller.highValue - scroller.value) < Tolerance;
+                stableFrames = sized && atEnd && LastLogText().Contains(expectedLastLine, StringComparison.Ordinal) ? stableFrames + 1 : 0;
+                lastHeight = height;
+                lastRange = scroller.highValue;
             }
 
+            Assert.That(stableFrames, Is.EqualTo(StableLayoutFrames), $"{message}. {LogViewportProbe.Describe(LogView())}");
             Scroller settled = LogScroller();
             Assert.That(0f < settled.highValue, Is.True, "The log content overflows the view");
             Assert.That(settled.highValue - settled.value, Is.LessThan(Tolerance), message);
@@ -454,18 +511,13 @@
                 yield return null;
             }
 
-            Assert.That(LogScroller().value, Is.EqualTo(expected).Within(Tolerance), message);
+            Assert.That(LogScroller().value, Is.EqualTo(expected).Within(Tolerance), $"{message}. {LogViewportProbe.Describe(LogView())}");
         }
 
         private string LastLogText()
         {
-            VisualElement content = LogView().contentContainer;
-            if (0 == content.childCount)
-            {
-                return string.Empty;
-            }
-
-            return content[content.childCount - 1].Q<TextField>()?.value ?? string.Empty;
+            TextField field = LogViewportProbe.LastRow(LogView());
+            return field?.value ?? string.Empty;
         }
 
         private IEnumerator SendKey(KeyCode keyCode, EventModifiers modifiers = EventModifiers.None)
