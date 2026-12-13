@@ -62,8 +62,9 @@ widget aliases for theme pack discovery. Old assets still generate their origina
 - The same lint keeps controls consistent. Buttons, chips, tabs, palette rows and the input and search fields give all four border sides one value. Draw an indicator such as the
   current tab's accent bar as a child element. Input text never takes an error or warning color.
 - The log and search use `var(--text-selection-overlay)` because Unity paints native selection over the glyphs. Generated sheets derive the tint from the surface and text-selection
-  roles. Classic sheets inherit a translucent default. The command and Quick launch inputs draw syntax above the selection and use `var(--dxt-text-selection)` or
-  `var(--button-hover-bg)` in Classic. Check the letters and the highlight in rendered frames.
+  roles. Classic sheets can override the inherited tint. Check both the selected letters and the background after blending the tint. Classic command echoes use the corrected log
+  colors for syntax. The command and Quick launch inputs draw syntax above the selection and use `var(--dxt-text-selection)` or `var(--button-hover-bg)` in Classic. Check the
+  letters and the highlight in rendered frames.
 - UI Toolkit has no `:focus-within`, so input state is a class on the container: `input-container--focused` and `palette-input-container--focused` select `selection-line`;
   `palette-input-container--failed` selects `error-line` and comes after the focused rule, so it wins while the input holds focus. Focused buttons get an `accent` border and keep
   their fill.

@@ -409,6 +409,7 @@
         private TerminalCompletionView _completionView;
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
+        private CommandInputHighlight.Palette _classicEcho;
         private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
@@ -5970,6 +5971,11 @@
             _syntaxPalette.Apply(evt.customStyle);
             if (_logColors.Apply(evt.customStyle))
             {
+                if (_logColors.IsClassic)
+                {
+                    _classicEcho ??= new CommandInputHighlight.Palette();
+                    _classicEcho.ApplyClassic(_logColors.EchoText);
+                }
                 _lastSeenSyntaxPaletteVersion = -1;
             }
         }
@@ -6011,8 +6017,9 @@
             if (logItem.type == TerminalLogType.Input && Terminal.Shell is CommandShell shell && !string.IsNullOrWhiteSpace(logItem.message))
             {
                 _echoClassifier.Classify(logItem.message, shell, _echoSpans);
-                string richText = _syntaxPalette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
-                Color echoInk = _syntaxPalette.Ink;
+                CommandInputHighlight.Palette palette = _logColors.IsClassic ? _classicEcho : _syntaxPalette;
+                string richText = palette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
+                Color echoInk = palette.Ink;
                 logText.SetEchoHighlight(richText, echoInk);
                 return;
             }
@@ -6184,6 +6191,7 @@
                 }
 
                 _colorVersion = _colors.Version;
+                PaletteVersion = -1;
                 StyleColor time = expanded ? _colors.ExpandedTime : _colors.Time;
                 StyleColor text = _type switch
                 {

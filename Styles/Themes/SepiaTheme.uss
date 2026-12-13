@@ -1,5 +1,6 @@
 .sepia-theme {
     /* Backgrounds */
+    --text-selection-overlay: rgba(0, 0, 255, 0.05);
     --terminal-bg: rgba(90, 70, 50, 0.8);
     --button-bg: rgba(110, 90, 70, 1);
     --input-field-bg: rgba(80, 60, 40, 0.7);

@@ -61,7 +61,7 @@
             ("white", Color.white),
         };
 
-        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control = null)
+        internal static (double Ratio, string Backdrop) Measure(Color foreground, Color surface, Color? backdropLayer, Color? control = null, Color? selection = null)
         {
             double worstRatio = double.PositiveInfinity;
             string worstBackdrop = string.Empty;
@@ -73,9 +73,13 @@
                 {
                     background = Over(fill, background);
                 }
-                double front = Luminance(Over(foreground, background));
-                double back = Luminance(background);
-                double ratio = (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
+                Color letters = Over(foreground, background);
+                double ratio = Ratio(letters, background);
+                if (selection is Color overlay)
+                {
+                    // Unity tints both the letters and the surface. Keep the weaker of the two states.
+                    ratio = Math.Min(ratio, Ratio(Over(overlay, letters), Over(overlay, background)));
+                }
                 if (ratio < worstRatio)
                 {
                     worstRatio = ratio;
@@ -96,10 +100,10 @@
             return terminal;
         }
 
-        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
+        internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;
-            if (minimum <= Measure(ink, panel, raised, badge).Ratio)
+            if (minimum <= Measure(ink, panel, raised, badge, selection).Ratio)
             {
                 return ink;
             }
@@ -109,8 +113,8 @@
                 eight-bit color so a channel rounded at draw time cannot drop it
                 below the target. Keep the lightest change that passes.
              */
-            double dark = Measure(Color.black, panel, raised, badge).Ratio;
-            double light = Measure(Color.white, panel, raised, badge).Ratio;
+            double dark = Measure(Color.black, panel, raised, badge, selection).Ratio;
+            double light = Measure(Color.white, panel, raised, badge, selection).Ratio;
             Color best = dark < light ? Color.white : Color.black;
             int endpoint = dark < light ? 255 : 0;
             int low = -1;
@@ -119,7 +123,7 @@
             {
                 int step = (low + high) / 2;
                 Color candidate = new(Mix(ink.r, step), Mix(ink.g, step), Mix(ink.b, step));
-                if (minimum <= Measure(candidate, panel, raised, badge).Ratio)
+                if (minimum <= Measure(candidate, panel, raised, badge, selection).Ratio)
                 {
                     best = candidate;
                     high = step;
@@ -156,6 +160,13 @@
                 foreground.g * foreground.a + opaqueBackground.g * remaining,
                 foreground.b * foreground.a + opaqueBackground.b * remaining
             );
+        }
+
+        private static double Ratio(Color ink, Color fill)
+        {
+            double front = Luminance(ink);
+            double back = Luminance(fill);
+            return (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05);
         }
 
         private static double Luminance(Color color)

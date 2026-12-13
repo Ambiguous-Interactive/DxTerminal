@@ -211,15 +211,25 @@
 #endif
         }
 
-        private static double CardContrast(Rgb text, Rgb terminal, Rgb card, Rgb? layer)
+        private static double CardContrast(Rgb text, Rgb terminal, Rgb card, Rgb? layer, Rgb? selection = null)
         {
             double worst = double.PositiveInfinity;
             foreach ((string _, Rgb game) in Backdrops)
             {
                 Rgb surface = card.Over(terminal.Over(game));
                 Rgb background = layer?.Over(surface) ?? surface;
-                double back = background.Luminance();
-                double front = text.Over(background).Luminance();
+                Rgb letters = text.Over(background);
+                Measure(letters, background);
+                if (selection is Rgb overlay)
+                {
+                    Measure(overlay.Over(letters), overlay.Over(background));
+                }
+            }
+
+            void Measure(Rgb ink, Rgb fill)
+            {
+                double back = fill.Luminance();
+                double front = ink.Luminance();
                 worst = Math.Min(worst, (Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05));
             }
             return worst;
@@ -263,8 +273,10 @@
                     Rgb card = expanded ? colors["button-bg"] : new Rgb(0, 0);
                     Rgb? badgeFill = badge ? colors["button-bg"] : null;
                     Rgb original = colors[text];
-                    double before = CardContrast(original, background, card, badgeFill);
-                    Color result = ThemeContrast.LogInk(original.ToColor(), surface, expanded ? card.ToColor() : null, badgeFill?.ToColor(), marker);
+                    Rgb overlay = colors.TryGetValue("text-selection-overlay", out Rgb tint) ? tint : new Rgb(0x7CA7E1, 0.10);
+                    Rgb? selection = badge || marker ? null : overlay;
+                    double before = CardContrast(original, background, card, badgeFill, selection);
+                    Color result = ThemeContrast.LogInk(original.ToColor(), surface, expanded ? card.ToColor() : null, badgeFill?.ToColor(), marker, selection?.ToColor());
                     Assert.That(result.Equals(original.ToColor()), Is.EqualTo(threshold <= before), theme.Key + " " + text);
                     if (before < threshold)
                     {
@@ -272,7 +284,7 @@
                     }
 
                     Rgb actual = new(result.r, result.g, result.b, result.a);
-                    double after = CardContrast(actual, background, card, badgeFill);
+                    double after = CardContrast(actual, background, card, badgeFill, selection);
                     if (after < threshold)
                     {
                         failures.Add($"{theme.Key} {text} ({before:F2} to {after:F2})");
@@ -289,9 +301,19 @@
         [TestCase("dx-paper-theme")]
         [TestCase("phosphor-theme")]
         [TestCase(HighContrastTheme)]
+        [TestCase("dimmed-theme")]
+        [TestCase("eldritch-horror-theme")]
         public void NativeSelectionKeepsTheInkVisibleOverThePanelAndInput(string theme)
         {
-            Dictionary<string, Rgb> colors = Themes.Value[theme];
+            Dictionary<string, Rgb> colors = null;
+            foreach (string sheet in ClassicSheets())
+            {
+                if (ParseThemes(sheet).TryGetValue(theme, out colors))
+                {
+                    break;
+                }
+            }
+            Assert.That(colors, Is.Not.Null, theme);
             Rgb overlay = colors["text-selection-overlay"];
             double minimum = string.Equals(theme, HighContrastTheme, StringComparison.Ordinal) ? HighContrastTextMinimum : 4.5;
             foreach ((string backdrop, Rgb game) in Backdrops)
