@@ -3345,18 +3345,13 @@ export function parseTestStatus(text, seenRunning = false) {
     return { finished: false, running: false, summary: null };
   }
   const summary = parsed.Summary ?? parsed.summary ?? null;
-  const status = typeof parsed.status === "string" ? parsed.status.toLowerCase() : "";
-  const running = /in_progress|^running$|started/u.test(status);
-  if (running || (status === "idle" && !seenRunning)) {
-    return { finished: false, running, summary };
-  }
-  if (summary && Number(summary.total ?? 0) > 0) {
-    return { finished: true, running, summary };
-  }
-  if ((status === "completed" || status === "idle") && summary) {
-    return { finished: true, running, summary };
-  }
-  return { finished: false, running, summary };
+  const state = parsed.status ?? parsed.Status;
+  const status = typeof state === "string" ? state.toLowerCase() : "";
+  const running = status === "in_progress" || status === "running" || status === "started";
+  // A negative state such as "not_started" can carry a stale summary.
+  const terminal = status === "completed" || (status === "idle" && seenRunning)
+    || (state == null && Number(summary?.total ?? 0) > 0);
+  return { finished: terminal && summary !== null, running, summary };
 }
 
 /**
@@ -3684,11 +3679,13 @@ export async function awaitRunResult({
   read,
   beforePoll = null,
   acceptPipelineNoMatch = false,
+  requestedAt = null,
   pollIntervalMs = 2_000,
   now = () => Date.now(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 }) {
   let payload = initial;
+  const startDeadline = Math.min(deadline, (requestedAt ?? now()) + RUN_START_GRACE_MS);
   /*
       "Seen in flight" is only recorded from a poll. The answer to our own
       `run_tests` request is the bridge's word about that request, and taking it
@@ -3713,7 +3710,8 @@ export async function awaitRunResult({
       return observed.summary;
     }
 
-    const remainingMs = deadline - now();
+    const pending = !seenRunning && !acceptPipelineNoMatch;
+    const remainingMs = (pending ? startDeadline : deadline) - now();
     if (remainingMs <= 0) {
       return null;
     }
@@ -3722,11 +3720,12 @@ export async function awaitRunResult({
     // interval past it: that round-trip is the one most likely to time out on a
     // busy editor, and it buys nothing once the budget is spent.
     await sleep(Math.max(1, Math.min(pollIntervalMs, remainingMs)));
-    if (beforePoll !== null) {
+    // A quiet-editor wait can consume the whole start window before the first poll.
+    if (seenRunning && beforePoll !== null) {
       await beforePoll();
     }
 
-    payload = await read();
+    payload = await read(pending);
     seenRunning ||= parseTestStatus(payload, false).running;
   }
 }
@@ -3763,13 +3762,26 @@ export async function awaitTestRunResult({
     if (uncertain) {
       return { summary: null, detail: "the test-start response was lost and no owner reporter can attribute its status" };
     }
+    const start = requestedAt ?? Date.now();
+    const startup = testStartSignal(signal, start, deadline);
     const summary = await awaitRunResult({
       initial,
       previousKey,
       deadline,
+      requestedAt: start,
       beforePoll,
       acceptPipelineNoMatch: pipelineStarted,
-      read: () => pollTestStatus(client, signal)
+      read: async (pending) => {
+        if (!pending) return pollTestStatus(client, signal);
+        signal?.throwIfAborted();
+        if (startup.aborted) return null;
+        try {
+          return await pollTestStatus(client, startup);
+        } catch (error) {
+          if (!startup.aborted || signal?.aborted) throw error;
+          return null;
+        }
+      }
     });
     return {
       summary,

@@ -108,8 +108,8 @@ A filter that matches no tests produces no run claim. Pipeline clears the previo
 `test_status` for the exact empty discovery result while the owner request is pending. An arriving claim takes priority. A lost reply never triggers a second start. A zero-match
 leg fails the command only when every leg matches zero tests.
 
-Without the reporter compiled in the editor, the command falls back to polling the bridge (`test_status` plus a run key). The claim path replaces that poll, not the `run_tests`
-request.
+Without the reporter, the command polls `test_status` and compares run keys. A matching Pipeline receipt or a running status allows the full leg deadline. Only a poll that sees
+`started`, `in_progress` or `running` lets an identical result count again. A stale reply or a `not_started` status alone cannot extend the 25 s startup window.
 
 ## Tests
 

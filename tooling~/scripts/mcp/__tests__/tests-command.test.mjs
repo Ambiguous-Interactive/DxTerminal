@@ -71,6 +71,12 @@ test("run_tests status decoding is data-driven across bridge generations", () =>
     ['{"summary":{"total":3,"passed":2,"failed":1,"skipped":0},"status":"Completed"}', false, true, false, 3],
     ['{"status":"in_progress"}', false, false, true, null],
     ['{"status":"Running"}', false, false, true, null],
+    ['{"status":"Started"}', false, false, true, null],
+    ['{"Status":"Running","Summary":{"total":20}}', false, false, true, 20],
+    ['{"Status":"not_started","Summary":{"total":20}}', false, false, false, 20],
+    ['{"Status":"Completed","Summary":{"total":0}}', false, true, false, 0],
+    ['{"status":"not_started","summary":{"total":1}}', false, false, false, 1],
+    ['{"status":"not_in_progress","summary":{"total":1}}', true, false, false, 1],
     // Idle before the run starts must never end the poll - the summary may
     // be a stale previous run (the false-green trap).
     ['{"summary":{"total":0},"status":"idle"}', false, false, false, 0],
