@@ -121,6 +121,48 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ChangingDocumentsRebuildsActionsInTheNewTree()
+        {
+            yield return SpawnTerminal(open: true);
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return Settle();
+            UIDocument original = _terminal._uiDocument;
+            VisualElement sibling = new();
+            original.rootVisualElement.Add(sibling);
+            VisualElement first = original.rootVisualElement.Q("TerminalActionsView");
+            Assert.That(first, Is.Not.Null);
+
+            GameObject replacement = new("Replacement document");
+            try
+            {
+                replacement.SetActive(false);
+                UIDocument document = replacement.AddComponent<UIDocument>();
+                document.panelSettings = _panelSettings;
+                replacement.SetActive(true);
+                _terminal._uiDocument = document;
+
+                int budget = FrameBudget;
+                while (0 < budget-- && document.rootVisualElement.Q("TerminalContainer") == null)
+                {
+                    yield return null;
+                }
+
+                yield return Settle();
+                VisualElement view = document.rootVisualElement.Q("TerminalActionsView");
+                Assert.That(view, Is.Not.Null, "The editor refresh should build Actions in the replacement document");
+                Assert.That(view, Is.Not.SameAs(first));
+                Assert.That(original.rootVisualElement.Q("TerminalActionsView"), Is.Null);
+                Assert.That(original.rootVisualElement.Contains(sibling), Is.True);
+                Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            }
+            finally
+            {
+                _terminal._uiDocument = original;
+                Object.Destroy(replacement);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SelectingActionsBeforeTheFirstOpenBuildsTheViewOnOpen()
         {
             yield return SpawnTerminal(open: false);

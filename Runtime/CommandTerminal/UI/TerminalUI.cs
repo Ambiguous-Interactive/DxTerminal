@@ -3557,6 +3557,13 @@
                 definition is written after InitializeFont below.
              */
             SetFont(_persistedFont != null ? _persistedFont : CurrentFont);
+            // An Inspector document change can rebuild the tree without first calling TeardownUI.
+            if (_syntaxStyleRoot != null)
+            {
+                _syntaxStyleRoot.UnregisterCallback<CustomStyleResolvedEvent>(OnSyntaxStyleResolved);
+                _syntaxStyleRoot.RemoveFromHierarchy();
+            }
+            _actionsView = null;
             uiRoot.Clear();
             VisualElement root = new();
             uiRoot.Add(root);
