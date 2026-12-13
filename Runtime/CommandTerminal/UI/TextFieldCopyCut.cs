@@ -13,14 +13,9 @@
         command line with shift+arrows could paste over it and nothing else -
         the selection could not leave the field (#194).
 
-        The write goes through TerminalClipboard.TryWrite, the same verified
-        path the copy commands use, so a platform that will not keep the text
-        (tvOS has no clipboard, a browser may demand a gesture) reports the
-        refusal instead of failing silently. A refused copy leaves the key
-        unconsumed and nothing changed; a refused cut also leaves the
-        selection in the field, because deleting text the clipboard never
-        took is data loss, not a cut. The degradation is the paste path's
-        own: an empty clipboard read leaves the key alone the same way.
+        A refused copy leaves the key available to the platform. Consume
+        a refused cut so the default field action cannot erase the selection
+        after TerminalClipboard could not confirm the write.
 
         The copied span is snapped to character boundaries like a paste, so a
         caret the field reports inside a surrogate pair cannot put half a
@@ -77,7 +72,7 @@
             if (!TerminalClipboard.TryWrite(value.Substring(start, end - start)))
             {
                 caret = null;
-                return false;
+                return isCut;
             }
 
             if (!isCut)

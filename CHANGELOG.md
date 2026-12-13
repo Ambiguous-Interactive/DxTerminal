@@ -129,6 +129,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Keep the reading position and text selection when the log starts recycling rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Fix the severity labels for a single error, warning or message ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Show missing emoji in the command input, log and Quick launch with a monochrome fallback ([#187](https://github.com/Ambiguous-Interactive/DxTerminal/issues/187)).
 - Skip empty and null ignore patterns when cleaning command arguments ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
