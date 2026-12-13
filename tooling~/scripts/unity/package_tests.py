@@ -448,7 +448,25 @@ def verify_methods(project: Path, dest: Path, output: Path) -> None:
         raise ValueError("Release assembly lacks the two retained methods or has an unexpected root. See methods.json")
 
 
-def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: str) -> None:
+def check_release_report(report: object, version: str, platform: str) -> None:
+    if not isinstance(report, dict) or report.get("error"):
+        raise ValueError("Missing release report or player exception. See player-report.json")
+    expected = {"Win64": "WindowsPlayer", "WebGL": "WebGLPlayer"}
+    if platform not in expected or report.get("platform") != expected[platform] or report.get("version") != version:
+        raise ValueError(f"Expected a {platform} release report from Unity {version}")
+    for field in ("aot", "symbols", "catalog", "calls", "filtered", "playerTier", "passed"):
+        if report.get(field) is not True:
+            raise ValueError(f"Release player did not confirm {field}")
+    if platform == "WebGL":
+        browser = report.get("browserUserAgent")
+        if not isinstance(browser, str) or not browser.strip():
+            raise ValueError("WebGL release report missing browserUserAgent")
+        clipboard = report.get("clipboard")
+        if not isinstance(clipboard, str) or "did not keep" not in clipboard:
+            raise ValueError("Browser without a gesture did not report a clipboard refusal")
+
+
+def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: str, version: str) -> None:
     trial = ROOT / "tooling~/compat/profile-trial"
     dest = raw / platform
     project = dest / "p"
@@ -489,15 +507,15 @@ def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: st
                                 "-dxReport", str(result), "-logFile", str(dest / "player.log")], 90, dest / "native.log")
             if code:
                 reasons.append(f"Standalone release exited {code}")
-        report = json.loads(result.read_text(encoding="utf-8-sig"))
-        if report.get("passed") is not True:
-            reasons.append("Release probe failed")
-        if platform == "WebGL" and "did not keep" not in report.get("clipboard", ""):
-            reasons.append("Browser without a gesture did not report a clipboard refusal")
+        try:
+            check_release_report(json.loads(result.read_text(encoding="utf-8-sig")), version, platform)
+        except (OSError, ValueError) as exc:
+            reasons.append(str(exc))
         if reasons:
             raise ValueError(". ".join(reasons))
     finally:
         for file in (log, dest / "build-console.log", dest / "build.txt", dest / "player.log", dest / "player-report.json",
+                     dest / "native.log", dest / "browser.log",
                      project / "Library/scene-check.txt", project / "Temp/DxCommandTerminalCompatibilityBake.link.xml"):
             copy_text(file, output / file.name)
 
@@ -792,7 +810,7 @@ def main() -> int:
             if args.graphics and (project / "Library/ScriptAssemblies/WallstopStudios.DxCommandTerminal.Editor.dll").is_file():
                 for platform in ("Win64", "WebGL"):
                     try:
-                        verify_release(unity, project, raw, out, platform)
+                        verify_release(unity, project, raw, out, platform, args.version)
                     except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
                         report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
