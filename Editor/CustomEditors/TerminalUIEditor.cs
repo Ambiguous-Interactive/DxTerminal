@@ -4,7 +4,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
-    using System.IO;
     using Attributes;
     using Backend;
     using DxCommandTerminal.Helper;
@@ -25,6 +24,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     [CustomEditor(typeof(TerminalUI))]
     public sealed class TerminalUIEditor : Editor
     {
+        private const string DefaultPanelGuid = "377752b5bbad35946929e3209f026e8c";
+        private const string DefaultFontPackGuid = "63dd8088b3194ac3a9eae9e12b8d6e83";
         private const string DefaultThemePackGuid = "6dac1d93083d4776a6e29ebef180573a";
 
         private static readonly TimeSpan CycleInterval = TimeSpan.FromSeconds(0.75);
@@ -114,61 +115,44 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private static void HandleComponentAdded(Component addedComponent)
         {
-            bool anyChange = false;
             if (addedComponent is TerminalUI terminal && terminal != null)
             {
                 CheckForUIDocumentProblems(terminal);
 
                 if (terminal._themePack == null)
                 {
-                    terminal._themePack = AssetDatabase.LoadAssetAtPath<TerminalThemePack>(AssetDatabase.GUIDToAssetPath(DefaultThemePackGuid));
-                    if (terminal._themePack == null)
-                    {
-                        TerminalThemePack[] themePacks = LoadAll<TerminalThemePack>();
-                        int themePackIndex = Array.FindIndex(themePacks, static themePack =>
-                        {
-                            return string.Equals(themePack.name, "Minimal", StringComparison.OrdinalIgnoreCase);
-                        });
-                        if (themePackIndex < 0)
-                        {
-                            themePackIndex = themePacks.Length - 1;
-                        }
-
-                        if (0 <= themePackIndex)
-                        {
-                            terminal._themePack = themePacks[themePackIndex];
-                        }
-                    }
-
-                    _ = TrySetupDefaultTheme(terminal);
+                    terminal._themePack = LoadDefault<TerminalThemePack>(DefaultThemePackGuid);
+                    TrySetupDefaultTheme(terminal);
                 }
 
                 if (terminal._fontPack == null)
                 {
-                    TerminalFontPack[] fontPacks = LoadAll<TerminalFontPack>();
-                    int fontPackIndex = Array.FindIndex(fontPacks, fontPack =>
-                    {
-                        return string.Equals(fontPack.name, "Minimal", StringComparison.OrdinalIgnoreCase);
-                    });
-                    if (fontPackIndex < 0)
-                    {
-                        fontPackIndex = fontPacks.Length - 1;
-                    }
-
-                    if (0 <= fontPackIndex && fontPackIndex < fontPacks.Length)
-                    {
-                        TerminalFontPack fontPack = fontPacks[fontPackIndex];
-                        terminal._fontPack = fontPack;
-                        _ = TrySetupDefaultFont(terminal);
-                    }
+                    terminal._fontPack = LoadDefault<TerminalFontPack>(DefaultFontPackGuid);
+                    TrySetupDefaultFont(terminal);
                 }
 
-                terminal.gameObject.AddComponent<TerminalKeyboardController>();
-                terminal.gameObject.AddComponent<TerminalThemePersister>();
+                if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard))
+                {
+                    keyboard = terminal.gameObject.AddComponent<TerminalKeyboardController>();
+                }
+                if (keyboard.terminal == null)
+                {
+                    keyboard.terminal = terminal;
+                    EditorUtility.SetDirty(keyboard);
+                }
+
+                if (!terminal.TryGetComponent(out TerminalThemePersister persistence))
+                {
+                    persistence = terminal.gameObject.AddComponent<TerminalThemePersister>();
+                }
+                if (persistence.terminal == null)
+                {
+                    persistence.terminal = terminal;
+                    EditorUtility.SetDirty(persistence);
+                }
 
                 EditorUtility.SetDirty(terminal);
                 EditorUtility.SetDirty(terminal.gameObject);
-                anyChange = true;
             }
             else
             {
@@ -180,7 +164,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                         {
                             keyboardController.terminal = terminal;
                             EditorUtility.SetDirty(keyboardController);
-                            anyChange = true;
                         }
 
                         break;
@@ -191,7 +174,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                         {
                             themePersister.terminal = terminal;
                             EditorUtility.SetDirty(themePersister);
-                            anyChange = true;
                         }
 
                         break;
@@ -207,14 +189,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                                 playerInputController.terminal = terminal;
                                 EditorUtility.SetDirty(playerInputController);
                                 EditorUtility.SetDirty(playerInput.gameObject);
-                                anyChange = true;
                             }
 
                             if (playerInput.TryGetComponent(out TerminalKeyboardController keyboardController))
                             {
                                 keyboardController.enabled = false;
                                 EditorUtility.SetDirty(keyboardController);
-                                anyChange = true;
                             }
                         }
 
@@ -223,45 +203,21 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 #endif
                 }
             }
+        }
 
-            if (anyChange)
-            {
-                AssetDatabase.SaveAssets();
-            }
+        private static T LoadDefault<T>(string guid)
+            where T : Object
+        {
+            string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+            return string.IsNullOrWhiteSpace(assetPath) ? null : AssetDatabase.LoadAssetAtPath<T>(assetPath);
         }
 
         private static T[] LoadAll<T>()
             where T : Object
         {
-            List<string> directories = new();
-
-            string directory = DirectoryHelper.GetCallerScriptDirectory();
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                DirectoryInfo directoryInfo = new(directory);
-                if (directoryInfo.Exists)
-                {
-                    directory = DirectoryHelper.FindPackageRootPath(directory);
-                    directory = DirectoryHelper.AbsoluteToUnityRelativePath(directory);
-                    directories.Add(directory);
-                }
-            }
-
-            if (Directory.Exists(Path.Combine(Application.dataPath, "Packages")))
-            {
-                directories.Add("Packages");
-            }
-
-            if (Directory.Exists(Path.Combine(Application.dataPath, "Library")))
-            {
-                directories.Add("Library");
-            }
-
-            directories.Add("Assets");
-
             HashSet<T> unique = new();
             List<T> ordered = new();
-            string[] assetGuids = AssetDatabase.FindAssets($"t:{typeof(T).Name}", directories.ToArray());
+            string[] assetGuids = AssetDatabase.FindAssets($"t:{typeof(T).Name}");
             foreach (string guid in assetGuids)
             {
                 string assetPath = AssetDatabase.GUIDToAssetPath(guid);
@@ -294,61 +250,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return anyChanged;
             }
 
-            string[] panelSettingGuids;
-            string absoluteStylesPath = DirectoryHelper.FindAbsolutePathToDirectory("Styles");
-            if (!string.IsNullOrWhiteSpace(absoluteStylesPath))
+            PanelSettings settings = LoadDefault<PanelSettings>(DefaultPanelGuid);
+            if (settings == null)
             {
-                panelSettingGuids = AssetDatabase.FindAssets("t:PanelSettings", new[] { absoluteStylesPath });
-                TryFindTerminalSettings();
-                if (terminal._uiDocument.panelSettings != null)
-                {
-                    return true;
-                }
+                return anyChanged;
             }
 
-            List<string> directories = new();
-            if (Directory.Exists(Path.Combine(Application.dataPath, "Library")))
-            {
-                directories.Add("Library");
-            }
-
-            if (Directory.Exists(Path.Combine(Application.dataPath, "Packages")))
-            {
-                directories.Add("Packages");
-            }
-
-            directories.Add("Assets");
-            panelSettingGuids = AssetDatabase.FindAssets("t:PanelSettings", directories.ToArray());
-            TryFindTerminalSettings();
-            return anyChanged;
-
-            void TryFindTerminalSettings()
-            {
-                foreach (string guid in panelSettingGuids)
-                {
-                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-                    if (string.IsNullOrWhiteSpace(assetPath))
-                    {
-                        continue;
-                    }
-
-                    if (!assetPath.Contains("TerminalSettings", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    PanelSettings panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(assetPath);
-
-                    if (panelSettings == null)
-                    {
-                        continue;
-                    }
-
-                    terminal._uiDocument.panelSettings = panelSettings;
-                    anyChanged = true;
-                    return;
-                }
-            }
+            terminal._uiDocument.panelSettings = settings;
+            EditorUtility.SetDirty(terminal._uiDocument);
+            return true;
         }
 
         private static void RenderCommandManipulationHeader()
@@ -422,12 +332,17 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private static bool TrySetupDefaultTheme(TerminalUI terminal)
         {
-            if (!string.IsNullOrWhiteSpace(terminal.CurrentTheme) && terminal._themePack != null && NamesContain(terminal._themePack._themeNames, terminal.CurrentTheme))
+            if (
+                !string.IsNullOrWhiteSpace(terminal.CurrentTheme)
+                && terminal._themePack != null
+                && terminal._themePack._themeNames != null
+                && NamesContain(terminal._themePack._themeNames, terminal.CurrentTheme)
+            )
             {
                 return false;
             }
 
-            if (terminal._themePack == null || terminal._themePack._themeNames.Count == 0)
+            if (terminal._themePack == null || terminal._themePack._themeNames is not { Count: > 0 })
             {
                 return false;
             }
@@ -491,7 +406,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private static bool TrySetupDefaultFont(TerminalUI terminal)
         {
-            if (terminal.CurrentFont != null && terminal._fontPack != null && terminal._fontPack._fonts.Contains(terminal.CurrentFont))
+            if (terminal.CurrentFont != null && terminal._fontPack != null && terminal._fontPack._fonts != null && terminal._fontPack._fonts.Contains(terminal.CurrentFont))
             {
                 return false;
             }
@@ -542,6 +457,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 }
             }
 
+            if (defaultFont == null)
+            {
+                return false;
+            }
             terminal.SetFont(defaultFont, persist: true);
             return true;
         }
@@ -799,7 +718,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 }
 
                 TerminalUI terminal = target as TerminalUI;
-                if (terminal != null && terminal._themePack._themeNames is { Count: > 0 })
+                if (terminal != null && terminal._themePack != null && terminal._themePack._themeNames is { Count: > 0 })
                 {
                     int themeCount = terminal._themePack._themeNames.Count;
                     int newThemeIndex = ((_themeIndex ?? -1) + 1) % themeCount;
@@ -819,7 +738,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 }
 
                 TerminalUI terminal = target as TerminalUI;
-                if (terminal != null && terminal._fontPack._fonts is { Count: > 0 })
+                if (terminal != null && terminal._fontPack != null && terminal._fontPack._fonts is { Count: > 0 })
                 {
                     List<Font> fonts = terminal._fontPack._fonts;
                     Font currentFont = GetCurrentlySelectedFont(terminal);

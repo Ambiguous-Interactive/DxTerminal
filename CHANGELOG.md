@@ -20,6 +20,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
 - Keep 1.0.2 command delegates and flag checks available alongside the typed handlers ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Compact the tabs, window buttons, search and command row on narrow screens to leave more typing space while keeping full touch targets ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
@@ -93,6 +94,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Keep the sample `ping` command registered when startup replaces the shell ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Fix the severity labels for a single error, warning or message ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).

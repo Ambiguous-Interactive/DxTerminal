@@ -3,7 +3,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 #if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
-    using System.IO;
     using DxCommandTerminal.Helper;
     using Extensions;
     using Helper;
@@ -83,23 +82,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 activeObject = themePack;
             }
 
-            string assetPath = AssetDatabase.GetAssetPath(activeObject);
-            string dataPath = Application.dataPath;
-            if (dataPath.EndsWith("/", StringComparison.OrdinalIgnoreCase) || dataPath.EndsWith("\\", StringComparison.OrdinalIgnoreCase))
-            {
-                dataPath = dataPath.Substring(0, dataPath.Length - 1);
-            }
-            if (dataPath.EndsWith("Assets", StringComparison.OrdinalIgnoreCase))
-            {
-                dataPath = dataPath.Substring(0, dataPath.Length - "Assets".Length);
-            }
-
-            if (!Directory.Exists(Path.Combine(dataPath, assetPath)))
-            {
-                assetPath = Path.GetDirectoryName(assetPath) ?? assetPath;
-            }
-
-            assetPath = assetPath.Replace('\\', '/');
+            string assetPath = DirectoryHelper.GetAssetFolder(activeObject);
 
             GUIContent loadFromCurrentDirectoryContent = new("Load From Current Directory", $"Loads all themes from '{LogTextSanitizer.Sanitize(assetPath)}'");
 
@@ -143,20 +126,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
             void UpdateFromDirectory(string directory)
             {
-                if (string.IsNullOrWhiteSpace(directory))
+                if (!DirectoryHelper.TryGetAssetFolder(directory, out string folder))
                 {
                     return;
                 }
 
-                DirectoryInfo directoryInfo = new(directory);
-                if (!directoryInfo.Exists)
-                {
-                    return;
-                }
-
-                directory = DirectoryHelper.AbsoluteToUnityRelativePath(directoryInfo.FullName);
-
-                string[] fontGuids = AssetDatabase.FindAssets("t:StyleSheet", new[] { directory });
+                string[] fontGuids = AssetDatabase.FindAssets("t:StyleSheet", new[] { folder });
                 foreach (string guid in fontGuids)
                 {
                     string styleAssetPath = AssetDatabase.GUIDToAssetPath(guid);
