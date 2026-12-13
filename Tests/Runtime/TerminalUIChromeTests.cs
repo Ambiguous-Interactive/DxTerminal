@@ -168,7 +168,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         private static T LoadAsset<T>(string relativePath)
-            where T : ScriptableObject
+            where T : Object
         {
 #if UNITY_EDITOR
             return UnityEditor.AssetDatabase.LoadAssetAtPath<T>($"{PackageRoot}/{relativePath}");
@@ -224,6 +224,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(!(overlapsX && overlapsY), $"{first.name} ({firstBounds}) overlaps {second.name} ({secondBounds})");
                 }
             }
+        }
+
+        private static void AssertCompactFace(VisualElement target, string faceName)
+        {
+            VisualElement face = target.Q(faceName);
+            Assert.That(face, Is.Not.Null, target.name);
+            Assert.That(face.pickingMode, Is.EqualTo(PickingMode.Ignore), target.name);
+            Assert.That(face.worldBound.height, Is.InRange(24f, 30f), target.name);
+            Assert.That(face.worldBound.center.y, Is.EqualTo(target.worldBound.center.y).Within(1f), target.name);
+            Assert.That(face.worldBound.xMin, Is.GreaterThanOrEqualTo(target.worldBound.xMin - 0.5f), target.name);
+            Assert.That(face.worldBound.xMax, Is.LessThanOrEqualTo(target.worldBound.xMax + 0.5f), target.name);
         }
 
         private static void AssertButtonFitsText(Button button, string labelName)
@@ -426,7 +437,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(header.Q<Button>("TerminalWatchesTab").enabledSelf, Is.True, "The Watches tab is enabled");
             Assert.That(header.Q<Button>("TerminalSizeButton") != null, "The header size control replaces showGUIButtons");
             Assert.That(header.Q<Button>("TerminalCloseButton") != null, "The header close control replaces showGUIButtons");
-            Assert.That(header.Q<Button>("TerminalCloseButton").text, Is.EqualTo("×"), "The close control is an icon button");
+            Assert.That(header.Q<Button>("TerminalCloseButton").Q<Label>("TerminalControlText").text, Is.EqualTo("×"), "The close control is an icon button");
             Assert.That(root.Q("StateButtonContainer") == null, "The on-screen button cluster is gone");
         }
 
@@ -473,6 +484,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowHeaderRefitsTheSameControlsWhenTheFontChanges()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            root.style.width = 220;
+            TextField field = root.Q<TextField>("CommandInput");
+            const string Draft = "a draft that must scroll inside the editor instead of growing another row";
+            field.value = Draft;
+            Label clear = header.Q("LogSearchClear").Q<Label>("TerminalControlText");
+            Terminal.Buffer.HandleLog("check", string.Empty, TerminalLogType.Message);
+            header.Q<TextField>("LogSearchInput").value = "check";
+            foreach (string path in new[] { "Press_Start_2P/PressStart2P-Regular", "Fira_Mono/FiraMono-Regular" })
+            {
+                _terminal.SetFont(LoadAsset<Font>("Fonts/" + path + ".ttf"));
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                Assert.That(field.value, Is.EqualTo(Draft), path);
+                Assert.That(clear.resolvedStyle.fontSize, Is.EqualTo(path.StartsWith("Press", System.StringComparison.Ordinal) ? 8f : 11f), path);
+                AssertButtonFitsText(header.Q<Button>("TerminalWatchesTab"), "TerminalWatchesTabText");
+                AssertButtonFitsText(header.Q<Button>("LogSearchClear"), "TerminalControlText");
+                AssertHeaderLayoutClean(header);
+                Assert.That(root.Q("InputContainer").worldBound.height, Is.EqualTo(44f).Within(0.5f), path);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NarrowHeaderSharesTheTopRowAndReleasesIdleSearchSpace()
         {
             yield return SpawnOpenTerminal();
@@ -498,7 +536,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 string active = DescribeHeader(header);
-                Assert.That(header.layout.height, Is.LessThanOrEqualTo(300 <= width ? 144 : 188), active);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(300 <= width ? 136 : 178), active);
+                AssertCompactFace(search, "TerminalSearchFace");
+                AssertCompactFace(root.Q("InputContainer"), "TerminalInputFace");
+                Assert.That(root.Q<Label>("InputCaret").resolvedStyle.unityTextAlign, Is.EqualTo(TextAnchor.MiddleCenter));
+                Assert.That(root.Q("JumpToLatestButton").Q<Label>("TerminalControlText").text, Is.EqualTo("Latest"));
+                foreach (string name in HeaderActions)
+                {
+                    Button action = header.Q<Button>(name);
+                    AssertCompactFace(action, "TerminalControlText");
+                    AssertButtonFitsText(action, "TerminalControlText");
+                }
                 if (300 <= width)
                 {
                     Assert.That(search.worldBound.yMin, Is.EqualTo(header.Q("LogSearchNext").worldBound.yMin).Within(1f), active);
@@ -549,6 +597,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 foreach (string tab in new[] { "TerminalLogTab", "TerminalActionsTab", "TerminalWatchesTab" })
                 {
                     Button button = header.Q<Button>(tab);
+                    AssertCompactFace(button, tab + "Text");
                     AssertButtonFitsText(button, tab + "Text");
                     Assert.That(button.worldBound.yMin, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.yMin).Within(0.5f), active);
                 }
@@ -567,8 +616,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1 Message"));
             Assert.That(messages.Q("TerminalChipFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             Assert.That(header.Q("LogSearchCount").parent, Is.SameAs(search.parent));
+            Assert.That(search.value, Is.EqualTo("check"));
+            Assert.That(header.Q<Label>("LogSearchCount").text, Is.EqualTo("1 of 1 (1/1)"), "Widening the search hint keeps the query");
             Assert.That(header.Q<Label>("TerminalActionsTabText").text, Is.EqualTo("Actions"));
             Assert.That(header.Q<Label>("TerminalWatchesTabText").text, Is.EqualTo("Watches"));
+            Assert.That(search.Q("TerminalSearchFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(root.Q("TerminalInputFace").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(root.Q("JumpToLatestButton").Q<Label>("TerminalControlText").text, Is.EqualTo("Jump to latest"));
             Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f));
         }
@@ -1450,14 +1504,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Vector2 measuredHint = hint.MeasureTextSize(hint.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
             Assert.That(hint.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(measuredHint.x), narrowBoxes);
 
-            // Below the compact row threshold the field has a row of its own, including its label.
+            // A dedicated search row still needs just one prompt.
             terminalRoot.style.width = 220f;
             yield return WaitForRefresh();
             yield return WaitForRefresh();
             narrowBoxes = DescribeLogRow(search);
-            Assert.AreEqual(DisplayStyle.Flex, label.resolvedStyle.display, $"{theme}: the narrow header shows the search label\n{narrowBoxes}");
+            Assert.AreEqual(DisplayStyle.None, label.resolvedStyle.display, $"{theme}: the field still uses a single prompt\n{narrowBoxes}");
+            Assert.AreEqual("Search", search.label);
+            Assert.That(hint.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             AssertCovers(hint, searchBox, $"{theme}: the narrow hint covers the input box\n{narrowBoxes}");
-            Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(hint.worldBound.xMin + 0.5f), $"{theme}: the hint starts after the label\n{narrowBoxes}");
+            Assert.That(searchBox.worldBound.width, Is.GreaterThanOrEqualTo(200f), narrowBoxes);
         }
 
         private IEnumerator AssertSignatureLine(string theme, SignatureRoles roles)
