@@ -3151,7 +3151,8 @@ export async function awaitRunClaim({
       // Inspect a claim written during a status call even when the call timed out.
       text = read(claim);
       if (parseRunClaim(text).state !== "unreadable") continue;
-      if (summary !== null && consume(request, token, expectMode)) {
+      // Only a claim identifies this run after the startup window closes.
+      if (summary !== null && now() < startDeadline && consume(request, token, expectMode)) {
         return { state: "finished", summary };
       }
     }
