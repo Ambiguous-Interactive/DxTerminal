@@ -38,6 +38,8 @@ PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
+CAPTION_START_CONTROL = "1465cbfd2d57608359df695a4e17da43a7922527"
+CAPTION_END_CONTROL = "97a34eb83a13e9184ac0c9c3a721a0c726cac464"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
@@ -209,7 +211,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision != PAGING_CONTROL:
+    if revision not in (PAGING_CONTROL, CAPTION_START_CONTROL, CAPTION_END_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -530,6 +532,62 @@ def compare_action_frames(before: Path, after: Path) -> dict[str, list[str]]:
                 raise ValueError(f"No change in {name}")
             hashes[name] = [hashlib.sha256(data).hexdigest() for data in pair]
     return hashes
+
+
+def stage_captions(work: Path, version: str, revision: str, settings: Path) -> Path:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    source = fixture.read_text(encoding="utf-8")
+    if source.count(marker) != 1:
+        raise ValueError(f"Missing surface harness at {revision}")
+    method = Path(__file__).with_name("saved_captions.cs.txt").read_text(encoding="utf-8")
+    fixture.write_text(source.replace(marker, method + marker), encoding="utf-8")
+    return package
+
+
+def compare_captions(unity: Path, raw: Path, out: Path, version: str) -> None:
+    hashes: dict[str, list[str]] = {}
+    for label, revision in (("before", CAPTION_START_CONTROL), ("after", CAPTION_END_CONTROL)):
+        work = raw / "labels" / label
+        evidence = out / "labels" / label
+        evidence.mkdir(parents=True)
+        package = stage_captions(work, version, revision, raw / "cards/settings")
+        log = work / "PlayMode.log"
+        xml = work / "PlayMode.xml"
+        console = work / "console.log"
+        assembly = ASSEMBLIES["PlayMode"]
+        test = assembly + ".TerminalSurfaceCaptureTests.CompareSavedCaptions"
+        try:
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
+                                "-testResults", str(xml), "-logFile", str(log)], 600, console)
+            tests = ET.parse(xml).findall(".//test-case")
+            if code or len(tests) != 1 or tests[0].get("fullname") != test or tests[0].get("result") != "Passed":
+                raise ValueError(f"Saved captions failed at {revision} (exit {code})")
+            for theme in ("dx-dark-theme", "dx-paper-theme"):
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}"
+                    png, = (package / ".artifacts/t4").glob(f"*/{name}.png")
+                    manifest = png.with_suffix(".manifest.json")
+                    data = json.loads(manifest.read_text(encoding="utf-8"))
+                    if not data["complete"] or data["theme"] != theme or data["png"] != png.name:
+                        raise ValueError(f"Incomplete {name} at {revision}")
+                    pixels = png.read_bytes()
+                    media_frames.pixels(pixels, size)
+                    hashes.setdefault(name, []).append(hashlib.sha256(pixels).hexdigest())
+                    shutil.copyfile(png, evidence / png.name)
+                    shutil.copyfile(manifest, evidence / manifest.name)
+        finally:
+            for file in (log, xml, console):
+                copy_text(file, evidence / file.name)
+    if any(len(set(pair)) != 2 for pair in hashes.values()):
+        raise ValueError("Saved captions did not change both themes and sizes")
+    result = {"renders": [CAPTION_START_CONTROL, CAPTION_END_CONTROL], "sha256": hashes}
+    (out / "labels/control.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
 
 def compare_actions(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
@@ -887,6 +945,7 @@ def main() -> int:
                     except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
                         report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
+                    ("Saved captions", lambda: compare_captions(unity, raw, out, args.version)),
                     ("Actions control", lambda: compare_actions(unity, project, raw, out, args.version, revision)),
                     ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
                     ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),

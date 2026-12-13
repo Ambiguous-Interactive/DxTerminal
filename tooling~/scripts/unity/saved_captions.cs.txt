@@ -1,0 +1,25 @@
+        [UnityTest]
+        public IEnumerator CompareSavedCaptions()
+        {
+            yield return SpawnCalibratedTerminal(TerminalState.OpenSmall, fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetCursorBlinkPaused(true);
+            JsonUtility.FromJsonOverwrite(
+                "{\"showGUIButtons\":true,\"fullButtonText\":\"Grow\",\"closeButtonText\":\"Hide\",\"runButtonText\":\"Send\"}",
+                _terminal
+            );
+            Terminal.Log("Server ready");
+            _terminal._commandInput.value = "help";
+            foreach (string theme in new[] { "dx-dark-theme", "dx-paper-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return null;
+                _terminal.RefreshUI();
+                yield return null;
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                yield return CaptureSurface(theme + "-wide", CaptureBounds.Default(), 1280, 720);
+                AssertAcceptable(_lastOutcome);
+                yield return CaptureSurface(theme + "-touch", CaptureBounds.Default(), 390, 844);
+                AssertAcceptable(_lastOutcome);
+            }
+        }
+
