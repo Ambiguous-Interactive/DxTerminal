@@ -275,6 +275,18 @@ namespace WallstopStudios.DxCommandTerminal.Themes
             return channel.ToString(CultureInfo.InvariantCulture);
         }
 
+        /*
+            UI Toolkit paints its rectangle over both the text and the panel.
+            Solve for the tint that brings the panel toward text-selection at
+            low opacity. A pale panel needs less tint to keep dark ink legible.
+            AppendToken clips channels that cannot reach the target.
+         */
+        private static Color SelectionOverlay(Color surface, Color target)
+        {
+            float opacity = 1.5f < surface.r + surface.g + surface.b ? 0.05f : 0.12f;
+            return new Color(surface.r + (target.r - surface.r) / opacity, surface.g + (target.g - surface.g) / opacity, surface.b + (target.b - surface.b) / opacity, opacity);
+        }
+
         private static string Alpha(float value)
         {
             /*
@@ -345,6 +357,7 @@ namespace WallstopStudios.DxCommandTerminal.Themes
                 AppendToken(builder, "--dxt-" + role.Key, role.Value);
             }
 
+            AppendToken(builder, "--text-selection-overlay", SelectionOverlay(roles["surface"], roles["text-selection"]));
             builder.Append('\n');
             foreach ((string widget, string role) in WidgetColors)
             {

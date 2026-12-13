@@ -1,5 +1,7 @@
 /* Older Unity cannot resolve var() fallbacks for defined colors. */
 :root {
+    /* Unity draws this over the glyphs. Older sheets need a translucent default. */
+    --text-selection-overlay: rgba(124, 167, 225, 0.10);
     --text-shell: rgba(174, 174, 174, 1);
     --text-error: rgba(230, 115, 115, 1);
     --text-message: rgba(235, 235, 235, 1);
@@ -44,7 +46,7 @@
 
 .dxt-legacy .terminal-search-field > #unity-text-input {
     --unity-cursor-color: var(--caret-color);
-    --unity-selection-color: var(--button-hover-bg);
+    --unity-selection-color: var(--text-selection-overlay);
     border-color: var(--button-bg);
     background-color: var(--input-field-bg);
     color: var(--input-text-color);
@@ -321,6 +323,10 @@
 .dxt-legacy .terminal-input-field > #unity-text-input,
 .dxt-legacy .terminal-input-field > #unity-text-input > .unity-text-element {
     color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-output-label #unity-text-input {
+    --unity-selection-color: var(--text-selection-overlay);
 }
 
 .dxt-legacy .terminal-output-label--message,

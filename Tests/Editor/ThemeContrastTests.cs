@@ -189,6 +189,35 @@
             return (worstRatio, result);
         }
 
+        [TestCase("dx-dark-theme")]
+        [TestCase("dx-paper-theme")]
+        [TestCase("phosphor-theme")]
+        [TestCase(HighContrastTheme)]
+        public void NativeSelectionKeepsTheInkVisibleOverThePanelAndInput(string theme)
+        {
+            Dictionary<string, Rgb> colors = Themes.Value[theme];
+            Rgb overlay = colors["text-selection-overlay"];
+            double minimum = string.Equals(theme, HighContrastTheme, StringComparison.Ordinal) ? HighContrastTextMinimum : 4.5;
+            foreach ((string backdrop, Rgb game) in Backdrops)
+            {
+                Rgb panel = colors["dxt-surface"].Over(game);
+                foreach (Rgb surface in new[] { panel, colors["dxt-input"].Over(panel), colors["dxt-surface-raised"].Over(panel) })
+                {
+                    Rgb fill = overlay.Over(surface);
+                    foreach ((string foreground, string background, _) in ThemeContrast.Pairs)
+                    {
+                        if (!string.Equals(background, "text-selection", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+                        Rgb ink = overlay.Over(colors["dxt-" + foreground].Over(surface));
+                        (double ratio, _) = ThemeContrast.Measure(ink.ToColor(), fill.ToColor(), null);
+                        Assert.That(ratio, Is.GreaterThanOrEqualTo(minimum), $"{theme} {foreground} on {backdrop}");
+                    }
+                }
+            }
+        }
+
         [Test]
         public void NewThemeAssetGeneratesEveryDxDarkColor()
         {
