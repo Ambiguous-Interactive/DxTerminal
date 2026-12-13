@@ -3,26 +3,36 @@ namespace WallstopStudios.DxCommandTerminal.Backend
     using System;
     using JetBrains.Annotations;
 
+    /// <summary>
+    ///     Use the current session from a command handler or scene script.
+    ///     Call <c>Terminal.Log("Ready")</c> to write to the log. Use
+    ///     <c>Terminal.Shell.RunCommand("help")</c> to run a command from code.
+    ///     The terminal and Quick launch share this session. In Edit Mode, check that the shell exists before using it.
+    /// </summary>
     public static class Terminal
     {
+        /// <summary>The current log. Its capacity limits how many entries the session retains.</summary>
         public static CommandLog Buffer
         {
             get { return TerminalSession.Current.Buffer; }
             internal set { TerminalSession.Current.Buffer = value; }
         }
 
+        /// <summary>The current command registry and dispatcher. Register scene commands here.</summary>
         public static CommandShell Shell
         {
             get { return TerminalSession.Current.Shell; }
             internal set { TerminalSession.Current.Shell = value; }
         }
 
+        /// <summary>The session history used by the previous and next command shortcuts.</summary>
         public static CommandHistory History
         {
             get { return TerminalSession.Current.History; }
             internal set { TerminalSession.Current.History = value; }
         }
 
+        /// <summary>The completion service for commands and history in this session.</summary>
         public static CommandAutoComplete AutoComplete
         {
             get { return TerminalSession.Current.AutoComplete; }
@@ -92,11 +102,19 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             }
         }
 
+        /// <summary>
+        ///     Writes a shell message.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         public static bool Log(string message)
         {
             return Log(TerminalLogType.ShellMessage, message);
         }
 
+        /// <summary>
+        ///     Writes a message with the specified log type.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         public static bool Log(TerminalLogType type, string message)
         {
             CommandLog buffer = Buffer;
@@ -108,12 +126,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return buffer.HandleLog(message, type);
         }
 
+        /// <summary>
+        ///     Writes a shell message with one format argument.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0>(string format, T0 arg0)
         {
             return Log(TerminalLogType.ShellMessage, format, arg0);
         }
 
+        /// <summary>
+        ///     Writes a message of the specified type with one format argument.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0>(TerminalLogType type, string format, T0 arg0)
         {
@@ -137,12 +163,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return buffer.HandleLog(string.Format(format, arg0), type);
         }
 
+        /// <summary>
+        ///     Writes a shell message with two format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0, T1>(string format, T0 arg0, T1 arg1)
         {
             return Log(TerminalLogType.ShellMessage, format, arg0, arg1);
         }
 
+        /// <summary>
+        ///     Writes a message of the specified type with two format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0, T1>(TerminalLogType type, string format, T0 arg0, T1 arg1)
         {
@@ -160,12 +194,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return buffer.HandleLog(string.Format(format, arg0, arg1), type);
         }
 
+        /// <summary>
+        ///     Writes a shell message with three format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0, T1, T2>(string format, T0 arg0, T1 arg1, T2 arg2)
         {
             return Log(TerminalLogType.ShellMessage, format, arg0, arg1, arg2);
         }
 
+        /// <summary>
+        ///     Writes a message of the specified type with three format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log<T0, T1, T2>(TerminalLogType type, string format, T0 arg0, T1 arg1, T2 arg2)
         {
@@ -183,12 +225,20 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             return buffer.HandleLog(string.Format(format, arg0, arg1, arg2), type);
         }
 
+        /// <summary>
+        ///     Writes a shell message with a variable number of format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log(string format, params object[] parameters)
         {
             return Log(TerminalLogType.ShellMessage, format, parameters);
         }
 
+        /// <summary>
+        ///     Writes a message of the specified type with a variable number of format arguments.
+        ///     Returns <c>false</c> if the session has no buffer or ignores this log type.
+        /// </summary>
         [StringFormatMethod("format")]
         public static bool Log(TerminalLogType type, string format, params object[] parameters)
         {

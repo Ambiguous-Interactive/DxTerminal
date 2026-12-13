@@ -71,10 +71,13 @@
         private const string UnknownCommandFeedbackLead = ErrorLead + CommandShell.UnknownCommandLead;
         private const int CaretStickPasses = 2;
 
+        /// <summary>Fires when Quick launch opens.</summary>
         public event Action<CommandPaletteUI> Opened;
 
+        /// <summary>Fires when Quick launch closes.</summary>
         public event Action<CommandPaletteUI> Closed;
 
+        /// <summary>The current Quick launch component, or <c>null</c> when none is active.</summary>
         public static CommandPaletteUI Instance { get; private set; }
 
         /*
@@ -89,11 +92,13 @@
         private static readonly CustomStyleProperty<Color> LegacyInkProperty = new("--input-text-color");
         private static readonly List<CommandPaletteUI> _livePalettes = new();
 
+        /// <summary>Whether this palette is open for input.</summary>
         public bool IsOpen
         {
             get { return _isOpen; }
         }
 
+        /// <summary>The text size in use, including any runtime override.</summary>
         public TerminalTextSize CurrentTextSize
         {
             get
@@ -113,6 +118,7 @@
             }
         }
 
+        /// <summary>The motion setting in use, including any runtime override.</summary>
         public TerminalMotionPreset CurrentMotionPreset
         {
             get
@@ -137,28 +143,35 @@
             get { return keyBindings ??= new ConsoleKeyBindings(); }
         }
 
+        /// <summary>Requested panel width. The panel fits within the viewport.</summary>
         [Header("Window")]
         [Tooltip("Width of the palette panel in pixels, clamped to the viewport")]
         [Min(320f)]
         public float width = 640f;
 
+        /// <summary>Distance from the viewport top to the panel top as a fraction of the viewport height.</summary>
         [Tooltip("Vertical position of the panel top, as a fraction of the viewport height")]
         [Range(0f, 1f)]
         public float verticalPosition = 0.3f;
 
+        /// <summary>Maximum number of visible results before the list scrolls.</summary>
         [Tooltip("Maximum visible result rows; additional results scroll")]
         [Range(1, 32)]
         public int maxVisibleRows = 6;
 
+        /// <summary>Height of a single result row.</summary>
         [Tooltip("Height of one result row in pixels")]
         [Min(16f)]
         public float rowHeight = 40f;
 
+        /// <summary>Closes Quick launch after a successful command with no output. Results stay visible for reading.</summary>
         [Tooltip("Close the palette when a command runs successfully")]
         public bool closeOnSuccessfulExecution = true;
 
+        /// <summary>Bindings for Quick launch input and shortcuts.</summary>
         public ConsoleKeyBindings keyBindings = new();
 
+        /// <summary>Input backend used to read shortcuts.</summary>
         [Header("Input")]
         public InputMode inputMode =
 #if ENABLE_INPUT_SYSTEM
@@ -207,6 +220,7 @@
             get { return _ghost; }
         }
 
+        /// <summary>Shortcut that opens or closes Quick launch. The default is <c>ctrl+space</c>.</summary>
         [Tooltip("Hotkey that opens/closes the palette (supports ctrl+ and shift+ modifiers)")]
         [SerializeField]
         public string toggleHotkey = "ctrl+space";
@@ -315,6 +329,7 @@
          */
         private LogItem[] _outputWindow = Array.Empty<LogItem>();
 
+        /// <summary>Closes the palette referenced by <see cref="Instance"/> if one exists.</summary>
         public static void CloseActive()
         {
             if (Instance != null)
@@ -524,6 +539,7 @@
             label.style.display = DisplayStyle.Flex;
         }
 
+        /// <summary>Opens Quick launch to search for a command.</summary>
         public void Open()
         {
             if (_isOpen)
@@ -576,6 +592,7 @@
             Opened?.Invoke(this);
         }
 
+        /// <summary>Closes this palette and releases its input.</summary>
         public void Close()
         {
             if (!_isOpen)
@@ -596,6 +613,7 @@
             Closed?.Invoke(this);
         }
 
+        /// <summary>Opens a closed palette or closes an open one.</summary>
         public void Toggle()
         {
             if (_isOpen)
@@ -608,6 +626,7 @@
             }
         }
 
+        /// <summary>Changes the text size. Set <c>persist</c> to update the stored choice.</summary>
         public void SetTextSize(TerminalTextSize size, bool persist = false)
         {
             TerminalTextSize normalized = TerminalTextSizeMetrics.Normalize(size);
@@ -629,6 +648,7 @@
             ApplyTextSize();
         }
 
+        /// <summary>Changes the motion setting. Set <c>persist</c> to update the stored choice.</summary>
         public void SetMotionPreset(TerminalMotionPreset preset, bool persist = false)
         {
             TerminalMotionPreset normalized = TerminalMotionPresetMetrics.Normalize(preset);
@@ -666,6 +686,7 @@
             RefreshQuery(query, query != null ? query.Length : 0);
         }
 
+        /// <summary>Moves the selection by a signed row count. Returns <c>false</c> if the selection stays in place.</summary>
         public bool MoveSelection(int direction)
         {
             if (!_isOpen || _matchNames.Count == 0)
@@ -786,6 +807,7 @@
             return success;
         }
 
+        /// <summary>Gets the selected result name. Returns <c>false</c> if the selection has no matching row.</summary>
         public bool TryGetSelected(out string selectedName)
         {
             if (_selectionIndex.HasValue)
