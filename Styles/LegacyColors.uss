@@ -665,6 +665,20 @@
     color: var(--button-selected-text);
 }
 
+.dxt-legacy .terminal-actions-slider .unity-base-slider__tracker {
+    background-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-slider .unity-base-slider__dragger {
+    background-color: var(--button-text);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-actions-slider .unity-base-slider__dragger:hover,
+.dxt-legacy .terminal-actions-slider .unity-base-slider__dragger:active {
+    border-color: var(--button-selected-bg);
+}
+
 .dxt-legacy .terminal-actions-toggle > .unity-toggle__label {
     color: var(--button-text);
 }

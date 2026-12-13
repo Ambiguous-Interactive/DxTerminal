@@ -79,6 +79,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
+- Style the Actions range slider with the active theme and keep its size steady on keyboard focus ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Match Actions and Watches scrollbars and touch keys to the active theme. Keep full touch areas behind the slim indicators ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Compact the tabs, window buttons, search and command row on narrow screens. Keep full touch targets and leave more room for typing beside Latest ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
 - Change the narrow terminal to share a row between tabs and window controls. Search navigation appears when available, leaving more space for output ([#515](https://github.com/Ambiguous-Interactive/DxTerminal/issues/515), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).

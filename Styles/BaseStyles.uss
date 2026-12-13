@@ -2279,9 +2279,44 @@
     color: var(--dxt-ink);
 }
 
+/* The track and thumb fit inside the field, which keeps the keyboard focus ring and touch target. */
 .terminal-actions-slider {
     flex-grow: 1;
+    min-height: 28px;
     margin-right: 8px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: transparent;
+}
+
+.terminal-actions-slider .unity-base-slider__tracker {
+    height: 4px;
+    min-height: 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-image: none;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.terminal-actions-slider .unity-base-slider__dragger {
+    top: 50%;
+    margin-top: -8px;
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+    border-radius: 8px;
+    border-color: var(--dxt-surface-raised);
+    background-image: none;
+    background-color: var(--dxt-accent);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger:hover,
+.terminal-actions-slider .unity-base-slider__dragger:active {
+    border-color: var(--dxt-ink);
 }
 
 .terminal-actions-number {
