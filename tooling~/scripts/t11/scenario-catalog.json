@@ -3,89 +3,108 @@
   "scenarios": {
     "CapturesTerminalSmallSurface": {
       "group": "terminal",
-      "summary": "Terminal in the small state: input row plus the default log view on the pinned dark theme."
+      "title": "Small terminal",
+      "summary": "A short dark log with wrapped text and the command prompt below it."
     },
     "CapturesTerminalFullSurfaceWithErrors": {
       "group": "terminal",
-      "summary": "Terminal open-full with an error line in the log, pinning the full-height layout and error styling."
+      "title": "Warnings and errors",
+      "summary": "A full-height log with a yellow warning and a red error above a wrapped message."
     },
     "CapturesCompletionHintsSurface": {
       "group": "terminal",
-      "summary": "Inline completion hints rendered under the input row while typing."
+      "title": "Command completion",
+      "summary": "A blue suggestion for capture-alpha above the current command."
     },
     "CapturesScrollingLogSurface": {
       "group": "terminal",
-      "summary": "Log volume past the small-state view so the scrollbar engages and auto-scroll settles."
+      "title": "Scrolling history",
+      "summary": "The end of a long log with an error and a message that spans several rows."
     },
     "CapturesLongNameCompletionSurface": {
       "group": "terminal",
-      "summary": "Completion popup rows laying out command names far wider than the fixture names."
+      "title": "Long command names",
+      "summary": "A command name extends across the suggestion row above the input."
     },
     "CapturesCommandPaletteSurface": {
       "group": "palette",
-      "summary": "Quick-launch palette open with results for the query 'capture'."
+      "title": "Search results",
+      "summary": "Quick launch shows two results for capture with the first result selected."
     },
     "CapturesPaletteEmptyResultsSurface": {
       "group": "palette",
-      "summary": "Palette open with a no-match query: input rendered, zero result rows."
+      "title": "No matches",
+      "summary": "An empty result list with keyboard hints below the query."
     },
     "CapturesPaletteLongDescriptionSurface": {
       "group": "palette",
-      "summary": "Palette row whose name and help text wrap and grow the row without clipping."
+      "title": "Command help",
+      "summary": "A selected result with a long help message below the search field."
     },
     "CapturesLightThemeSurface": {
       "group": "theme",
-      "summary": "Light theme applied to the terminal surface."
+      "title": "Light theme",
+      "summary": "Dark log text and a white input field on the light terminal."
     },
     "CapturesDarkThemeSurface": {
       "group": "theme",
-      "summary": "Dark theme applied to the terminal surface."
+      "title": "Dark theme",
+      "summary": "Light log text and a charcoal input field on the dark terminal."
     },
     "CapturesTerminalUIInspectorSurface": {
       "group": "inspector",
-      "summary": "IMGUI inspector of the TerminalUI component."
+      "title": "Terminal settings",
+      "summary": "The Unity Inspector shows pack selection, theme, font and window settings."
     },
     "CapturesThemePackInspectorSurface": {
       "group": "inspector",
-      "summary": "IMGUI inspector of a TerminalThemePack asset."
+      "title": "Theme packs",
+      "summary": "The theme list and asset loading controls in the Unity Inspector."
     },
     "CapturesFontPackInspectorSurface": {
       "group": "inspector",
-      "summary": "IMGUI inspector of a TerminalFontPack asset."
+      "title": "Font packs",
+      "summary": "The font list and font loading controls in the Unity Inspector."
     },
     "CapturesNarrowScreenTerminalSmall": {
       "group": "environment-variant",
-      "summary": "Small terminal on a 300x489 narrow viewport."
+      "title": "Narrow screen",
+      "summary": "The log wraps above the command prompt in a 300-pixel-wide view."
     },
     "CapturesWideScreenPaletteLongHelp": {
       "group": "environment-variant",
-      "summary": "Palette long-help row on a 640x360 wide viewport: the window width clamp and the help label's first-line wrap point."
+      "title": "Landscape search",
+      "summary": "Quick launch displays a selected result in a landscape view."
     },
     "CapturesScaleTwoTerminalSmall": {
       "group": "environment-variant",
-      "summary": "Small terminal at 2x panel scale (794x978 backing pixels; Retina-style density)."
+      "title": "Double scale",
+      "summary": "The small terminal with its panel scale set to 2×."
     },
     "CapturesAlternateFontTerminalSmall": {
       "group": "environment-variant",
-      "summary": "Small terminal rendering the Large font pack (font rides per-entry provenance, not the environment key)."
+      "title": "Large font pack",
+      "summary": "The small terminal with the Large font pack and a wrapped log message."
     },
     "CapturesTallScreenTerminalFull": {
       "group": "environment-variant",
-      "summary": "Open-full terminal on a 397x852 phone-shaped viewport."
+      "title": "Portrait log",
+      "summary": "A full-height terminal with a warning and an error on a tall screen."
     },
     "CapturesResizedViewportTerminalSmall": {
       "group": "environment-variant",
-      "summary": "Small terminal after a mid-session viewport resize to 560x489: re-layout without stretching."
+      "title": "After resizing",
+      "summary": "Wrapped log output and the prompt after widening the view to 560 pixels."
     },
     "BlankRenderFailsBounds": {
       "group": "negative",
       "baselined": false,
-      "summary": "Negative control: a deliberately blank render must fail the bounds assertion."
+      "summary": "The bounds check rejects a blank image."
     },
     "CapturesClosedTerminalRendersNothing": {
       "group": "negative",
       "baselined": false,
-      "summary": "Closed terminal must render nothing; expected incomplete and never baselined (the store refuses blank pixels)."
+      "summary": "A closed terminal produces no visible pixels, so there is no reference image."
     }
   }
 }
