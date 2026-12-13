@@ -101,6 +101,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep the trace copy buttons readable and easy to tap on narrow screens ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Keep pinned watches clear of the command line and use the selected terminal font ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep the Watches count current when the HUD is off, the command tier changes, or the session resets ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep log text, timestamps, badges and trace details readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
