@@ -179,21 +179,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(follower.Detached, Is.True);
         }
 
-        [Test]
-        public void AFailedBindingCannotKeepRequestingTheTailForever()
+        [TestCase(0f)]
+        [TestCase(Extent)]
+        public void AFailedBindingCannotKeepRequestingTheTailForever(float readBack)
         {
             LogTailFollower follower = new();
-            follower.Pin(Extent, awaitingRow: true);
+            follower.Pin(readBack, awaitingRow: true);
             for (int pass = 0; pass < LogTailFollower.RestoreFrameBudget; ++pass)
             {
                 if (follower.Observe(0f, Extent, false, rowReady: false))
                 {
-                    follower.Pin(Extent, awaitingRow: true);
+                    follower.Pin(readBack, awaitingRow: true);
                 }
             }
 
             Assert.That(follower.AwaitingRow, Is.False);
             Assert.That(follower.Observe(0f, Extent, false, rowReady: false), Is.False);
+        }
+
+        [Test]
+        public void PointerInputReleasesTheRequestBeforeReadingTheNextOffset()
+        {
+            LogTailFollower follower = new();
+            follower.Pin(Extent, awaitingRow: true);
+            follower.CancelRowRequest();
+            Assert.That(follower.AwaitingRow, Is.False);
+            Assert.That(follower.Observe(Extent / 2f, Extent, true), Is.False);
+            Assert.That(follower.Detached, Is.True);
         }
 
         [Test]
