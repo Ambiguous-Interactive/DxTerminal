@@ -76,6 +76,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        private static void AssertVisibleFocus(VisualElement root, string message)
+        {
+            VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
+            Assert.That(focused, Is.Not.Null, message);
+            Assert.That(root.Contains(focused), Is.True, message);
+            Rect bounds = focused.worldBound;
+            message += $" Focused {focused.name} ({focused.GetType().Name}) at {bounds}, screen {root.panel.visualTree.worldBound}.";
+            Assert.That(bounds.width, Is.GreaterThan(0f), message);
+            Assert.That(bounds.height, Is.GreaterThan(0f), message);
+            Vector2 center = bounds.center;
+            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
+            for (VisualElement element = focused; element != null; element = element.parent)
+            {
+                Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
+                Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible), message);
+                Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
+                if (element is ScrollView view)
+                {
+                    Assert.That(
+                        view.contentViewport.worldBound.Contains(center),
+                        Is.True,
+                        $"{message} {view.name} viewport {view.contentViewport.worldBound}, offset {view.scrollOffset}."
+                    );
+                }
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {
@@ -427,30 +454,63 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
-#if ENABLE_INPUT_SYSTEM
-
-        private static void AssertVisibleFocus(VisualElement root, string message)
+        [UnityTest]
+        public IEnumerator FocusTracksTheActiveCardAfterNavigationAndResize()
         {
-            VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
-            Assert.That(focused, Is.Not.Null, message);
-            Assert.That(root.Contains(focused), Is.True, message);
-            Rect bounds = focused.worldBound;
-            Assert.That(bounds.width, Is.GreaterThan(0f), message);
-            Assert.That(bounds.height, Is.GreaterThan(0f), message);
-            Vector2 center = bounds.center;
-            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
-            for (VisualElement element = focused; element != null; element = element.parent)
+            yield return SpawnTerminal(open: true);
+            List<CommandRegistrationHandle> handles = new();
+            try
             {
-                Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
-                Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible), message);
-                Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
-                if (element is ScrollView view)
+                for (int i = 0; i < 5; ++i)
                 {
-                    Assert.That(view.contentViewport.worldBound.Contains(center), Is.True, message);
+                    CommandBuilder action = CommandBuilder
+                        .Create($"focus{i}")
+                        .Group("Focus")
+                        .Arg<bool>("apply", arg =>
+                        {
+                            return arg.BoolChoices().Default(true);
+                        })
+                        .Handler((_, _) => { });
+                    Assert.That(Terminal.Shell.AddCommand(action, out CommandRegistrationHandle handle), Is.True);
+                    handles.Add(handle);
+                }
+
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                root.Q("TerminalRoot").style.width = 540f;
+                _terminal.SelectTab(TerminalTab.Actions);
+                yield return Settle();
+                VisualElement view = root.Q("TerminalActionsView");
+                view.style.maxHeight = 160f;
+                Submit(view.Q<Button>("ActionGroup-Focus"));
+                yield return Settle();
+                ScrollView scroll = view.Q<ScrollView>("ActionsCardsScroll");
+                Button last = view.Q("ActionCard-focus4").Q<Button>("ActionRunButton");
+                Button first = view.Q("ActionCard-focus0").Q<Button>("ActionRunButton");
+                Assert.That(last.worldBound.yMin, Is.GreaterThan(scroll.contentViewport.worldBound.yMax), "Start with the last command offscreen");
+                last.Focus();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(last));
+                AssertVisibleFocus(root, "The last Run control scrolls into view");
+                Assert.That(scroll.scrollOffset.y, Is.GreaterThan(0f));
+                view.style.maxHeight = 94f;
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(last));
+                AssertVisibleFocus(root, "Resizing keeps the current control visible");
+                first.Focus();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(first));
+                AssertVisibleFocus(root, "Returning to the first card scrolls back");
+            }
+            finally
+            {
+                foreach (CommandRegistrationHandle handle in handles)
+                {
+                    handle.Dispose();
                 }
             }
         }
 
+#if ENABLE_INPUT_SYSTEM
         [UnityTest]
         public IEnumerator GamepadDrivesFullActionsFlowOnHealWithFocusAlwaysVisible()
         {
