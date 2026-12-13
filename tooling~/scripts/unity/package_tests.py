@@ -545,7 +545,7 @@ def stage_captions(work: Path, version: str, revision: str, settings: Path) -> P
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("saved_captions.cs.txt").read_text(encoding="utf-8")
-    fixture.write_text(source.replace(marker, method + marker), encoding="utf-8")
+    fixture.write_text(source.replace(marker, method + "\n" + marker), encoding="utf-8")
     return package
 
 
