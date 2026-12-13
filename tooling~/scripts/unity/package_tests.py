@@ -580,6 +580,25 @@ def menu_timings(path: Path, started: int, creation: str = "menu") -> dict[str, 
 STUDY_CONTROL = "f3d775f08f9d516891e8a33e1892166e32c3d034"
 
 
+def observed_component_failure(evidence: Path, started: int) -> dict[str, int] | None:
+    # A failed historical run has no completion time. Only count the recorded panel lookup defect.
+    source = (evidence / "editor.log").read_text(encoding="utf-8-sig", errors="replace")
+    markers = ("ArgumentException: Asset path cannot be null or empty.", "TerminalUIEditor.LoadAll",
+               "UnityEditor.ObjectFactory", "InvalidOperationException: The terminal needs a themed document.")
+    if any(marker not in source for marker in markers):
+        return None
+    if (evidence / "result.png").exists() or (evidence / "FirstRun.unity").exists():
+        return None
+    steps = evidence / "steps.txt"
+    stages = ["imported"]
+    if len(steps.read_text(encoding="utf-8-sig").splitlines()) == 2:
+        stages.append("component")
+    times = [stamp - started for stamp in setup_steps(steps, stages)]
+    if times[0] < 0 or times[-1] > 300_000:
+        return None
+    return dict(zip(stages, times))
+
+
 def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
     """Measure unattended setup in clean local UPM projects. This does not measure participant time or SUS."""
     results: list[dict[str, Any]] = []
@@ -626,8 +645,6 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
                     copy_text(file, evidence / file.name)
                 if (project / "result.png").is_file():
                     shutil.copyfile(project / "result.png", evidence / "result.png")
-            if code or (project / "failure.txt").exists() or not (project / "Assets/FirstRun.unity").is_file():
-                raise ValueError(f"The menu trial failed, exit {code}")
             if (evidence / "input-profile.txt").read_text(encoding="utf-8-sig") != str(profile):
                 raise ValueError(f"The compiled input symbols did not match profile {profile}")
             lock = json.loads((evidence / "packages-lock.json").read_text(encoding="utf-8-sig"))["dependencies"]
@@ -635,6 +652,14 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
                 raise ValueError("Unexpected Input System dependency")
             if legacy_only and (evidence / "editor-tests.txt").read_text(encoding="utf-8-sig") != "Tests.Editor":
                 raise ValueError("Editor tests missing from the legacy-only package")
+            if historical and code in (1, 7):
+                steps = observed_component_failure(evidence, started)
+                if steps is not None:
+                    receipt["baselineFailure"] = "missing panel after Add Component"
+                    receipt["observedMs"] = steps
+                    continue
+            if code or (project / "failure.txt").exists() or not (project / "Assets/FirstRun.unity").is_file():
+                raise ValueError(f"The menu trial failed, exit {code}")
             receipt["elapsedMs"] = menu_timings(project / "steps.txt", started, "component" if historical else "menu")
             media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
             receipt["passed"] = True
@@ -642,7 +667,7 @@ def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) 
             receipt["error"] = redact(str(exc))
         finally:
             (out / f"{prefix}.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    if failures := [entry["attempt"] for entry in results if not entry["passed"]]:
+    if failures := [entry["attempt"] for entry in results if not entry["passed"] and not (historical and entry.get("baselineFailure"))]:
         raise ValueError(f"Quick start failed in new projects {failures}. See {prefix}.json")
 
 
