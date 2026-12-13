@@ -356,6 +356,9 @@
             );
             yield return Settle();
             root = _terminal._uiDocument.rootVisualElement;
+            ScrollView swappedLog = root.Q<ScrollView>("LogScrollView");
+            Assert.That(swappedLog.parent, Is.SameAs(root.Q("TerminalContainer")));
+            Assert.That(swappedLog.contentContainer.childCount, Is.EqualTo(2), "The replacement document shows both matches");
             Assert.That(root.Q<Label>("LogSearchCount").text, Is.EqualTo("2 of 3 (1/2)"), "A new toolbar repopulates unchanged counts");
             inspector.FindProperty(nameof(TerminalUI._uiDocument)).objectReferenceValue = previousDocument;
             inspector.ApplyModifiedPropertiesWithoutUndo();
