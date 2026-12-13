@@ -567,7 +567,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             internal void ApplyClassic((Color Command, Color Muted, Color Error) colors)
             {
                 Color ink = colors.Command;
-                ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error);
+                ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error, ink);
             }
 
             internal void AppendHighlighted(StringBuilder builder, string line, List<CommandSyntaxSpan> spans, bool forceBold, string monoTag, int regularColumns)

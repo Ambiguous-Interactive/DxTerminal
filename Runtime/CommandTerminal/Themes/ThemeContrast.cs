@@ -140,7 +140,7 @@
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;
-            if (minimum <= Measure(ink, panel, raised, badge).Ratio)
+            if (minimum <= MeasureComposite(ink, panel, raised, badge).Ratio)
             {
                 return ink;
             }
@@ -150,8 +150,8 @@
                 eight-bit color so a channel rounded at draw time cannot drop it
                 below the target. Keep the lightest change that passes.
              */
-            double dark = Measure(Color.black, panel, raised, badge).Ratio;
-            double light = Measure(Color.white, panel, raised, badge).Ratio;
+            double dark = MeasureComposite(Color.black, panel, raised, badge).Ratio;
+            double light = MeasureComposite(Color.white, panel, raised, badge).Ratio;
             Color best = dark < light ? Color.white : Color.black;
             int endpoint = dark < light ? 255 : 0;
             int low = -1;
@@ -160,7 +160,7 @@
             {
                 int step = (low + high) / 2;
                 Color candidate = new(Mix(ink.r, step), Mix(ink.g, step), Mix(ink.b, step));
-                if (minimum <= Measure(candidate, panel, raised, badge).Ratio)
+                if (minimum <= MeasureComposite(candidate, panel, raised, badge).Ratio)
                 {
                     best = candidate;
                     high = step;
