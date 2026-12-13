@@ -298,6 +298,17 @@
         }
 
         [Test]
+        public void ASelectedSearchResultMustRemainReadableOnEachRow()
+        {
+            Color tint = new(1f, 1f, 1f, 41f / 255f);
+            Color selection = new(1f, 1f, 1f, 0.10f);
+            Color gray = new(0.35f, 0.35f, 0.35f);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, Color.black, Color.black, selection), Is.True);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, gray, Color.black, selection), Is.False);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, Color.black, gray, selection), Is.False);
+        }
+
+        [Test]
         public void ClassicSearchUsesUnderlinesWhenTintWouldObscureTheHit()
         {
             int sheets = 0;
@@ -319,10 +330,13 @@
                     Color surface = ThemeContrast.ResultSurface(colors["terminal-bg"].ToColor(), card.ToColor(), null);
                     Rgb panel = new(surface.r, surface.g, surface.b, surface.a);
                     Rgb mark = new(tint.r, tint.g, tint.b, tint.a);
-                    double plain = CardContrast(ink, panel, new Rgb(0, 0), mark);
-                    double raised = CardContrast(ink, panel, card, mark);
-                    bool readable = 4.5 <= Math.Min(plain, raised);
-                    bool useTint = ThemeContrast.CanTintLogMatches(text, tint, surface, card.ToColor());
+                    Rgb selection = colors.TryGetValue("text-selection-overlay", out Rgb configured) ? configured : new Rgb(0x7CA7E1, 0.10);
+                    bool readable = Visible(new Rgb(0, 0)) && Visible(card);
+                    bool Visible(Rgb row)
+                    {
+                        return 4.5 <= CardContrast(mark.Over(ink), panel, row, mark, selection) && 4.5 <= CardContrast(ink, panel, row, selection, mark);
+                    }
+                    bool useTint = ThemeContrast.CanTintLogMatches(text, tint, surface, card.ToColor(), selection.ToColor());
                     Assert.That(useTint, Is.EqualTo(readable), theme.Key);
                     if (!useTint)
                     {

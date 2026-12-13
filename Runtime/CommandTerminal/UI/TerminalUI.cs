@@ -5176,7 +5176,7 @@
                 row.Query = _logFilter.Query;
                 row.PaletteVersion = _logPaletteVersion;
                 row.MonoTag = echoMonoTag;
-                ApplyLogRichContent(logText, logItem, echoMonoTag);
+                ApplyLogRichContent(logText, logItem, echoMonoTag, sequenceChanged);
             }
         }
 
@@ -6015,23 +6015,24 @@
             root.EnableInClassList(TerminalMotionPresetMetrics.SnappyClass, normalized == TerminalMotionPreset.Snappy);
         }
 
-        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag)
+        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+            if (logItem.HelpCard != null)
+            {
+                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
+                return;
+            }
+
             if (_logFilter.HasQuery && logItem.type != TerminalLogType.Input)
             {
-                string marked = _logColors.UnderlineMatches
-                    ? TerminalRichText.FormatLogMatches(logItem.message, _logFilter.Query, "<u>", "</u>")
-                    : _syntaxPalette.FormatLogMatches(logItem.message, _logFilter.Query);
-                if (marked != null)
+                bool found = _logColors.UnderlineMatches
+                    ? TerminalRichText.TryFormatLogMatches(logItem.message, _logFilter.Query, "<u>", out string marked, "</u>")
+                    : _syntaxPalette.TryFormatLogMatches(logItem.message, _logFilter.Query, out marked);
+                if (found)
                 {
                     logText.SetSearchMatches(marked);
                     return;
                 }
-            }
-            if (logItem.HelpCard != null)
-            {
-                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette);
-                return;
             }
 
             if (logItem.type == TerminalLogType.Input && Terminal.Shell is CommandShell shell && !string.IsNullOrWhiteSpace(logItem.message))
@@ -6302,6 +6303,14 @@
 #endif
             }
 
+            private static void SetHelpText(Label label, string raw, ref TerminalRichText.MatchWriter matches)
+            {
+                string text = LogTextSanitizer.Sanitize(raw);
+                bool found = matches.TryFormat(text, out string markup);
+                label.enableRichText = found;
+                ((INotifyValueChanged<string>)label).SetValueWithoutNotify(found ? markup : text);
+            }
+
             private static Label CreateCardLabel(string name, string className, bool richText)
             {
                 Label label = new()
@@ -6400,18 +6409,20 @@
                 SelectRange(cursor, anchor);
             }
 
-            public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette)
+            public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette, string query, bool sequenceChanged)
             {
+                bool selectText = !sequenceChanged && _helpPlainTextMode;
                 ClearRichContent();
                 EnsureTextInputReferences();
                 EnsureHelpCardView();
-                _helpPlainTextMode = false;
+                _helpPlainTextMode = selectText;
                 ApplyHelpCardSelectionMode();
                 AddToClassList("terminal-output-label--help-card");
                 _helpCardRoot.style.display = DisplayStyle.Flex;
-                string signatureMarkup = palette.FormatHelpSignature(card);
+                TerminalRichText.MatchWriter matches = new(value, query);
+                string signatureMarkup = palette.FormatHelpSignature(card, ref matches);
                 ((INotifyValueChanged<string>)_helpSignature).SetValueWithoutNotify(signatureMarkup);
-                _helpDescription.text = LogTextSanitizer.Sanitize(card.DescriptionLine);
+                SetHelpText(_helpDescription, card.DescriptionLine, ref matches);
 
                 CommandHelpCard.ArgumentRow[] arguments = card.Arguments;
                 int rowCount = arguments.Length;
@@ -6440,19 +6451,19 @@
                     Label nameLabel = (Label)row[0];
                     Label typeLabel = (Label)row[1];
                     Label defaultLabel = (Label)row[2];
-                    nameLabel.text = LogTextSanitizer.Sanitize(argument.Name);
-                    typeLabel.text = LogTextSanitizer.Sanitize(argument.TypeText);
+                    SetHelpText(nameLabel, argument.Name, ref matches);
+                    SetHelpText(typeLabel, argument.TypeText, ref matches);
                     bool isChoice = argument.TypeRole == CommandSyntaxClassifier.CommandSyntaxRole.Choice;
                     bool isNumber = argument.TypeRole == CommandSyntaxClassifier.CommandSyntaxRole.Number;
                     bool isString = argument.TypeRole == CommandSyntaxClassifier.CommandSyntaxRole.String;
                     typeLabel.EnableInClassList("completion-type-Choice", isChoice);
                     typeLabel.EnableInClassList("completion-type-Number", isNumber);
                     typeLabel.EnableInClassList("completion-type-String", isString);
-                    defaultLabel.text = LogTextSanitizer.Sanitize(argument.RequirementText);
+                    SetHelpText(defaultLabel, argument.RequirementText, ref matches);
                 }
 
                 _helpArguments.style.display = 0 < rowCount ? DisplayStyle.Flex : DisplayStyle.None;
-                string exampleMarkup = palette.FormatHelpExample(card);
+                string exampleMarkup = palette.FormatHelpExample(card, ref matches);
                 ((INotifyValueChanged<string>)_helpExample).SetValueWithoutNotify(exampleMarkup);
                 _helpExample.style.display = !string.IsNullOrWhiteSpace(exampleMarkup) ? DisplayStyle.Flex : DisplayStyle.None;
             }

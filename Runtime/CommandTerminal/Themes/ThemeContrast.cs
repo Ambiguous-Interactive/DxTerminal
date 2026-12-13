@@ -100,11 +100,16 @@
             return terminal;
         }
 
-        internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card)
+        internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)
         {
-            // TextCore paints the mark over the letters and the rest of the row.
             Color marked = Over(tint, ink);
-            return 1f <= ink.a && TextMinimum <= Measure(marked, panel, null, tint).Ratio && TextMinimum <= Measure(marked, panel, card, tint).Ratio;
+            return 1f <= ink.a && Readable(null) && Readable(card);
+
+            bool Readable(Color? row)
+            {
+                // Check the selection over the marked row and under the rich text overlay.
+                return TextMinimum <= Measure(marked, panel, row, tint, selection).Ratio && TextMinimum <= Measure(ink, panel, row, selection, tint).Ratio;
+            }
         }
 
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)

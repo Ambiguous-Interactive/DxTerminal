@@ -582,19 +582,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             internal void AppendHighlighted(StringBuilder builder, string line, List<CommandSyntaxSpan> spans, bool forceBold, string monoTag, int regularColumns)
             {
+                TerminalRichText.MatchWriter matches = default;
                 int start = 0;
                 foreach (CommandSyntaxSpan span in spans)
                 {
-                    start = AppendSpan(builder, line, span, start, forceBold, monoTag, regularColumns);
+                    start = AppendSpan(builder, line, span, start, ref matches, forceBold, monoTag, regularColumns);
                 }
 
                 int lineLength = line.Length;
                 TerminalRichText.AppendLiteral(builder, line, start, lineLength);
             }
 
-            internal string FormatLogMatches(string line, string query)
+            internal bool TryFormatLogMatches(string line, string query, out string markup)
             {
-                return TerminalRichText.FormatLogMatches(line, query, _hitTag);
+                return TerminalRichText.TryFormatLogMatches(line, query, _hitTag, out markup);
             }
 
             internal string FormatEchoLine(string line, List<CommandSyntaxSpan> spans, string monoTag)
@@ -612,7 +613,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return builder.ToString();
             }
 
-            internal string FormatHelpSignature(CommandHelpCard card)
+            internal string FormatHelpSignature(CommandHelpCard card, ref TerminalRichText.MatchWriter matches)
             {
                 CommandHelpCard.SignaturePart[] parts = card.SignatureParts;
                 int initialCapacity = card.SignaturePlainText.Length + (parts.Length * SignatureTagOverheadPerPart);
@@ -627,7 +628,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 {
                     if (!first)
                     {
-                        builder.Append(' ');
+                        matches.Append(builder, " ", 0, 1);
                     }
 
                     first = false;
@@ -642,7 +643,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     }
 
                     int safeLength = safeText.Length;
-                    TerminalRichText.AppendLiteral(builder, safeText, 0, safeLength);
+                    matches.Append(builder, safeText, 0, safeLength);
                     string closeTag = isCommand ? "</b></color>" : "</color>";
                     builder.Append(closeTag);
                 }
@@ -650,7 +651,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return builder.ToString();
             }
 
-            internal string FormatHelpExample(CommandHelpCard card)
+            internal string FormatHelpExample(CommandHelpCard card, ref TerminalRichText.MatchWriter matches)
             {
                 string example = card.ExampleLine;
                 if (string.IsNullOrWhiteSpace(example))
@@ -664,15 +665,19 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 StringBuilder builder = scope.Builder;
                 int punctuationIndex = CommandSyntaxRole.Punctuation.ToIndex();
                 string punctuationTag = _tags[punctuationIndex];
-                builder.Append(punctuationTag).Append("e.g. </color>");
+                const string prefix = "e.g. ";
+                matches.SkipTo(prefix);
+                builder.Append(punctuationTag);
+                matches.Append(builder, prefix, 0, prefix.Length);
+                builder.Append("</color>");
                 int start = 0;
                 foreach (CommandSyntaxSpan span in spans)
                 {
-                    start = AppendSpan(builder, example, span, start, forceBold: true, monoTag: null, regularColumns: int.MaxValue);
+                    start = AppendSpan(builder, example, span, start, ref matches, forceBold: true, monoTag: null, regularColumns: int.MaxValue);
                 }
 
                 int exampleLength = example.Length;
-                TerminalRichText.AppendLiteral(builder, example, start, exampleLength);
+                matches.Append(builder, example, start, exampleLength);
                 return builder.ToString();
             }
 
@@ -694,7 +699,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
                 _accent = accent;
                 // TextCore draws the tint over the text. Keep the foreground legible underneath.
-                _hitTag = "<mark=#" + ColorUtility.ToHtmlStringRGBA(MatchTint) + ">" + _tags[CommandSyntaxRole.Command.ToIndex()];
+                _hitTag = $"<mark=#{ColorUtility.ToHtmlStringRGBA(MatchTint)}>{_tags[CommandSyntaxRole.Command.ToIndex()]}";
                 int punctuationIndex = CommandSyntaxRole.Punctuation.ToIndex();
                 string punctuationTag = _tags[punctuationIndex];
                 _ghostTag = "<i>" + punctuationTag;
@@ -716,18 +721,29 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return true;
             }
 
-            private int AppendSpan(StringBuilder builder, string line, in CommandSyntaxSpan span, int start, bool forceBold, string monoTag, int regularColumns)
+            private int AppendSpan(
+                StringBuilder builder,
+                string line,
+                in CommandSyntaxSpan span,
+                int start,
+                ref TerminalRichText.MatchWriter matches,
+                bool forceBold,
+                string monoTag,
+                int regularColumns
+            )
             {
                 int spanStart = span.Start;
                 int spanEnd = span.End;
-                TerminalRichText.AppendLiteral(builder, line, start, spanStart);
+                matches.Append(builder, line, start, spanStart);
                 int textStart = spanStart;
                 bool italic = span.Role == CommandSyntaxRole.Variable && textStart < line.Length && line[textStart] == '$';
                 if (italic)
                 {
                     int punctuationIndex = CommandSyntaxRole.Punctuation.ToIndex();
                     string punctuationTag = _tags[punctuationIndex];
-                    builder.Append(punctuationTag).Append("$</color>");
+                    builder.Append(punctuationTag);
+                    matches.Append(builder, line, textStart, textStart + 1);
+                    builder.Append("</color>");
                     ++textStart;
                 }
 
@@ -752,7 +768,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     builder.Append("<i>");
                 }
 
-                TerminalRichText.AppendLiteral(builder, line, textStart, spanEnd);
+                matches.Append(builder, line, textStart, spanEnd);
                 if (italic)
                 {
                     builder.Append("</i>");

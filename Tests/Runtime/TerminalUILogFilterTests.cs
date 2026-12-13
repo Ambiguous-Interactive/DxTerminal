@@ -284,19 +284,6 @@
             Assert.That(field.value, Is.EqualTo(line));
         }
 
-        [Test]
-        public void SearchMarkupKeepsUserTagsLiteralAndHandlesAdjacentMatches()
-        {
-            CommandInputHighlight.Palette palette = new();
-            string markup = palette.FormatLogMatches("aAaA <mark>first</mark>\n😀", "aa");
-            Assert.That(markup, Does.Not.Contain("<mark>first"));
-            Assert.That(markup, Does.Contain(">aA</color></mark><mark=#"));
-            Assert.That(markup, Does.EndWith("\n😀"));
-            Assert.That(palette.FormatLogMatches("ab", "zzz"), Is.Null);
-            Assert.That(palette.FormatLogMatches("ab", ""), Is.Null);
-            Assert.That(palette.FormatLogMatches("ab", null), Is.Null);
-        }
-
         [UnityTest]
         public IEnumerator HeaderSearchRepaintsEqualCountsWithoutWritingToTheLog()
         {

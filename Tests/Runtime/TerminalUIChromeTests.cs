@@ -1026,7 +1026,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
                 if (string.Equals(theme, "dark-theme", System.StringComparison.Ordinal))
                 {
-                    Assert.That(overlay.text, Does.Contain(">target</color></mark>"));
+                    // The Dark theme uses pale input ink and blue command echoes.
+                    Assert.That(overlay.text, Does.Contain("<mark=#F2F2F729><color=#F2F2F7FF>target</color></mark>"));
                 }
                 else
                 {

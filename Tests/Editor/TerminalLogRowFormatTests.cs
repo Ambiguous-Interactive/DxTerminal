@@ -1,6 +1,7 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
     using System;
+    using System.Text;
     using Backend;
     using NUnit.Framework;
     using UI;
@@ -19,23 +20,65 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         [TestCase("absent")]
         public void NoMatchingSpanNeedsNoOverlay(string query)
         {
-            Assert.That(TerminalRichText.FormatLogMatches("abc", query, "<mark><color>"), Is.Null);
+            Assert.That(TerminalRichText.TryFormatLogMatches("abc", query, "<mark><color>", out _), Is.False);
         }
 
         [Test]
         public void AdjacentMatchesPreserveCaseAndEscapeLiteralTags()
         {
             const string tag = "<mark=#45678922><color=#ABCDEF00>";
-            string markup = TerminalRichText.FormatLogMatches("aAaa<mark>😀", "aa", tag);
+            Assert.That(TerminalRichText.TryFormatLogMatches("aAaa<mark>😀", "aa", tag, out string markup), Is.True);
             Assert.That(markup, Is.EqualTo(tag + "aA</color></mark>" + tag + "aa</color></mark><noparse><</noparse>mark<noparse>></noparse>😀"));
         }
 
         [Test]
         public void MatchUnderlinesLeaveAngleBracketsLiteral()
         {
-            string marked = TerminalRichText.FormatLogMatches("test <u>TEST", "test", "<u>", "</u>");
+            Assert.That(TerminalRichText.TryFormatLogMatches("test <u>TEST", "test", "<u>", out string marked, "</u>"), Is.True);
             Assert.That(marked, Is.EqualTo("<u>test</u> <noparse><</noparse>u<noparse>></noparse><u>TEST</u>"));
         }
+
+        [Test]
+        public void AHelpMatchCanCrossSyntaxTagsAndEscapedCharacters()
+        {
+            TerminalRichText.MatchWriter matches = new("spawn <egg>", "WN <e");
+            StringBuilder builder = new();
+            builder.Append("<b>");
+            matches.Append(builder, "spawn", 0, 5);
+            builder.Append("</b>");
+            matches.Append(builder, " ", 0, 1);
+            matches.Append(builder, "<egg>", 0, 5);
+            Assert.That(builder.ToString(), Is.EqualTo("<b>spa<u>wn</u></b><u> </u><u><noparse><</noparse>e</u>gg<noparse>></noparse>"));
+        }
+
+        [Test]
+        public void AHelpMatchCanCrossPaddingBetweenColumns()
+        {
+            TerminalRichText.MatchWriter matches = new("spawn\ncount   int   optional\ncount   int", "nt   in");
+            Assert.That(matches.TryFormat("spawn", out _), Is.False);
+            for (int row = 0; row < 2; ++row)
+            {
+                Assert.That(matches.TryFormat("count", out string name), Is.True);
+                Assert.That(name, Is.EqualTo("cou<u>nt</u>"));
+                Assert.That(matches.TryFormat("int", out string type), Is.True);
+                Assert.That(type, Is.EqualTo("<u>in</u>t"));
+            }
+        }
+
+#if UNITY_EDITOR
+        [Test]
+        public void SearchMarkupKeepsUserTagsLiteralAndHandlesAdjacentMatches()
+        {
+            CommandInputHighlight.Palette palette = new();
+            Assert.That(palette.TryFormatLogMatches("aAaA <mark>first</mark>\n😀", "aa", out string markup), Is.True);
+            Assert.That(markup, Does.Not.Contain("<mark>first"));
+            Assert.That(markup, Does.Contain(">aA</color></mark><mark=#"));
+            Assert.That(markup, Does.EndWith("\n😀"));
+            Assert.That(palette.TryFormatLogMatches("ab", "zzz", out _), Is.False);
+            Assert.That(palette.TryFormatLogMatches("ab", "", out _), Is.False);
+            Assert.That(palette.TryFormatLogMatches("ab", null, out _), Is.False);
+        }
+#endif
 
         [Test]
         public void FormatTimestampShowsMillisecondsWithoutTimezoneMarker()
