@@ -557,6 +557,8 @@
             yield return SpawnTerminal(open: false, usePackageActions: true);
             ControlledNavigationController controller = _terminalObject.GetComponent<ControlledNavigationController>();
             controller.CaptureRoutes = true;
+            // The shortcut reader polls the current frame while the navigation tests step time by hand.
+            controller.TickOnUpdate = true;
             string original = _playerInput.actions.ToJson();
             controller._toggleOverride = "f7";
             controller._fullOverride = "shift+f7";
@@ -1208,6 +1210,7 @@
             public float Clock;
 
             public bool CaptureRoutes;
+            public bool TickOnUpdate;
 
             public void Tick()
             {
@@ -1293,7 +1296,13 @@
                 CaptureRoute(nameof(EditValues), base.EditValues);
             }
 
-            protected override void Update() { }
+            protected override void Update()
+            {
+                if (TickOnUpdate)
+                {
+                    Tick();
+                }
+            }
 
             private void CaptureRoute(string route, Action fallback)
             {
