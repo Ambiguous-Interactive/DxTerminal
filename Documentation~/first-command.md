@@ -23,6 +23,9 @@ Enter Play Mode and open the terminal with the backtick key. Try each line and p
 | `heal 101`     | A range error. The amount must be between 1 and 100. |
 | `heal x`       | A parse error. The amount must be an integer.        |
 
+When you call `Terminal.Shell.RunCommand("heal 101")` from C#, the shell returns `true` because it dispatched the command. The builder rejects the amount before calling the
+handler. Use `Terminal.Shell.TryConsumeErrorMessage(out string error)` to read the range error.
+
 For completion, type `heal 50`, then press Space and Tab. The target choices are `self`, `ally` and `enemy`.
 
 ## Other registration forms
