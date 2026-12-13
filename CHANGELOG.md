@@ -97,6 +97,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Report unavailable clipboard writes on WebGL and tvOS and keep selected text when Cut cannot confirm a copy ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Fix setup when installing from disk outside the Unity project and keep existing input bindings ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Keep the sample `ping` command registered when startup replaces the shell ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
 - Fix the severity labels for a single error, warning or message ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

@@ -21,8 +21,7 @@ before the command runs. See [Typed arguments](arguments.md#separators).
 
 ## Where the clipboard is unavailable
 
-tvOS has no system clipboard, and a platform that will not answer without a user gesture (a browser clipboard API) may read empty. Neither is an error: the key is left alone, and
-whatever the platform does with it still happens. Neither case is measured here; the degradation is the design, not a fallback that failed.
+tvOS has no system clipboard. In WebGL, a browser may supply text during a paste gesture. If there is no text to paste, the terminal leaves the key available to the platform.
 
 ## Limits
 
@@ -37,5 +36,8 @@ you copied. Dropping it would lose your text; escaping it there would change the
 
 ## Copy and cut
 
-Select text in the command line or the Quick launch field. Ctrl + C copies it. Ctrl + X removes the selection and copies it. On macOS use Command. The log is read-only. See
-[Copy a selection or transcript](open.md#copy-a-selection-or-transcript) to copy part of one row or several entries.
+Select text in the command line or the Quick launch field. Ctrl + C copies it. Ctrl + X copies the selection and removes it only after the terminal confirms the write. On macOS use
+Command. The log is read-only. See [Copy a selection or transcript](open.md#copy-a-selection-or-transcript) to copy part of one row or several entries.
+
+A WebGL player can read back the text it just wrote even when the system clipboard did not change. DxTerminal declines clipboard writes on WebGL and tvOS. On other platforms, it
+compares the clipboard text with the selection. If the terminal cannot confirm a cut, it keeps the selection and logs a `Could not copy` warning without the selected text.
