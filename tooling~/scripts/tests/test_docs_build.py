@@ -50,7 +50,7 @@ class DocsBuildTests(unittest.TestCase):
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
         self.write_json("tooling~/scripts/t11/scenario-catalog.json", {
             "scenarios": {
-                "Visible": {"group": "theme", "summary": "Visible terminal"},
+                "Visible": {"group": "theme", "title": "Small terminal", "summary": "Visible terminal"},
                 "Variant": {"group": "theme", "summary": "Alternate layout"},
                 "Closed": {"group": "negative", "summary": "Closed terminal", "baselined": False},
             },
@@ -180,6 +180,14 @@ class DocsBuildTests(unittest.TestCase):
             asset = Path("assets/brand") / name
             self.assertEqual((self.guides / asset).read_bytes(), (self.root / "Documentation~" / asset).read_bytes())
         screenshots = (self.guides / "screenshots.md").read_text(encoding="utf-8")
+        self.assertIn("## Themes { #theme }", screenshots)
+        self.assertIn("### Small terminal { #visible }", screenshots)
+        self.assertIn("### Variant { #variant }", screenshots)
+        self.assertIn("![Visible terminal](images/Visible.png)", screenshots)
+        self.assertEqual(screenshots.count("](images/Visible.png)"), 2)
+        self.assertEqual(screenshots.count("<details"), 2)
+        self.assertIn("2026-01-01T00:00:00Z", screenshots)
+        self.assertIn("`Visible`", screenshots)
         self.assertIn("400x500 @ 1x", screenshots)
         self.assertIn("theme `dark`", screenshots)
         self.assertIn("- **Closed** - Closed terminal", screenshots)
@@ -324,6 +332,22 @@ class PublishedGuideTests(unittest.TestCase):
     root = Path(__file__).resolve().parents[3]
     guides = root / "Documentation~"
     runtime = root / "Runtime/CommandTerminal"
+
+    def test_gallery_titles_identify_each_screenshot(self) -> None:
+        catalog = self.root / "tooling~/scripts/t11/scenario-catalog.json"
+        entries = json.loads(catalog.read_text(encoding="utf-8"))["scenarios"]
+        titles = []
+        for name, entry in entries.items():
+            if entry.get("baselined") is False:
+                continue
+            with self.subTest(name=name):
+                title = entry.get("title", "").strip()
+                self.assertTrue(title)
+                self.assertNotEqual(title, name)
+                self.assertNotEqual(entry["summary"], title)
+                titles.append(title)
+        self.assertTrue(titles)
+        self.assertEqual(len(titles), len(set(titles)))
 
     def test_search_and_table_scripts_load_together(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
