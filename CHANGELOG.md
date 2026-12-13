@@ -26,6 +26,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Changed
 
+- Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working
   ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
 - Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).

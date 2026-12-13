@@ -432,3 +432,25 @@
 .dxt-legacy .completion-argument-active .completion-signature-part {
     color: var(--button-selected-text);
 }
+
+.dxt-legacy .terminal-actions-toggle > .unity-toggle__label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-toggle > .unity-toggle__input {
+    border-color: var(--button-text);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-actions-toggle:checked > .unity-toggle__input {
+    border-color: var(--button-text);
+    background-color: var(--button-selected-bg);
+}
+
+.dxt-legacy .terminal-actions-toggle #unity-checkmark {
+    background-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-toggle:checked #unity-checkmark {
+    background-color: var(--button-selected-text);
+}
