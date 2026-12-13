@@ -189,8 +189,8 @@
   margin-inline: 0;
 }
 
-/* Break after a method's opening parenthesis without adding text to copied code. */
-.md-content__inner:has(.dx-api-heading) pre .nf + .p::after {
+/* Let long calls wrap at punctuation without changing copied code. */
+.md-typeset pre .p::after {
   content: "";
   display: inline-block;
 }
@@ -231,6 +231,18 @@
   .md-typeset table:not([class]) th,
   .md-typeset table:not([class]) td {
     padding: 0.55em 0.75em;
+  }
+
+  .md-typeset table:not([class]):has(th:nth-child(4):last-child) :is(th, td) {
+    min-width: 0;
+    padding: .6em .55em;
+  }
+  .md-typeset__table:has(th:nth-child(4):last-child) {
+    min-width: 100%;
+  }
+  .md-typeset table:not([class]):has(th:nth-child(4):last-child) {
+    display: table;
+    width: 100%;
   }
 
   .dx-table .md-typeset__table {

@@ -17,13 +17,14 @@ references. The theme picker shows the lowest text contrast for themes that keep
 The Dx pack includes **Dx Dark**, **Dx Paper**, **Phosphor** and **Dx High Contrast**. To increase separation between text and its background, run `set-theme dx-high-contrast`.
 Return to the default with `set-theme dx-dark`. Try the result with the log, a selected command and the completion list.
 
-| Text size | Log and input type | Base log row | Completion row |
-| --------- | ------------------ | ------------ | -------------- |
-| Small     | 13 px              | 22 px        | 24 px          |
-| Medium    | 15 px              | 26 px        | 28 px          |
-| Large     | 18 px              | 32 px        | 34 px          |
+| Size   | Text  | Log row | Hint row |
+| ------ | ----- | ------- | -------- |
+| Small  | 13 px | 22 px   | 24 px    |
+| Medium | 15 px | 26 px   | 28 px    |
+| Large  | 18 px | 32 px   | 34 px    |
 
-These sizes are UI Toolkit points at 1x scale. Wrapped text can increase row height. Narrow windows use a larger minimum for the smaller log rows.
+**Text** applies to log messages and command input. **Log row** and **Hint row** show the base heights for messages and completion suggestions. All sizes use UI Toolkit points at
+1x scale. Wrapped text can increase row height. Narrow windows use taller rows at the smaller sizes.
 
 **None** removes motion. **Subtle** opens in 120 ms and closes in 100 ms. **Snappy** opens in 60 ms and closes in 50 ms. Use **None** for an immediate transition. The runtime name
 for **None** is `TerminalMotionPreset.Off`.
