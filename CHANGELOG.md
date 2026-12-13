@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Highlight each matching phrase in log search while keeping the original text selectable ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Add a keyboard and gamepad action map with a one-second View and Menu hold to toggle the terminal ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add **GameObject > DxTerminal > Terminal** to create a wired terminal for the active input backend ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add API search, member links and copyable C# signatures to the documentation ([#235](https://github.com/Ambiguous-Interactive/DxTerminal/issues/235)).
