@@ -38,9 +38,9 @@ PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
-BASE_CONTROL = "f994c9f75b06df27121ae31849ef8fa89de6704e"
-SELECTION_CONTROL = "7e23eefd299e1f5c467a80f7bdf378b30b1fdbf0"
-WATCH_CONTROL = "ee3fb0c6bd96da06beaa99a5136d5040c8f2ef97"
+BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
+SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
+WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
@@ -546,6 +546,11 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     if source.count(marker) != 1:
         raise ValueError(f"Missing surface harness at {revision}")
     method = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8")
+    if revision != BASE_CONTROL:
+        check = "CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, 4.5);"
+        method = method.replace("// Verify the selected ink.", check)
+    if revision == WATCH_CONTROL:
+        method = method.replace("// Verify reserved space.", "Assert.That(overlap, Is.False, scenario);")
     sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
     cleanup = "            if (_renderTexturesBefore.HasValue)"
     if source.count(sample) != 1 or source.count(cleanup) != 1:
@@ -588,6 +593,10 @@ def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> 
                     pixels = png.read_bytes()
                     media_frames.pixels(pixels, size)
                     hashes.setdefault(name, []).append(hashlib.sha256(pixels).hexdigest())
+                    if layout.startswith("selected"):
+                        collapsed = png.with_name(name + "-collapsed.png").read_bytes()
+                        if media_frames.pixels(collapsed, size) == media_frames.pixels(pixels, size):
+                            raise ValueError(f"Missing native highlight at {revision} in {name}")
         except (ValueError, OSError, ET.ParseError) as error:
             failures.append(f"{label}: {error}")
         finally:

@@ -79,15 +79,38 @@
                     Assert.That(value, Is.Not.Null);
                     Assert.That(value.text, Is.EqualTo("87 / 100"));
                     Assert.That(value.worldBound.width, Is.GreaterThan(0f));
-                    yield return CaptureSurface(theme + "-pinned-wide", CaptureBounds.Default(), 1280, 720);
-                    AssertAcceptable(_lastOutcome);
-                    yield return CaptureSurface(theme + "-pinned-touch", CaptureBounds.Default(), 390, 844);
-                    AssertAcceptable(_lastOutcome);
+                    yield return CapturePinnedValue(theme + "-pinned-wide", 1280, 720);
+                    yield return CapturePinnedValue(theme + "-pinned-touch", 390, 844);
                 }
             }
             finally
             {
                 Terminal.Watches.SetPinned("player.hp", false);
+            }
+        }
+
+        private IEnumerator CapturePinnedValue(string scenario, int width, int height)
+        {
+            RenderTexture target = AttachRenderTarget(scenario, width, height);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement terminal = root.Q("TerminalContainer");
+                VisualElement hud = _terminal._watchesHudDocument.rootVisualElement.Q("TerminalWatchesHud");
+                Assert.That(hud.visible, Is.True);
+                Assert.That(hud.worldBound.height, Is.GreaterThan(0f));
+                Assert.That(hud.worldBound.yMin, Is.GreaterThanOrEqualTo(0f));
+                Assert.That(hud.worldBound.yMax, Is.LessThanOrEqualTo((float)height));
+                bool overlap = hud.worldBound.Overlaps(terminal.worldBound);
+                TestContext.Out.WriteLine($"{scenario} pin {hud.worldBound} terminal {terminal.worldBound} overlap {overlap}");
+                // Verify reserved space.
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+            }
+            finally
+            {
+                DetachRenderTarget(target);
             }
         }
 
@@ -104,13 +127,19 @@
                 field.Q("unity-text-input").Focus();
                 yield return null;
                 TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(message.Length, message.Length);
+                yield return SettleRenders();
+                Assert.That(field.selectIndex, Is.EqualTo(message.Length));
+                CaptureOutcome collapsed = FinishCapture(scenario + "-collapsed", target, CaptureBounds.Default(), root, keepFrame: true);
+                AssertAcceptable(collapsed);
                 field.SelectRange(message.Length, 0);
                 yield return SettleRenders();
                 Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.Contains(field.worldBound.center), Is.True);
                 Assert.That(field.cursorIndex, Is.EqualTo(message.Length));
                 Assert.That(field.selectIndex, Is.Zero);
-                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root);
+                _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), root, keepFrame: true);
                 AssertAcceptable(_lastOutcome);
+                // Verify the selected ink.
             }
             finally
             {
