@@ -11,8 +11,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         UI Toolkit view for the Watches milestone (#244, board S3): the tab
         grid (name, value, source, HUD pin toggle) and the corner HUD panel
         that keeps pinned values on screen while the terminal is closed.
-        Rows rebuild only when the registry's structural version changes;
-        value cells compare-and-write, so idle frames allocate nothing.
+        Build the grid on first display. After that, rebuild the rows for
+        registry or tier changes and update only the values that change.
      */
     internal sealed class TerminalWatchesView
     {
@@ -28,12 +28,17 @@ namespace WallstopStudios.DxCommandTerminal.UI
             get { return _hudRoot; }
         }
 
+        internal int VisibleCount
+        {
+            get { return _entries.Count; }
+        }
+
         private readonly VisualElement _root;
         private VisualElement _tabParent;
         private readonly VisualElement _hudRoot;
         private readonly VisualElement _hudRows;
-        private readonly VisualElement _rows;
-        private readonly Label _emptyLabel;
+        private VisualElement _rows;
+        private Label _emptyLabel;
         private readonly Action<string, bool> _onPinToggled;
         private readonly List<WatchEntry> _entries = new();
         private readonly List<WatchEntry> _hudEntries = new();
@@ -48,6 +53,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private int _lastHudMaxRows;
         private TerminalHudCorner _lastHudCorner = TerminalHudCorner.BottomRight;
         private bool _visible;
+        private bool _rowsPending;
 
         internal TerminalWatchesView(VisualElement tabParent, VisualElement hudParent, Action<string, bool> onPinToggled)
         {
@@ -57,24 +63,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _root = new VisualElement { name = "TerminalWatchesView" };
             _root.AddToClassList("terminal-watches");
             _root.style.display = DisplayStyle.None;
-
-            VisualElement header = new() { name = "TerminalWatchesGridHeader" };
-            header.AddToClassList("terminal-watches-header");
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name", "terminal-watches-column--name"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
-            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
-            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
-            scroll.AddToClassList("terminal-watches-scroll");
-            scroll.Add(header);
-            _rows = new VisualElement { name = "TerminalWatchesRows" };
-            scroll.Add(_rows);
-            _root.Add(scroll);
-
-            _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
-            _emptyLabel.AddToClassList("terminal-watches-empty");
-            _emptyLabel.style.display = DisplayStyle.None;
-            _root.Add(_emptyLabel);
 
             /*
                 The tab tree may not exist yet (the HUD builds while the
@@ -120,6 +108,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             EnsureAttached();
             _visible = visible;
+            PopulateRowsIfNeeded();
             _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -144,6 +133,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _tabAttached = false;
             _tabParent = tabParent;
             EnsureAttached();
+            PopulateRowsIfNeeded();
         }
 
         /// <summary>
@@ -178,7 +168,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             if (registryChanged)
             {
-                RebuildRows();
+                // Release stale pins and tier-restricted values even if the tab stays hidden.
+                _rows?.Clear();
+                _rowBindings.Clear();
+                _rowsPending = true;
+                PopulateRowsIfNeeded();
             }
 
             ApplyHudLayout(hudCorner, hudEnabled && _hudEntries.Count != 0);
@@ -206,17 +200,41 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
-        private void RebuildRows()
+        private void BuildGrid()
         {
-            EnsureAttached();
-            if (!_tabAttached)
+            VisualElement header = new() { name = "TerminalWatchesGridHeader" };
+            header.AddToClassList("terminal-watches-header");
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderName", "Name", "terminal-watches-column--name"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderValue", "Value", "terminal-watches-column--value"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderSource", "Source", "terminal-watches-column--source"));
+            header.Add(CreateHeaderLabel("TerminalWatchesHeaderHud", "HUD", "terminal-watches-column--hud"));
+            ScrollView scroll = new() { name = "TerminalWatchesScroll", focusable = false };
+            scroll.AddToClassList("terminal-watches-scroll");
+            scroll.Add(header);
+            _rows = new VisualElement { name = "TerminalWatchesRows" };
+            scroll.Add(_rows);
+            _root.Add(scroll);
+
+            _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
+            _emptyLabel.AddToClassList("terminal-watches-empty");
+            _emptyLabel.style.display = DisplayStyle.None;
+            _root.Add(_emptyLabel);
+        }
+
+        private void PopulateRowsIfNeeded()
+        {
+            // The HUD can sample the registry before the terminal has a tab parent.
+            if (!_rowsPending || !_visible || !_tabAttached)
             {
                 return;
             }
 
-            _rows.Clear();
-            _rowBindings.Clear();
+            if (_rows == null)
+            {
+                BuildGrid();
+            }
 
+            _rowsPending = false;
             int entryCount = _entries.Count;
             for (int index = 0; index < entryCount; ++index)
             {
