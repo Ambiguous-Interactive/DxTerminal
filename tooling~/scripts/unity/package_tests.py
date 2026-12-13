@@ -38,6 +38,7 @@ PAGING_CONTROL = "5dfe610f6567c09df0bd2b46a585ed41b500df17"
 PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.ViewAndMenuToHealWithVisibleFocus"
 
 ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
+CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
 ACTION_TESTS = (ACTION_FILTER + "Dark", ACTION_FILTER + "Classic")
 READER_TEST = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ScreenReaderTrialMapsVisibleControls"
@@ -149,6 +150,37 @@ def read_results(path: Path, assembly: str, *, revision: str = "", rendered: boo
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
 
 
+def verify_panel_clipboard(detached: Path, panel: Path) -> int:
+    """Compare parameterized identities across assemblies, including ignored Edit Mode cases."""
+    names = {ASSEMBLIES["PlayMode"] + "." + name for name in CLIPBOARD_CLASSES}
+
+    def collect(path: Path, require_pass: bool) -> set[str]:
+        seen: set[str] = set()
+        classes: set[str] = set()
+        try:
+            tests = ET.parse(path).iter("test-case")
+        except ET.ParseError as exc:
+            raise ValueError(f"Cannot read clipboard cases from {path.name}") from exc
+        for test in tests:
+            owner = test.get("classname", "")
+            if owner not in names:
+                continue
+            case = test.get("fullname", "")
+            if not case.startswith(owner + ".") or case in seen or (require_pass and test.get("result") != "Passed"):
+                raise ValueError(f"Invalid, duplicate or unverified clipboard case in {path.name}: {case}")
+            seen.add(case)
+            classes.add(owner)
+        if classes != names:
+            raise ValueError(f"Missing clipboard fixture in {path.name}")
+        return seen
+
+    expected = collect(detached, False)
+    played = collect(panel, True)
+    if expected != played:
+        raise ValueError(f"Different clipboard cases in Edit and Play Mode: {sorted(played ^ expected)}")
+    return len(played)
+
+
 def fixture_dependencies(version: str) -> dict[str, str]:
     editor = [int(part) for part in version.split(".")[:2]]
     profiles = json.loads((ROOT / "tooling~/compat/fixture-packages.json").read_text(encoding="utf-8"))
@@ -203,7 +235,10 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
         for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs"):
             shutil.copyfile(trial / "Fixture~" / name, trial / name)
         if revision != ACTION_CONTROL:
-            shutil.copyfile(trial / "Fixture~/ImportedActionTests.cs", trial / "ImportedActionTests.cs")
+            for fixture in ("ImportedActionTests.cs", "PanelClipboard.cs"):
+                shutil.copyfile(trial / "Fixture~" / fixture, trial / fixture)
+            for test in CLIPBOARD_CLASSES:
+                shutil.copyfile(package / "Tests/Editor" / (test + ".cs"), trial / (test + ".cs"))
     (project / "Packages/manifest.json").write_text(
         json.dumps({"dependencies": dependencies, "testables": testables}, indent=2) + "\n", encoding="utf-8")
     return package
@@ -329,7 +364,10 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
                                 "-assemblyNames", assembly, "-testResults", str(xml), "-logFile", str(log)],
                                1200, raw / (mode + "-console.log"))
             phase["exitCode"] = code
-            phase.update(read_results(xml, assembly, rendered=needs_reader(report.get("editorVersion", ""), graphics)))
+            rendered = needs_reader(report.get("editorVersion", ""), graphics)
+            phase.update(read_results(xml, assembly, rendered=rendered))
+            if rendered and mode == "PlayMode":
+                phase["panelClipboardCases"] = verify_panel_clipboard(raw / "EditMode.xml", xml)
             if code != 0:
                 raise ValueError(f"{mode} Editor exited {code}")
             if not log.is_file() or not log.stat().st_size:
