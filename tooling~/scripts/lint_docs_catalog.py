@@ -179,7 +179,9 @@ def guide_problems(
             if target.startswith(PUBLIC_API):
                 page = target.removeprefix(PUBLIC_API).split("#", 1)[0]
                 if page and page != "index.html":
-                    check_xref(page.removesuffix(".html"), match.start())
+                    # DocFX writes a generic arity as -1 in a filename and `1 in a UID.
+                    uid = re.sub(r"-(?=\d)", "`", page.removesuffix(".html"))
+                    check_xref(uid, match.start())
                 continue
             if EXTERNAL.match(target):
                 continue

@@ -16,9 +16,8 @@ give item 42      <- a three-line clipboard pastes as this
 
 A run at the start of the field separates nothing, so it is dropped.
 
-A quote still groups: `set name "two words"` pastes as one argument, not two. What the paste changes is the text inside the quotes - a newline inside a quoted argument becomes a
-space, because the paste normalizes before the tokenizer ever sees it. Quoted whitespace is preserved when you type, not when you paste. See
-[Typed arguments](arguments.md#separators).
+In `set-variable name "two words"`, the quotes keep `two words` together as the second argument. When you paste text, the field turns a newline inside the quotes into a space
+before the command runs. See [Typed arguments](arguments.md#separators).
 
 ## Where the clipboard is unavailable
 

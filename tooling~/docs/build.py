@@ -40,7 +40,7 @@ REQUIRED_API_PAGES = {
         "Set the list of fonts available in the terminal.",
 }
 API_LINK = re.compile(
-    r"\[([^\]]+)\]\(https://ambiguous-interactive\.github\.io/DxTerminal/api/([\w.]+)\.html(#[^)]*)?\)"
+    r"\[([^\]]+)\]\(https://ambiguous-interactive\.github\.io/DxTerminal/api/([\w.-]+)\.html(#[^)]*)?\)"
 )
 SAMPLE = re.compile(
     r"^\[([^\]]+)\]\(\.\./Samples~/TerminalCommands/([\w.-]+\.cs)\)(?=\r?$)", re.MULTILINE

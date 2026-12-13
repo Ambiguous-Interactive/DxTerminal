@@ -90,7 +90,7 @@ class DocsBuildTests(unittest.TestCase):
             self.write("tooling~/docs/obj/docfx/manifest.json", b'{"source_base_path":"/home/user"}')
             self.write("tooling~/docs/obj/docfx/xrefmap.yml", b"references: []")
             self.write("tooling~/docs/obj/docfx/public/main.js", b"old theme")
-            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg", "Parser-1"]:
                 self.write(f"tooling~/docs/obj/docfx/{name}.html", (
                     f'<header>Old menu</header><article data-uid="{name}">'
                     f'<h1 id="type"><span>Class {name}</span></h1>'
@@ -249,6 +249,15 @@ class DocsBuildTests(unittest.TestCase):
         with patch.object(docs_build.subprocess, "run", side_effect=reject):
             with self.assertRaises(subprocess.CalledProcessError):
                 docs_build.build(self.docs, guides_only=True)
+
+    def test_public_generic_api_link_keeps_its_member_anchor(self) -> None:
+        self.write(
+            "Documentation~/guide.md",
+            b"[Parser](https://ambiguous-interactive.github.io/DxTerminal/api/Parser-1.html#type)",
+        )
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            docs_build.stage_guides(self.root, self.docs, guides_only=False)
+        self.assertEqual((self.guides / "guide.md").read_text(encoding="utf-8"), "[Parser](api/Parser-1.md#type)")
 
     def test_unknown_public_api_link_aborts_the_complete_site(self) -> None:
         self.write(
