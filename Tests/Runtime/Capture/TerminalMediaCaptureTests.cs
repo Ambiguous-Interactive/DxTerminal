@@ -523,6 +523,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     _terminal.SampleWatchesNow();
                     yield return Settle();
                     Assert.That(Terminal.Watches.IsPinned("player.hp"), Is.True);
+                    string[] expected = { "fps", "player.hp", "enemies.alive", "time.scale", "wave", "scene" };
+                    List<Label> labels = _content.Query<Label>("TerminalWatchesName").ToList();
+                    Assert.That(labels.Count, Is.EqualTo(expected.Length), "The game has exactly six watches.");
+                    for (int index = 0; index < expected.Length; ++index)
+                    {
+                        Assert.That(labels[index].text, Is.EqualTo(expected[index]));
+                    }
                     break;
                 case "S4":
                     _terminal.Close();
