@@ -363,3 +363,14 @@ class PublishedGuideTests(unittest.TestCase):
         guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", guide)
+
+    def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
+        readme = (self.root / "README.md").read_bytes()
+        self.assertLessEqual(len(readme), 8192)
+        # Tarballs omit Documentation~, so these links must also work away from GitHub.
+        text = readme.decode("utf-8")
+        self.assertNotIn("](Documentation~/", text)
+        paths = re.findall(r"\]\(https://ambiguous-interactive\.github\.io/DxTerminal/([\w-]+)\.html\)", text)
+        self.assertIn("topics", paths)
+        for path in paths:
+            self.assertTrue((self.guides / f"{path}.md").is_file(), f"README link missing: {path}")
