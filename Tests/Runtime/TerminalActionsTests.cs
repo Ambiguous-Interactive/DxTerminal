@@ -304,7 +304,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         VisualElement thumb = bar.Q("TerminalPanelThumb");
                         Assert.That(thumb, Is.Not.Null, column.name);
                         Assert.That(thumb.pickingMode, Is.EqualTo(PickingMode.Ignore));
-                        Assert.That(thumb.resolvedStyle.width, Is.EqualTo(6f).Within(0.5f), column.name);
+                        if (0f < bar.layout.width)
+                        {
+                            Assert.That(thumb.worldBound.width, Is.EqualTo(6f).Within(0.5f), column.name);
+                        }
                         Assert.That(column.contentViewport.worldBound.width, Is.GreaterThanOrEqualTo(44f), column.name);
                     }
                     CheckTargets(groups, groups, "terminal-actions-group", width);

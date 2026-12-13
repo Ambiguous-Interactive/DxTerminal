@@ -125,6 +125,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private static void DisableScrollerFocus(ScrollView scrollView)
         {
+            TerminalScrollBar.Attach(scrollView, "TerminalPanelThumb");
             scrollView.focusable = false;
             DisableScroller(scrollView.verticalScroller);
             DisableScroller(scrollView.horizontalScroller);

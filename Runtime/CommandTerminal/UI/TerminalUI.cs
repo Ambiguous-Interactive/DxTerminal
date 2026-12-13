@@ -3625,16 +3625,11 @@
 
             void AddKey(string caption, string label, Action invoke)
             {
-                Button key = new(invoke)
-                {
-                    text = caption,
-                    tooltip = label,
-                    focusable = false,
-                };
+                Button key = AddToolbarButton(_touchKeys, label, caption, invoke);
+                key.tooltip = label;
+                key.focusable = false;
                 key.style.minWidth = 44;
                 key.style.minHeight = 44;
-                key.AddToClassList("terminal-button");
-                _touchKeys.Add(key);
             }
         }
 
@@ -4621,10 +4616,6 @@
                 _jumpLatestButton.Q<Label>("TerminalControlText").text = narrow ? "Latest" : _jumpLatestButton.tooltip;
                 _logSearchHint.text = narrow ? "Filter" : "Filter log";
                 Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
-                if (narrow && _logScrollView != null)
-                {
-                    AddLogThumb();
-                }
             }
 
             // The full labels need about 60 points per tab alongside the two 44 point controls.
@@ -5140,6 +5131,7 @@
             }
 
             InitializeScrollView(_logScrollView);
+            TerminalScrollBar.Attach(_logScrollView, "TerminalLogThumb");
             _logScrollView.name = "LogScrollView";
             _logScrollView.AddToClassList("log-scroll-view");
             _logScrollView.RegisterCallback<KeyDownEvent, TerminalUI>(
@@ -5153,26 +5145,9 @@
                 this,
                 TrickleDown.TrickleDown
             );
-            if (_narrowHeader)
-            {
-                AddLogThumb();
-            }
 
             _logHost.style.display = display;
             _terminalContainer.Insert(position, _logHost);
-        }
-
-        private void AddLogThumb()
-        {
-            // Keep the 44 point hit box while painting a slim thumb on the outside edge.
-            VisualElement dragger = _logScrollView.verticalScroller.Q(className: "unity-base-slider__dragger");
-            if (dragger != null && !dragger.ClassListContains("terminal-log-thumb-target"))
-            {
-                VisualElement thumb = new() { name = "TerminalLogThumb", pickingMode = PickingMode.Ignore };
-                thumb.AddToClassList("terminal-log-thumb");
-                dragger.AddToClassList("terminal-log-thumb-target");
-                dragger.Add(thumb);
-            }
         }
 
         private VisualElement MakeLogRow()
