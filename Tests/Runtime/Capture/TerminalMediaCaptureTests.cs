@@ -495,6 +495,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Submit(_content.Q<Button>("LogMessages"));
                     _terminal.SetLogFilter("enemy", false);
                     yield return Settle();
+                    Assert.That(_content.Q<TextField>("LogSearchInput").value, Is.EqualTo("enemy"));
+                    Assert.That(_content.Q<Label>("LogSearchHint").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                     TextField error = _content.Q(className: "terminal-log-row--error").Q<TextField>();
                     error.Focus();
                     yield return Settle();
@@ -536,6 +538,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             _terminal.SelectTab(TerminalTab.Actions);
             yield return Settle();
+            Assert.That(Terminal.Shell.AutoRegisteredCommands.Count, Is.Zero, "Only the sample and the capture commands belong in the sidebar");
+            Assert.That(_content.Q<Button>("ActionGroup-Spawning"), Is.Not.Null);
             Submit(_content.Q<Button>("ActionGroup-Combat"));
             yield return Settle();
             VisualElement heal = _content.Q("ActionCard-heal");
