@@ -2998,14 +2998,36 @@ function readClaimFile(claimPath) {
   }
 }
 
-function consumeRequestFile(requestPath, token, mode) {
-  if (requestPath === null || readClaimFile(requestPath) !== `token=${token} mode=${mode}`) return;
+// Both writers use the same exclusive directory. Hold it only for synchronous
+// file operations, never while waiting for Unity or a bridge response.
+function updateRunRequest(requestPath, update) {
+  const lock = `${requestPath}.lock`;
   try {
-    fs.rmSync(requestPath, { force: true });
-  } catch {
-    // A request that survives is overwritten by the next run; losing it is not
-    // worth failing a result we already have.
+    fs.mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    fail(`Another process is updating the Unity request. Check ${lock} and retry.`);
   }
+  try {
+    update();
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
+function consumeRequestFile(requestPath, token, mode) {
+  if (requestPath === null) return false;
+  let owned = false;
+  try {
+    updateRunRequest(requestPath, () => {
+      owned = readClaimFile(requestPath) === `token=${token} mode=${mode}`;
+      if (owned) fs.rmSync(requestPath, { force: true });
+    });
+  } catch {
+    // If another writer holds the lock we cannot prove ownership. If removal
+    // failed after we checked, the next request replaces the stale token.
+  }
+  return owned;
 }
 
 /*
@@ -3122,8 +3144,7 @@ export async function awaitRunClaim({
       // Inspect a claim written during a status call even when the call timed out.
       text = read(claim);
       if (parseRunClaim(text).state !== "unreadable") continue;
-      if (summary !== null && read(request) === `token=${token} mode=${expectMode}`) {
-        consume(request, token, expectMode);
+      if (summary !== null && consume(request, token, expectMode)) {
         return { state: "finished", summary };
       }
     }
@@ -3284,10 +3305,11 @@ export async function openRunReporter(options, evalCall, sleep = runReporterProb
  */
 function beginRunRequest(paths, token, mode) {
   fs.mkdirSync(path.dirname(paths.request), { recursive: true });
-  // World readable: the editor runs as the host user, this writes as the
-  // container user.
-  atomicWrite(paths.request, `token=${token} mode=${mode}`, 0o644);
-  fs.rmSync(paths.claim, { force: true });
+  updateRunRequest(paths.request, () => {
+    // The editor can run as a different user on the host.
+    atomicWrite(paths.request, `token=${token} mode=${mode}`, 0o644);
+    fs.rmSync(paths.claim, { force: true });
+  });
 }
 
 /*
