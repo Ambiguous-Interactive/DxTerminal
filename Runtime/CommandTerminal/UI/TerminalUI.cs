@@ -5212,7 +5212,7 @@
                 row.Query = _logFilter.Query;
                 row.PaletteVersion = _syntaxPalette.Version;
                 row.MonoTag = echoMonoTag;
-                ApplyLogRichContent(logText, logItem, echoMonoTag);
+                ApplyLogRichContent(logText, logItem, echoMonoTag, sequenceChanged);
             }
         }
 
@@ -5973,7 +5973,7 @@
             root.EnableInClassList(TerminalMotionPresetMetrics.SnappyClass, normalized == TerminalMotionPreset.Snappy);
         }
 
-        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag)
+        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
             _glyphFallback.ObserveText(_terminalContainer, logItem.message);
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
@@ -5988,7 +5988,7 @@
             }
             if (logItem.HelpCard != null)
             {
-                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette);
+                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, sequenceChanged);
                 return;
             }
 
@@ -6317,17 +6317,21 @@
                 ((INotifyValueChanged<string>)_echoHighlight).SetValueWithoutNotify(richText);
             }
 
-            public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette)
+            public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette, bool sequenceChanged)
             {
+                // Recolor the same card without hiding the selectable field or moving its caret.
+                if (!sequenceChanged && _helpCardRoot != null && _helpCardRoot.style.display == DisplayStyle.Flex)
+                {
+                    RefreshHelpMarkup(card, palette);
+                    return;
+                }
+
                 ClearRichContent();
                 EnsureTextInputReferences();
                 EnsureHelpCardView();
-                _helpPlainTextMode = false;
                 ApplyHelpCardSelectionMode();
                 AddToClassList("terminal-output-label--help-card");
                 _helpCardRoot.style.display = DisplayStyle.Flex;
-                string signatureMarkup = palette.FormatHelpSignature(card);
-                ((INotifyValueChanged<string>)_helpSignature).SetValueWithoutNotify(signatureMarkup);
                 _helpDescription.text = LogTextSanitizer.Sanitize(card.DescriptionLine);
 
                 CommandHelpCard.ArgumentRow[] arguments = card.Arguments;
@@ -6369,9 +6373,7 @@
                 }
 
                 _helpArguments.style.display = 0 < rowCount ? DisplayStyle.Flex : DisplayStyle.None;
-                string exampleMarkup = palette.FormatHelpExample(card);
-                ((INotifyValueChanged<string>)_helpExample).SetValueWithoutNotify(exampleMarkup);
-                _helpExample.style.display = !string.IsNullOrWhiteSpace(exampleMarkup) ? DisplayStyle.Flex : DisplayStyle.None;
+                RefreshHelpMarkup(card, palette);
             }
 
             public void ClearRichContent()
@@ -6399,6 +6401,15 @@
                 }
 
                 RemoveFromClassList("terminal-output-label--help-card");
+            }
+
+            private void RefreshHelpMarkup(CommandHelpCard card, CommandInputHighlight.Palette palette)
+            {
+                string signatureMarkup = palette.FormatHelpSignature(card);
+                ((INotifyValueChanged<string>)_helpSignature).SetValueWithoutNotify(signatureMarkup);
+                string exampleMarkup = palette.FormatHelpExample(card);
+                ((INotifyValueChanged<string>)_helpExample).SetValueWithoutNotify(exampleMarkup);
+                _helpExample.style.display = !string.IsNullOrWhiteSpace(exampleMarkup) ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             /* Absolute offsets start inside the host's border; layout positions start at its outer edge. */
