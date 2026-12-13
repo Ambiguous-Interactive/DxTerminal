@@ -1192,7 +1192,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     return 42;
                 },
-                source: "Tests",
+                source: "ScoreBoard.Score",
                 tier: CommandTier.Player
             );
             _terminal.SelectTab(TerminalTab.Watches);
@@ -1213,6 +1213,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(name, Is.Not.Null, "The registered score must be visible in the watch list");
                 Button pin = name.parent.Q<Button>("TerminalWatchesPin");
                 CheckResponsiveControl(panel, watches.contentViewport, pin, width);
+                Label source = name.parent.Q<Label>("TerminalWatchesSource");
+                Label value = name.parent.Q<Label>("TerminalWatchesValue");
+                Label heading = watches.Q<Label>("TerminalWatchesHeaderSource");
+                Assert.That(source.text, Is.EqualTo("ScoreBoard.Score"));
+                Assert.That(source.layout.width, Is.GreaterThan(60f), $"The source needs more space than an ellipsis at {width}");
+                Assert.That(source.worldBound.xMax, Is.LessThanOrEqualTo(pin.worldBound.xMin + 1f));
+                if (width < 480)
+                {
+                    Assert.That(heading.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    Assert.That(source.worldBound.xMin, Is.EqualTo(name.worldBound.xMin).Within(1f));
+                    Assert.That(source.worldBound.yMin, Is.GreaterThanOrEqualTo(name.worldBound.yMax - 1f));
+                    Assert.That(source.worldBound.yMin, Is.GreaterThanOrEqualTo(value.worldBound.yMax - 1f));
+                    Assert.That(source.worldBound.yMax, Is.LessThanOrEqualTo(name.parent.worldBound.yMax + 1f));
+                    Assert.That(source.layout.width, Is.GreaterThanOrEqualTo(160f));
+                }
+                else
+                {
+                    Assert.That(heading.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(source.worldBound.xMin, Is.GreaterThanOrEqualTo(value.worldBound.xMax - 1f));
+                }
                 Assert.That(pin.parent.layout.height, Is.GreaterThanOrEqualTo(pin.layout.height), "Keep each touch area in its own watch row.");
             }
         }
