@@ -466,6 +466,87 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator PinnedValuesUseTheTerminalFontWhileOpenAndClosed()
+        {
+            yield return SpawnTerminal(open: true);
+            Terminal.Watches.Watch(
+                "hud.font",
+                () =>
+                {
+                    return "123 fps";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
+            _terminal.SampleWatchesNow();
+            Assert.That(Terminal.Watches.SetPinned("hud.font", true), Is.True);
+            _terminal.SampleWatchesNow();
+            yield return null;
+            VisualElement hud = _terminal._watchesHudDocument.rootVisualElement.Q("TerminalWatchesHud");
+            Assert.That(_terminal.CurrentFont != null, Is.True, "The pack must resolve a font");
+            Assert.That(hud.style.unityFontDefinition.value.font, Is.EqualTo(_terminal.CurrentFont));
+
+            _terminal.SetState(TerminalState.Closed);
+            foreach (string path in new[] { "JetBrains_Mono/static/JetBrainsMono-Regular", "Source_Code_Pro/static/SourceCodePro-Regular" })
+            {
+                Font font = LoadAsset<Font>("Fonts/" + path + ".ttf");
+                Assert.That(font != null, Is.True, path);
+                _terminal.SetFont(font);
+                yield return null;
+                Assert.That(_terminal.IsClosed, Is.True);
+                Assert.That(hud.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hud.style.unityFontDefinition.value.font, Is.EqualTo(font));
+                Label value = hud.Q<Label>("TerminalWatchesHudValue");
+                Assert.That(value.resolvedStyle.unityFontDefinition.font, Is.EqualTo(font), path);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PinnedValuesLeaveThePromptClearAtBothAnchors()
+        {
+            yield return SpawnTerminal(open: true);
+            Terminal.Watches.Watch(
+                "hud.prompt",
+                () =>
+                {
+                    return "42";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
+            Assert.That(Terminal.Watches.SetPinned("hud.prompt", true), Is.True);
+            _terminal.maxHeight = 0.4f;
+            _terminal.narrowWindowMinimumHeight = 0;
+            _terminal.SetState(TerminalState.OpenSmall);
+            VisualElement screen = _terminal._watchesHudDocument.rootVisualElement;
+            VisualElement hud = screen.Q("TerminalWatchesHud");
+            VisualElement command = _terminal._uiDocument.rootVisualElement.Q("TerminalContainer");
+            foreach (TerminalAnchor anchor in new[] { TerminalAnchor.Top, TerminalAnchor.Bottom })
+            {
+                _terminal.windowAnchor = anchor;
+                _terminal.watchesHudCorner = anchor == TerminalAnchor.Bottom ? TerminalHudCorner.BottomLeft : TerminalHudCorner.TopRight;
+                _terminal.SampleWatchesNow();
+                yield return WaitSeconds(0.1f);
+                Assert.That(hud.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hud.visible, Is.True, anchor.ToString());
+                Assert.That(command.worldBound.height, Is.GreaterThan(0f));
+                Assert.That(hud.worldBound.Overlaps(command.worldBound), Is.False, $"{hud.worldBound} covers {command.worldBound}");
+                Assert.That(hud.worldBound.yMin, Is.GreaterThanOrEqualTo(screen.worldBound.yMin));
+                Assert.That(hud.worldBound.yMax, Is.LessThanOrEqualTo(screen.worldBound.yMax));
+            }
+
+            _terminal.maxHeight = 1f;
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitSeconds(0.1f);
+            Assert.That(hud.visible, Is.False, "Hide the overlay when the terminal fills the screen");
+            _terminal.SetState(TerminalState.Closed);
+            yield return WaitSeconds(0.1f);
+            Assert.That(hud.visible, Is.True, "Restore pinned values when the terminal closes");
+            Assert.That(hud.worldBound.yMax, Is.GreaterThan(screen.worldBound.yMax - 40f), "The pin returns to its bottom corner");
+            Assert.That(Terminal.Watches.IsPinned("hud.prompt"), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator HudStaysVisibleWhenTerminalCloses()
         {
             yield return SpawnTerminal(open: true);
