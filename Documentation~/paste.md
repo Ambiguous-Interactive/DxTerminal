@@ -16,8 +16,8 @@ give item 42      <- a three-line clipboard pastes as this
 
 A run at the start of the field separates nothing, so it is dropped.
 
-A quote still groups: `set name "two words"` pastes as one argument, not two. What the paste changes is the text inside the quotes - a newline inside a quoted argument becomes a
-space, because the paste normalizes before the tokenizer ever sees it. Quoted whitespace is preserved when you type, not when you paste. See
+A quote still groups: `set-variable name "two words"` pastes as one argument, not two. What the paste changes is the text inside the quotes - a newline inside a quoted argument
+becomes a space, because the paste normalizes before the tokenizer ever sees it. Quoted whitespace is preserved when you type, not when you paste. See
 [Typed arguments](arguments.md#separators).
 
 ## Where the clipboard is unavailable
@@ -34,4 +34,9 @@ you copied. Dropping it would lose your text; escaping it there would change the
 
 - [Typed arguments](arguments.md) - what a separator is.
 - [Quick-launch bar](palette.md) - the same paste in the bar.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI) - `CommandPaletteUI`.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI.html) - `CommandPaletteUI`.
+
+## Copy and cut
+
+Select text in the command line or the Quick launch field. Ctrl + C copies it. Ctrl + X removes the selection and copies it. On macOS use Command. The log is read-only. See
+[Copy a selection or transcript](open.md#copy-a-selection-or-transcript) to copy part of one row or several entries.

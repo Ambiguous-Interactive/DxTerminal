@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,10 @@ class DocsBuildTests(unittest.TestCase):
         self.guides = self.obj / "guides"
         self.api = self.obj / "api"
         self.refs = self.obj / "unity-refs"
-        self.guide = b"See [Terminal](xref:Terminal) and <xref:CommandArg>.\r\n"
+        self.guide = (
+            b"See [Terminal](https://ambiguous-interactive.github.io/DxTerminal/api/Terminal.html)"
+            b" and [`CommandArg`](https://ambiguous-interactive.github.io/DxTerminal/api/CommandArg.html).\r\n"
+        )
         self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
         for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
@@ -39,7 +43,7 @@ class DocsBuildTests(unittest.TestCase):
         self.write("Documentation~/assets/brand/dxterminal-banner.png", b"\x89PNG\r\n\x1a\n")
         self.write("Samples~/TerminalCommands/Example.cs", b"// sample\r\n")
         self.write("Documentation~/index.md", b"# Start here")
-        self.write("Documentation~/sample.md", b"[!code-csharp[Example](samples/Example.cs)]")
+        self.write("Documentation~/sample.md", b"[Example.cs](../Samples~/TerminalCommands/Example.cs)")
         self.write("CHANGELOG.md", b"# Changelog\n\n[Guide](Documentation~/guide.md)")
 
         self.write_json("tooling~/scripts/t11/scenario-registry.json", {"groups": ["theme", "negative"]})
@@ -84,7 +88,8 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual(cwd, self.docs)
         if command == ["dotnet", "docfx", "build", "docfx.json"]:
             self.write("tooling~/docs/obj/guides/api/manifest.json", b'{"source_base_path":"/home/user"}')
-            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            for name in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg",
+                         "WallstopStudios.DxCommandTerminal.Backend", "WallstopStudios.DxCommandTerminal.Backend.CommandArg"]:
                 self.write(f"tooling~/docs/obj/guides/api/{name}.html", b"api")
             return
 
@@ -105,7 +110,7 @@ class DocsBuildTests(unittest.TestCase):
         with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
             docs_build.build(self.docs, guides_only=True)
         self.assertEqual(
-            (self.guides / "guide.md").read_bytes(), b"See Terminal (`Terminal`) and `CommandArg`.\r\n"
+            (self.guides / "guide.md").read_bytes(), b"See [Terminal](api/index.md) and [`CommandArg`](api/index.md).\r\n"
         )
         fonts = self.guides / "assets/fonts"
         self.assertEqual((fonts / "IBM_Plex_Sans/IBMPlexSans-Regular.ttf").read_bytes(), b"plex")
@@ -114,6 +119,7 @@ class DocsBuildTests(unittest.TestCase):
             self.assertEqual((fonts / family / "OFL.txt").read_bytes(), b"OFL")
         self.assertNotIn("stale", (self.guides / "api/index.md").read_text(encoding="utf-8"))
         self.assertIn("```csharp\n// sample\n```", (self.guides / "sample.md").read_text(encoding="utf-8"))
+        self.assertIn("[Example.cs](samples/Example.cs)", (self.guides / "sample.md").read_text(encoding="utf-8"))
         self.assertIn("[Guide](guide.md)", (self.guides / "changelog.md").read_text(encoding="utf-8"))
         self.assertEqual((self.guides / "samples/Example.cs").read_bytes(), b"// sample\r\n")
         self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
@@ -167,7 +173,11 @@ class DocsBuildTests(unittest.TestCase):
                         guide = (self.guides / "guide.md").read_text(encoding="utf-8")
                         self.assertIn("[Terminal](api/Terminal.html)", guide)
                         self.assertIn("[`CommandArg`](api/CommandArg.html)", guide)
-                        self.assertIn("Terminal.html", (self.guides / "api/index.md").read_text(encoding="utf-8"))
+                        index = (self.guides / "api/index.md").read_text(encoding="utf-8")
+                        self.assertIn("Terminal.html", index)
+                        namespaces = index.split("## All namespaces")[1]
+                        self.assertIn("(WallstopStudios.DxCommandTerminal.Backend.html)", namespaces)
+                        self.assertNotIn("Backend.CommandArg", namespaces)
                 self.assertEqual(child.call_count, 2 if failure else 4)
                 self.assertFalse(self.refs.exists())
 
@@ -181,8 +191,67 @@ class DocsBuildTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 docs_build.build(self.docs, guides_only=True)
 
+    def test_unknown_public_api_link_aborts_the_complete_site(self) -> None:
+        self.write(
+            "Documentation~/missing.md",
+            b"[Missing](https://ambiguous-interactive.github.io/DxTerminal/api/Unknown.Type.html)",
+        )
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            with self.assertRaisesRegex(ValueError, "Unknown.Type"):
+                docs_build.stage_guides(self.root, self.docs, guides_only=False)
+
     def test_missing_example_is_an_error(self) -> None:
         (self.root / "Samples~/TerminalCommands/Example.cs").unlink()
         with patch.object(docs_build.subprocess, "run"):
             with self.assertRaisesRegex(ValueError, r"Example\.cs"):
                 docs_build.build(self.docs, guides_only=True)
+
+
+class PublishedGuideTests(unittest.TestCase):
+    """Compare the shipped reference tables with the declarations they describe."""
+
+    root = Path(__file__).resolve().parents[3]
+    guides = root / "Documentation~"
+    runtime = root / "Runtime/CommandTerminal"
+
+    def test_required_topics_are_reachable_from_navigation(self) -> None:
+        config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
+        nav = config.split("\nnav:\n", 1)[1]
+        for topic in ("open", "actions", "watches", "build-profiles", "touch-and-gamepad", "builtins", "settings"):
+            with self.subTest(topic=topic):
+                self.assertIn(f": {topic}.md\n", nav)
+                self.assertTrue((self.guides / f"{topic}.md").is_file())
+
+    def test_builtin_table_lists_each_command_and_its_tier(self) -> None:
+        code = (self.runtime / "Backend/BuiltinCommands.cs").read_text(encoding="utf-8")
+        names = []
+        for match in re.finditer(r"\[RegisterCommand\((.*?)\)\]", code, re.DOTALL):
+            args = match[1]
+            name = re.search(r'Name\s*=\s*"([^"]+)"', args)
+            tier = re.search(r'Tier\s*=\s*CommandTier\.(\w+)', args)
+            if not name:
+                self.fail(f"Built-in command needs a name: {args}")
+            names.append((name[1], tier[1] if tier else "Developer"))
+        self.assertTrue(names)
+        table = (self.guides / "builtins.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\|\s*`([a-z-]+)(?: [^`]+)?`\s*\|\s*(\w+)\s*\|", table, re.MULTILINE)
+        self.assertCountEqual(rows, names)
+
+    def test_input_guide_lists_default_player_input_messages(self) -> None:
+        code = (self.runtime / "Input/TerminalPlayerInputController.cs").read_text(encoding="utf-8")
+        names = re.findall(r'public string \w+ActionName\s*=\s*"([^"]+)"', code)
+        self.assertTrue(names)
+        guide = (self.guides / "touch-and-gamepad.md").read_text(encoding="utf-8")
+        for name in names:
+            self.assertIn(f"`{name}`", guide)
+
+    def test_package_readme_is_short_and_links_to_the_guides(self) -> None:
+        readme = (self.root / "README.md").read_bytes()
+        self.assertLessEqual(len(readme), 8192)
+        # Tarballs omit Documentation~, so these links must also work away from GitHub.
+        text = readme.decode("utf-8")
+        self.assertNotIn("](Documentation~/", text)
+        paths = re.findall(r"\]\(https://ambiguous-interactive\.github\.io/DxTerminal/([\w-]+)\.html\)", text)
+        self.assertIn("topics", paths)
+        for path in paths:
+            self.assertTrue((self.guides / f"{path}.md").is_file(), f"README link missing: {path}")

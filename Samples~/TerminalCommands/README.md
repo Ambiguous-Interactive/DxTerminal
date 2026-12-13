@@ -4,8 +4,8 @@ Runnable examples for the typed command builder. Every component registers its c
 
 ## Import
 
-Package Manager > DxTerminal > Samples > Import. Requires a scene with a `TerminalUI` component (the commands register into its shell). Component enable order is undefined: if a
-sample enables before the TerminalUI builds its shell, it logs an error and skips registration - keep the sample components in a scene with a TerminalUI.
+In Package Manager, open **DxTerminal**, select **Samples** and import **Typed Command Builder Examples**. Attach a sample component to an active GameObject. Add a `TerminalUI` to
+the scene to run the commands interactively. The shared shell is ready before the first scene's `Awake` in Play Mode.
 
 ## Components
 
@@ -50,5 +50,5 @@ parse and completion request, without caching. They search loaded objects, exclu
 are excluded unless `includeInactive: true` is passed to the adapter constructor. Unity sorts each query; large scenes can make per-keystroke completion expensive. No parsers or
 commands are registered globally by the adapter.
 
-If `Reset State On Init` is enabled on the `TerminalUI`, the shell is rebuilt during the terminal's own startup (its OnEnable and Start); register from `Start` or after the
-terminal is ready, or the registration can be discarded. See the note in the package README.
+The components inherit `TerminalCommandBehaviour`. They register on enable and register again if **Reset State On Init** replaces the shell during startup. Disable the component to
+remove its commands. `LifecycleCommands` shows how to manage the handle yourself. Toggle it and run `ping` to check the result.

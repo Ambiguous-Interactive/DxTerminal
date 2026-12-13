@@ -1,7 +1,7 @@
 # Source-generated registration
 
 `[RegisterCommand]` methods bind without a runtime reflection sweep. A source generator runs at compile time, finds the attributed methods in the same assembly, and emits a static
-catalog. At startup the shell loads that catalog: direct delegates for bindable shapes, cached by-name binders for the rest.
+catalog. On first use the session loads the catalog and binds handlers through direct delegates or cached lookups.
 
 ## What the generator needs
 
@@ -16,8 +16,8 @@ player builds preserve those handlers (see below).
 
 ## Deferral and timing
 
-Catalogs load when the shell applies registration: at terminal startup by default, or on first command request under deferred registration. `CommandShell.AutoCommandsRegistered`
-reports the state; `EnsureAutoCommandsRegistered` forces it early. See [Lifetime](lifecycle.md).
+The default Play Mode session defers registration until the first request. Reading the command table, completing a line or running a command can start discovery.
+`CommandShell.AutoCommandsRegistered` reports the state. Call `EnsureAutoCommandsRegistered()` to load the catalog early. See [Command lifetime](lifecycle.md).
 
 ## IL2CPP and WebGL stripping
 
@@ -30,48 +30,7 @@ resolved by name, including private methods on non-partial classes and commands 
 
 ## Build profiles
 
-Open **Project Settings > DxTerminal > Build profiles** and create a profile or select an existing one. Without a profile, the terminal UI and all three tiers stay enabled. A
-settings asset assigned to one scene cannot change the build.
-
-| Preset         | Editor and Development | Release                          |
-| -------------- | ---------------------- | -------------------------------- |
-| Recommended    | All tiers, with UI     | Player tier only, no terminal UI |
-| Player console | All tiers, with UI     | Player tier only, with UI        |
-
-Both presets let Development players open the terminal with a three-finger tap. Touch the screen with three fingers and lift them together within 350 ms. A drag or a fourth finger
-cancels the tap. Turn on **Corner button** in Development for a visible opener. The button sits above the lower left safe edge and moves up when the Watches HUD uses that corner.
-The controls stay off in projects without a profile. **Touch bindings** controls your own Input System actions independently.
-
-On a narrow screen, the terminal sits above the reported keyboard area. Tap **Tab** to complete, **↑** and **↓** to recall commands, and **Esc** to close.
-
-Choose the allowed tiers, UI and opening devices for each build. **Strip** removes the excluded command references from the generated catalog and the linker manifest. IL2CPP can
-then remove unreferenced handlers. **Disable** keeps the handlers and the shell reports an error if you run an excluded command. Handlers without a Player context are excluded from
-player discovery in both modes. `EditorOnly` removes the Player context and `DevelopmentOnly` maps to the Developer tier.
-
-Mono keeps the IL. The build cannot strip commands registered with a builder or remove a handler your own code still calls. A disabled tier still prevents shell dispatch. If a
-method must never ship, exclude both the method and its registration at compile time. A smaller `ActiveTier` changes what the UI shows. The profile still limits dispatch if code
-raises that value.
-
-For CI, select the profile before the player build. Pass a populated `BuildPlayerOptions` through `Configure` to include the symbols in that compilation. Keep this code in an
-Editor assembly.
-
-```csharp
-using UnityEditor;
-using UnityEditor.Build.Reporting;
-using WallstopStudios.DxCommandTerminal.Backend;
-
-public static class GameBuild
-{
-    public static BuildReport Build(TerminalBuildProfile profile, BuildPlayerOptions options)
-    {
-        TerminalBuild.UseProfile(profile);
-        return BuildPipeline.BuildPlayer(TerminalBuild.Configure(options));
-    }
-}
-```
-
-The override applies to the next player build. Build a release player with your intended stripping level. Run a Player command, enter an off-tier command directly, and inspect the
-player output for code that must be absent.
+See [Build profiles](build-profiles.md) to choose which commands ship, configure opening gestures or select a profile in a CI build.
 
 ## Enum helpers
 
@@ -116,4 +75,11 @@ same alias contract; custom watch formats keep `IFormattable.ToString`.
 ## Where next
 
 - [Registering commands](commands.md) - attribute, manual, and builder forms.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute) - the attribute and its options.
+- [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Attributes.RegisterCommandAttribute.html) - the attribute and its
+  options.
+
+## Discovery exclusions
+
+By default, discovery skips dynamic assemblies and assemblies whose metadata has no reference to DxTerminal. To opt in a plugin assembly, keep a handle to
+`CommandShell.IncludeDiscoveryAssembly(myPluginAssembly)`. Call it before the first command request. Dispose the handle when the assembly no longer needs to participate in
+discovery. If the shell already registered its commands, changes apply on the next registration cycle.

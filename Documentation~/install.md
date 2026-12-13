@@ -1,15 +1,19 @@
 # Install
 
-DxTerminal is a Unity package. It supports Unity 2021.3 and newer.
+DxTerminal supports Unity 2021.3 and newer. It works with the built-in render pipeline, URP and HDRP. The generator runs at compile time. The runtime supports the .NET Standard and
+.NET Framework API compatibility levels.
 
-## Install the package
+## Install from Git
 
-- Git URL: `Window > Package Manager > + > Add package from git URL`, then enter `https://github.com/Ambiguous-Interactive/DxTerminal.git`.
-- Tarball: download `com.wallstop-studios.dxcommandterminal-*.tgz` from the repository's [Releases](https://github.com/Ambiguous-Interactive/DxTerminal/releases) page, then
-  `+ > Add package from tarball`.
-- Local checkout: `+ > Add package from disk...`, then pick the `package.json` in a clone of this repository.
+Open **Window > Package Manager**, choose **+ > Add package from git URL** and paste the repository URL.
 
-## Open the terminal
+```text
+https://github.com/Ambiguous-Interactive/DxTerminal.git
+```
+
+The package appears as **DxTerminal**. Its identifier is `com.wallstop-studios.dxcommandterminal`. Keep this identifier when updating an existing project.
+
+## Add a terminal
 
 1. Choose **GameObject > DxTerminal > Terminal** in an open scene. Save the scene.
 2. Enter Play mode and focus the Game view. Press **backtick** for a small terminal or **Shift + backtick** for full height.
@@ -47,17 +51,22 @@ public static class GameCommands
 Wait for Unity to compile. Open the terminal in Play mode, run `hello-game` and look for `Hello from the game!` in the log. Unity discovers this static command without a scene
 component.
 
-## Use a gamepad
+Try [typed arguments](first-command.md), [explore the log](open.md) or [use the shipped gamepad bindings](touch-and-gamepad.md).
 
-The creation menu configures the gamepad with the Input System. To wire an existing object, assign `Runtime/CommandTerminal/Input/DxTerminal.inputactions` to a `PlayerInput` beside
-`TerminalPlayerInputController`. Select the **DxTerminal** default map. Use **Send Messages** or **Invoke C Sharp Events** and disable the polled keyboard controller to avoid
-duplicate input.
+## Configure an existing GameObject
 
-Hold View and Menu together for one second to toggle the terminal. Use the D-pad or left stick to move, the shoulder buttons to switch tabs, the north face button to edit values,
-the south button to confirm and the east button to cancel. The same map includes backtick, Shift + backtick, Tab, Shift + Tab, Up, Down, Enter and Escape.
+For an existing terminal, keep your bindings. To assemble a terminal by hand, follow these steps.
 
-## Try it
+1. Add **Terminal UI** to an active GameObject. Check for a **UI Document** on the same object.
+2. Check the document's **Panel Settings**. If empty, assign `Styles/TerminalSettings.asset` from the package. The panel needs a theme style sheet to render.
+3. Check the terminal's theme and font packs. If either is missing, assign `Packs/Themes/Dx.asset` and `Packs/Fonts/JetBrains Mono.asset`.
+4. Use **Terminal Keyboard Controller** for the default shortcuts. For an actions asset, follow [Connect PlayerInput](touch-and-gamepad.md#connect-playerinput).
 
-- `help` lists registered commands.
-- Up and Down cycle the history.
-- Tab completes commands and argument values.
+## Other installation options
+
+- **Release archive**. Download the matching package from [Releases](https://github.com/Ambiguous-Interactive/DxTerminal/releases). For a `.tgz`, choose **Add package from
+  tarball** in Package Manager. Import a `.unitypackage` from **Assets > Import Package > Custom Package**.
+- **Scoped registry**. Open **Project Settings > Package Manager > Scoped Registries**. Add a registry named `npm` with URL `https://registry.npmjs.org` and scope
+  `com.wallstop-studios.dxcommandterminal`. In Package Manager, select that package and choose a version.
+- **Local checkout**. Clone the repository. Choose **Add package from disk** and select its `package.json`. Keep `Runtime`, `Editor`, `Packs`, `Styles`, `Fonts` and their metadata
+  together. The packs reference fonts and styles by GUID.

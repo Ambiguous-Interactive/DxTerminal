@@ -49,6 +49,12 @@
   border-bottom: 1px solid var(--dx-line);
 }
 
+/* Repository details arrive asynchronously. Keep them legible on the first frame. */
+.md-source__repository--active .md-source__facts,
+.md-source__repository--active .md-source__fact {
+  animation: none;
+}
+
 .md-typeset h1,
 .md-typeset h2,
 .md-typeset h3,
@@ -86,4 +92,16 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--md-default-fg-color--lighter);
+}
+
+.md-typeset__scrollwrap:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -3px;
+}
+
+@media screen and (max-width: 36em) {
+  .md-typeset table:not([class]) th,
+  .md-typeset table:not([class]) td {
+    padding: 0.55em 0.75em;
+  }
 }

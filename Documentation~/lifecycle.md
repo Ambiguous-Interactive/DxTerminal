@@ -1,31 +1,44 @@
-# Lifetime
+# Command lifetime
 
-Commands live in a shell. Who owns the shell, when to register, and how to unregister.
+Use `TerminalCommandBehaviour` for commands that belong to an object in a scene. Use `[RegisterCommand]` for a static command that should be available across scenes.
 
-## The shell exists once
+## Register a scene command
 
-The first `TerminalUI` (or `CommandPaletteUI`) in the scene creates the shared session; `Terminal.Shell` exposes it. Component enable order is undefined: if your component enables
-before any terminal built its shell, `Terminal.Shell` is null - keep the component in a scene with a terminal, or register from `Start`.
+Override `RegisterCommands()` and pass each builder to `Register`. The base class registers the commands when the component becomes active and releases its handles when it becomes
+inactive. The sample base inherits that behavior.
 
-If the terminal uses **Reset State On Init**, it rebuilds the shell during its own startup. Register from `Start` or later, or the registration is discarded with the old shell.
+[TerminalCommandSample.cs](../Samples~/TerminalCommands/TerminalCommandSample.cs)
 
-## Register on enable, dispose on disable
+In Play Mode, the shared session creates `Terminal.Shell` before the first scene's `Awake`, even when domain reload is disabled. A command can register before any terminal UI
+opens. In Edit Mode, check that the shell exists before using it.
 
-The shared sample base defers to `TerminalCommandSample`:
+## What happens on reset
 
-[!code-csharp[TerminalCommandSample](samples/TerminalCommandSample.cs)]
+| Operation                              | Effect on commands                                                                                              |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Terminal.Reset()`                     | Clears the log, history and shell variables. Registered commands remain.                                        |
+| **Reset State On Init** on a terminal  | Can replace the shell during startup. An enabled `TerminalCommandBehaviour` registers again on the replacement. |
+| Disable or destroy a command component | The base class disposes the handles it owns. Other registrations remain.                                        |
 
-A duplicate name fails the add (`AddCommand` returns `false`) and leaves the handle null. Disposing removes exactly that registration - never a later replacement with the same
-name - so enable/disable cycles stay safe. The raw pattern without the base:
+Moving a one-time registration to `Start` still depends on component order. If you override `OnEnable` or `OnDisable`, call the base implementation to keep the subscription and
+cleanup intact.
 
-[!code-csharp[LifecycleCommands](samples/LifecycleCommands.cs)]
+## Manage a single handle
 
-## Discovery timing
+Use `Terminal.Shell.AddCommand(builder, out handle)` for direct control over a command. A duplicate name returns `false` and leaves the handle null. Disposing a handle removes only
+that registration. The sample releases the previous handle before registering on a replacement shell and releases the current handle on disable.
 
-`[RegisterCommand]` methods bind when the shell applies registration: at terminal startup by default, or on the first command request when the shell is initialized with deferred
-registration (`CommandShell.EnsureAutoCommandsRegistered` forces it early; `AutoCommandsRegistered` reports the state). Clearing auto commands cancels a pending scan.
+[LifecycleCommands.cs](../Samples~/TerminalCommands/LifecycleCommands.cs)
 
-## Where next
+Import **Typed Command Builder Examples**, attach `LifecycleCommands` and run `ping`. It prints `pong`. Disable the component and try again. Enable it to restore the command.
 
-- [Registering commands](commands.md) - registration forms.
-- [API Reference](xref:WallstopStudios.DxCommandTerminal.Backend.CommandShell) - `CommandShell`, `CommandRegistrationHandle`.
+## Discover static commands
+
+The default Play Mode session defers discovery until a request such as reading `Terminal.Shell.Commands`, completing a command or running one. `CommandShell.AutoCommandsRegistered`
+reports the state. Call `EnsureAutoCommandsRegistered()` to pay that cost at a time you choose.
+
+## Related pages
+
+- [Registering commands](commands.md)
+- [Source-generated registration](generator.md)
+- [CommandShell API](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html)
