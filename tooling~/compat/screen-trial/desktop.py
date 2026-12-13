@@ -20,8 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/unity"))
 import media_frames
 
 SIZE = (960, 720)
-COPY = {"range": "MARKER", "line": "marker failed", "trace": "marker failed\n  at Game.Start () (at Assets/S.cs:1)"}
-FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow")
+COPY = {"clipboard": "marker", "range": "MARKER", "line": "marker failed", "trace": "marker failed\n  at Game.Start () (at Assets/S.cs:1)"}
+FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow", "next", "pasted")
 
 
 def require(condition: bool, reason: str) -> None:
@@ -106,10 +106,11 @@ class Desktop:
         self.demand_focus()
         if action == "mouse":
             self.pointer(data)
-        elif action == "copy":
+        elif action in ("copy", "select", "cut", "paste"):
+            key = {"copy": "c", "select": "a", "cut": "x", "paste": "v"}[action]
             self.key("Control_L", True)
-            self.key("c", True)
-            self.key("c", False)
+            self.key(key, True)
+            self.key(key, False)
             self.key("Control_L", False)
         elif action == "marker":
             for character in "marker":
@@ -139,22 +140,22 @@ def check_player(directory: Path, token: str) -> None:
     require(report.get("version") == "6000.5.2f1" and report.get("token") == token, "Unexpected test identity")
     require(report.get("graphics") in {"OpenGLCore", "Vulkan"}, "Expected a real graphics device")
     require((report.get("width"), report.get("height")) == SIZE, "Unexpected display size")
-    for flag in ("nativeMouse", "nativeKeyboard", "focus", "drag", "range", "line", "trace", "filters", "search", "narrow", "restored", "passed"):
+    for flag in ("nativeMouse", "nativeKeyboard", "focus", "drag", "range", "line", "trace", "filters", "search", "resized", "navigated", "cut", "pasted", "narrow", "restored", "passed"):
         require(report.get(flag) is True, f"Missing {flag} at {report.get('phase')}")
     require(report.get("phase") == "done" and report.get("failure") == "", "Player did not finish")
-    require(report.get("presses") == report.get("releases") == 12 and report.get("keys") == 1 and report.get("characterEvents") == 6,
+    require(report.get("presses") == report.get("releases") == 15 and report.get("keys") == 1 and report.get("characterEvents") == 6,
             "Missing or duplicate input")
-    require(report.get("panelPresses") == 12 and type(report.get("panelReleases")) is int
-            and 0 <= report["panelReleases"] <= 12, "Unexpected panel input")
+    require(report.get("panelPresses") == 15 and type(report.get("panelReleases")) is int
+            and 0 <= report["panelReleases"] <= 15, "Unexpected panel input")
     native = json.loads((directory / "native.json").read_text())
     expected = {name: hashlib.sha256(value.encode("utf-8")).hexdigest() for name, value in COPY.items()}
     require(native.get("clipboard") == expected, "Missing external clipboard checks")
     events = native["events"]
     require([e["id"] for e in events] == list(range(1, len(events) + 1)), "Broken event sequence")
-    require([e["action"] for e in events if e["action"] != "mouse"] == ["focus", "copy", "range", "line", "trace", "marker"],
+    require([e["action"] for e in events if e["action"] != "mouse"] == ["focus", "copy", "range", "line", "trace", "marker", "select", "cut", "clipboard", "paste"],
             "Missing desktop interaction")
     pressed = [e["down"] for e in events if e["action"] == "mouse"]
-    require(pressed == [False] + [True] * 9 + [False] + [False, True, False] * 11, "Unexpected pointer sequence")
+    require(pressed == [False] + [True] * 9 + [False] + [False, True, False] * 14, "Unexpected pointer sequence")
     frames = {}
     for scenario in FRAMES:
         data = (directory / (scenario + ".png")).read_bytes()

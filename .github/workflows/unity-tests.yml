@@ -122,7 +122,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Include the pre-virtualization control and both compatibility branches.
+          # Historical comparisons and the Add Component setup.
           fetch-depth: 224
 
       - name: Set up portable Python
@@ -148,15 +148,6 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: "26"
-
-      - name: Install the trial bridge before acquiring the Unity lock
-        if: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
-        shell: pwsh
-        timeout-minutes: 5
-        run: |
-          npm --prefix tooling~ install --no-package-lock --ignore-scripts --no-fund --no-audit
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node tooling~/compat/pipeline-trial/trial.mjs --check-imports
 
       - name: Set up .NET for the minimum supported Editor
         if: ${{ matrix.unity-version == '2021.3.45f1' }}
@@ -372,7 +363,7 @@ jobs:
           export DX_TERMINAL_XVFB="$DISPLAY"
           exec /usr/bin/python3 tooling~/compat/screen-trial/desktop.py
           DESKTOP
-      - name: Save the six game frames and native event records
+      - name: Save the eight game frames and native event records
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

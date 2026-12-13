@@ -63,6 +63,10 @@ namespace DxTerminalScreenTrial
             public bool trace;
             public bool filters;
             public bool search;
+            public bool resized;
+            public bool navigated;
+            public bool cut;
+            public bool pasted;
             public bool narrow;
             public bool restored;
             public bool passed;
@@ -159,6 +163,10 @@ namespace DxTerminalScreenTrial
                     && _report.trace
                     && _report.filters
                     && _report.search
+                    && _report.resized
+                    && _report.navigated
+                    && _report.cut
+                    && _report.pasted
                     && _report.narrow
                     && _report.restored
                     && _report.presses == _report.releases
@@ -383,9 +391,45 @@ namespace DxTerminalScreenTrial
                     Check(43.99f <= key.layout.width && 43.99f <= key.layout.height, $"Small {key.name} at {key.worldBound}");
                 }
             }
+            ScrollView view = _root.Q<ScrollView>("LogScrollView");
+            _report.resized = VisibleMatch(view, 0, Message);
             yield return Capture("narrow");
+            yield return Click(_root.Q<Button>("LogSearchNext"));
+            bool second = VisibleMatch(view, 1, ErrorLine);
+            yield return Capture("next");
+            yield return Click(_root.Q<Button>("LogSearchPrevious"));
+            _report.navigated = second && VisibleMatch(view, 0, Message);
+
+            _report.phase = "clipboard";
+            TextField field = _root.Q<TextField>("LogSearchInput");
+            yield return Click(field.Q("unity-text-input"));
+            yield return Desktop("select");
+            yield return Frames();
+            Check(Math.Abs(field.cursorIndex - field.selectIndex) == 6, "Native select-all missed the search term");
+            yield return Desktop("cut");
+            yield return Frames();
+            _report.cut = string.IsNullOrEmpty(field.value) && view.contentContainer.childCount == 4;
+            yield return Desktop("clipboard");
+            yield return Desktop("paste");
+            yield return Frames(10);
+            _report.pasted = string.Equals(field.value, "marker", StringComparison.Ordinal) && view.contentContainer.childCount == 2 && VisibleMatch(view, 0, Message);
+            yield return Capture("pasted");
             yield return Click(_root.Q<Button>("TerminalCloseButton"));
             _report.narrow = aligned && 0 < buttons && terminal.IsClosed;
+        }
+
+        private static bool VisibleMatch(ScrollView view, int index, string expected)
+        {
+            VisualElement row = view.contentContainer[index];
+            TextField text = row.Q<TextField>();
+            Rect viewport = view.contentViewport.worldBound;
+            Rect bounds = text.worldBound;
+            return row.ClassListContains("terminal-log-row--current-match")
+                && string.Equals(text.value, expected, StringComparison.Ordinal)
+                && 0f < bounds.height
+                && viewport.Overlaps(bounds)
+                && viewport.yMin - 1f <= bounds.center.y
+                && bounds.center.y <= viewport.yMax + 1f;
         }
 
         private IEnumerator Click(VisualElement control)
