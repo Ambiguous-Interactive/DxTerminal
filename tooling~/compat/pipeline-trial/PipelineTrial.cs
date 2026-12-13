@@ -22,6 +22,8 @@ namespace DxTerminalDevTools
         private const string Input = Folder + "request.json";
         private const string Output = Folder + "reply.json";
 
+        private static double? _readDeadline;
+
         public static void Main()
         {
             SessionState.SetBool(State, true);
@@ -64,8 +66,26 @@ namespace DxTerminalDevTools
                     return;
                 }
 
-                JObject request = JObject.Parse(File.ReadAllText(Input));
-                File.Delete(Input);
+                JObject request;
+                try
+                {
+                    request = JObject.Parse(File.ReadAllText(Input));
+                    File.Delete(Input);
+                }
+                catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33)
+                {
+                    // The next Editor update can retry a locked file only before dispatch.
+                    double now = EditorApplication.timeSinceStartup;
+                    _readDeadline ??= now + 2d;
+                    if (_readDeadline.Value <= now)
+                    {
+                        throw;
+                    }
+
+                    return;
+                }
+
+                _readDeadline = null;
                 Type commands = Type.GetType(Commands, true);
                 object result;
                 string tool = (string)request["name"];
