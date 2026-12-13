@@ -110,6 +110,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep the selected Actions group and choice readable during a press and show a contrasting focus ring on Run ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Fix selected log text using the engine color instead of the active theme ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Scale watch readings, sources and pinned values with the terminal text size ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep pinned watch values clear of the table and show sources below readings on narrow screens ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

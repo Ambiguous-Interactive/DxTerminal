@@ -779,33 +779,40 @@
     background-color: transparent;
 }
 
-.dxt-legacy .terminal-actions-group:hover,
-.dxt-legacy .terminal-actions-segment:hover,
-.dxt-legacy .terminal-actions-menu:hover {
+.dxt-legacy .terminal-actions .terminal-actions-group:hover,
+.dxt-legacy .terminal-actions .terminal-actions-group:active,
+.dxt-legacy .terminal-actions .terminal-actions-segment:hover,
+.dxt-legacy .terminal-actions .terminal-actions-segment:active,
+.dxt-legacy .terminal-actions .terminal-actions-menu:hover,
+.dxt-legacy .terminal-actions .terminal-actions-menu:active {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);
 }
 
-.dxt-legacy .terminal-actions-group--active,
-.dxt-legacy .terminal-actions-run,
-.dxt-legacy .terminal-actions-segment--selected {
+.dxt-legacy .terminal-actions .terminal-actions-group.terminal-actions-group--active,
+.dxt-legacy .terminal-actions .terminal-actions-run,
+.dxt-legacy .terminal-actions .terminal-actions-run:hover,
+.dxt-legacy .terminal-actions .terminal-actions-run:active,
+.dxt-legacy .terminal-actions .terminal-actions-segment.terminal-actions-segment--selected {
     background-color: var(--button-selected-bg);
     color: var(--button-selected-text);
     border-color: var(--button-text);
 }
 
 .dxt-legacy .terminal-actions-card--unavailable,
-.dxt-legacy .terminal-actions-group:focus,
-.dxt-legacy .terminal-actions-segment:focus,
-.dxt-legacy .terminal-actions-menu:focus,
+.dxt-legacy .terminal-actions .terminal-actions-group:focus,
+.dxt-legacy .terminal-actions .terminal-actions-segment:focus,
+.dxt-legacy .terminal-actions .terminal-actions-menu:focus,
 .dxt-legacy .terminal-actions-toggle:focus,
 .dxt-legacy .terminal-actions-slider:focus,
 .dxt-legacy .terminal-actions .unity-base-text-field__input:focus {
     border-color: var(--button-text);
 }
 
-.dxt-legacy .terminal-actions-run:focus {
-    border-color: var(--button-selected-text);
+.dxt-legacy .terminal-actions .terminal-actions-run:focus {
+    background-color: var(--button-bg);
+    color: var(--button-text);
+    border-color: var(--button-text);
 }
 
 .dxt-legacy .terminal-actions-card-footer {

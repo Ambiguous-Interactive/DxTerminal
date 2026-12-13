@@ -60,6 +60,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #endif
         }
 
+        private static void CheckSelection(Button button, string background, string foreground)
+        {
+            // Resolve the style during the submit flash, before the next frame clears it.
+            button.panel.Pick(button.worldBound.center);
+            Assert.AreEqual(ThemeColor.Read(button, background), (Color32)button.resolvedStyle.backgroundColor, button.name);
+            Assert.AreEqual(ThemeColor.Read(button, foreground), (Color32)button.resolvedStyle.color, button.name);
+        }
+
+        private static void CheckRunFocus(Button run, string background, string foreground)
+        {
+            CheckSelection(run, background, foreground);
+            Assert.That(run.panel.focusController.focusedElement, Is.SameAs(run));
+            Assert.AreEqual(2f, run.resolvedStyle.borderTopWidth);
+            Assert.AreEqual(ThemeColor.Read(run, foreground), (Color32)run.resolvedStyle.borderTopColor);
+        }
+
         private static void AssertRangeColors(VisualElement range, string handleRole, string trackRole)
         {
             VisualElement handle = range.Q(className: "unity-base-slider__dragger");
@@ -338,12 +354,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 VisualElement panel = root.Q("TerminalRoot");
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
-                Submit(root.Q<Button>("ActionGroup-Layout"));
+                Button group = root.Q<Button>("ActionGroup-Layout");
+                Submit(group);
+                CheckSelection(group, "--button-selected-bg", "--button-selected-text");
                 yield return Settle();
                 ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
                 ScrollView cards = root.Q<ScrollView>("ActionsCardsScroll");
                 VisualElement card = root.Q("ActionCard-arrange");
                 Assert.That(card, Is.Not.Null);
+                Button option = card.Q<Button>("ActionField-side-middle");
+                Submit(option);
+                CheckSelection(option, "--button-selected-bg", "--button-selected-text");
+                Button run = card.Q<Button>("ActionRunButton");
+                run.Focus();
+                yield return Settle();
+                CheckRunFocus(run, "--button-bg", "--button-text");
                 foreach (
                     (int width, TerminalTextSize size, float primary, float detail) in new[]
                     {
@@ -428,7 +453,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 root.style.width = 1280f;
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
-                Submit(root.Q<Button>("ActionGroup-First aid"));
+                Button group = root.Q<Button>("ActionGroup-First aid");
+                Submit(group);
+                CheckSelection(group, "--dxt-selection", "--dxt-ink");
                 yield return Settle();
                 VisualElement restore = root.Q("ActionCard-restore");
                 VisualElement revive = root.Q("ActionCard-revive");
@@ -448,9 +475,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(amount.value, Is.EqualTo("64"));
                 amount.value = "50";
                 Assert.That(slider.value, Is.EqualTo(50));
-                Submit(restore.Q<Button>("ActionField-target-ally"));
+                Button choice = restore.Q<Button>("ActionField-target-ally");
+                Submit(choice);
+                CheckSelection(choice, "--dxt-selection", "--dxt-ink");
                 yield return Settle();
-                Assert.That(restore.Q<Button>("ActionField-target-ally").ClassListContains("terminal-actions-segment--selected"), Is.True);
+                Assert.That(choice.ClassListContains("terminal-actions-segment--selected"), Is.True);
+                Button run = restore.Q<Button>("ActionRunButton");
+                run.Focus();
+                yield return Settle();
+                CheckRunFocus(run, "--dxt-on-accent", "--dxt-accent");
                 root.style.width = 390f;
                 yield return Settle();
                 Assert.That(restore.worldBound.yMax, Is.LessThan(revive.worldBound.yMin));

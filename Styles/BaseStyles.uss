@@ -2130,12 +2130,14 @@
     -unity-text-align: middle-left;
 }
 
-.terminal-actions-group:hover {
+/* Keep the theme while a keyboard or gamepad submit holds the button down. */
+.terminal-actions .terminal-actions-group:hover,
+.terminal-actions .terminal-actions-group:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
-.terminal-actions-group--active {
+.terminal-actions .terminal-actions-group.terminal-actions-group--active {
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
@@ -2337,13 +2339,15 @@
     color: var(--dxt-ink-body);
 }
 
-.terminal-actions-segment:hover,
-.terminal-actions-menu:hover {
+.terminal-actions .terminal-actions-segment:hover,
+.terminal-actions .terminal-actions-segment:active,
+.terminal-actions .terminal-actions-menu:hover,
+.terminal-actions .terminal-actions-menu:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
-.terminal-actions-segment--selected {
+.terminal-actions .terminal-actions-segment.terminal-actions-segment--selected {
     -unity-font-style: bold;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
@@ -2428,6 +2432,13 @@
     flex-shrink: 0;
     padding: 4px 14px;
     border-radius: 6px;
+    border-width: 2px;
+    border-color: transparent;
+}
+
+.terminal-actions .terminal-actions-run,
+.terminal-actions .terminal-actions-run:hover,
+.terminal-actions .terminal-actions-run:active {
     background-color: var(--dxt-accent);
     color: var(--dxt-on-accent);
 }
@@ -2576,14 +2587,16 @@
     font-size: 14px;
 }
 
-.terminal-actions-run:focus {
-    border-width: 2px;
-    border-color: var(--dxt-on-accent);
+/* Reverse the primary fill so the accent ring stays visible. */
+.terminal-actions .terminal-actions-run:focus {
+    background-color: var(--dxt-on-accent);
+    color: var(--dxt-accent);
+    border-color: var(--dxt-accent);
 }
 
-.terminal-actions-group:focus,
-.terminal-actions-segment:focus,
-.terminal-actions-menu:focus,
+.terminal-actions .terminal-actions-group:focus,
+.terminal-actions .terminal-actions-segment:focus,
+.terminal-actions .terminal-actions-menu:focus,
 .terminal-actions-toggle:focus,
 .terminal-actions-slider:focus,
 .terminal-header-tab:focus {
