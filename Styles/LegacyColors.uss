@@ -586,3 +586,105 @@
 .dxt-legacy .terminal-actions .unity-base-text-field__input > .unity-text-element {
     color: var(--input-text-color);
 }
+
+/* The pinned HUD and the Watches tab live in separate documents. */
+.dxt-legacy .terminal-watches-hud {
+    background-color: var(--terminal-bg);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-watches-header {
+    border-bottom-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-toolbar--watches .terminal-watches-sampling-rate,
+.dxt-legacy .terminal-watches-header-label,
+.dxt-legacy .terminal-watches-source,
+.dxt-legacy .terminal-watches-empty,
+.dxt-legacy .terminal-watches-hud-header,
+.dxt-legacy .terminal-watches-hud-name {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-watches-name,
+.dxt-legacy .terminal-watches-value,
+.dxt-legacy .terminal-watches-value--body,
+.dxt-legacy .terminal-watches-hud-value {
+    color: var(--text-message);
+}
+
+.dxt-legacy .terminal-watches-value--number,
+.dxt-legacy .terminal-watches-value--string,
+.dxt-legacy .terminal-watches-value--choice {
+    color: var(--text-input-echo);
+}
+
+.dxt-legacy .terminal-watches-pin {
+    color: var(--button-text);
+    background-color: var(--button-bg);
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy .terminal-watches-pin--pinned {
+    color: var(--button-selected-text);
+    background-color: var(--button-selected-bg);
+}
+
+.dxt-legacy.dxt-watch-card .terminal-watches,
+.dxt-legacy.dxt-watch-card .terminal-watches-hud {
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy.dxt-watch-black .terminal-watches,
+.dxt-legacy.dxt-watch-black .terminal-watches-hud {
+    --text-message: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-watch-white .terminal-watches,
+.dxt-legacy.dxt-watch-white .terminal-watches-hud {
+    --text-message: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-source-black .terminal-watches,
+.dxt-legacy.dxt-source-black .terminal-watches-hud {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-source-white .terminal-watches,
+.dxt-legacy.dxt-source-white .terminal-watches-hud {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-value-black .terminal-watches,
+.dxt-legacy.dxt-value-black .terminal-watches-hud {
+    --text-input-echo: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-value-white .terminal-watches,
+.dxt-legacy.dxt-value-white .terminal-watches-hud {
+    --text-input-echo: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-pin-black .terminal-watches {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-pin-white .terminal-watches {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-pinned-black .terminal-watches {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-pinned-white .terminal-watches {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-rate-black .terminal-watches-sampling-rate {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-rate-white .terminal-watches-sampling-rate {
+    --text-shell: rgba(255, 255, 255, 1);
+}

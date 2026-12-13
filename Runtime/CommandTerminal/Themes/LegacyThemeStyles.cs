@@ -40,6 +40,16 @@
             (new("--button-hover-text"), HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
         };
 
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] WatchColors =
+        {
+            (new("--text-message"), null, "dxt-watch-black", "dxt-watch-white"),
+            (Detail, null, "dxt-source-black", "dxt-source-white"),
+            (new("--text-input-echo"), null, "dxt-value-black", "dxt-value-white"),
+            (new("--button-text"), CardFill, "dxt-pin-black", "dxt-pin-white"),
+            (new("--button-selected-text"), SelectedFill, "dxt-pinned-black", "dxt-pinned-white"),
+            (Detail, TerminalFill, "dxt-rate-black", "dxt-rate-white"),
+        };
+
         private static readonly CustomStyleProperty<Color>[] LegacyColors =
         {
             TerminalFill,
@@ -77,7 +87,15 @@
             ICustomStyle styles = evt.customStyle;
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
-            ApplyControlContrast(root, styles, semantic);
+            bool palette = root.ClassListContains("palette-root");
+            if (palette || root.ClassListContains("terminal-root"))
+            {
+                ApplyControlContrast(root, styles, semantic, palette);
+            }
+            if (!palette)
+            {
+                ApplyWatchContrast(root, styles, semantic);
+            }
             if (semantic || _reportedLegacyTheme)
             {
                 return;
@@ -94,13 +112,12 @@
             }
         }
 
-        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic, bool palette)
         {
             /*
                 Measure original tokens on the root. Scope corrections to the Actions
                 or Quick launch subtree so a later style pass reads the same inputs.
              */
-            bool palette = root.ClassListContains("palette-root");
             Color terminal = default;
             Color card = default;
             Color detail = default;
@@ -159,6 +176,31 @@
                 }
             }
             return result;
+        }
+
+        private static void ApplyWatchContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        {
+            Color terminal = default;
+            Color card = default;
+            Color selected = default;
+            bool available =
+                !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card) && styles.TryGetValue(SelectedFill, out selected);
+            bool solid = available && ThemeContrast.UseWatchCard(terminal, card, selected);
+            root.EnableInClassList("dxt-watch-card", solid);
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in WatchColors)
+            {
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    // The sampling rate is in the header, outside the Watches panel.
+                    bool header = fill.HasValue && fill.Value.Equals(TerminalFill);
+                    Color surface = solid && !header ? card : terminal;
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseInk(foreground, surface, layer);
+                }
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
+            }
         }
 
         private static bool HasSemanticColors(ICustomStyle styles)

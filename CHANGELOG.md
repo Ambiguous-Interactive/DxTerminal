@@ -135,6 +135,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Fix missing Classic theme colors in Watches and the pinned overlay ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix dim Quick launch names, help and hints in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Fix narrow windows eating the log row when the wrapped header passed the `maxHeight` share; the window now rises to fit controls plus a log row, up to the viewport height

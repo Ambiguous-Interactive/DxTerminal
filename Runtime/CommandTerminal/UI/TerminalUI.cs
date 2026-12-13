@@ -4030,6 +4030,7 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            LegacyThemeStyles.Register(hudRoot);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
             SyncHudTheme();
         }
