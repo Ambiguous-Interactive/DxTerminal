@@ -615,6 +615,32 @@
         }
 
         [UnityTest]
+        public IEnumerator PackageActionsUseTheReboundShortcutModifier()
+        {
+            yield return SpawnTerminal(open: false, usePackageActions: true);
+            ControlledNavigationController controller = _terminalObject.GetComponent<ControlledNavigationController>();
+            controller.CaptureRoutes = true;
+            InputAction shortcut = _playerInput.currentActionMap.FindAction("ReverseCompleteCommand");
+            int modifier = shortcut.GetBindingIndexForControl(Keyboard.current.shiftKey);
+            Assert.That(modifier, Is.GreaterThanOrEqualTo(0));
+            shortcut.ApplyBindingOverride(modifier, "<Keyboard>/leftCtrl");
+            yield return Settle();
+
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.Tab));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "CompleteCommand" }, controller.CapturedRoutes);
+
+            controller.CapturedRoutes.Clear();
+            ReleaseKeys();
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftCtrl));
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftCtrl, Key.Tab));
+            yield return Settle();
+            CollectionAssert.AreEqual(new[] { "ReverseCompleteCommand" }, controller.CapturedRoutes);
+        }
+
+        [UnityTest]
         public IEnumerator PackageActionsNeedAHeldPadChordAndChangeTabsWithTheShoulders()
         {
             Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
