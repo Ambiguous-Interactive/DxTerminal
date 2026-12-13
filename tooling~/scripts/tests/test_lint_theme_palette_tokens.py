@@ -177,6 +177,8 @@ class ThemePaletteTests(unittest.TestCase):
             (".terminal-log-row__trace-actions .terminal-button:focus", True),
             (".terminal-log-row__glyph", True),
             (".terminal-output-label--error #unity-text-input .unity-text-element", True),
+            (".terminal-help-select-button:focus", True),
+            (".terminal-help-arg-name", True),
             (".terminal-validation", True),
             (".terminal-actions-run:focus", True),
             (".dxt-legacy .palette-prompt", False),
