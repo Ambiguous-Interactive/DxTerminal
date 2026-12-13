@@ -1065,7 +1065,17 @@
 .terminal-log-row__trace-actions .terminal-button {
     min-height: 26px;
     border-radius: 6px;
-    padding: 0 10px;
+    padding: 0 9px;
+    border-width: 1px;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-log-row__trace-actions .terminal-button:hover,
+.terminal-log-row__trace-actions .terminal-button:active {
+    background-color: var(--dxt-hover);
+    color: var(--dxt-ink);
 }
 
 .terminal-root--narrow .terminal-log-row__trace {
@@ -1849,6 +1859,7 @@
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
 .terminal-severities .terminal-button:focus,
+.terminal-log-row__trace-actions .terminal-button:focus,
 .input-container .terminal-button:focus {
     border-color: var(--dxt-accent);
 }

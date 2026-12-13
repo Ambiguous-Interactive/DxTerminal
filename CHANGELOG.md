@@ -107,6 +107,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Match both trace copy buttons and their focus outlines to the active theme ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Keep log text, timestamps, badges and trace details readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep validation messages and suggested fixes readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix missing Classic theme colors in Watches and the pinned overlay ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

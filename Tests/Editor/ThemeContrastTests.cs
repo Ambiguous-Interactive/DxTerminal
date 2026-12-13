@@ -215,6 +215,23 @@
 #endif
         }
 
+        private static Dictionary<string, Rgb> ReadSemanticTheme(string theme)
+        {
+            if (Themes.Value.TryGetValue(theme, out Dictionary<string, Rgb> colors))
+            {
+                return colors;
+            }
+
+            foreach (string source in ClassicSheets())
+            {
+                if (ParseThemes(source).TryGetValue(theme, out colors))
+                {
+                    return colors;
+                }
+            }
+            throw new KeyNotFoundException(theme);
+        }
+
         private static double CardContrast(Rgb text, Rgb terminal, Rgb card, Rgb? layer)
         {
             double worst = double.PositiveInfinity;
@@ -521,9 +538,11 @@
         [TestCase("dx-paper-theme")]
         [TestCase("phosphor-theme")]
         [TestCase(HighContrastTheme)]
+        [TestCase("dimmed-theme")]
+        [TestCase("eldritch-horror-theme")]
         public void WidgetVariablesMatchSemanticRoles(string theme)
         {
-            Dictionary<string, Rgb> colors = Themes.Value[theme];
+            Dictionary<string, Rgb> colors = ReadSemanticTheme(theme);
             (string Widget, string Role)[] mappings =
             {
                 ("terminal-bg", "surface"),
