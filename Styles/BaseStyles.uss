@@ -515,7 +515,7 @@
 
 /* The counters fit alongside an idle search and move below its navigation when active. */
 .terminal-toolbar--compact .terminal-header .terminal-search {
-    flex-basis: 90px;
+    flex-basis: 84px;
     width: auto;
     flex-wrap: nowrap;
 }
