@@ -17,13 +17,13 @@ export const hints = {
 export function complete(line) {
   const words = line.trimStart().toLowerCase().split(/\s+/)
   const token = words.pop()
-  if (!token) return null
+  if (!token && !words.length) return null
   let choices = []
   if (!words.length || (words[0] === "help" && words.length === 1)) choices = commands
-  if (words[0] === "heal" && words.length === 2) choices = targets
+  if (words[0] === "heal" && words.length === 2 && inRange(words[1], 100)) choices = targets
   if (words[0] === "spawn" && words.length === 1) choices = prefabs
   const match = choices.find(value => value.startsWith(token))
-  return match ? line.slice(0, -token.length) + match + " " : null
+  return match ? line.slice(0, line.length - token.length) + match + " " : null
 }
 
 function inRange(text, limit) {
