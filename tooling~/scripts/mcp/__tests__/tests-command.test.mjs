@@ -1730,3 +1730,21 @@ test("a delayed fallback does not poll the editor after the start deadline", asy
   assert.equal(result.summary, null);
   assert.match(result.detail, /start/u);
 });
+
+test("a negative start status cannot authorize the previous run's result", async () => {
+  const previous = '{"status":"completed","duration":9,"summary":{"total":1,"passed":1,"failed":0}}';
+  for (const status of ["not_started", "not_in_progress"]) {
+    let clock = 0;
+    let polls = 0;
+    const summary = await awaitRunResult({
+      initial: previous,
+      previousKey: readSummaryKey(previous),
+      deadline: 600_000,
+      now: () => clock,
+      sleep: async (ms) => { clock += ms; },
+      read: async () => ++polls === 1 ? JSON.stringify({ status }) : previous
+    });
+    assert.equal(summary, null, status);
+    assert.equal(clock, RUN_START_GRACE_MS);
+  }
+});
