@@ -1229,7 +1229,32 @@
 .terminal-log-row__trace-actions .terminal-button {
     min-height: 26px;
     border-radius: 6px;
-    padding: 0 10px;
+    padding: 0 9px;
+    border-width: 1px;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-log-row__trace-actions .terminal-button:hover,
+.terminal-log-row__trace-actions .terminal-button:active {
+    background-color: var(--dxt-hover);
+    color: var(--dxt-ink);
+}
+
+.terminal-root--narrow .terminal-log-row__trace {
+    padding: 4px 8px 8px 12px;
+}
+
+.terminal-root--narrow .terminal-log-row__trace-actions {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-log-row__trace-actions .terminal-button {
+    flex-grow: 1;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 2px;
 }
 
 .terminal-log-row .terminal-output-label {
@@ -1995,6 +2020,7 @@
 }
 
 /* Focus is an accent ring, never the selection fill: status glyphs sit on chips (#472 rule 2). */
+.terminal-log-row__trace-actions .terminal-button:focus,
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
 .terminal-severities .terminal-button:focus,

@@ -125,12 +125,14 @@ class ThemePaletteTests(unittest.TestCase):
             legacy_parity_violations(base, ""),
             [
                 Violation(1, ".palette-prompt", "role-colored selector has no .dxt-legacy rule"),
+                Violation(3, ".terminal-log-row", "role-colored selector has no .dxt-legacy rule"),
                 Violation(5, ".palette-row-hint", "role-colored selector has no .dxt-legacy rule"),
                 Violation(5, ".terminal-severities .terminal-type-chip__glyph", "role-colored selector has no .dxt-legacy rule"),
                 Violation(7, ".palette-input > #unity-text-input", "role-colored selector has no .dxt-legacy rule"),
             ],
         )
         legacy = """.dxt-legacy .palette-prompt { color: var(--caret-color); }
+.dxt-legacy .terminal-log-row { color: var(--text-message); }
 .dxt-legacy .palette-row-hint,
 .dxt-legacy   .terminal-severities .terminal-type-chip__glyph { color: var(--text-shell); }
 /* .dxt-legacy .palette-input > #unity-text-input { color: red; } */"""
@@ -150,6 +152,8 @@ class ThemePaletteTests(unittest.TestCase):
             (".completion-signature-name", True),
             (".completion-signature-description", True),
             (".completion-argument-active", True),
+            (".terminal-log-row__trace-actions .terminal-button:focus", True),
+            (".terminal-output-label--message #unity-text-input .unity-text-element", True),
             (".completion-detail-title", False),
             (".completion-type-Number", False),
             (".terminal-validation", False),

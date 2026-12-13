@@ -103,6 +103,22 @@
             return 1f <= ink.a && TextMinimum <= Measure(marked, panel, null, tint).Ratio && TextMinimum <= Measure(marked, panel, card, tint).Ratio;
         }
 
+        internal static bool IsReadable(Color foreground, Color terminal, Color? surface, Color? control = null)
+        {
+            return TextMinimum <= Measure(foreground, terminal, surface, control).Ratio;
+        }
+
+        internal static TextInk ChooseInk(Color foreground, Color terminal, Color? card, Color? control = null)
+        {
+            if (IsReadable(foreground, terminal, card, control))
+            {
+                return TextInk.Theme;
+            }
+            double dark = Measure(Color.black, terminal, card, control).Ratio;
+            double light = Measure(Color.white, terminal, card, control).Ratio;
+            return dark < light ? TextInk.White : TextInk.Black;
+        }
+
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;
@@ -168,6 +184,15 @@
         private static double Luminance(Color color)
         {
             return 0.2126 * Linearize(color.r) + 0.7152 * Linearize(color.g) + 0.0722 * Linearize(color.b);
+        }
+
+        internal enum TextInk
+        {
+            [Obsolete("Use Theme for the original foreground.")]
+            Unknown = 0,
+            Theme = 1,
+            Black = 2,
+            White = 3,
         }
     }
 }

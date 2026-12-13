@@ -323,6 +323,53 @@
             TestContext.WriteLine($"Underline search hits in {underlines} of {sheets} Classic sheets.");
         }
 
+        [TestCase("button-text", null)]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        public void ClassicTraceButtonsKeepReadableColorsOnEveryBackdrop(string text, string fill)
+        {
+            int count = 0;
+            int corrections = 0;
+            List<string> failures = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++count;
+                    Rgb card = colors["button-bg"];
+                    Rgb background = colors["terminal-bg"];
+                    Color panel = ThemeContrast.ResultSurface(background.ToColor(), card.ToColor(), null);
+                    Rgb terminal = new(panel.r, panel.g, panel.b, panel.a);
+                    Rgb? layer = fill == null ? null : colors[fill];
+                    Rgb original = colors[text];
+                    double before = CardContrast(original, terminal, card, layer);
+                    ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(original.ToColor(), terminal.ToColor(), card.ToColor(), layer?.ToColor());
+                    Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= before), theme.Key + " " + text);
+                    if (ink != ThemeContrast.TextInk.Theme)
+                    {
+                        ++corrections;
+                    }
+                    Rgb result = ink switch
+                    {
+                        ThemeContrast.TextInk.Black => new Rgb(0),
+                        ThemeContrast.TextInk.White => new Rgb(0xFFFFFF),
+                        _ => original,
+                    };
+                    if (CardContrast(result, terminal, card, layer) < 4.5)
+                    {
+                        failures.Add($"{theme.Key} {text} ({before:F2})");
+                    }
+                }
+            }
+            Assert.That(count, Is.EqualTo(124));
+            TestContext.WriteLine($"{text} changed for {corrections} of {count} Classic sheets.");
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
+        }
+
         [TestCase("dx-dark-theme")]
         [TestCase("dx-paper-theme")]
         [TestCase("phosphor-theme")]
