@@ -72,6 +72,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(handle.worldBound.center.y, Is.EqualTo(track.worldBound.center.y).Within(1f), range.name);
         }
 
+        private static void CheckActionText(ScrollView groups, VisualElement card, float primary, float detail)
+        {
+            foreach (string role in new[] { "card-title", "field-label", "segment", "menu", "preview", "run" })
+            {
+                Assert.That(card.Q(className: $"terminal-actions-{role}").resolvedStyle.fontSize, Is.EqualTo(primary), role);
+            }
+            Assert.That(card.Q(className: "unity-toggle__label").resolvedStyle.fontSize, Is.EqualTo(primary), "toggle");
+            Assert.That(card.Q(className: "terminal-actions-field-type").resolvedStyle.fontSize, Is.EqualTo(detail), "type");
+            Assert.That(groups.Q(className: "terminal-actions-group-title").resolvedStyle.fontSize, Is.EqualTo(detail), "Groups");
+            Assert.That(groups.Q<Button>("ActionGroup-Layout").resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            foreach (string kind in new[] { "number", "component-input", "text" })
+            {
+                VisualElement input = card.Q(className: $"terminal-actions-{kind}").Q("unity-text-input");
+                Assert.That(input.resolvedStyle.fontSize, Is.EqualTo(primary), kind);
+                TextElement inner = input.Q<TextElement>();
+                if (inner != null)
+                {
+                    Assert.That(inner.resolvedStyle.fontSize, Is.EqualTo(primary), kind);
+                }
+            }
+        }
+
         private static void CheckTargets(ScrollView scroll, VisualElement parent, string className, int width, int minimum = 1)
         {
             List<VisualElement> controls = parent.Query(className: className).ToList();
@@ -322,11 +344,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 ScrollView cards = root.Q<ScrollView>("ActionsCardsScroll");
                 VisualElement card = root.Q("ActionCard-arrange");
                 Assert.That(card, Is.Not.Null);
-                foreach (int width in new[] { 300, 390, 479 })
+                foreach (
+                    (int width, TerminalTextSize size, float primary, float detail) in new[]
+                    {
+                        (390, TerminalTextSize.Small, 13f, 11f),
+                        (479, TerminalTextSize.Medium, 15f, 13f),
+                        (300, TerminalTextSize.Large, 18f, 15f),
+                        (300, TerminalTextSize.Small, 13f, 11f),
+                    }
+                )
                 {
                     panel.style.width = width;
+                    _terminal.SetTextSize(size);
                     yield return Settle();
                     Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True);
+                    CheckActionText(groups, card, primary, detail);
                     Assert.That(groups.layout.width, Is.LessThan(170f));
                     foreach (ScrollView column in new[] { groups, cards })
                     {
@@ -360,6 +392,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return Settle();
                 Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.False);
                 Assert.That(groups.layout.width, Is.EqualTo(170f).Within(1f));
+                _terminal.SetTextSize(TerminalTextSize.Large);
+                yield return Settle();
+                CheckActionText(groups, card, 18f, 15f);
                 Assert.That(card.Q(className: "terminal-actions-range").resolvedStyle.flexDirection, Is.EqualTo(FlexDirection.Row));
             }
             finally
