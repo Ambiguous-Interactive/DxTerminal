@@ -11,6 +11,8 @@ A watch samples a value without writing a new log entry every frame. Open **Watc
 | `watch frame` | Pin Unity's frame counter.                              |
 | `unwatch fps` | Remove the frame rate from the HUD.                     |
 
+On narrow screens the source appears under each reading, with a separate pin button on the right. The table and pinned values follow the terminal text size.
+
 Pinned watches use the terminal font, including any change made with `SetFont`. They sit in the selected corner of the game area outside the terminal. If there is too little room,
 the HUD hides until you shrink or close the terminal. Your pins stay in the Watches tab.
 
