@@ -434,6 +434,9 @@
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
         private readonly LegacyThemeStyles.LogColors _logColors = new();
+        private CommandInputHighlight.Palette _classicEcho;
+        private CommandInputHighlight.Palette _classicHelp;
+        private long _logPaletteVersion;
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
         private VisualElement _syntaxStyleRoot;
@@ -5204,13 +5207,13 @@
             // Cache each visible entry's marked ranges on its existing overlay. Stepping only moves the row marker.
             if (
                 sequenceChanged
-                || row.PaletteVersion != _syntaxPalette.Version
+                || row.PaletteVersion != _logPaletteVersion
                 || !string.Equals(row.MonoTag, echoMonoTag, StringComparison.Ordinal)
                 || !string.Equals(row.Query, _logFilter.Query, StringComparison.OrdinalIgnoreCase)
             )
             {
                 row.Query = _logFilter.Query;
-                row.PaletteVersion = _syntaxPalette.Version;
+                row.PaletteVersion = _logPaletteVersion;
                 row.MonoTag = echoMonoTag;
                 ApplyLogRichContent(logText, logItem, echoMonoTag, sequenceChanged);
             }
@@ -5367,7 +5370,7 @@
             long bufferVersion = buffer.Version;
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
             string echoMonoTag = _commandInputHighlight?.MonoTag;
-            bool styleChanged = _lastSeenSyntaxPaletteVersion != _syntaxPalette.Version || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
+            bool styleChanged = _lastSeenSyntaxPaletteVersion != _logPaletteVersion || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
             bool dirty = newLogs || styleChanged || _lastSeenFilterGeneration != _logFilter.Generation || _lastSeenCollapse != _collapseLogs;
 
             /*
@@ -5426,7 +5429,7 @@
                 _lastSeenBufferVersion = bufferVersion;
                 _lastSeenFilterGeneration = _logFilter.Generation;
                 _lastSeenCollapse = _collapseLogs;
-                _lastSeenSyntaxPaletteVersion = _syntaxPalette.Version;
+                _lastSeenSyntaxPaletteVersion = _logPaletteVersion;
                 _lastSeenEchoMonoTag = echoMonoTag;
             }
 
@@ -5940,10 +5943,19 @@
 
         private void OnSyntaxStyleResolved(CustomStyleResolvedEvent evt)
         {
-            _syntaxPalette.Apply(evt.customStyle);
-            if (_logColors.Apply(evt.customStyle))
+            bool syntaxChanged = _syntaxPalette.Apply(evt.customStyle);
+            bool logChanged = _logColors.Apply(evt.customStyle);
+            if (logChanged && _logColors.IsClassic)
             {
-                _lastSeenSyntaxPaletteVersion = -1;
+                _classicEcho ??= new CommandInputHighlight.Palette();
+                _classicHelp ??= new CommandInputHighlight.Palette();
+                _classicEcho.ApplyClassic(_logColors.EchoText);
+                _classicHelp.ApplyClassic(_logColors.HelpText);
+            }
+
+            if (syntaxChanged || logChanged)
+            {
+                ++_logPaletteVersion;
             }
         }
 
@@ -5988,15 +6000,16 @@
             }
             if (logItem.HelpCard != null)
             {
-                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, sequenceChanged);
+                logText.SetHelpCard(logItem.HelpCard, _logColors.IsClassic ? _classicHelp : _syntaxPalette, sequenceChanged);
                 return;
             }
 
             if (logItem.type == TerminalLogType.Input && Terminal.Shell is CommandShell shell && !string.IsNullOrWhiteSpace(logItem.message))
             {
                 _echoClassifier.Classify(logItem.message, shell, _echoSpans);
-                string richText = _syntaxPalette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
-                Color echoInk = _syntaxPalette.Ink;
+                CommandInputHighlight.Palette palette = _logColors.IsClassic ? _classicEcho : _syntaxPalette;
+                string richText = palette.FormatEchoLine(logItem.message, _echoSpans, echoMonoTag);
+                Color echoInk = palette.Ink;
                 logText.SetTextOverlay(richText, echoInk);
                 return;
             }

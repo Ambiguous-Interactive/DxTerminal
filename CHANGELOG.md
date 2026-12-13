@@ -107,6 +107,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Match command echoes, help examples and selection controls to Classic log colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep selected help text visible when switching themes ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Match both trace copy buttons and their focus outlines to the active theme ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Keep log text, timestamps, badges and trace details readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

@@ -49,7 +49,7 @@ LEGACY_CLASS = ".dxt-legacy "
 LEGACY_PARITY_SCOPE = re.compile(
     r"^\.(?:palette-|terminal-header|terminal-search|terminal-severities|terminal-input|input-container"
     r"|completion-signature|completion-argument|terminal-actions|terminal-watches|terminal-toolbar--watches|terminal-validation"
-    r"|terminal-log-row|terminal-output-label)"
+    r"|terminal-log-row|terminal-output-label|terminal-help)"
 )
 COMBINATOR = re.compile(rf"{WHITESPACE}*>{WHITESPACE}*")
 PROPERTY = re.compile(rf"(?:^|;){WHITESPACE}*(-{{0,2}}[A-Za-z][\w-]*){WHITESPACE}*:([^;]*)")

@@ -285,6 +285,13 @@
             internal StyleColor ExpandedBadge { get; private set; } = StyleKeyword.Null;
             internal StyleColor ExpandedMarker { get; private set; } = StyleKeyword.Null;
             internal StyleColor Trace { get; private set; } = StyleKeyword.Null;
+            internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
+            internal (Color Command, Color Muted, Color Error) HelpText { get; private set; }
+
+            internal bool IsClassic
+            {
+                get { return _previous.HasValue; }
+            }
 
             private (Color, Color, Color, Color, Color, Color, Color, Color, Color)? _previous;
 
@@ -309,6 +316,7 @@
                     }
 
                     _previous = null;
+                    EchoText = HelpText = default;
                     Background = Message = Warning = Echo = Time = Error = Badge = Marker = StyleKeyword.Null;
                     ExpandedTime = ExpandedError = ExpandedBadge = ExpandedMarker = Trace = StyleKeyword.Null;
                     ++Version;
@@ -336,8 +344,16 @@
                 ExpandedBadge = Adjust(badge, card, card);
                 ExpandedMarker = Adjust(marker, card, outline: true);
                 Trace = Adjust(message, card);
+                EchoText = (Resolve(Echo, echo), Resolve(Time, time), Resolve(Error, error));
+                HelpText = (Resolve(Trace, message), Resolve(ExpandedTime, time), Resolve(ExpandedError, error));
                 ++Version;
                 return true;
+
+                // Inline rich text cannot inherit the label's resolved color.
+                static Color Resolve(StyleColor adjusted, Color original)
+                {
+                    return adjusted.keyword == StyleKeyword.Null ? original : adjusted.value;
+                }
 
                 StyleColor Adjust(Color original, Color? raised = null, Color? layer = null, bool outline = false)
                 {
