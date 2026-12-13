@@ -156,7 +156,7 @@ class PackageTests(unittest.TestCase):
         ):
             with self.subTest(version=version, graphics=graphics), TemporaryDirectory() as directory:
                 raw = Path(directory)
-                files = ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs")
+                files = ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs", "ImportedActionTests.cs")
                 with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
                     archive.writestr("Samples~/TerminalCommands/Example.cs", "sample")
                     archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
@@ -170,6 +170,19 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual("com.unity.modules.accessibility" in manifest["dependencies"], expected)
                 for name in files:
                     self.assertEqual((package / "Tests/Runtime" / name).is_file(), expected)
+
+    def test_action_control_does_not_need_the_later_sample_fixture(self) -> None:
+        with TemporaryDirectory() as directory:
+            raw = Path(directory)
+            with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                archive.writestr("Samples~/TerminalCommands/Example.cs", "sample")
+                archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
+                                 json.dumps({"references": ["Unity.InputSystem"]}))
+                for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs", "ShippedPadTests.cs"):
+                    archive.writestr("Tests/Runtime/Fixture~/" + name, name)
+            with patch.object(runner.subprocess, "run"):
+                package = runner.create_project(raw / "project", "6000.5.2f1", runner.ACTION_CONTROL, graphics=True)
+            self.assertFalse((package / "Tests/Runtime/ImportedActionTests.cs").exists())
 
     def test_graphics_requires_each_rendered_check_to_pass(self) -> None:
         assembly = runner.ASSEMBLIES["PlayMode"]
@@ -201,6 +214,7 @@ class PackageTests(unittest.TestCase):
                 "TerminalSurfaceCaptureTests.CapturesEmojiAbsentFromPlatform",
                 "TerminalSurfaceCaptureTests.CapturesEmojiGlyphFallback",
                 "TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget",
+                "TerminalActionsTests.ImportedSampleCommandsExposeTheExpectedControls",
                 "TerminalMediaCaptureTests.S2ReviewDark",
                 "TerminalMediaCaptureTests.S2ReviewClassic",
             )
