@@ -20,7 +20,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             prefix - a prefix never fires and the environment ignore it gates
             silently dies).
          */
-        internal const string ClipboardRefusalMessage = "The platform did not keep the text. tvOS has no clipboard, and a browser clipboard may refuse without a user gesture.";
+        internal const string ClipboardRefusalMessage = "Could not copy. The platform did not keep the text or could not confirm the write.";
 
         private const string BulkSeparator = "    ";
 
