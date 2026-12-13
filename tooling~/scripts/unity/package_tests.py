@@ -40,6 +40,7 @@ PAD_TEST = "WallstopStudios.DxCommandTerminal.Tests.Runtime.ShippedPadTests.View
 ACTION_CONTROL = "ac8bf57be9bd5f3d9d4e6d44110ee8ac38adf9b2"
 BASE_CONTROL = "b42c993c34c894e768df8159f32269de4727053b"
 SELECTION_CONTROL = "a86b8b6840c6acd37c79fa9c276a651ea18d6e60"
+SETTINGS_CONTROL = "b2a189f5f61b00dd1d2c30abeb4a65e2ee8e6111"
 WATCH_CONTROL = "ce5eefdf86675b9ff825c7a595cfc2cd921c3f56"
 CLIPBOARD_CLASSES = ("TextFieldCopyCutTests", "TextFieldPasteTests")
 ACTION_FILTER = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.S2Review"
@@ -212,7 +213,7 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     # Unity compiles samples only after they move out of the tilde folder.
     shutil.copytree(package / "Samples~" / SAMPLE_FOLDER, project / "Assets/Samples" / SAMPLE_FOLDER)
     testables = [PACKAGE]
-    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL):
+    if revision not in (PAGING_CONTROL, BASE_CONTROL, SELECTION_CONTROL, WATCH_CONTROL, SETTINGS_CONTROL):
         testables.append("com.unity.inputsystem")
         # Only this disposable test project opts into InputTestFixture.
         runtime = package / "Tests/Runtime"
@@ -559,6 +560,81 @@ def stage_comparison(work: Path, version: str, revision: str, settings: Path) ->
     source = source.replace(cleanup, '            yield return null;\n            ReportComparisonTextures("After");\n' + cleanup)
     fixture.write_text(source.replace(marker, method + "\n" + marker), encoding="utf-8")
     return package
+
+
+def stage_settings(work: Path, version: str, revision: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    original = fixture.read_text(encoding="utf-8")
+    code = Path(__file__).with_name("project_settings.cs.txt").read_text(encoding="utf-8")
+    warm = Path(__file__).with_name("log_and_watches.cs.txt").read_text(encoding="utf-8").split("        [UnityTest]")[0]
+    sample = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    cleanup = "            if (_renderTexturesBefore.HasValue)"
+    if (revision not in (BASE_CONTROL, SETTINGS_CONTROL) or code.count("/* project */ false") != 1
+            or any(original.count(token) != 1 for token in (marker, sample, cleanup))):
+        raise ValueError("The project settings capture needs two known versions")
+    code = code.replace("/* project */ false", "true" if revision == SETTINGS_CONTROL else "false")
+    original = original.replace(sample, "            yield return WarmComparisonPanel();\n" + sample)
+    original = original.replace(cleanup, '            yield return null;\n            ReportComparisonTextures("After");\n' + cleanup)
+    fixture.write_text(original.replace(marker, warm + code + "\n" + marker), encoding="utf-8")
+    return package
+
+
+def settings_frames(source: Path) -> dict[str, str]:
+    hashes: dict[str, str] = {}
+    for width in (300, 480, 720):
+        for section in ("general", "shortcut"):
+            name = f"Settings-{width}-{section}.png"
+            png, = list(source.glob(f"*/{name}"))
+            data = json.loads(png.with_suffix(".manifest.json").read_text(encoding="utf-8-sig"))
+            if (data.get("complete") is not True or data.get("png") != name or data.get("violations") != []
+                    or data.get("scenario") != png.stem or data.get("logicalScale") != 1
+                    or data.get("resolution") != {"width": width, "height": 616}):
+                raise ValueError("Incomplete settings capture " + name)
+            pixels = png.read_bytes()
+            media_frames.pixels(pixels, (width, 616))
+            hashes[name] = hashlib.sha256(pixels).hexdigest()
+    return hashes
+
+
+def compare_settings(unity: Path, raw: Path, out: Path, version: str) -> None:
+    failures: list[str] = []
+    pairs: dict[str, dict[str, str]] = {}
+    for label, revision in (("before", BASE_CONTROL), ("after", SETTINGS_CONTROL)):
+        work = raw / "config" / label
+        evidence = out / "config" / label
+        evidence.mkdir(parents=True)
+        package = stage_settings(work, version, revision, raw / "cards/settings")
+        log = work / "PlayMode.log"
+        xml = work / "PlayMode.xml"
+        console = work / "console.log"
+        assembly = ASSEMBLIES["PlayMode"]
+        name = assembly + ".TerminalSurfaceCaptureTests.CompareProjectSettings"
+        try:
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", name,
+                                "-testResults", str(xml), "-logFile", str(log)], 600, console)
+            cases = ET.parse(xml).findall(".//test-case")
+            if code or len(cases) != 1 or cases[0].get("fullname") != name or cases[0].get("result") != "Passed":
+                raise ValueError(f"Project settings failed at {revision} (exit {code})")
+            pairs[revision] = settings_frames(package / ".artifacts/t4")
+        except (ValueError, OSError, ET.ParseError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (xml, log, console):
+                copy_text(file, evidence / file.name)
+            for file in (package / ".artifacts/t4").glob("*/Settings-*"):
+                if file.is_file() and file.suffix in {".png", ".json"}:
+                    shutil.copyfile(file, evidence / file.name)
+    if failures:
+        raise ValueError(". ".join(failures))
+    if any(pairs[BASE_CONTROL][name] == pairs[SETTINGS_CONTROL][name] for name in pairs[BASE_CONTROL]):
+        raise ValueError("No difference between the asset inspector and the project settings")
+    (out / "config/control.json").write_text(json.dumps(pairs, indent=2) + "\n", encoding="utf-8")
 
 
 def compare_log_and_watches(unity: Path, raw: Path, out: Path, version: str) -> None:
@@ -1084,6 +1160,7 @@ def main() -> int:
                     except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
                         report["errors"].append(f"{platform}: {exc}")
                 for check, action in (
+                    ("Project settings", lambda: compare_settings(unity, raw, out, args.version)),
                     ("Log and pinned values", lambda: compare_log_and_watches(unity, raw, out, args.version)),
                     ("Actions control", lambda: compare_actions(unity, project, raw, out, args.version, revision)),
                     ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
