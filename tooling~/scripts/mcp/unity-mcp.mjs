@@ -2998,36 +2998,43 @@ function readClaimFile(claimPath) {
   }
 }
 
-// Both writers use the same exclusive directory. Hold it only for synchronous
-// file operations, never while waiting for Unity or a bridge response.
-function updateRunRequest(requestPath, update) {
+// The reporter has a single request and a single claim. The owner must
+// keep both until it has read the result, even after Unity takes its token.
+function lockRunRequest(requestPath) {
   const lock = `${requestPath}.lock`;
   try {
     fs.mkdirSync(lock);
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    fail(`Another process is updating the Unity request. Check ${lock} and retry.`);
+    fail(`Another process owns the Unity request. Check ${lock} and retry after its run.`);
   }
-  try {
-    update();
-  } finally {
-    fs.rmdirSync(lock);
-  }
+  return () => fs.rmdirSync(lock);
 }
 
+function consumeLockedRequest(requestPath, token, mode) {
+  if (readClaimFile(requestPath) !== `token=${token} mode=${mode}`) return false;
+  try {
+    fs.rmSync(requestPath, { force: true });
+  } catch {
+    // The next request replaces a stale token if removal fails after we verified it.
+  }
+  return true;
+}
+
+// Standalone claim observers have no lock from the start of the run.
 function consumeRequestFile(requestPath, token, mode) {
   if (requestPath === null) return false;
-  let owned = false;
+  let release;
   try {
-    updateRunRequest(requestPath, () => {
-      owned = readClaimFile(requestPath) === `token=${token} mode=${mode}`;
-      if (owned) fs.rmSync(requestPath, { force: true });
-    });
+    release = lockRunRequest(requestPath);
   } catch {
-    // If another writer holds the lock we cannot prove ownership. If removal
-    // failed after we checked, the next request replaces the stale token.
+    return false;
   }
-  return owned;
+  try {
+    return consumeLockedRequest(requestPath, token, mode);
+  } finally {
+    release();
+  }
 }
 
 /*
@@ -3304,12 +3311,9 @@ export async function openRunReporter(options, evalCall, sleep = runReporterProb
  * removes the request again once the editor acknowledges the token.
  */
 function beginRunRequest(paths, token, mode) {
-  fs.mkdirSync(path.dirname(paths.request), { recursive: true });
-  updateRunRequest(paths.request, () => {
-    // The editor can run as a different user on the host.
-    atomicWrite(paths.request, `token=${token} mode=${mode}`, 0o644);
-    fs.rmSync(paths.claim, { force: true });
-  });
+  // The editor can run as a different user on the host.
+  atomicWrite(paths.request, `token=${token} mode=${mode}`, 0o644);
+  fs.rmSync(paths.claim, { force: true });
 }
 
 /*
@@ -3777,6 +3781,7 @@ export async function awaitTestRunResult({
   previousKey = null,
   requestedAt = null,
   deadline,
+  consume = consumeRequestFile,
   beforePoll = null
 }) {
   // Pipeline deletes its previous status before sending this receipt. A
@@ -3822,6 +3827,7 @@ export async function awaitTestRunResult({
     claim: paths.claim,
     request: paths.request,
     token,
+    consume,
     expectMode,
     requestedAt,
     deadline,
@@ -3883,6 +3889,11 @@ async function requestTestResult(client, signal, {
   if (deadline <= requestedAt) fail(`The ${label} test deadline expired before run_tests.`);
   const startSignal = testStartSignal(signal, requestedAt, deadline);
   startSignal.throwIfAborted();
+  let release = null;
+  if (reporter !== null) {
+    fs.mkdirSync(path.dirname(reporter.request), { recursive: true });
+    release = lockRunRequest(reporter.request);
+  }
   try {
     if (reporter !== null) beginRunRequest(reporter, token, mode);
     const args = filter === "" ? { mode } : { mode, filter };
@@ -3904,6 +3915,7 @@ async function requestTestResult(client, signal, {
       reporter,
       token,
       expectMode: mode,
+      consume: consumeLockedRequest,
       filter,
       initial: extractText(run.call),
       uncertain: run.uncertain ?? false,
@@ -3916,7 +3928,13 @@ async function requestTestResult(client, signal, {
     });
   } finally {
     // An unclaimed request must not give a later manual run our token.
-    if (reporter !== null) consumeRequestFile(reporter.request, token, mode);
+    if (release !== null) {
+      try {
+        consumeLockedRequest(reporter.request, token, mode);
+      } finally {
+        release();
+      }
+    }
   }
 }
 

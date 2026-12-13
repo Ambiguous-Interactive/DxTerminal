@@ -91,9 +91,9 @@ The first token decides the state, so a refusal never reads as patience and a ru
 which the command writes before it asks for a run: every line of one run carries the token it started with, so a late callback from an earlier run cannot be read as this run's
 result. The command removes the request again once the editor acknowledges the token, so a run nobody asked for cannot adopt it later.
 
-The CLI uses the directory `test-run-request.txt.lock` while it replaces the request or checks the token and removes it. A second writer that finds the directory stops before it
-sends a start request. Retry after the update. If an interrupted process left the directory behind, confirm that no CLI is updating this project before removing the empty lock
-directory. The CLI holds no lock while it waits for Unity.
+The reporter has one request and one result file per project. The CLI creates the directory `test-run-request.txt.lock` before it writes a request and keeps it until the result,
+refusal or timeout. A second CLI stops before sending a start request. Retry after the first run finishes. If an interrupted process left the directory behind, confirm that no CLI
+or Unity test run is active for this project before removing the empty lock directory.
 
 `failed-names` is the full name of every failed test case, up to the cap, absent on a green run. It is what makes a red run name itself: the counters alone leave the reader to dig
 through the editor console for the names. The reporter percent-encodes every UTF-8 byte outside `A-Z a-z 0-9 . ( ) [ ] _` as `%XX`, so a name with a space, a quote, a comma, an `=`

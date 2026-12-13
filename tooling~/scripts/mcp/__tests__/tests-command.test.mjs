@@ -1626,17 +1626,17 @@ test("consuming a claim must leave a concurrent request intact", async () => {
 function startOtherProcess(reporter) {
   const cli = new URL("../unity-mcp.mjs", import.meta.url).href;
   const other = `
-      import { runTestLeg } from ${JSON.stringify(cli)};
-      const client = { callTool: async () => {
-        console.log("started");
-        return { content: [{ text: ${JSON.stringify(emptyReply)} }] };
-      } };
-      try {
-        await runTestLeg(client, undefined, "editmode", "gone", Date.now() + 5000, ${JSON.stringify(reporter)});
-      } catch (error) {
-        console.log(error.message);
-      }
-    `;
+    import { runTestLeg } from ${JSON.stringify(cli)};
+    const client = { callTool: async () => {
+      console.log("started");
+      return { content: [{ text: ${JSON.stringify(emptyReply)} }] };
+    } };
+    try {
+      await runTestLeg(client, undefined, "editmode", "gone", Date.now() + 5000, ${JSON.stringify(reporter)});
+    } catch (error) {
+      console.log(error.message);
+    }
+  `;
   return spawnSync(process.execPath, ["--input-type=module", "-e", other], {
     encoding: "utf8", timeout: 10_000
   });
@@ -1675,6 +1675,39 @@ test("the reporter belongs to one process from publication until a result", asyn
     }
     assert.equal(startOtherProcess(reporter).stdout.trim(), "started");
   });
+});
+
+test("an already aborted start leaves the previous request untouched", async () => {
+  await checkOwnerRun({}, async ({ reporter }) => {
+    const client = { callTool: () => assert.fail("unexpected start") };
+    const signal = AbortSignal.abort();
+    await assert.rejects(runTestLeg(client, signal, "playmode", "mine", Date.now() + 5000, reporter),
+      { name: "AbortError" });
+    assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
+    assert.equal(fs.readFileSync(reporter.request, "utf8"), "token=mine mode=playmode");
+  });
+});
+
+test("an editor refusal or a run past its deadline releases the reporter", async (t) => {
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  for (const refused of [true, false]) {
+    await checkOwnerRun({}, async ({ reporter }) => {
+      const client = { callTool: async () => {
+        const tag = fs.readFileSync(reporter.request, "utf8").split(" ")[0];
+        fs.writeFileSync(reporter.claim, refused
+          ? `did-not-run ${tag} mode=PlayMode reason=editor is busy`
+          : `running ${tag} mode=PlayMode started=now`);
+        if (!refused) time += 60_000;
+        return { content: [{ text: "running" }] };
+      } };
+      await assert.rejects(runTestLeg(client, undefined, "playmode", "mine", time + 60_000, reporter),
+        refused ? /refused by the editor: editor is busy/u : /never reported finished/u);
+      assert.equal(fs.existsSync(`${reporter.request}.lock`), false);
+      assert.equal(fs.existsSync(reporter.request), false);
+      assert.equal(fs.existsSync(reporter.claim), true);
+    });
+  }
 });
 
 test("a failed publication releases the reporter without sending a start", async () => {
