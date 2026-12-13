@@ -225,11 +225,14 @@
             return worst;
         }
 
+        [TestCase("input-text-color", null)]
+        [TestCase("text-shell", null)]
+        [TestCase("text-error", null)]
         [TestCase("button-text", null)]
         [TestCase("input-text-color", "input-field-bg")]
         [TestCase("button-selected-text", "button-selected-bg")]
         [TestCase("button-hover-text", "button-hover-bg")]
-        public void LegacyActionsKeepReadableThemeInkAndCorrectLowContrast(string text, string fill)
+        public void ClassicCardsAndValidationKeepReadableThemeInkAndCorrectLowContrast(string text, string fill)
         {
             int count = 0;
             int corrections = 0;

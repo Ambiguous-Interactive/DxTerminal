@@ -135,6 +135,7 @@ lines. Details live in the docs and the linked issue.
 
 ### Fixed
 
+- Keep validation messages and suggested fixes readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix missing Classic theme colors in Watches and the pinned overlay ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Fix dim Quick launch names, help and hints in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).

@@ -473,6 +473,46 @@
         }
 
         [UnityTest]
+        public IEnumerator ClassicValidationMatchesRichTextToTheErrorGlyphAfterThemeSwitch()
+        {
+            yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/ClassicThemes.asset", persistedTheme: "berry-smoothie-theme", loadBaseTheme: true);
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            yield return SetInputText("spwan goblin");
+            yield return SetInputCaret(12);
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement bar = root.Q("CommandValidation");
+            Label message = bar.Q<Label>("CommandValidationMessage");
+            Label glyph = bar.Q<Label>("CommandValidationGlyph");
+            Button suggestion = bar.Q<Button>("CommandValidationSuggestion");
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme", "dark-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return null;
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                root.panel.Pick(Vector2.zero);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(suggestion.text, Is.EqualTo("spawn"));
+                Assert.That(RenderedName(message), Is.EqualTo("No command spwan. Did you mean"));
+                Color expected = string.Equals(theme, "berry-smoothie-theme", StringComparison.Ordinal) ? Color.black : Color.white;
+                Assert.AreEqual((Color32)expected, (Color32)glyph.resolvedStyle.color, theme);
+                Assert.That(message.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(expected) + ">"), theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-bg"), out Color card), Is.True);
+                Assert.AreEqual((Color32)card, (Color32)bar.resolvedStyle.backgroundColor, theme);
+                Assert.That(suggestion.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-text"), out Color fix), Is.True);
+                Color32 expectedFix = theme switch
+                {
+                    "berry-smoothie-theme" => new Color32(230, 220, 240, 255),
+                    "slime-theme" => Color.black,
+                    _ => Color.white,
+                };
+                Assert.AreEqual(expectedFix, (Color32)fix, theme);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator InlineValidationMatchesLoggedErrorForSpawnCases()
         {
             yield return SpawnOpenTerminal();
