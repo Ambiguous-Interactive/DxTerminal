@@ -1743,6 +1743,13 @@
     border-right-color: var(--dxt-line);
 }
 
+.terminal-actions-group-title {
+    margin: 0 0 4px 0;
+    padding: 6px 10px;
+    color: var(--dxt-ink-body);
+    -unity-font-style: bold;
+}
+
 .terminal-actions-group {
     min-height: 28px;
     margin: 2px 0;
@@ -1771,8 +1778,20 @@
     min-width: 0;
 }
 
+.terminal-actions-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    flex-shrink: 0;
+}
+
 .terminal-actions-card {
-    margin: 0 0 8px 0;
+    flex-basis: 420px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0 4px 10px 4px;
     padding: 10px 12px;
     background-color: var(--dxt-surface-raised);
     border-width: 1px;
@@ -1786,6 +1805,7 @@
 
 .terminal-actions-card-header {
     flex-direction: row;
+    justify-content: space-between;
     flex-wrap: wrap;
     align-items: center;
     margin-bottom: 6px;
@@ -1817,8 +1837,25 @@
     margin: 0 0 6px 0;
 }
 
+.terminal-actions-field-heading {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 0 4px 0;
+}
+
+.terminal-actions-field-type {
+    margin: 0;
+    white-space: normal;
+    color: var(--dxt-syn-choice);
+}
+
+.terminal-actions-field-type--range {
+    color: var(--dxt-syn-number);
+}
+
 .terminal-actions-field-label {
-    margin: 0 0 2px 0;
+    margin: 0 5px 0 0;
     color: var(--dxt-ink-body);
 }
 
@@ -1896,12 +1933,49 @@
     align-items: center;
 }
 
-.terminal-actions-segment {
-    margin-right: 4px;
+.terminal-actions .unity-base-field__label {
+    color: var(--dxt-ink-body);
+}
+
+.terminal-actions .unity-base-text-field__input {
+    min-height: 32px;
+    padding: 2px 8px;
     border-radius: 6px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    background-color: var(--dxt-input);
+    color: var(--dxt-ink);
+}
+
+.terminal-actions .unity-base-text-field__input > .unity-text-element {
+    color: var(--dxt-ink);
+}
+
+.terminal-actions .unity-base-text-field__input:focus {
+    border-color: var(--dxt-accent);
+}
+
+.terminal-actions-segment,
+.terminal-actions-menu {
+    flex-grow: 1;
+    min-height: 32px;
+    margin: 2px;
+    padding: 3px 8px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-actions-segment:hover,
+.terminal-actions-menu:hover {
+    background-color: var(--dxt-hover);
+    color: var(--dxt-ink);
 }
 
 .terminal-actions-segment--selected {
+    -unity-font-style: bold;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
@@ -1944,6 +2018,9 @@
 }
 
 .terminal-actions-run {
+    min-width: 64px;
+    min-height: 32px;
+    -unity-font-style: bold;
     flex-shrink: 0;
     padding: 4px 14px;
     border-radius: 6px;
@@ -1964,6 +2041,7 @@
 }
 
 .terminal-root--narrow .terminal-actions-card {
+    margin: 0 0 8px 0;
     padding: 8px 6px;
 }
 
@@ -2021,12 +2099,16 @@
     white-space: normal;
 }
 
+.terminal-actions-run:focus {
+    border-width: 2px;
+    border-color: var(--dxt-on-accent);
+}
+
 .terminal-actions-group:focus,
 .terminal-actions-segment:focus,
 .terminal-actions-menu:focus,
 .terminal-actions-toggle:focus,
 .terminal-actions-slider:focus,
-.terminal-actions-run:focus,
 .terminal-header-tab:focus {
     border-width: 2px;
     border-color: var(--dxt-accent);
