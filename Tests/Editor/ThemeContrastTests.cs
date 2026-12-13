@@ -225,11 +225,14 @@
             return worst;
         }
 
+        [TestCase("input-text-color", null)]
+        [TestCase("text-shell", null)]
+        [TestCase("text-error", null)]
         [TestCase("button-text", null)]
         [TestCase("input-text-color", "input-field-bg")]
         [TestCase("button-selected-text", "button-selected-bg")]
         [TestCase("button-hover-text", "button-hover-bg")]
-        public void LegacyActionsKeepReadableThemeInkAndCorrectLowContrast(string text, string fill)
+        public void ClassicCardsAndValidationKeepReadableThemeInkAndCorrectLowContrast(string text, string fill)
         {
             int count = 0;
             int corrections = 0;
@@ -330,6 +333,50 @@
             Assert.That(count, Is.EqualTo(124));
             Assert.That(failures, Is.Empty, string.Join(", ", failures));
             Assert.That(opacityChanges, Is.EqualTo(6));
+        }
+
+        [TestCase("text-message", null)]
+        [TestCase("text-shell", null)]
+        [TestCase("text-input-echo", null)]
+        [TestCase("button-text", "button-bg")]
+        [TestCase("button-selected-text", "button-selected-bg")]
+        [TestCase("text-shell", "terminal-bg")]
+        public void ClassicWatchesKeepReadableColorsInGridAndOverlay(string text, string fill)
+        {
+            int count = 0;
+            List<string> failures = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++count;
+                    Rgb terminal = colors["terminal-bg"];
+                    Rgb? layer = fill == null ? null : colors[fill];
+                    Rgb original = colors[text];
+                    Rgb card = colors["button-bg"];
+                    bool useCard = ThemeContrast.UseWatchCard(terminal.ToColor(), card.ToColor(), colors["button-selected-bg"].ToColor());
+                    Rgb surface = useCard && !string.Equals(fill, "terminal-bg", StringComparison.Ordinal) ? card : terminal;
+                    ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(original.ToColor(), surface.ToColor(), layer?.ToColor());
+                    Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= CardContrast(original, surface, new Rgb(0, 0), layer)), theme.Key + " " + text);
+                    Rgb result = ink switch
+                    {
+                        ThemeContrast.TextInk.Black => new Rgb(0),
+                        ThemeContrast.TextInk.White => new Rgb(0xFFFFFF),
+                        _ => original,
+                    };
+                    if (CardContrast(result, surface, new Rgb(0, 0), layer) < 4.5)
+                    {
+                        failures.Add(theme.Key + " " + text);
+                    }
+                }
+            }
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
         }
 
         [Test]

@@ -118,6 +118,20 @@ class ThemePaletteTests(unittest.TestCase):
                          [".terminal-actions-toggle #unity-checkmark"])
         self.assertFalse(legacy_parity_violations(base, ".dxt-legacy " + base))
 
+    def test_watches_include_the_grid_sampling_label_and_detached_hud(self) -> None:
+        selectors = [".terminal-watches-source", ".terminal-toolbar--watches .terminal-watches-sampling-rate",
+                     ".terminal-watches-hud-value"]
+        for selector in selectors:
+            base = selector + " { color: var(--dxt-ink); }"
+            self.assertEqual([error.token for error in legacy_parity_violations(base, "")], [selector])
+            self.assertFalse(legacy_parity_violations(base, ".dxt-legacy " + base))
+
+    def test_validation_markup_and_fix_buttons_need_legacy_colors(self) -> None:
+        for selector in [".terminal-validation-message", ".terminal-validation-chip:hover", ".terminal-validation-glyph--error"]:
+            base = selector + " { color: var(--dxt-ink); }"
+            self.assertEqual([error.token for error in legacy_parity_violations(base, "")], [selector])
+            self.assertFalse(legacy_parity_violations(base, ".dxt-legacy " + base))
+
     def test_legacy_parity_requires_a_rule_for_each_scoped_role_selector(self) -> None:
         base = """.palette-prompt { color: var(--dxt-accent); }
 .palette-panel { padding: 12px; }
@@ -158,7 +172,7 @@ class ThemePaletteTests(unittest.TestCase):
             (".completion-argument-active", True),
             (".completion-detail-title", False),
             (".completion-type-Number", False),
-            (".terminal-validation", False),
+            (".terminal-validation", True),
             (".terminal-actions-run:focus", True),
             (".dxt-legacy .palette-prompt", False),
         ):
