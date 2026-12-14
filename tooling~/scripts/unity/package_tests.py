@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import json
+import math
+import struct
 import os
 from pathlib import Path
 import re
@@ -376,6 +378,96 @@ def github_actions_args() -> list[str]:
     return args
 
 
+KEYBOARD_SOURCES = {'before': 'c130b9665f1cf4abd277f23e5d2fbfb47e77cc0d', 'regression': 'f2968ddd55fe4558a59445ca668ad4fabf564fa6', 'after': '6c3ce5969299fb9cfa20ba787ea25bc89027f3a1'}
+
+
+def stage_keyboard(work: Path, version: str, settings: Path, label: str) -> Path:
+    revision = KEYBOARD_SOURCES[label]
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = package / "Tests/Runtime/Capture/TerminalMediaCaptureTests.cs"
+    source = Path(__file__).with_name("keyboard_views.cs.txt")
+    body = source.read_text(encoding="utf-8")
+    if scene.exists() or body.count("/* inset */") != 1:
+        raise ValueError("Keyboard fixture changed")
+    scene.write_text(body.replace("/* inset */", "" if label == "before" else ", keyboard"), encoding="utf-8")
+    shutil.copyfile(source.with_suffix(".meta.txt"), scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision).mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    return media / revision
+
+
+def check_positions(sheet: Path, label: str, width: int, height: int) -> None:
+    rows = (sheet / "samples.csv").read_text(encoding="ascii").splitlines()
+    files = sorted(sheet.glob("*.png"))
+    if len(rows) != 44 or len(files) != 44:
+        raise ValueError(f"Expected 44 frames at {sheet.name}")
+    clipped = 0
+    for i, row in enumerate(rows):
+        values = [float(x) for x in row.split(",")]
+        if len(values) != 12 or not all(math.isfinite(x) for x in values):
+            raise ValueError(f"Invalid measurements at {i}")
+        frame, inset, target, current, bottom, top, count, key_w, key_h, bar_top, bar_bottom, input_bottom = values
+        data = files[i].read_bytes()
+        if files[i].stem != f"{i:02}" or not data.startswith(b"\x89PNG\r\n\x1a\n") or struct.unpack(">II", data[16:24]) != (width, height):
+            raise ValueError(f"Invalid keyboard frame {i}")
+        expected = min(12, max(0, min(i-3, 35-i))) * 20
+        offset = 0 if label == "before" else expected
+        if (frame, inset) != (i, expected) or abs(bottom-offset) > .1 or abs(target+offset-height) > .1:
+            raise ValueError(f"Keyboard anchor mismatch at {i}")
+        if current+bottom > height+.1:
+            clipped += 1
+        if label == "after" and (top < -1 or input_bottom+bottom > height+1 or current <= 0):
+            raise ValueError(f"Keyboard occludes the input or header at {i}")
+        if offset and width == 390:
+            if count != 4 or min(key_h, key_w) < 43.99 or bar_bottom <= bar_top:
+                raise ValueError(f"Invalid keyboard targets at {i}")
+            if label == "after" and (bar_bottom+bottom > height+1 or input_bottom > bar_top+1):
+                raise ValueError(f"Invalid key bar at {i}")
+        elif count:
+            raise ValueError(f"Unexpected key bar at {i}")
+    if (label == "regression") != (clipped > 0):
+        raise ValueError(f"Unexpected number of clipped frames {clipped}")
+
+
+def verify_keyboard(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    test = ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests.ReviewKeyboard"
+    for label, revision in KEYBOARD_SOURCES.items():
+        work = raw / "k" / label
+        evidence = out / "keys" / label
+        evidence.mkdir(parents=True)
+        results, log, console = [work / name for name in ("PlayMode.xml", "PlayMode.log", "console.log")]
+        try:
+            media = stage_keyboard(work, version, project / "ProjectSettings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", test,
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            cases = list(ET.parse(results).iter("test-case"))
+            if code or [(case.get("fullname"), case.get("result")) for case in cases] != [(test, "Passed")]:
+                raise ValueError(f"Failed keyboard controls (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Keyboard revision mismatch")
+            for layout, w, h in (("touch", 390, 844), ("wide", 1280, 720)):
+                check_positions(media / layout, label, w, h)
+        except (ValueError, OSError, RuntimeError, ET.ParseError, struct.error, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for path in (log, console, results):
+                copy_text(path, evidence / path.name)
+            frames = work / "p/Packages" / PACKAGE / ".artifacts/media" / revision
+            for file in frames.rglob("*"):
+                if file.is_file() and (file.name in ("revision", "samples.csv") or re.fullmatch(r"[0-9]{2}\.png", file.name)):
+                    saved = evidence / file.relative_to(frames)
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(file, saved)
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -424,6 +516,8 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics and args.version == "6000.5.2f1":
+                verify_keyboard(unity, raw, out, args.version, project)
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
