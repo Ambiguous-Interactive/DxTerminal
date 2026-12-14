@@ -162,6 +162,45 @@ class PromotionTests(unittest.TestCase):
         self.assertIn("refusing to promote across provenance", "\n".join(problems))
         self.assertEqual(file.read_bytes(), before)
 
+    def test_malformed_store_cannot_be_extended(self) -> None:
+        self.capture(FIRST)
+        self.assertEqual(self.promote(FIRST)[1], [])
+        self.capture(SECOND)
+        path = self.store / ENVIRONMENT / "index.json"
+        original = path.read_bytes()
+        for field, value in (("logicalScale", True), ("pinned", 0), ("colorSpace", "Gamma"), ("graphicsApi", None)):
+            with self.subTest(field=field):
+                bad = json.loads(original)
+                bad["environment"][field] = value
+                path.write_text(json.dumps(bad), encoding="utf-8")
+                before = path.read_bytes()
+                results, problems = self.promote(SECOND)
+                self.assertTrue(problems)
+                self.assertEqual(results, [])
+                self.assertEqual(path.read_bytes(), before)
+                self.assertFalse((path.parent / f"{SECOND}.png").exists())
+
+    def test_missing_or_substituted_png_aborts_the_whole_update(self) -> None:
+        first = self.capture(FIRST).with_name(f"{FIRST}.png")
+        self.capture(SECOND, png=first.name)
+        written, problems = self.promote(FIRST, SECOND)
+        self.assertEqual(written, [])
+        self.assertIn("match the scenario", " ".join(problems))
+        self.assertFalse(self.store.exists())
+        second = self.capture(SECOND).with_name(f"{SECOND}.png")
+        second.unlink()
+        written, problems = self.promote(FIRST, SECOND)
+        self.assertEqual(written, [])
+        self.assertIn("regular file", " ".join(problems))
+        self.assertFalse(self.store.exists())
+
+    def test_wrong_png_size_cannot_be_promoted(self) -> None:
+        self.capture(FIRST, metrics={"distinctColors": 2, "backgroundFraction": 0.1, "pngBytes": 1})
+        written, problems = self.promote(FIRST)
+        self.assertEqual(written, [])
+        self.assertIn("pngBytes", " ".join(problems))
+        self.assertFalse(self.store.exists())
+
     def test_cli_matches_registry_and_rejects_unknown_name(self) -> None:
         name = load_registry()[0][0]
         self.capture(name)

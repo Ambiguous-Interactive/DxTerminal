@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -53,8 +54,12 @@ class CaptureEvidence(unittest.TestCase):
         room = self.capture_root / directory
         room.mkdir(parents=True, exist_ok=True)
         path = room / f"{name}.manifest.json"
-        path.write_text(json.dumps(manifest(name, **overrides)), encoding="utf-8")
-        path.with_name(f"{name}.png").write_bytes(pixels if pixels is not None else image(0))
+        content = pixels if pixels is not None else image(0)
+        record = manifest(name, **overrides)
+        if "metrics" not in overrides:
+            record["metrics"] = {"distinctColors": 12, "backgroundFraction": 0.62, "pngBytes": len(content)}
+        path.write_text(json.dumps(record), encoding="utf-8")
+        path.with_name(f"{name}.png").write_bytes(content)
         return path
 
     def store(self, entry: object = None, **extra_env: object) -> None:
@@ -62,7 +67,7 @@ class CaptureEvidence(unittest.TestCase):
         (self.baseline / f"{SCENARIO}.png").write_bytes(image(0))
         index = {
             "version": 1, "environment": {**ENVIRONMENT, **extra_env},
-            "scenarios": {SCENARIO: {"theme": "dark-theme", "font": None, "png": f"{SCENARIO}.png"}} if entry is None else entry,
+            "scenarios": {SCENARIO: manifest(SCENARIO)} if entry is None else entry,
         }
         (self.baseline / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
@@ -124,10 +129,63 @@ class CaptureEvidence(unittest.TestCase):
         self.assertIn("baseline provenance mismatch", wrong_theme["problems"][0])
         self.store({SCENARIO: {"png": "../other.png"}})
         invalid_index = inspect_run(self.repo, 0, [SCENARIO])
-        self.assertIn("baseline index png must be the bare filename", invalid_index["problems"][0])
+        self.assertIn("png must be the bare filename", invalid_index["problems"][0])
         self.store({SCENARIO: None})
         null_entry = inspect_run(self.repo, 0, [SCENARIO])
-        self.assertIn("baseline index entry", null_entry["problems"][0])
+        self.assertIn("entry is not an object", null_entry["problems"][0])
+
+    def test_auxiliary_frames_keep_their_own_names(self) -> None:
+        names = (SCENARIO, "CapturesHighlightedCommandInput-plain", "CapturesEchoAndHelpCardSurface-high-contrast")
+        for name in names:
+            self.capture(name)
+        report = inspect_run(self.repo, 0, names)
+        self.assertEqual(report["problems"], [])
+        self.assertCountEqual(report["validated"], names)
+        for name in ("-prefix", "suffix-", "gap--gap", "path/other", "../other", "name..", "x-\\y"):
+            with self.subTest(name=name):
+                self.assertTrue(manifest_problems(manifest(name), expect_complete=True))
+
+    def test_cannot_substitute_another_scenarios_image(self) -> None:
+        self.capture("AnotherScenario")
+        self.capture(png="AnotherScenario.png")
+        report = inspect_run(self.repo, 0, [SCENARIO])
+        self.assertEqual(report["validated"], ["AnotherScenario"])
+        self.assertIn("match the scenario", report["problems"][0])
+        path = self.capture().with_name(f"{SCENARIO}.png")
+        # Creating a real symlink needs extra privileges on some Windows hosts.
+        with patch.object(Path, "is_symlink", lambda candidate: candidate == path):
+            report = inspect_run(self.repo, 0, [SCENARIO])
+        self.assertEqual(report["validated"], ["AnotherScenario"])
+        self.assertIn("regular file", report["problems"][0])
+
+    def test_pending_capture_still_needs_the_reported_png(self) -> None:
+        for content in (None, b"junk", image(0) + b"bad", encode_png(Image(2, 8, bytes(64)))):
+            with self.subTest(content=content):
+                path = self.capture(pixels=content)
+                if content is None:
+                    path.with_name(f"{SCENARIO}.png").unlink()
+                report = inspect_run(self.repo, 0, [SCENARIO])
+                self.assertTrue(report["problems"])
+                self.assertEqual(report["validated"], [])
+        self.capture(metrics={"distinctColors": 2, "backgroundFraction": 0.1, "pngBytes": 1})
+        self.assertIn("pngBytes", inspect_run(self.repo, 0, [SCENARIO])["problems"][0])
+
+    def test_rejects_incomplete_provenance_and_false_negative_controls(self) -> None:
+        for field in ("logicalScale", "colorSpace", "theme", "font"):
+            record = manifest(SCENARIO)
+            del record[field]
+            with self.subTest(field=field):
+                self.assertTrue(any(field in error for error in manifest_problems(record, expect_complete=True)))
+        self.assertEqual(manifest_problems(manifest(NEGATIVE, complete=False, theme=None, violations=["blank"]), expect_complete=False), [])
+        for complete, violations in ((False, []), (None, ["blank"]), (0, ["blank"]), (False, [None])):
+            with self.subTest(complete=complete, violations=violations):
+                self.assertTrue(manifest_problems(manifest(NEGATIVE, complete=complete, violations=violations), expect_complete=False))
+
+    def test_missing_nullable_font_is_not_an_explicit_null(self) -> None:
+        self.capture()
+        self.store({SCENARIO: {"png": f"{SCENARIO}.png", "theme": "dark-theme"}})
+        result = inspect_run(self.repo, 0, [SCENARIO])
+        self.assertIn("font", result["problems"][0])
 
     def test_cli_retains_bad_files_in_evidence_report(self) -> None:
         bad = self.capture()

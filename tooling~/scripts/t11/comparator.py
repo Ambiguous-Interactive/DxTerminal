@@ -12,9 +12,15 @@ from pathlib import Path
 from typing import TypedDict
 
 if __package__:
-    from .check import BASELINE_STORE_VERSION, PNG_SIGNATURE, is_positive_integer, is_positive_number, png_payload, scale_key
+    from .check import (
+        BASELINE_STORE_VERSION, PNG_SIGNATURE, check_entry, check_environment,
+        is_positive_integer, is_positive_number, png_payload, read_index, scale_key,
+    )
 else:
-    from check import BASELINE_STORE_VERSION, PNG_SIGNATURE, is_positive_integer, is_positive_number, png_payload, scale_key
+    from check import (
+        BASELINE_STORE_VERSION, PNG_SIGNATURE, check_entry, check_environment,
+        is_positive_integer, is_positive_number, png_payload, read_index, scale_key,
+    )
 
 PIXEL_TOLERANCE = 1
 MAX_VIOLATION_FRACTION = 0.001
@@ -221,11 +227,16 @@ def provenance_of(manifest: Mapping[str, object]) -> dict[str, object]:
     return {
         "unityVersion": manifest.get("unityVersion"), "graphicsApi": manifest.get("graphicsApi"),
         "colorSpace": manifest.get("colorSpace"), "width": resolution.get("width"), "height": resolution.get("height"),
-        "logicalScale": manifest.get("logicalScale"), "theme": manifest.get("theme"), "font": manifest.get("font"),
+        "logicalScale": manifest.get("logicalScale"),
+        **{key: manifest[key] for key in ("theme", "font") if key in manifest},
     }
 
 
-def environment_key(provenance: dict[str, object]) -> str:
+def environment_key(provenance: Mapping[str, object]) -> str:
+    for key in ("unityVersion", "graphicsApi", "colorSpace"):
+        value = provenance.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"environment {key} must be a non-empty string")
     scale = provenance.get("logicalScale")
     if not is_positive_number(scale):
         raise ValueError(f"environment logicalScale must be a finite positive number, got {scale}")
@@ -246,18 +257,37 @@ def json_value(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def valid_field(key: str, metadata: Mapping[str, object]) -> bool:
+    value = metadata.get(key)
+    if key in ("width", "height"):
+        return is_positive_integer(value)
+    if key == "logicalScale":
+        return is_positive_number(value)
+    if key in ("theme", "font") and key in metadata and value is None:
+        return True
+    return isinstance(value, str) and bool(value.strip())
+
+
 def compare_scenario(
-    before: bytes, after: bytes, expected: dict[str, object], actual: dict[str, object],
+    before: bytes, after: bytes, expected: Mapping[str, object], actual: Mapping[str, object],
 ) -> Outcome:
     fields = ("unityVersion", "graphicsApi", "colorSpace", "theme", "font", "width", "height", "logicalScale")
-    problems = tuple(
-        f"{field}: baseline {json_value(expected.get(field))} vs actual {json_value(actual.get(field))}"
-        for field in fields if expected.get(field) != actual.get(field)
-    )
+    problems: list[str] = []
+    for key in fields:
+        for role, metadata in (("baseline", expected), ("actual", actual)):
+            if not valid_field(key, metadata):
+                problems.append(f"{key}: missing or invalid {role} value")
+        if expected.get(key) != actual.get(key):
+            problems.append(f"{key}: baseline {json_value(expected.get(key))} vs actual {json_value(actual.get(key))}")
     if problems:
-        return Outcome(False, problems, None)
+        return Outcome(False, tuple(problems), None)
     baseline = decode_png(before)
     candidate = baseline if before == after else decode_png(after)
+    for role, image in (("baseline", baseline), ("actual", candidate)):
+        if (image.width, image.height) != (expected["width"], expected["height"]):
+            problems.append(f"{role} PNG dimensions do not match the recorded resolution")
+    if problems:
+        return Outcome(False, tuple(problems), None)
     result = compare_images(baseline, candidate)
     if result.passed:
         return Outcome(True, (), result)
@@ -279,18 +309,15 @@ def compare_scenario(
 def read_baseline_index(store: Path, env_key: str) -> Index | None:
     file = store / env_key / "index.json"
     try:
-        raw: object = json.loads(file.read_bytes())
+        environment, scenarios = read_index(file)
     except FileNotFoundError:
         return None
-    if not isinstance(raw, dict):
-        raise ValueError(f"baseline index {file} is malformed: not a JSON object")
-    if type(raw.get("version")) is not int or raw["version"] != BASELINE_STORE_VERSION:
-        raise ValueError(f"baseline index {file} is malformed: unsupported version {raw.get('version')}")
-    environment, scenarios = raw.get("environment"), raw.get("scenarios")
-    if not isinstance(environment, dict):
-        raise ValueError(f"baseline index {file} is malformed: missing environment block")
-    if not isinstance(scenarios, dict):
-        raise ValueError(f"baseline index {file} is malformed: missing scenarios block")
+    problems: list[str] = []
+    dimensions = check_environment(environment, env_key, problems)
+    for name, entry in scenarios.items():
+        check_entry(file.parent, name, entry, dimensions, problems)
+    if problems:
+        raise ValueError(f"baseline index {file} is malformed: " + "; ".join(problems))
     return Index(version=BASELINE_STORE_VERSION, environment=environment, scenarios=scenarios)
 
 

@@ -3250,13 +3250,15 @@
             float smallHeight = fullHeight * smallTerminalRatio;
             float logRowFloor = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight;
             float toolbarHeight = _logToolbar?.layout.height ?? 0f;
-            float controlsHeight =
+            float popupHeight = _completionView?.MinimumHeight ?? 0f;
+            float fixedHeight =
                 toolbarHeight
                 + (_inputContainer?.layout.height ?? 0f)
-                + (_completionView?.Panel.layout.height ?? 0f)
                 + (_validationView?.Root.layout.height ?? 0f)
                 + (_logCopyStatus?.layout.height ?? 0f)
                 + (_touchKeys?.layout.height ?? 0f);
+            // Base the narrow window on one suggestion. Extra rows use space left after the log and controls.
+            float controlsHeight = fixedHeight + (narrow ? popupHeight : _completionView?.Panel.layout.height ?? 0f);
             if (narrow)
             {
                 float minimumHeight = Math.Max(0, narrowWindowMinimumHeight);
@@ -3292,7 +3294,6 @@
                     smallHeight = Math.Max(smallHeight, minimumHeight);
                 }
             }
-            float popupHeight = _completionView?.MinimumHeight ?? 0f;
             if (0f < popupHeight && _logScrollView != null && _inputContainer != null)
             {
                 float fit = _logHost.layout.y + popupHeight + _inputContainer.layout.height;
@@ -3302,7 +3303,12 @@
                 }
             }
 
-            return ApplyWindowHeight(_state == TerminalState.OpenFull ? fullHeight : smallHeight);
+            float target = _state == TerminalState.OpenFull ? fullHeight : smallHeight;
+            if (narrow && 0f < popupHeight)
+            {
+                _completionView.FitNarrowRows(target - fixedHeight - Math.Max(MinimumVisibleLogHeight, logRowFloor));
+            }
+            return ApplyWindowHeight(target);
         }
 
         private float ApplyWindowHeight(float height)

@@ -1,4 +1,4 @@
-"""Group the generated API pages under the API tab when they are available."""
+"""Connect staged Unity captures and API reference pages to the site."""
 
 from __future__ import annotations
 
@@ -8,11 +8,14 @@ from typing import TypedDict
 
 class SiteConfig(TypedDict):
     docs_dir: str
+    extra: dict[str, object]
     nav: list[dict[str, object]]
 
 
 def on_config(config: SiteConfig) -> None:
-    folder = Path(config["docs_dir"]) / "api"
+    guides = Path(config["docs_dir"])
+    config["extra"]["unity_gallery"] = (guides / "images/captures/m/S1.png").is_file()
+    folder = guides / "api"
     pages = sorted(folder.glob("WallstopStudios.DxCommandTerminal.*.md"))
     if not pages:
         return
