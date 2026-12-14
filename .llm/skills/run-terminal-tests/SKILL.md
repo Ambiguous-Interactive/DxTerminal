@@ -10,9 +10,11 @@ metadata:
 ## Layout
 
 - `Tests/Runtime/` - PlayMode tests, asmdef `WallstopStudios.DxCommandTerminal.Tests.Runtime` (references Runtime; `InternalsVisibleTo` grants internal access).
-- `Tests/Editor/` - EditMode tests, asmdef `WallstopStudios.DxCommandTerminal.Tests.Editor`. EditMode-safe screens: no `[UnityTest]`/scene machinery; no default-context dispatch
-  without pinning `CommandExecutionContext.AmbientContextProvider` to a Play Mode context in `[SetUp]` (`[UnityTest]` absence alone does not prove safety); no PlayMode-only
-  test-infra dependency; no borrowed fixtures from the PlayMode assembly.
+- `Tests/Editor/` - EditMode tests, asmdef `WallstopStudios.DxCommandTerminal.Tests.Editor`. Pure logic uses no `[UnityTest]` or scene machinery. Pin
+  `CommandExecutionContext.AmbientContextProvider` to a Play Mode context in `[SetUp]` before default-context dispatch. Keep PlayMode test fixtures and infrastructure out of this
+  assembly.
+- Editor-only inspector tests need `UnityEditor`, Edit Mode bindings and Undo. They can use `[UnityTest]` to wait for panel layout in EditMode. Isolate temporary targets, release
+  the panel and restore selection and Undo state in teardown. Keep runtime UI interactions and rendered captures in PlayMode.
 - `Tests/Runtime/Components/` - harness pieces: `TestCommands.cs` (attribute-registered test commands), `TerminalInputHandler.cs` (input simulation), `StartTracker.cs`.
 - Stays in PlayMode because it is assembly-coupled: `CommandDiscoveryTests` (pins the allocation-free classification memo through the PlayMode allocation instrument) and
   `CommandCompatibilityBakeTests` (drives the bake over those fixtures and `Components/BakePartialFixtureCommands.cs`).
