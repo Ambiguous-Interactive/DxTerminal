@@ -115,6 +115,14 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("total") != str(total) or root.get("passed") != str(counts["Passed"])
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
+        # Keep the method list if the upload fails. Arguments and messages stay in the report.
+        for case in cases:
+            if case.get("result") != "Failed":
+                continue
+            name = case.get("classname", "") + "." + case.get("methodname", "")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)+", name):
+                name = "(unknown method)"
+            print(f"Unity case failed {name}", file=sys.stderr, flush=True)
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
     if assembly == ASSEMBLIES["PlayMode"]:
         for required in (INPUT_TEST, PAD_TEST, SAMPLE_TEST):
