@@ -432,10 +432,20 @@
             VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
             ListView list = _terminal.CompletionList;
             root.style.width = 390;
+            root.style.height = 844;
+            for (int index = 0; index < 40; ++index)
+            {
+                Terminal.Log($"Checkpoint {index} saved in 20 ms");
+            }
             _terminal.SetTextSize(TerminalTextSize.Medium);
             yield return SetInputText("spawn go");
             yield return SetInputCaret(8);
             yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
+            yield return null;
+            yield return null;
+            Rect suggestions = list.Q<ScrollView>().contentViewport.worldBound;
+            Assert.That(suggestions.height, Is.GreaterThanOrEqualTo(87f), "Two full 44 px choices fit above the key hints");
+            Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.height, Is.GreaterThanOrEqualTo(30f));
             Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
 
             root.style.height = 489;
@@ -478,6 +488,7 @@
 
                     VisualElement row = list.Q(className: "autocomplete-item-selected");
                     Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(44f));
+                    Assert.That(viewport.height, Is.EqualTo(44f).Within(1f).Or.EqualTo(88f).Within(1f), "Keep whole touch rows after resizing");
                     VisualElement details = root.Q(className: "completion-details");
                     Label keys = root.Q<Label>("CompletionKeys");
                     Assert.That(keys.text, Does.Contain("Tab"));
