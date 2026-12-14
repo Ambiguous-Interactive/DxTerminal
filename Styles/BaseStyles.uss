@@ -251,6 +251,31 @@
     color: var(--dxt-ink-muted);
 }
 
+/* An absolute key hint leaves the hit target and caret owned by the field. */
+.terminal-search-field > .terminal-search-key {
+    display: none;
+    right: 7px;
+    top: 4px;
+    bottom: 4px;
+    min-width: 20px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 4px;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+}
+
+.terminal-search-field--roomy > .terminal-search-key--available {
+    display: flex;
+}
+
+.terminal-search-field--focused > .terminal-search-key,
+.terminal-root--narrow .terminal-search-key,
+.terminal-search .terminal-button:disabled {
+    display: none;
+}
+
 .terminal-search-field > #unity-text-input > .unity-text-element {
     color: var(--dxt-ink);
 }
@@ -286,7 +311,6 @@
 .terminal-root--narrow .terminal-header-spacer,
 .terminal-root--narrow .terminal-header-tab-count,
 .terminal-root--narrow .terminal-header-divider,
-.terminal-root--narrow .terminal-search .terminal-button:disabled,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-search,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-severities {
     display: none;
@@ -2731,7 +2755,6 @@
 /* Keep the window controls next to the tabs when a short Actions sheet needs the space. */
 .terminal-watches-sampling-rate,
 .terminal-toolbar--actions .terminal-search-step,
-.terminal-toolbar--actions .terminal-search .terminal-button:disabled,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-search,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-severities,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-header-title,

@@ -322,7 +322,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         /*
-            Forces contentRoot's panel through repaint + render passes so the
+            Drives the panel through its synchronous draw calls so the
             readback reads a settled, intentional frame instead of the game
             view's last asynchronous paint. The panel API Unity exposes for
             this is internal and inherited from a base panel type, so the one
@@ -355,23 +355,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 throw new InvalidOperationException("The capture surface has no live panel to render; attach the " + "render target while the surface is enabled and settled.");
             }
 
-            Type panelType = panel.GetType();
-            MethodInfo renderMethod = panelType.GetMethod("Render", InheritedInstanceMembers, binder: null, Type.EmptyTypes, modifiers: null);
-            MethodInfo repaintMethod = panelType.GetMethod("Repaint", InheritedInstanceMembers, binder: null, new[] { typeof(Event) }, modifiers: null);
-            if (renderMethod == null || repaintMethod == null)
-            {
-                throw new InvalidOperationException(
-                    $"Panel type {panelType.FullName} exposes no inherited Repaint(Event)/Render() "
-                        + "pair to drive a synchronous capture. Unity's internal panel API "
-                        + "changed; update the capture harness."
-                );
-            }
-
+            (MethodInfo repaint, MethodInfo render) = ResolvePanelPass(panel.GetType());
             for (int pass = 0; pass < passes; ++pass)
             {
-                repaintMethod.Invoke(panel, new object[] { new Event { type = EventType.Repaint } });
-                renderMethod.Invoke(panel, Array.Empty<object>());
+                repaint.Invoke(panel, new object[] { new Event { type = EventType.Repaint } });
+                render?.Invoke(panel, Array.Empty<object>());
             }
+        }
+
+        internal static (MethodInfo Repaint, MethodInfo Render) ResolvePanelPass(Type panelType)
+        {
+            MethodInfo repaint = panelType.GetMethod("Repaint", InheritedInstanceMembers, binder: null, new[] { typeof(Event) }, modifiers: null);
+            if (repaint == null)
+            {
+                throw new InvalidOperationException($"The capture panel {panelType.FullName} must expose Repaint(Event).");
+            }
+
+            MethodInfo render = panelType.GetMethod("Render", InheritedInstanceMembers, binder: null, Type.EmptyTypes, modifiers: null);
+#if !UNITY_2021_3 && !UNITY_2022_3
+            // The two LTS panels draw inside Repaint. Unity 6 needs a separate Render call.
+            if (render == null)
+            {
+                throw new InvalidOperationException($"The capture panel {panelType.FullName} must expose Render().");
+            }
+#endif
+            return (repaint, render);
         }
 
 #if UNITY_EDITOR

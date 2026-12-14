@@ -189,6 +189,46 @@
             return (worstRatio, result);
         }
 
+        private static void AssertControlText(string role, string layer, string panelControl)
+        {
+            int count = 0;
+            List<string> failed = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color? fill = layer == null ? null : colors[layer].ToColor();
+                    Color original = colors[role].ToColor();
+                    panel = ThemeContrast.ControlSurface(panel, colors["button-bg"].ToColor(), colors["button-hover-bg"].ToColor(), colors[panelControl].ToColor());
+                    Color ink = ThemeContrast.ChooseInk(original, panel, fill) switch
+                    {
+                        ThemeContrast.TextInk.Black => Color.black,
+                        ThemeContrast.TextInk.White => Color.white,
+                        _ => original,
+                    };
+                    if (4.5 <= ThemeContrast.Measure(original, panel, fill).Ratio)
+                    {
+                        Assert.That(ink, Is.EqualTo(original), theme.Key);
+                    }
+                    if (ThemeContrast.Measure(ink, panel, fill).Ratio < 4.5)
+                    {
+                        failed.Add(theme.Key);
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failed, Is.Empty, $"{failed.Count} Classic themes failed for {role} over {layer}. {string.Join(", ", failed)}");
+        }
+
         private static IEnumerable<string> ClassicSheets()
         {
 #if UNITY_EDITOR
@@ -378,6 +418,111 @@
             Assert.That(sheets, Is.EqualTo(124));
             Assert.That(underlines, Is.GreaterThan(0).And.LessThan(sheets));
             TestContext.WriteLine($"Underline search hits in {underlines} of {sheets} Classic sheets.");
+        }
+
+        [TestCase("text-shell", null)]
+        [TestCase("text-message", null)]
+        [TestCase("input-text-color", null)]
+        [TestCase("input-text-color", "input-field-bg")]
+        [TestCase("text-shell", "input-field-bg")]
+        [TestCase("input-text-color", "button-bg")]
+        [TestCase("text-shell", "button-bg")]
+        [TestCase("text-warning", "button-bg")]
+        [TestCase("text-error", "button-bg")]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        public void ClassicHeaderKeepsEachTextRoleReadable(string role, string layer)
+        {
+            AssertControlText(role, layer, "input-field-bg");
+        }
+
+        [TestCase("input-text-color", null)]
+        [TestCase("text-shell", null)]
+        [TestCase("button-text", "button-bg")]
+        [TestCase("button-selected-text", "button-selected-bg")]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        public void ClassicCompletionTextFollowsTheSuggestionState(string role, string layer)
+        {
+            AssertControlText(role, layer, "button-selected-bg");
+        }
+
+        [TestCase("input-text-color")]
+        [TestCase("text-shell")]
+        [TestCase("text-error")]
+        [TestCase("caret-color")]
+        public void ClassicCommandTextStaysReadableInsideTheInputField(string role)
+        {
+            int count = 0;
+            List<string> failed = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color fill = colors["input-field-bg"].ToColor();
+                    Color original = colors[role].ToColor();
+                    Color ink = role == "text-error" ? ThemeContrast.LogInk(original, panel, fill) : ThemeContrast.FieldText(original, panel, fill);
+                    if (4.5 <= ThemeContrast.Measure(original, panel, fill).Ratio)
+                    {
+                        Assert.That(ink, Is.EqualTo(original), theme.Key);
+                    }
+                    if (ThemeContrast.Measure(ink, panel, fill).Ratio < 4.5)
+                    {
+                        failed.Add(theme.Key);
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failed, Is.Empty, $"{failed.Count} Classic themes failed for {role} in the input field. {string.Join(", ", failed)}");
+        }
+
+        [Test]
+        public void ClassicActionPreviewsKeepEveryInlineTokenReadable()
+        {
+            int count = 0;
+            List<string> failures = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color card = colors["button-bg"].ToColor();
+                    Color field = colors["input-field-bg"].ToColor();
+                    Color ink = colors["input-text-color"].ToColor();
+                    Color error = colors["text-error"].ToColor();
+                    (Color command, Color muted, Color invalid) = ThemeContrast.PreviewText(ink, error, panel, card, field);
+                    Assert.That(muted, Is.EqualTo(command), theme.Key);
+                    if (4.5 <= ThemeContrast.Measure(ink, panel, card, field).Ratio)
+                    {
+                        Assert.That(command, Is.EqualTo(ink), theme.Key);
+                    }
+                    if (4.5 <= ThemeContrast.Measure(error, panel, card, field).Ratio)
+                    {
+                        Assert.That(invalid, Is.EqualTo(error), theme.Key);
+                    }
+                    if (ThemeContrast.Measure(command, panel, card, field).Ratio < 4.5 || ThemeContrast.Measure(invalid, panel, card, field).Ratio < 4.5)
+                    {
+                        failures.Add(theme.Key);
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
         }
 
         [TestCase("input-text-color", null)]

@@ -274,8 +274,58 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static Color32 ReadThemeColor(VisualElement themed, string variable)
         {
+            return ThemeValue(themed, variable);
+        }
+
+        private static Color ThemeValue(VisualElement themed, string variable)
+        {
             Assert.That(themed.customStyle.TryGetValue(new CustomStyleProperty<Color>(variable), out Color color), Is.True, $"{variable} resolves on {themed.name}");
             return color;
+        }
+
+        private static Color FieldText(VisualElement root, string token)
+        {
+            return ThemeContrast.FieldText(ThemeValue(root, token), ThemeValue(root, "--terminal-bg"), ThemeValue(root, "--input-field-bg"));
+        }
+
+        private static Color32 CompletionText(VisualElement root, string role, string background = null)
+        {
+            Color original = ThemeValue(root, role);
+            if (!root.ClassListContains("dxt-legacy"))
+            {
+                return original;
+            }
+            Color drawn = root.Q("CompletionPanel").resolvedStyle.backgroundColor;
+            Color panel = drawn.a == 1f ? drawn : ThemeValue(root, "--terminal-bg");
+            Color? fill = background == null ? null : ThemeValue(root, background);
+            Color expected = ThemeContrast.ChooseInk(original, panel, fill) switch
+            {
+                ThemeContrast.TextInk.Black => Color.black,
+                ThemeContrast.TextInk.White => Color.white,
+                _ => original,
+            };
+            Assert.That(ThemeContrast.Measure(expected, panel, fill).Ratio, Is.GreaterThanOrEqualTo(4.5), role);
+            return expected;
+        }
+
+        private static Color32 HeaderText(VisualElement root, string token, Color? fill = null)
+        {
+            Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(token), out Color color), Is.True, token);
+            Color panel = root.Q("TerminalHeader").resolvedStyle.backgroundColor;
+            return ThemeContrast.ChooseInk(color, panel, fill) switch
+            {
+                ThemeContrast.TextInk.Black => Color.black,
+                ThemeContrast.TextInk.White => Color.white,
+                _ => color,
+            };
+        }
+
+        private static void AssertHeaderText(VisualElement root, Label label, string token, Color? fill = null)
+        {
+            Color panel = root.Q("TerminalHeader").resolvedStyle.backgroundColor;
+            Color text = label.resolvedStyle.color;
+            Assert.AreEqual(HeaderText(root, token, fill), (Color32)text, label.name + " " + token);
+            Assert.That(ThemeContrast.Measure(text, panel, fill).Ratio, Is.GreaterThanOrEqualTo(4.5), label.name + " " + token);
         }
 
         private static void ResolveStyles(VisualElement element)
@@ -736,9 +786,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Label clear = header.Q("LogSearchClear").Q<Label>("TerminalControlText");
             Terminal.Buffer.HandleLog("check", string.Empty, TerminalLogType.Message);
             header.Q<TextField>("LogSearchInput").value = "check";
-            foreach (string path in new[] { "Press_Start_2P/PressStart2P-Regular", "Fira_Mono/FiraMono-Regular" })
+            TerminalFontPack pack = LoadAsset<TerminalFontPack>("Packs/Fonts/Everything-All.asset");
+            Assert.That(pack != null, Is.True);
+            string[] paths =
             {
-                _terminal.SetFont(LoadAsset<Font>("Fonts/" + path + ".ttf"));
+                "Press_Start_2P/PressStart2P-Regular",
+                "Fira_Mono/FiraMono-Regular",
+                "Cousine/Cousine-Regular",
+                "Roboto_Condensed/static/RobotoCondensed-Medium",
+                "Roboto_Condensed/static/RobotoCondensed-Regular",
+                "Roboto_Mono/static/RobotoMono-Medium",
+                "Roboto_Mono/static/RobotoMono-Regular",
+            };
+            foreach (string path in paths)
+            {
+                Font face = LoadAsset<Font>("Fonts/" + path + ".ttf");
+                Assert.That(face != null, Is.True, path);
+                Assert.That(pack.Fonts, Does.Contain(face), path);
+                Assert.That(face.HasCharacter('A'), Is.True, path);
+                _terminal.SetFont(face);
+                Assert.That(_terminal.CurrentFont, Is.EqualTo(face), path);
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 Assert.That(field.value, Is.EqualTo(Draft), path);
@@ -987,10 +1054,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(terminalRoot.Q("TerminalMark").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
                 Assert.That(terminalRoot.Q<Label>(className: "terminal-header-title").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--button-bg"), (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: an on chip is raised, not selected");
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-error"), (Color32)errors.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-warning"), (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-shell"), (Color32)messages.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--input-text-color"), (Color32)errors.Q<Label>("TerminalChipText").resolvedStyle.color, theme);
+                AssertHeaderText(terminalRoot, errors.Q<Label>("TerminalChipGlyph"), "--text-error", errors.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, warnings.Q<Label>("TerminalChipGlyph"), "--text-warning", warnings.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, messages.Q<Label>("TerminalChipGlyph"), "--text-shell", messages.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, errors.Q<Label>("TerminalChipText"), "--input-text-color", errors.resolvedStyle.backgroundColor);
             }
 
             CommandPaletteUI palette = _terminalObject.AddComponent<CommandPaletteUI>();
@@ -1013,7 +1080,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 ResolveStyles(paletteRoot);
                 Assert.That(paletteRoot.ClassListContains("dxt-legacy"), Is.True, theme);
-                Assert.AreEqual(ReadThemeColor(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
+                Assert.AreEqual((Color32)FieldText(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
                 Assert.AreEqual(ReadThemeColor(paletteRoot, "--input-field-bg"), (Color32)container.resolvedStyle.backgroundColor, theme);
                 AssertUniformBorder(container, 1f, ReadThemeColor(paletteRoot, "--text-error"), $"{theme}: a failed run marks the input border");
                 Assert.AreEqual(0f, palette._input.Q("unity-text-input").resolvedStyle.backgroundColor.a, $"{theme}: no grey block inside the input");
@@ -1103,6 +1170,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicHeaderFollowsEachControlThroughThemeAndFilterChanges()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            Button messages = root.Q<Button>("LogMessages");
+            foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme", "dark-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Assert.That(root.ClassListContains("terminal-root--narrow"), Is.False, theme);
+                AssertHeaderText(root, root.Q<Label>(className: "terminal-header-title"), "--text-shell");
+                AssertHeaderText(root, root.Q<Label>("TerminalActionsTabText"), "--text-shell");
+                AssertHeaderText(root, root.Q<Label>("TerminalLogTabText"), "--input-text-color");
+                Color field = root.Q<TextField>("LogSearchInput").Q("unity-text-input").resolvedStyle.backgroundColor;
+                AssertHeaderText(root, root.Q<Label>("LogSearchHint"), "--text-shell", field);
+                AssertHeaderText(root, root.Q<Label>("LogSearchShortcut"), "--text-shell", field);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipGlyph"), "--text-shell", messages.resolvedStyle.backgroundColor);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipText"), "--input-text-color", messages.resolvedStyle.backgroundColor);
+                Submit(messages);
+                yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(messages.ClassListContains("terminal-type-chip--excluded"), Is.True, theme);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipText"), "--text-shell");
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipGlyph"), "--text-shell");
+                Submit(messages);
+                yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
+                yield return WaitForRefresh();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClassicHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
         {
             yield return SpawnOpenTerminal();
@@ -1181,6 +1283,60 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicCompletionRowsFollowTheSelectionAndTheme()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            RegisterSpawnCommand();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            TextField field = _terminal._commandInput;
+            const string prefix = "spawn g";
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "dracula-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                field.value = string.Empty;
+                yield return null;
+                field.value = prefix;
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                ListView suggestions = _terminal.CompletionList;
+                int budget = FrameBudget;
+                while (
+                    0 < budget--
+                    && (
+                        field.cursorIndex != prefix.Length
+                        || suggestions.Q(className: "autocomplete-item") == null
+                        || suggestions.Q(className: "autocomplete-item-selected") == null
+                    )
+                )
+                {
+                    field.SelectRange(prefix.Length, prefix.Length);
+                    yield return null;
+                }
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Assert.That(field.cursorIndex, Is.EqualTo(prefix.Length));
+                AssertRow("autocomplete-item", "--button-text", "--button-bg");
+                AssertRow("autocomplete-item-selected", "--button-selected-text", "--button-selected-bg");
+                Assert.AreEqual(CompletionText(root, "--text-shell"), (Color32)root.Q<Label>("CompletionKeys").resolvedStyle.color, theme);
+                Assert.AreEqual(CompletionText(root, "--button-text", "--button-bg"), (Color32)root.Q<Label>("CompletionArgument").resolvedStyle.color, theme);
+
+                void AssertRow(string state, string text, string fill)
+                {
+                    VisualElement row = suggestions.Q(className: state);
+                    Assert.That(row, Is.Not.Null, theme + " " + state);
+                    Assert.AreEqual(ReadThemeColor(root, fill), (Color32)row.resolvedStyle.backgroundColor, theme);
+                    Color32 expected = CompletionText(root, text, fill);
+                    foreach (string name in new[] { "CompletionKind", "CompletionName", "CompletionDescription", "CompletionHint" })
+                    {
+                        Assert.AreEqual(expected, (Color32)row.Q<Label>(name).resolvedStyle.color, theme + " " + state + " " + name);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClassicSignatureLineDrawsThroughLegacyColors()
         {
             yield return SpawnOpenTerminal();
@@ -1200,6 +1356,43 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
             yield return AssertInputCaret("dx-dark-theme", "--dxt-accent");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicCommandInkFollowsTheFieldThroughFocusAndThemeChanges()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            Assert.That(Terminal.Shell.AddCommand("viewtheme", _ => { }), Is.True);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            TextField input = _terminal._commandInput;
+            Label overlay = input.Q<Label>("CommandInputHighlight");
+            VisualElement native = input.Q<TextElement>(className: "unity-text-element") ?? input.Q("unity-text-input");
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                input.value = string.Empty;
+                input.Blur();
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Color command = FieldText(root, "--input-text-color");
+                Color muted = FieldText(root, "--text-shell");
+                Color panel = ThemeValue(root, "--terminal-bg");
+                Color field = ThemeValue(root, "--input-field-bg");
+                Color error = ThemeContrast.LogInk(ThemeValue(root, "--text-error"), panel, field);
+                Assert.AreEqual((Color32)command, (Color32)native.resolvedStyle.color, theme);
+                Assert.AreEqual((Color32)command, (Color32)root.Q<Label>("InputCaret").resolvedStyle.color, theme);
+                Assert.AreEqual((Color32)muted, (Color32)root.Q<Label>(InputHintsName).resolvedStyle.color, theme);
+                input.Focus();
+                input.value = "viewtheme ";
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(overlay.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(command) + ">"), theme);
+                Assert.AreEqual((Color32)command, (Color32)overlay.resolvedStyle.color, theme);
+                input.value = "missingcommand ";
+                yield return WaitForRefresh();
+                Assert.That(overlay.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(error) + ">"), theme);
+            }
         }
 
         [UnityTest]
@@ -1609,6 +1802,60 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SearchShortcutTracksBindingsAndLeavesRoomForTheQuery()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Log("saved draft");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            Label key = search.Q<Label>("LogSearchShortcut");
+            yield return WaitForRows(1);
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(search.tooltip, Does.Contain("Press /"));
+            Assert.That(key.text, Is.EqualTo("/"));
+            Assert.That(key.pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(IsDisplayed(key), Is.True, DescribeHeader(root.Q("TerminalHeader")));
+            Assert.That(key.worldBound.xMax, Is.LessThan(search.Q("unity-text-input").worldBound.xMax));
+            Assert.That(IsDisplayed(root.Q("LogSearchPrevious")), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchNext")), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchClear")), Is.False);
+
+            _terminal.keyBindings.focusSearch[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F, EventModifiers.Control);
+            yield return WaitForRefresh();
+            Assert.That(search.tooltip, Does.Contain("Press Ctrl+F").And.Not.Contain("/"));
+            Assert.That(key.text, Is.EqualTo("Ctrl+F"));
+            Assert.That(search.value, Is.Null.Or.Empty);
+            search.Focus();
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.False);
+            search.value = "saved";
+            _terminal._commandInput.Focus();
+            _terminal.keyBindings.focusSearch = new[] { default, new ConsoleKeyBindings.Shortcut(KeyCode.F8) };
+            yield return WaitForRefresh();
+            Assert.That(key.text, Is.EqualTo("F8"));
+            Assert.That(search.value, Is.EqualTo("saved"));
+            Assert.That(IsDisplayed(key), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchNext")), Is.True);
+            Assert.That(IsDisplayed(root.Q("LogSearchClear")), Is.True);
+
+            search.value = string.Empty;
+            root.style.width = NarrowWidth;
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.False);
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.True);
+            _terminal.keyBindings.focusSearch = null;
+            yield return WaitForRefresh();
+            Assert.That(search.tooltip, Does.Not.Contain("Press"));
+            Assert.That(IsDisplayed(key), Is.False);
+            Assert.That(search.value, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator SlashFocusesTheHeaderSearch()
         {
             yield return SpawnOpenTerminal();
@@ -1756,7 +2003,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
             Color32 inkBody = ReadThemeColor(terminalRoot, roles.InkBody);
-            Color32 inkMuted = ReadThemeColor(terminalRoot, roles.InkMuted);
+            Color32 inkMuted = terminalRoot.ClassListContains("dxt-legacy") ? HeaderText(terminalRoot, roles.InkMuted) : ReadThemeColor(terminalRoot, roles.InkMuted);
             Color32 raised = ReadThemeColor(terminalRoot, roles.Raised);
             Color32 line = ReadThemeColor(terminalRoot, roles.Line);
             Color32 accent = ReadThemeColor(terminalRoot, roles.Accent);
@@ -2184,17 +2431,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(typed[2].resolvedStyle.marginLeft, Is.Zero, $"{theme}: no default on a required argument");
             Assert.That(active[2].worldBound.xMax, Is.LessThanOrEqualTo(arguments[1].worldBound.xMax + 0.5f), $"{theme}: default inside the argument");
 
-            Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
-            Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);
+            Color32 ink = CompletionText(terminalRoot, roles.Ink);
+            Color32 onFill = CompletionText(terminalRoot, roles.OnFill, roles.Fill);
             Assert.AreEqual(ink, (Color32)signature.Q<Label>("SignatureCommand").resolvedStyle.color, $"{theme}: the command name is ink");
             Assert.AreEqual(ink, (Color32)typed[0].resolvedStyle.color, $"{theme}: an argument name is ink");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Choice), (Color32)typed[1].resolvedStyle.color, $"{theme}: the choice type");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.Choice), (Color32)typed[1].resolvedStyle.color, $"{theme}: the choice type");
             Assert.AreEqual(ink, (Color32)typed[2].resolvedStyle.color, $"{theme}: an argument suffix is ink");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Muted), (Color32)signature.Q<Label>("SignatureDescription").resolvedStyle.color, $"{theme}: the help is muted");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.Muted), (Color32)signature.Q<Label>("SignatureDescription").resolvedStyle.color, $"{theme}: the help is muted");
             Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Fill), (Color32)arguments[1].resolvedStyle.backgroundColor, $"{theme}: the active argument has the selection fill");
             AssertUniformBorder(arguments[1], 1f, ReadThemeColor(terminalRoot, roles.Line), $"{theme}: the active argument has the selection outline");
             Assert.AreEqual(onFill, (Color32)active[0].resolvedStyle.color, $"{theme}: the active argument name reads on the fill");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.OnFillNumber), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.OnFillNumber, roles.Fill), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
             Assert.AreEqual(onFill, (Color32)active[2].resolvedStyle.color, $"{theme}: the active argument suffix reads on the fill");
         }
 
@@ -2388,7 +2635,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.False, $"{theme}: {FullHeaderWidth} px is full width");
             Assert.That(hints != null, $"{theme}: the input row draws key hints\n{boxes}");
             Assert.That(hints.text, Is.EqualTo(InputHintsText), $"{theme}: the hints name the bound keys");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, mutedRole), (Color32)hints.resolvedStyle.color, $"{theme}: the hints are {mutedRole}");
+            Color32 expectedHint = terminalRoot.ClassListContains("dxt-legacy") ? (Color32)FieldText(terminalRoot, mutedRole) : ReadThemeColor(terminalRoot, mutedRole);
+            Assert.AreEqual(expectedHint, (Color32)hints.resolvedStyle.color, $"{theme}: the hints are {mutedRole}");
             Assert.AreEqual(Visibility.Visible, hints.resolvedStyle.visibility, $"{theme}: a short line shows the hints\n{boxes}");
             Assert.That(IsDisplayed(hints), Is.True, $"{theme}: the hints are displayed\n{boxes}");
             Vector2 measured = hints.MeasureTextSize(hints.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);

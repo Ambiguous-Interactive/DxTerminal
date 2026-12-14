@@ -25,6 +25,8 @@ An existing terminal with customized session fields and an empty settings slot k
 overrides those local values. [Upgrade the component](migration.md#keep-session-settings-from-rc25-and-10x) to edit the values in an asset. The window size, theme and font stay on
 the terminal.
 
+For the optional Run button and custom size and close labels from 1.0.x, see [window controls](migration.md#window-controls).
+
 ## Defaults
 
 | Setting                       | Default                    | When to change it                                                                            |
