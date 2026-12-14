@@ -203,6 +203,26 @@
         }
 #endif
 
+        [TestCase("ink-muted", "hover")]
+        [TestCase("ink-muted", "selection")]
+        [TestCase("accent-soft", "hover")]
+        public void RepairIncludesQuickLaunchHintsAndMatches(string role, string background)
+        {
+            Dictionary<string, Color> colors = CreatePalette(Color.black, Color.black, Color.white, Color.black);
+            Color original = new(0.5f, 0.5f, 0.5f);
+            Color fill = new(0.22f, 0.22f, 0.22f);
+            colors[role] = original;
+            colors[background] = fill;
+            Assert.That(ThemeContrast.Measure(original, Color.black, null).Ratio, Is.GreaterThanOrEqualTo(4.5));
+            Assert.That(ThemeContrast.Measure(original, Color.black, fill).Ratio, Is.LessThan(4.5));
+
+            Assert.That(ThemeContrastRepair.TryRepair(colors, out IReadOnlyDictionary<string, Color> repaired), Is.True);
+
+            Assert.That(ThemeContrast.Measure(repaired[role], Color.black, repaired[background]).Ratio, Is.GreaterThanOrEqualTo(4.5));
+            Assert.That(repaired[background], Is.EqualTo(fill));
+            Assert.That(colors[role], Is.EqualTo(original));
+        }
+
         [TestCase(0, 116, 117)]
         [TestCase(255, 119, 118)]
         public void RepairUsesTheFirstPassingExportedGray(int background, int original, int expected)
