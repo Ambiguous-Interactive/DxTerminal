@@ -459,3 +459,126 @@
     -unity-text-align: middle-center;
     white-space: normal;
 }
+
+.dx-inspector .dx-theme-layout {
+    flex-shrink: 0;
+}
+
+.dx-inspector .dx-theme-layout--wide {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+}
+
+.dx-inspector .dx-theme-layout--wide > .dx-section {
+    min-width: 0;
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.dx-inspector .dx-theme-preview {
+    padding: 8px 10px 0;
+    flex-shrink: 0;
+}
+
+.dx-inspector .dx-theme-layout--wide .dx-theme-preview {
+    width: 39%;
+    padding: 12px;
+}
+
+.dx-inspector .dx-preview-backdrop {
+    padding: 5px;
+    border-radius: 7px;
+}
+
+.dx-inspector .dx-preview-log {
+    padding: 6px;
+    border-radius: 4px;
+}
+
+.dx-inspector .dx-preview-log .unity-label {
+    margin: 1px 0;
+    padding: 4px 6px;
+    font-size: 12px;
+    white-space: normal;
+}
+
+.dx-inspector .dx-result {
+    display: none;
+    width: 48px;
+    margin: 0 0 0 6px;
+    padding: 3px 0;
+    border-radius: 5px;
+    font-size: 11px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
+    color: var(--editor-detail);
+}
+
+.dx-inspector .dx-theme-layout--wide .dx-result {
+    display: flex;
+}
+
+.dx-inspector .dx-result.dx-pass {
+    color: var(--editor-ink);
+    background-color: var(--editor-selected);
+}
+
+.dx-inspector .dx-role-picker {
+    width: 24px;
+    min-width: 0;
+    height: 24px;
+    flex-shrink: 0;
+    margin: 0 3px 0 0;
+    padding: 0;
+}
+
+.dx-inspector .dx-role-picker > .unity-base-field__input {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    overflow: hidden;
+}
+
+.dx-inspector .dx-role-swatch {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    left: 1px;
+    border-radius: 5px;
+    border-color: var(--editor-line);
+    border-width: 1px;
+}
+
+.dx-inspector .dx-role-picker:hover .dx-role-swatch,
+.dx-inspector .dx-role-picker:focus .dx-role-swatch {
+    border-color: var(--editor-ink);
+    border-width: 2px;
+}
+
+.dx-inspector .dx-hex {
+    min-width: 0;
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 10px;
+    color: var(--editor-ink);
+}
+
+.dx-inspector .dx-metric {
+    width: 46px;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    flex-shrink: 0;
+    -unity-text-align: middle-right;
+    color: var(--editor-ink);
+}
+
+.dx-inspector .dx-fail {
+    background-color: var(--editor-warn-surface);
+    color: var(--editor-warn-ink);
+    -unity-font-style: bold;
+}
