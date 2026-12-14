@@ -588,6 +588,32 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator PinnedWatchUsesTheConfiguredTextSizeBeforeTheFirstOpen()
+        {
+            yield return SpawnTerminal(open: false, textSize: TerminalTextSize.Medium);
+            Assert.That(Terminal.Watches.SetPinned("fps", true), Is.True);
+            _terminal.SampleWatchesNow();
+            yield return null;
+            yield return null;
+
+            VisualElement document = _terminal._uiDocument.rootVisualElement;
+            Assert.That(document.Q("TerminalRoot"), Is.Null);
+            VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+            Assert.That(overlay.ClassListContains(TerminalTextSizeMetrics.MediumClass), Is.True);
+            Label value = overlay.Q<Label>("TerminalWatchesHudValue");
+            Assert.That(value, Is.Not.Null);
+            Assert.That(value.resolvedStyle.fontSize, Is.EqualTo(14f).Within(0.01f));
+
+            _terminal.SetTextSize(TerminalTextSize.Large);
+            yield return null;
+            yield return null;
+            Assert.That(document.Q("TerminalRoot"), Is.Null);
+            Assert.That(overlay.ClassListContains(TerminalTextSizeMetrics.MediumClass), Is.False);
+            Assert.That(overlay.ClassListContains(TerminalTextSizeMetrics.LargeClass), Is.True);
+            Assert.That(overlay.Q<Label>("TerminalWatchesHudValue").resolvedStyle.fontSize, Is.EqualTo(16f).Within(0.01f));
+        }
+
+        [UnityTest]
         public IEnumerator TextSizeReachesWatchReadingsAndTheSeparatePinnedOverlay()
         {
             yield return SpawnTerminal(open: true);
@@ -898,7 +924,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AllocationAssertions.AssertZeroAllocations("idle watch frame gate (HUD with 4 pinned watches)", _terminal.UpdateWatchesSampling);
         }
 
-        private IEnumerator SpawnTerminal(bool open)
+        private IEnumerator SpawnTerminal(bool open, TerminalTextSize textSize = TerminalTextSize.Small)
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -910,6 +936,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal = _terminalObject.AddComponent<TerminalUI>();
             _terminal._uiDocument = document;
             _terminal.resetStateOnInit = true;
+            _terminal._persistedTextSize = textSize;
             _terminal.easeOutTime = 0f;
             _terminal.easeInTime = 0f;
             _terminal._themePack = LoadAsset<TerminalThemePack>("Packs/Themes/Medium.asset");

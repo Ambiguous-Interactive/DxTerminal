@@ -1916,10 +1916,7 @@
             if (Application.isPlaying && _uiDocument != null)
             {
                 VisualElement terminalRoot = _uiDocument.rootVisualElement?.Q<VisualElement>(TerminalRootName);
-                if (terminalRoot != null)
-                {
-                    ApplyTextSize(terminalRoot, normalized, updateWindow: true);
-                }
+                ApplyTextSize(terminalRoot, normalized, updateWindow: true);
             }
 
             if (changed || persist)
@@ -4252,6 +4249,8 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            // Pinned watches can appear before the first open creates TerminalRoot.
+            ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
             // The separate HUD document cannot inherit a font resolved before its creation.
             Font font = CurrentFont;
@@ -4292,7 +4291,6 @@
             }
 
             _lastHudTheme = theme;
-            ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             hudRoot.styleSheets.Clear();
             int sheetCount = themedRoot.styleSheets.count;
             for (int index = 0; index < sheetCount; ++index)
@@ -6050,7 +6048,6 @@
         private void ApplyTextSize(VisualElement root, TerminalTextSize size, bool updateWindow)
         {
             TerminalTextSize normalized = TerminalTextSizeMetrics.Normalize(size);
-            ApplyTextSizeClasses(root, normalized);
             if (_watchesHudDocument != null)
             {
                 VisualElement hudRoot = _watchesHudDocument.rootVisualElement;
@@ -6059,6 +6056,13 @@
                     ApplyTextSizeClasses(hudRoot, normalized);
                 }
             }
+
+            if (root == null)
+            {
+                return;
+            }
+
+            ApplyTextSizeClasses(root, normalized);
             _completionView?.SetTextSize(normalized);
             if (_logList != null)
             {
