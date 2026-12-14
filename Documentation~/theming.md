@@ -86,7 +86,8 @@ Try either of these examples with JetBrains Mono as the main font. Both fallback
 Select and copy the symbols from the log to check the text. For the rocket, assign a dynamic font that includes U+1F680. The first missing symbol can allocate a dynamic atlas. The
 fallback leaves the project's panel settings unchanged.
 
-A font with individual symbols may still lack the combined glyph or its color layers. Use a text label alongside any symbol that conveys important information.
+For a keycap such as 1️⃣, DxTerminal checks the Symbols font for the enclosing mark (U+20E3). A font with individual symbols may still lack the combined glyph or its color layers.
+Use a text label alongside any symbol that conveys important information.
 
 ## Switching at runtime
 
