@@ -306,6 +306,403 @@
             Assert.AreSame(inputBefore, _terminal._commandInput, "The pack swap must not rebuild the visual tree");
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator ReplacingOnePanelRestoresItsInlineFontAndKeepsTheOtherAtlasAlive()
+        {
+            Font selected = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset").Fonts[0];
+            Font custom = LoadAsset<TerminalFontPack>("Packs/Fonts/IBM Plex Sans.asset").Fonts[0];
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            TerminalGlyphFallback palette = new();
+            VisualElement first = new();
+            VisualElement second = new();
+            first.style.unityFontDefinition = new StyleFontDefinition(custom);
+            Assert.That(log.SetFonts(selected, symbols), Is.True);
+            Assert.That(palette.SetFonts(selected, symbols), Is.True);
+            Assert.That(log.ObserveInput(first, "⚡"), Is.False, "JetBrains Mono includes the lightning symbol.");
+            Assert.That(first.style.unityFontDefinition.value.font == custom, Is.True, "A primary glyph needs no fallback atlas.");
+            Assert.That(log.ObserveInput(first, "☀"), Is.True, $"B612 supplies the sun. Font.HasCharacter on {selected.name} returned {selected.HasCharacter('☀')}.");
+            palette.ObserveInput(second, "☁");
+            UnityEngine.TextCore.Text.FontAsset shared = first.style.unityFontDefinition.value.fontAsset;
+            Assert.That(shared != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            VisualElement replacement = new();
+            Assert.That(log.ObserveInput(replacement, "☀"), Is.True);
+            Assert.That(first.style.unityFontDefinition.value.font == custom, Is.True);
+            replacement.style.unityFontDefinition = new StyleFontDefinition(custom);
+            log.Clear();
+            Assert.That(replacement.style.unityFontDefinition.value.font == custom, Is.True, "Preserve a newer style");
+            yield return null;
+            Assert.That(shared != null && shared.material != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            palette.ObserveInput(second, "🚀");
+            Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+            palette.ObserveInput(second, "☁");
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            palette.ObserveInput(second, string.Empty);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+            palette.Clear();
+            Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator UnsupportedSymbolsKeepThePanelFontUntilAGlyphIsReady()
+        {
+            Font primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset").Fonts[0];
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            VisualElement first = new();
+            VisualElement second = new();
+            first.style.unityFontDefinition = new StyleFontDefinition(primary);
+            Assert.That(log.SetFonts(primary, symbols), Is.True);
+            try
+            {
+                Assert.That(log.ObserveInput(first, "🚀"), Is.False);
+                Assert.That(first.style.unityFontDefinition.value.font == primary, Is.True);
+                Assert.That(log.ObserveInput(first, "🚀 ☀ 🚀"), Is.True);
+                Assert.That(first.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                log.ObserveInput(second, "🚀");
+                Assert.That(first.style.unityFontDefinition.value.font == primary, Is.True);
+                Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                log.ObserveInput(second, "☀");
+                Assert.That(second.style.unityFontDefinition.value.fontAsset != null, Is.True);
+            }
+            finally
+            {
+                log.Clear();
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator QuickLaunchRestoresItsFontAfterReplacingSymbolsOrClosing()
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset"));
+            GameObject owner = new("SymbolPalette");
+            owner.SetActive(false);
+            try
+            {
+                custom._emojiFallback = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+                Assert.That(custom._emojiFallback != null, Is.True);
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("Resolve the terminal font before opening Quick launch");
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = _panelSettings;
+                CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+                palette._uiDocument = document;
+                owner.SetActive(true);
+                yield return null;
+                palette.Open();
+                yield return null;
+                VisualElement panel = palette._paletteRoot.Q("PalettePanel");
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+
+#if UNITY_6000_0_OR_NEWER
+                VisualElement native = palette._inputHighlight.NativeText;
+                StyleEnum<TextGeneratorType> original = native.style.unityTextGenerator;
+#endif
+                palette._input.value = "☀";
+                yield return null;
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset != null, Is.True);
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(native.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Undefined));
+                Assert.That(native.style.unityTextGenerator.value, Is.EqualTo(TextGeneratorType.Standard));
+#endif
+                Font symbols = custom._emojiFallback;
+                custom._emojiFallback = null;
+                yield return null;
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(native.style.unityTextGenerator, Is.EqualTo(original));
+#endif
+                custom._emojiFallback = symbols;
+                yield return null;
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                palette._input.value = "🚀";
+                yield return null;
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                palette._input.value = "☁";
+                yield return null;
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                palette.Close();
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                palette.Open();
+                Assert.That(palette._input.value, Is.Empty);
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+
+                Assert.That(
+                    Terminal.Shell.AddCommand(
+                        "symbol-test",
+                        _ =>
+                        {
+                            Terminal.Log("Sky ☀");
+                        },
+                        help: "Print a sun."
+                    ),
+                    Is.True
+                );
+                palette._input.value = "symbol-test";
+                Assert.That(palette.Submit(), Is.True);
+                yield return null;
+                Assert.That(palette._output.text, Does.Contain("Sky ☀"));
+                Assert.That(panel.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                Assert.That(palette._output.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                custom._emojiFallback = null;
+                yield return null;
+                Assert.That(palette._output.style.unityFontDefinition.value.fontAsset == null, Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(owner);
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+
+        [Test]
+        public void SymbolLookupIncludesKeycapsAndSkipsLettersAndUnrelatedMarks()
+        {
+            Assert.That(TerminalGlyphFallback.IsSymbol("1\ufe0f\u20e3", 2), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("#\u20e3", 1), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("*\ufe0f\u20e3", 2), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("1", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\u20e3", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\ufe0f\u20e3", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("a\u20e3", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("a\u0301", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\U00010400", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("🔒", 0), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator AssignedFontFillsAllFourSymbolCategories()
+        {
+            Font primary = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Silkscreen/Silkscreen-Regular.ttf");
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            VisualElement scope = new();
+            Assert.That(log.SetFonts(primary, symbols), Is.True);
+            try
+            {
+                Assert.That(log.ObserveInput(scope, "A + B = $5"), Is.False);
+                Assert.That(scope.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                Assert.That(log.ObserveInput(scope, "₹"), Is.True, "Currency symbol");
+                Assert.That(log.ObserveInput(scope, "←"), Is.True, "Math symbol");
+                Assert.That(log.ObserveInput(scope, "˘"), Is.True, "Modifier symbol");
+                Assert.That(log.ObserveInput(scope, "☁"), Is.True, "Other symbol");
+            }
+            finally
+            {
+                log.Clear();
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OptionalSymbolFontWarmsOnlyOnDemandAndLeavesLogTextSelectable()
+        {
+            yield return VerifySelectableSymbols("B612_Mono/B612Mono-Regular.ttf", "Sky ", "☀ ☁", 0x2600, 0x2601);
+        }
+
+        [UnityTest]
+        public IEnumerator SymbolFontPreservesSupplementaryCharactersInTheLogSelection()
+        {
+            yield return VerifySelectableSymbols("Source_Code_Pro/static/SourceCodePro-Regular.ttf", "Bot ", "🤖 🔒", 0x1F916, 0x1F512);
+        }
+
+#if UNITY_6000_0_OR_NEWER
+        [UnityTest]
+        public IEnumerator ASymbolInTheTraceLeavesThePlainMessageGeneratorAlone()
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(primary);
+            try
+            {
+                custom._emojiFallback = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+                Assert.That(custom._emojiFallback != null, Is.True);
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("Open the terminal before logging the trace");
+                Terminal.Buffer.Clear();
+                const string message = "Weather error";
+                const string stack = "  at Weather.Sun () (at Assets/☀.cs:1)";
+                Terminal.Buffer.HandleLog(message, stack, TerminalLogType.Error);
+                VisualElement content = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView").contentContainer;
+                int frames = FrameBudget;
+                VisualElement row = null;
+                while (0 < frames-- && row == null)
+                {
+                    yield return null;
+                    row = content.Q(className: "terminal-log-row--error");
+                }
+                Assert.That(row, Is.Not.Null);
+                TextField field = row.Q<TextField>();
+                field.Focus();
+                frames = FrameBudget;
+                while (0 < frames-- && !row.ClassListContains("terminal-log-row--expanded"))
+                {
+                    yield return null;
+                }
+                Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+                Label trace = row.Q<Label>("TerminalLogTraceText");
+                TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
+                Assert.That(field.value, Is.EqualTo(message));
+                Assert.That(trace.text, Is.EqualTo(stack));
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(field.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                Assert.That(trace.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                Assert.That(trace.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Undefined));
+                Assert.That(trace.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
+
+                SwapFontPackInInspector(primary);
+                frames = FrameBudget;
+                while (0 < frames-- && trace.style.unityTextGenerator.keyword != StyleKeyword.Null)
+                {
+                    yield return null;
+                }
+                Assert.That(trace.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(trace.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(trace.text, Is.EqualTo(stack));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+#endif
+
+        private IEnumerator VerifySelectableSymbols(string relativePath, string prefix, string expected, int firstCodePoint, int secondCodePoint)
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(primary);
+            try
+            {
+                Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/{relativePath}");
+                Assert.That(symbols != null, Is.True);
+                custom._emojiFallback = symbols;
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("The log must be visible");
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement container = root.Q("TerminalContainer");
+                Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "Plain text uses the original face");
+
+                string sample = prefix + expected;
+                Terminal.Buffer.Clear();
+                Terminal.Log(sample);
+                int frames = FrameBudget;
+                VisualElement rows = root.Q<ScrollView>("LogScrollView").contentContainer;
+                TextField field = rows.Q<TextField>();
+                while (0 < frames-- && (field == null || field.style.unityFontDefinition.value.fontAsset == null))
+                {
+                    yield return null;
+                    field = rows.Q<TextField>();
+                }
+                Assert.That(field, Is.Not.Null);
+                Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                UnityEngine.TextCore.Text.FontAsset face = field.style.unityFontDefinition.value.fontAsset;
+                Assert.That(face != null, Is.True);
+                Assert.That(face.sourceFontFile == primary.Fonts[0], Is.True);
+                Assert.That(_terminal.CurrentFont == primary.Fonts[0], Is.True);
+                UnityEngine.TextCore.Text.FontAsset spare = face.fallbackFontAssetTable[0];
+                Assert.That(spare.sourceFontFile == symbols, Is.True);
+                Assert.That(spare.HasCharacter(firstCodePoint), Is.True);
+                Assert.That(spare.HasCharacter(secondCodePoint), Is.True);
+                Assert.That(field.value, Is.EqualTo(sample));
+#if UNITY_6000_0_OR_NEWER
+                VisualElement prompt = _terminal._commandInputHighlight.NativeText;
+                StyleEnum<TextGeneratorType> original = prompt.style.unityTextGenerator;
+#endif
+                _terminal._commandInput.value = expected;
+                frames = FrameBudget;
+                while (0 < frames-- && _terminal._commandInput.style.unityFontDefinition.value.fontAsset == null)
+                {
+                    yield return null;
+                }
+                Assert.That(_terminal._commandInput.style.unityFontDefinition.value.fontAsset, Is.SameAs(face));
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(prompt.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Undefined));
+                Assert.That(prompt.style.unityTextGenerator.value, Is.EqualTo(TextGeneratorType.Standard));
+#endif
+                _terminal._commandInput.value = "help";
+                frames = FrameBudget;
+                while (0 < frames-- && _terminal._commandInput.style.unityFontDefinition.value.fontAsset != null)
+                {
+                    yield return null;
+                }
+                Assert.That(_terminal._commandInput.style.unityFontDefinition.value.fontAsset == null, Is.True);
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(prompt.style.unityTextGenerator, Is.EqualTo(original));
+#endif
+                Assert.That(field.style.unityFontDefinition.value.fontAsset, Is.SameAs(face));
+                field.Q("unity-text-input").Focus();
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                string saved = GUIUtility.systemCopyBuffer;
+                try
+                {
+                    field.SelectRange(prefix.Length, sample.Length);
+                    Assert.That(field.cursorIndex, Is.EqualTo(prefix.Length));
+                    Assert.That(field.selectIndex, Is.GreaterThan(field.cursorIndex));
+                    AssertCopied(expected);
+                    string last = char.ConvertFromUtf32(secondCodePoint);
+#if UNITY_2022_2_OR_NEWER
+                    int lastStart = field.selectIndex - 1;
+#else
+                    int lastStart = sample.Length - last.Length;
+#endif
+                    field.SelectRange(sample.Length, lastStart);
+                    AssertCopied(last);
+                    Assert.That(field.value, Is.EqualTo(sample));
+                }
+                finally
+                {
+                    if (!TerminalClipboard.TryWrite(saved))
+                    {
+                        GUIUtility.systemCopyBuffer = saved;
+                    }
+                }
+
+                void AssertCopied(string wanted)
+                {
+                    using KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.C, EventModifiers.Control);
+                    key.target = field;
+                    field.SendEvent(key);
+                    Assert.That(key.isPropagationStopped, "The log row must handle copy.");
+                    Assert.That(TerminalClipboard.Read(), Is.EqualTo(wanted));
+                }
+
+#if UNITY_6000_0_OR_NEWER
+                TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
+                Assert.That(text.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
+#endif
+
+                SwapFontPackInInspector(primary);
+                frames = FrameBudget;
+                while (0 < frames-- && field.style.unityFontDefinition.value.fontAsset != null)
+                {
+                    yield return null;
+                }
+                Assert.That(field.style.unityFontDefinition.value.fontAsset == null, Is.True, "A pack without a fallback restores platform behavior");
+                Assert.That(field.value, Is.EqualTo(sample));
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "Restore the original generator with the font");
+                yield return null;
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "The next binding must leave the original generator in place");
+#endif
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator JetBrainsMonoPackAppliesBothFaces()
         {

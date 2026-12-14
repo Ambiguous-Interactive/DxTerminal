@@ -296,6 +296,8 @@
 
         [SerializeField]
         private Font _font;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
+        private TerminalGlyphFallback.Binding _outputFont;
         private VisualElement _panel;
         private VisualElement _inputContainer;
         private Label _prompt;
@@ -586,6 +588,7 @@
             documentStyle.width = StyleKeyword.Null;
             _uiDocument.rootVisualElement.style.height = new StyleLength(StyleKeyword.Auto);
             _input.SetValueWithoutNotify(string.Empty);
+            _glyphFallback.ObserveInput(_panel, string.Empty);
             /*
                 The bar opens on an empty field, so the query a developer's
                 last session typed is not one they can undo back into: a bar
@@ -609,6 +612,7 @@
             }
 
             _isOpen = false;
+            _glyphFallback.ObserveInput(_panel, string.Empty);
             QueueCaret(null);
             RestorePreviousFocus();
             /*
@@ -1197,6 +1201,8 @@
             _validationView?.Dispose();
             _validationView = null;
             _inputHighlight = null;
+            _glyphFallback.Clear();
+            _outputFont.Apply(null, null);
             _paletteRoot = null;
             _panel = null;
             _inputContainer = null;
@@ -1279,6 +1285,8 @@
                     }
                 }
 
+                ApplyFont(onlyIfChanged: true);
+                _glyphFallback.ObserveInput(_panel, line, _inputHighlight?.NativeText);
                 RefreshValidation(line);
                 RefreshHighlight(line);
             }
@@ -1484,21 +1492,39 @@
             }
         }
 
-        private void ApplyFont()
+        private void ApplyFont(bool onlyIfChanged = false)
         {
+            TerminalUI active = TerminalUI.Instance;
             Font font = _font;
-            if (font == null)
+            if (font == null && active != null)
             {
-                TerminalUI terminal = TerminalUI.Instance;
-                font = terminal != null ? terminal.CurrentFont : null;
+                font = active.CurrentFont;
             }
-
-            if (font == null)
+            bool changed = _glyphFallback.SetFonts(font, active != null && active._fontPack != null ? active._fontPack._emojiFallback : null);
+            if (onlyIfChanged && !changed)
             {
                 return;
             }
 
-            _paletteRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            if (font != null)
+            {
+                _paletteRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            }
+            else if (changed)
+            {
+                _paletteRoot.style.unityFontDefinition = StyleKeyword.Null;
+            }
+
+            if (changed && _output != null && _output.style.display == DisplayStyle.Flex)
+            {
+                ApplyOutputFont();
+            }
+        }
+
+        private void ApplyOutputFont()
+        {
+            _glyphFallback.TryGetFont(_output.text, out UnityEngine.TextCore.Text.FontAsset font);
+            _outputFont.Apply(_output, font, _output);
         }
 
         private void ApplyTextSize()
@@ -2113,6 +2139,7 @@
             _feedback.style.display = DisplayStyle.None;
             _output.text = ClampOutputLength(builder.Builder.ToString(), MaxOutputCharacters);
             _output.style.display = DisplayStyle.Flex;
+            ApplyOutputFont();
             _lastRunProducedOutput = true;
         }
 
@@ -2166,6 +2193,7 @@
             _ghost = null;
             _validationView?.Refresh(null, string.Empty, open: false);
             _output.style.display = DisplayStyle.None;
+            _outputFont.Apply(null, null);
             _feedback.AddToClassList(ErrorFeedbackClass);
             _feedbackText = ClampOutputLength(LogTextSanitizer.Sanitize(message), MaxOutputCharacters);
             _feedbackUnknownCommand = string.IsNullOrEmpty(unknownCommand) ? null : LogTextSanitizer.Sanitize(unknownCommand);
@@ -2180,6 +2208,7 @@
             ClearFailure();
             _output.text = string.Empty;
             _output.style.display = DisplayStyle.None;
+            _outputFont.Apply(null, null);
         }
 
         private void ClearFailure()

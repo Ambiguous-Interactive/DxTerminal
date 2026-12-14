@@ -550,6 +550,7 @@
         private bool _isAnimating;
 
         private VisualElement _terminalContainer;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private ScrollView _logScrollView;
         private VisualElement _logHost;
         private ListView _logList;
@@ -2689,6 +2690,7 @@
          */
         internal void TeardownUI()
         {
+            _glyphFallback.Clear();
             _terminalContainer = null;
             _logScrollView = null;
             _pendingLogSelection = null;
@@ -2925,6 +2927,8 @@
             RefreshCompletion();
             RefreshValidation();
 
+            RefreshSymbolFonts(CurrentFont);
+            _glyphFallback.ObserveInput(_commandInput, _commandInput.value, _commandInputHighlight?.NativeText);
             bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
@@ -3491,6 +3495,28 @@
             if (_watchesView != null)
             {
                 _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
+            RefreshSymbolFonts(font);
+        }
+
+        private void RefreshSymbolFonts(Font font)
+        {
+            if (_glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null))
+            {
+                // A pack swap can change fallback coverage without changing the primary font.
+                ++_logPaletteVersion;
+                // The Inspector can remove the font before LateUpdate binds the rows again.
+                VisualElement content = _logScrollView?.contentContainer;
+                if (content != null)
+                {
+                    for (int i = 0, count = content.childCount; i < count; ++i)
+                    {
+                        if (content[i] is TerminalLogRow row)
+                        {
+                            row.UseSymbolFonts(null, null);
+                        }
+                    }
+                }
             }
         }
 
@@ -5443,7 +5469,7 @@
                 row.Query = _logFilter.Query;
                 row.PaletteVersion = _logPaletteVersion;
                 row.MonoTag = echoMonoTag;
-                ApplyLogRichContent(logText, logItem, echoMonoTag, sequenceChanged);
+                ApplyLogRichContent(row, logItem, echoMonoTag, sequenceChanged);
             }
         }
 
@@ -6296,8 +6322,12 @@
             root.EnableInClassList(TerminalMotionPresetMetrics.SnappyClass, normalized == TerminalMotionPreset.Snappy);
         }
 
-        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
+        private void ApplyLogRichContent(TerminalLogRow row, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+            LogTextField logText = row.Field;
+            _glyphFallback.TryGetFont(logItem.message, out UnityEngine.TextCore.Text.FontAsset messageFont);
+            _glyphFallback.TryGetFont(logItem.stackTrace, out UnityEngine.TextCore.Text.FontAsset traceFont);
+            row.UseSymbolFonts(messageFont, traceFont);
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
@@ -6374,6 +6404,7 @@
             private readonly Label _traceText;
             private readonly Button _copyLineButton;
             private readonly Button _copyTraceButton;
+            private TerminalGlyphFallback.Binding _traceFont;
             private long? _timestampTick;
             private TerminalLogType? _type;
             private int _repeatCount;
@@ -6434,6 +6465,12 @@
                 actions.Add(_copyTraceButton);
                 _traceRoot.Add(actions);
                 Add(_traceRoot);
+            }
+
+            public void UseSymbolFonts(UnityEngine.TextCore.Text.FontAsset message, UnityEngine.TextCore.Text.FontAsset trace)
+            {
+                Field.UseSymbolFont(message);
+                _traceFont.Apply(_traceText, trace, _traceText);
             }
 
             public void Bind(LogItem item, int repeatCount, long? expandedSequence)
@@ -6553,6 +6590,7 @@
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
+            private TerminalGlyphFallback.Binding _messageFont;
             private StyleColor _logInk = StyleKeyword.Null;
             private bool _showingMatches;
             private Label _echoHighlight;
@@ -6775,6 +6813,15 @@
                 }
 
                 RemoveFromClassList("terminal-output-label--help-card");
+            }
+
+            public void UseSymbolFont(UnityEngine.TextCore.Text.FontAsset font)
+            {
+                if (font != null)
+                {
+                    EnsureTextInputReferences();
+                }
+                _messageFont.Apply(this, font, _nativeText);
             }
 
             /* Absolute offsets start inside the host's border; layout positions start at its outer edge. */
