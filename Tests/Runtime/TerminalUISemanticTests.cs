@@ -445,7 +445,7 @@
                 TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(size);
                 yield return null;
                 yield return null;
-                foreach (int width in new[] { 390, 300, 640, 390 })
+                foreach (int width in new[] { 390, 300, 640, 480, 390 })
                 {
                     root.style.width = width;
                     bool narrow = width < 480;
@@ -465,6 +465,12 @@
                     List<VisualElement> arguments = root.Q("CommandSignature").Query(className: "completion-signature-argument").ToList();
                     Assert.That(arguments, Has.Count.EqualTo(2));
                     Assert.That(arguments[1].resolvedStyle.display, Is.EqualTo(narrow ? DisplayStyle.None : DisplayStyle.Flex));
+                    VisualElement group = arguments[0];
+                    Assert.That(group.ClassListContains("completion-argument-active"), Is.True);
+                    Assert.That(group[1].worldBound.width, Is.GreaterThan(0f));
+                    Assert.That(group[1].worldBound.xMax, Is.LessThanOrEqualTo(group.worldBound.xMax + 0.5f), $"Choices at {width} px and {size}");
+                    VisualElement validation = root.Q("CommandValidationMessage");
+                    Assert.That(validation.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 0.5f), $"Validation at {width} px and {size}");
                     if (!narrow)
                     {
                         continue;

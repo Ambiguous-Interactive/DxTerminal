@@ -2172,6 +2172,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(active[1].worldBound.xMin - active[0].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the type");
             Assert.That(active[2].worldBound.xMin - active[1].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the default");
             Assert.That(typed[2].resolvedStyle.marginLeft, Is.Zero, $"{theme}: no default on a required argument");
+            Assert.That(active[2].worldBound.xMax, Is.LessThanOrEqualTo(arguments[1].worldBound.xMax + 0.5f), $"{theme}: default inside the argument");
 
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
             Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);
