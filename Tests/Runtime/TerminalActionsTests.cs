@@ -810,6 +810,44 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                _terminal.smallTerminalRatio = 0.1f;
+                _terminal.SetState(TerminalState.OpenSmall);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 640f;
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
+
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
+                Rect screen = new(0f, 0f, 640f, 480f);
+                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
+                Rect safe = new(0f, 0f, 640f, 100f);
+                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
+
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GamepadHintsFollowRemappedBindingsAndLeaveWithTheController()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
