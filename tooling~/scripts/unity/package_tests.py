@@ -501,6 +501,65 @@ def compare_budget(unity: Path, raw: Path, out: Path, version: str, project: Pat
         raise ValueError(". ".join(failures))
 
 
+GROUP_BASE = "03e65756be31c11ee3162fb1bf39cb32be2a26df"
+GROUP_TESTS = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + key
+               for key in ["S2Actions", "S3Watches", "S6Gamepad"]]
+
+
+def group_frames(root: Path, revision: str) -> dict[str, str]:
+    if (root / "revision").read_text(encoding="ascii") != revision:
+        raise ValueError("Group controls have the wrong source revision")
+    frames = {}
+    for width, height in [(397, 489), (640, 360)]:
+        for size in ("s", "m", "l"):
+            for state in ("S2", "S3", "S6"):
+                filename = f"baseline/{width}x{height}/{size}/{state}.png"
+                data = media_frames.pixels((root / filename).read_bytes(), (width, height))
+                frames[filename] = hashlib.sha256(data).hexdigest()
+    return frames
+
+
+def verify_group_frames(earlier: dict[str, str], current: dict[str, str]) -> None:
+    if len(earlier) != 18 or earlier.keys() != current.keys():
+        raise ValueError("Missing paired frames")
+    for name, digest in earlier.items():
+        if (digest == current[name]) != name.endswith("/S3.png"):
+            raise ValueError("Unexpected group image difference for " + name)
+
+
+def compare_groups(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    evidence = out / "groups"
+    evidence.mkdir()
+    work = raw / "g"
+    control = work / "p"
+    (control / "Assets").mkdir(parents=True)
+    shutil.copytree(project / "ProjectSettings", control / "ProjectSettings")
+    package = create_project(control, version, GROUP_BASE)
+    root = package / ".artifacts/media"
+    root.mkdir(parents=True)
+    (root / "request").write_text(f"baseline\n{GROUP_BASE}\n", encoding="ascii")
+    log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+    try:
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(control), "-runTests",
+                            "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter",
+                            ";".join(GROUP_TESTS), "-testResults", str(xml), "-logFile", str(log)], 360, console)
+        records = list(ET.parse(xml).iter("test-case"))
+        if code or sorted(t.get("fullname", "") for t in records) != sorted(GROUP_TESTS):
+            raise ValueError(f"Could not run each group control once (exit {code})")
+        if any(t.get("result") != "Passed" for t in records):
+            raise ValueError("The group controls did not all pass")
+        before = group_frames(root / GROUP_BASE, GROUP_BASE)
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
+        after = group_frames(out / "media", head)
+        verify_group_frames(before, after)
+        (evidence / "pairs.json").write_text(json.dumps({GROUP_BASE: before, head: after}, indent=2) + "\n", encoding="utf-8")
+    finally:
+        for file in (log, xml, console):
+            copy_text(file, evidence / file.name)
+        if (root / GROUP_BASE).is_dir():
+            shutil.copytree(root / GROUP_BASE, evidence / "original")
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -770,7 +829,7 @@ def main() -> int:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics:
-                for control in (compare_budget, compare_editors, compare_card_controls):
+                for control in (compare_budget, compare_groups, compare_editors, compare_card_controls):
                     try:
                         control(unity, raw, out, args.version, project)
                     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
