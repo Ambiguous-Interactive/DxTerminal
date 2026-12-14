@@ -97,7 +97,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(card.Q(className: "unity-toggle__label").resolvedStyle.fontSize, Is.EqualTo(primary), "toggle");
             Assert.That(card.Q(className: "terminal-actions-field-type").resolvedStyle.fontSize, Is.EqualTo(detail), "type");
             Assert.That(groups.Q(className: "terminal-actions-group-title").resolvedStyle.fontSize, Is.EqualTo(detail), "Groups");
-            Assert.That(groups.Q<Button>("ActionGroup-Layout").resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            Button group = groups.Q<Button>("ActionGroup-Layout");
+            Assert.That(group.resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            Label title = group.Q<Label>("ActionGroupName");
+            Label badge = group.Q<Label>("ActionGroupCount");
+            Label summary = group.Q<Label>("ActionGroupSummary");
+            Assert.That(title.text, Is.EqualTo("Layout"));
+            Assert.That(title.resolvedStyle.fontSize, Is.EqualTo(primary));
+            Assert.That(badge.text, Is.EqualTo("1"));
+            Assert.That(summary.text, Is.EqualTo("1 action"));
+            bool narrow = groups.layout.width < 170f;
+            Label visible = narrow ? summary : badge;
+            Label hidden = narrow ? badge : summary;
+            Assert.That(visible.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(hidden.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(visible.resolvedStyle.fontSize, Is.EqualTo(detail));
+            foreach (Label label in new[] { title, visible })
+            {
+                Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(label.resolvedStyle.color, Is.EqualTo(group.resolvedStyle.color));
+                AssertInside(label.worldBound, group.worldBound, label.name);
+            }
+            if (narrow)
+            {
+                Assert.That(title.worldBound.yMax, Is.LessThanOrEqualTo(summary.worldBound.yMin));
+            }
+            else
+            {
+                Assert.That(title.worldBound.xMax, Is.LessThanOrEqualTo(badge.worldBound.xMin));
+            }
+
             foreach (string kind in new[] { "number", "component-input", "text" })
             {
                 VisualElement input = card.Q(className: $"terminal-actions-{kind}").Q("unity-text-input");
