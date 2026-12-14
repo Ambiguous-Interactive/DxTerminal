@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -11,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, TypedDict
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -115,6 +116,14 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("total") != str(total) or root.get("passed") != str(counts["Passed"])
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
+        # Keep the method list if the upload fails. Arguments and messages stay in the report.
+        for case in cases:
+            if case.get("result") != "Failed":
+                continue
+            name = case.get("classname", "") + "." + case.get("methodname", "")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)+", name):
+                name = "(unknown method)"
+            print(f"Unity case failed {name}", file=sys.stderr, flush=True)
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
     if assembly == ASSEMBLIES["PlayMode"]:
         for required in (INPUT_TEST, PAD_TEST, SAMPLE_TEST):
@@ -396,6 +405,204 @@ def github_actions_args() -> list[str]:
     return args
 
 
+EDITOR_CONTROLS = {
+    "old": ("974bde84eed1c203e8a9ed6b6578d3dc93c27246", "project,settings"),
+    "new": ("84c5291ac3f40201ed065bff5a065b92721ca908", "project,settings"),
+}
+
+
+def stage_editor(work: Path, version: str, revision: str, states: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    code = Path(__file__).with_name("review_editors.cs.txt").read_text(encoding="utf-8")
+    code = code.replace("/* states */", ", ".join(json.dumps(name) for name in states.split(",")))
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    if text.count(marker) != 1:
+        raise ValueError("The Editor control fixture changed")
+    baseline = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    guard = "            if (_renderTexturesBefore.HasValue)"
+    if text.count(baseline) != 1 or text.count(guard) != 1:
+        raise ValueError("Unexpected render target accounting")
+    text = text.replace(baseline, "            yield return PrepareInspectorHost();\n" + baseline)
+    text = text.replace(guard, "            VerifyInspectorHost();\n" + guard)
+    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
+    return package
+
+
+def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    results: dict[str, dict[str, str]] = {}
+    for label, (revision, states) in EDITOR_CONTROLS.items():
+        work = raw / "i" / label
+        evidence = out / "inspectors" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            stage_editor(work, version, revision, states, project / "ProjectSettings")
+            assembly = ASSEMBLIES["PlayMode"]
+            test = assembly + ".TerminalSurfaceCaptureTests.CompareInspector"
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
+                                "-testResults", str(xml), "-logFile", str(log)], 240, console)
+            cases = ET.parse(xml).findall(".//test-case")
+            if code or len(cases) != 1 or cases[0].get("fullname") != test or cases[0].get("result") != "Passed":
+                raise ValueError(f"Inspector control failed at {revision} (exit {code})")
+            results[label] = {"commit": revision}
+            for state in states.split(","):
+                for width in (300, 320, 480):
+                    name = f"{state.split('.')[0]}-{width}.png"
+                    data = (work / "p/EditorReview" / name).read_bytes()
+                    rows = media_frames.pixels(data, (width, 1152))
+                    results[label][name] = hashlib.sha256(rows).hexdigest()
+        except (OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as exc:
+            failures.append(f"{label}: {exc}")
+        finally:
+            for file in (xml, log, console):
+                if file.is_file():
+                    copy_text(file, evidence / file.name)
+            for file in (work / "p/EditorReview").glob("*.png"):
+                shutil.copyfile(file, evidence / file.name)
+    (out / "inspectors/control.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    for before, after, count in (("old", "new", 6),):
+        if before in results and after in results:
+            names = (results[before].keys() & results[after].keys()) - {"commit"}
+            if len(names) != count or any(results[before][name] == results[after][name] for name in names):
+                failures.append(f"Missing change for {before} and {after}")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
+CARD_CONTROLS = {
+    "first": "9d64b479deae0c0943086f34ea17863cf8f60e97",
+    "mobile": "a076cd6ade37bae0bf08136ab8fbdeb760463389",
+    "symbols": "7611b84022614c8c68ff287b8d31604bc9057e4e",
+    "colors": "4c744d7160ea8c1491c0ff7f585ef32bf26bacfc",
+    "quick": "ad361b2e3752f08f8d66e5eb473de2d6158156d1",
+    "compose": "419fcddfc510f644ee30f71ba2b341f7eae1160b",
+    "keep": "776610fa1f09f4124f86f6d40ab74495bd759ad6",
+    "docs": "4da94605fb523ef31ffa9f268b6240477777ef35",
+    "touch": "19b495f41c1450ea99449ef88d636dc59c8d87ac"
+}
+
+VIEWS = {
+    "first": {
+        "keys": "ReviewKeyboard"
+    },
+    "mobile": {
+        "keys": "ReviewKeyboard",
+        "symbols": "ReviewSymbols"
+    },
+    "symbols": {
+        "symbols": "ReviewSymbols",
+        "watches": "ReviewClassicWatches",
+        "classic": "ReviewClassicValidation",
+        "launch": "ReviewClassicLaunch"
+    },
+    "colors": {
+        "watches": "ReviewClassicWatches",
+        "classic": "ReviewClassicValidation",
+        "launch": "ReviewClassicLaunch",
+        "correction": "ReviewValidation",
+        "palette": "ReviewShortPalette"
+    },
+    "quick": {
+        "correction": "ReviewValidation",
+        "palette": "ReviewShortPalette"
+    },
+    "compose": {
+        "resize": "ReviewResize"
+    },
+    "keep": {
+        "resize": "ReviewResize"
+    },
+    "docs": {
+        "suggestions": "CompletionReview"
+    },
+    "touch": {
+        "suggestions": "CompletionReview"
+    }
+}
+
+
+def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    source = Path(__file__).with_name("compare_views.cs.txt")
+    body = source.read_text(encoding="utf-8")
+    extra = "" if label == "first" else ", new Rect(0, 0, width, 240)"
+    (package / scene).write_text(body.replace("/* keyboard */", extra), encoding="utf-8")
+    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision / "review").mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in VIEWS[label].values()]
+    return media / revision, names, list(VIEWS[label])
+
+
+class CardResult(TypedDict):
+    revision: str
+    tests: list[str]
+    sha256: dict[str, str]
+
+
+def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    record: dict[str, CardResult] = {}
+    for label, revision in CARD_CONTROLS.items():
+        work = raw / "forms" / label
+        evidence = out / "forms" / label
+        evidence.mkdir(parents=True)
+        results = work / "PlayMode.xml"
+        log = work / "PlayMode.log"
+        console = work / "console.log"
+        try:
+            media, names, layouts = stage_cards(work, version, revision, project / "ProjectSettings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            tests = list(ET.parse(results).iter("test-case"))
+            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
+                raise ValueError(f"Failed input controls at {revision} (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Source revision mismatch")
+            hashes = {}
+            for theme in layouts:
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    data = (media / "review" / name).read_bytes()
+                    if theme == "palette":
+                        size = (640, 360) if layout == "wide" else (397, 489)
+                    media_frames.pixels(data, size)
+                    hashes[name] = hashlib.sha256(data).hexdigest()
+            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
+            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, results, console):
+                copy_text(file, evidence / file.name)
+            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
+                shutil.copyfile(frame, evidence / frame.name)
+    if len(record) == len(CARD_CONTROLS):
+        for view in {name for group in VIEWS.values() for name in group}:
+            before, after = [record[key] for key, group in VIEWS.items() if view in group]
+            if all(before["sha256"][f"{view}-{width}.png"] == after["sha256"][f"{view}-{width}.png"]
+                   for width in ("wide", "touch")):
+                failures.append(f"No change in {view}")
+    report = {"forms": record, "errors": failures}
+    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -450,6 +657,12 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics:
+                for control in (compare_editors, compare_card_controls):
+                    try:
+                        control(unity, raw, out, args.version, project)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"{control.__name__}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
