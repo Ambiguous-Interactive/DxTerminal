@@ -77,7 +77,7 @@ namespace Fixtures
                     )
                     .ToArray()
             );
-            if (expected == "play")
+            if (string.Equals(expected, "play", StringComparison.Ordinal))
             {
                 string text = generated.ToString();
                 Assert.DoesNotContain(".Developer", text, StringComparison.Ordinal);
