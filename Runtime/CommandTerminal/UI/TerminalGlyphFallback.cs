@@ -32,6 +32,27 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private uint[] _scalar;
 #endif
 
+        internal static bool IsSymbol(string value, int index)
+        {
+            if (char.IsSymbol(value, index))
+            {
+                return true;
+            }
+
+            // A keycap ends with an enclosing mark. Its base can include the emoji variation selector.
+            if (value[index] != '\u20e3' || index == 0)
+            {
+                return false;
+            }
+            int start = value[index - 1] == '\ufe0f' ? index - 2 : index - 1;
+            if (start < 0)
+            {
+                return false;
+            }
+            char key = value[start];
+            return key == '#' || key == '*' || ('0' <= key && key <= '9');
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetFonts()
         {
@@ -147,7 +168,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             bool found = false;
             for (int i = 0; i < value.Length; ++i)
             {
-                if (!char.IsSymbol(value, i))
+                if (!IsSymbol(value, i))
                 {
                     continue;
                 }

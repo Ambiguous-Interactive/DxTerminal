@@ -461,6 +461,21 @@
             }
         }
 
+        [Test]
+        public void SymbolLookupIncludesKeycapsAndSkipsLettersAndUnrelatedMarks()
+        {
+            Assert.That(TerminalGlyphFallback.IsSymbol("1\ufe0f\u20e3", 2), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("#\u20e3", 1), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("*\ufe0f\u20e3", 2), Is.True);
+            Assert.That(TerminalGlyphFallback.IsSymbol("1", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\u20e3", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\ufe0f\u20e3", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("a\u20e3", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("a\u0301", 1), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("\U00010400", 0), Is.False);
+            Assert.That(TerminalGlyphFallback.IsSymbol("🔒", 0), Is.True);
+        }
+
         [UnityTest]
         public IEnumerator AssignedFontFillsAllFourSymbolCategories()
         {
