@@ -1,6 +1,6 @@
-#if ENABLE_INPUT_SYSTEM && UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
+#if ENABLE_INPUT_SYSTEM && UNITY_EDITOR
     using System.Collections;
     using UnityEngine.InputSystem;
     using UnityEngine.TestTools;
@@ -30,5 +30,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
     }
-}
 #endif
+}
