@@ -21,7 +21,7 @@
         full states, completion hints, the command palette, the closed state)
         plus the blank negative control that proves the bounds can fail - the
         closed-state capture shares that expected-incomplete contract - and
-        the light and dark theme surfaces, and the IMGUI inspector surfaces
+        the light and dark theme surfaces, and the UI Toolkit inspector surfaces
         of the package's custom editors. Each capture writes a PNG and a
         manifest under .artifacts/t4/ and asserts the pixel bounds; teardown
         asserts zero RenderTexture leaks. Requires a graphics device, so a
@@ -91,17 +91,6 @@
          */
         private const int SelectionChannelDelta = 8;
         private const int MinimumSelectionPixels = 100;
-
-        private const float InspectorWidth = 520f;
-        private const float InspectorHeight = 780f;
-        private const int InspectorRepaintFloor = 3;
-
-        /*
-            Repaint-probe headroom: a visible Game View repaints within a few
-            frames; anything longer means the game view is missing or
-            occluded, which the inspector capture needs.
-         */
-        private const int InspectorRepaintProbeFrames = 30;
 
         /*
             Keep in sync with T4_DEFAULT_SCENARIOS in
@@ -257,6 +246,20 @@
             Assert.That(outcome.Violations, Is.Empty, "Capture met the pixel bounds: " + string.Join("; ", outcome.Violations));
             Assert.That(outcome.Manifest != null, "Every capture records a manifest next to its PNG");
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
+        }
+
+        private static void AssertThemeBackground(VisualElement container, Color expected)
+        {
+            Color actual = container.resolvedStyle.backgroundColor;
+#if UNITY_2022_3
+            Assert.That(actual.r, Is.EqualTo(expected.r));
+            Assert.That(actual.g, Is.EqualTo(expected.g));
+            Assert.That(actual.b, Is.EqualTo(expected.b));
+            // Unity 2022.3 stores the resolved USS alpha in eight bits.
+            Assert.That(Mathf.Abs(actual.a - expected.a) * 255f, Is.LessThanOrEqualTo(0.50001f));
+#else
+            Assert.AreEqual(expected, actual);
+#endif
         }
 
         private static IEnumerator SelectTextRange(TextField field, int cursorIndex, int selectIndex)
@@ -549,10 +552,107 @@
             AssertAcceptable(_lastOutcome);
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CapturesSetupWindowAt300And480()
+        {
+            yield return SpawnTerminal(useEditorDefaults: true);
+            _terminal.SetState(TerminalState.OpenSmall);
+            yield return WaitForTerminalInputVisible();
+            _terminal.SetCursorBlinkPaused(true);
+            Type type = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow, WallstopStudios.DxCommandTerminal.Editor", true);
+            foreach (int width in new[] { 300, 480 })
+            {
+                string name = "CapturesSetupWindow" + width;
+                RenderTexture target = AttachRenderTarget(name, width, 584);
+                UnityEditor.EditorWindow window = (UnityEditor.EditorWindow)ScriptableObject.CreateInstance(type);
+                GameObject host = new("Setup preview");
+                try
+                {
+                    host.SetActive(false);
+                    UIDocument document = host.AddComponent<UIDocument>();
+                    document.panelSettings = _panelSettings;
+                    document.sortingOrder = 1000;
+                    host.SetActive(true);
+                    const System.Reflection.BindingFlags flags =
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    type.GetMethod("CreateGUI", flags).Invoke(window, Array.Empty<object>());
+                    VisualElement content = window.rootVisualElement;
+                    VisualElement root = document.rootVisualElement;
+                    root.Add(content);
+                    content.style.width = width;
+                    content.style.height = 584;
+                    content.style.flexShrink = 0;
+                    yield return SettleRenders();
+                    DropdownField choice = content.Q<DropdownField>("Theme");
+                    Assert.That(choice.panel, Is.Not.Null);
+                    choice.index = 1;
+                    Assert.That(content.Q("ThemePreview").ClassListContains("dx-paper-theme"), Is.True);
+                    if (width == 300)
+                    {
+                        choice.index = 0;
+                    }
+                    yield return SettleRenders();
+                    _lastOutcome = FinishCapture(name, target, CaptureBounds.Default(), root);
+                    AssertAcceptable(_lastOutcome);
+                    foreach (Button button in content.Query<Button>().ToList())
+                    {
+                        if (string.IsNullOrEmpty(button.text))
+                        {
+                            continue;
+                        }
+
+                        Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(-1), button.text);
+                        Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(width + 1), button.text);
+                        Assert.That(button.layout.height, Is.GreaterThan(0), button.text);
+                    }
+                    Assert.That(content.Q<Button>("CreateTerminal").worldBound.yMax, Is.LessThanOrEqualTo(585));
+                    content.RemoveFromHierarchy();
+                }
+                finally
+                {
+                    Object.DestroyImmediate(window);
+                    Object.Destroy(host);
+                    DetachRenderTarget(target);
+                }
+                yield return null;
+            }
+        }
+#endif
+
+        private static void AssertCommandInk(TerminalSurfaceCapture.CapturedFrame plain, TerminalSurfaceCapture.CapturedFrame hidden, Rect field, float panelWidth)
+        {
+            Assert.That(hidden.Width, Is.EqualTo(plain.Width));
+            Assert.That(hidden.Height, Is.EqualTo(plain.Height));
+            float scale = plain.Width / panelWidth;
+            int left = Mathf.Clamp(Mathf.FloorToInt(field.xMin * scale), 0, plain.Width);
+            int right = Mathf.Clamp(Mathf.CeilToInt(field.xMax * scale), 0, plain.Width);
+            int top = Mathf.Clamp(Mathf.FloorToInt(field.yMin * scale), 0, plain.Height);
+            int bottom = Mathf.Clamp(Mathf.CeilToInt(field.yMax * scale), 0, plain.Height);
+            int columns = 0;
+            for (int x = left; x < right; ++x)
+            {
+                for (int y = top; y < bottom; ++y)
+                {
+                    int index = (plain.Height - 1 - y) * plain.Width + x;
+                    Color32 backdrop = hidden.Pixels[index];
+                    int rgb = (backdrop.r << 16) | (backdrop.g << 8) | backdrop.b;
+                    if (MaxInvarianceChannelDelta < InkDelta(plain.Pixels[index], rgb))
+                    {
+                        ++columns;
+                        break;
+                    }
+                }
+            }
+            Assert.That(columns, Is.GreaterThanOrEqualTo(60), "A blinking caret or a change outside the field cannot stand in for native command text.");
+        }
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
             yield return SpawnTerminal(useEditorDefaults: true);
+            // The open animation can still be moving the field after it accepts focus.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForTerminalInputVisible();
             Assert.That(_terminal.CurrentTheme, Is.EqualTo("dx-dark-theme"));
@@ -577,14 +677,10 @@
             try
             {
                 yield return SettleRenders();
-                int attempts = FrameBudget;
-                do
-                {
-                    field.SelectRange(caret, caret);
-                    yield return null;
-                } while (0 < --attempts && field.cursorIndex != caret);
-
-                Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                yield return SelectTextRange(field, caret, caret);
+                ClearCaptureTarget(target);
+                yield return SettleRenders();
+                Rect bounds = field.worldBound;
                 Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                 VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
                 Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--dxt-syn-number"), out Color number), Is.True);
@@ -599,19 +695,27 @@
                 CaptureOutcome highlighted = FinishCapture(scenario + "-highlighted", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(highlighted);
 
-                StyleColor nativeColor = nativeText.style.color;
+                CommandInputHighlight highlight = _terminal._commandInputHighlight;
+                Assert.That(nativeText, Is.SameAs(highlight.NativeText));
                 overlay.style.display = DisplayStyle.None;
-                nativeText.style.color = StyleKeyword.Null;
+                highlight.SetNativeTextVisible(true);
                 try
                 {
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
                     Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Positive);
                     CaptureOutcome plain = FinishCapture(scenario + "-plain", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(plain);
                     Assert.That(TerminalSurfaceCapture.DescribeFrameMismatch(plain.Frame.Value, highlighted.Frame.Value, MaxInvarianceChannelDelta), Is.Not.Null);
 
-                    nativeText.style.color = Color.clear;
+                    highlight.SetNativeTextVisible(false);
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
+                    Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Zero);
                     CaptureOutcome hidden = FinishCapture(scenario + "-hidden", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(hidden);
                     Assert.That(
@@ -619,10 +723,11 @@
                         Is.Not.Null,
                         "The native text draws when the overlay hides (#497)"
                     );
+                    AssertCommandInk(plain.Frame.Value, hidden.Frame.Value, bounds, field.panel.visualTree.worldBound.width);
                 }
                 finally
                 {
-                    nativeText.style.color = nativeColor;
+                    highlight.SetNativeTextVisible(false);
                     overlay.style.display = DisplayStyle.Flex;
                 }
             }
@@ -1324,6 +1429,7 @@
             yield return null;
             _palette._input.value = PaletteQuery;
             yield return WaitForPaletteRows(PaletteQuery);
+            yield return SelectTextRange(_palette._input, PaletteQuery.Length, PaletteQuery.Length);
             _terminal.SetCursorBlinkPaused(true);
 
             string scenario = nameof(CapturesCommandPaletteSurface);
@@ -1706,9 +1812,9 @@
             List<CaptureOutcome> themed = new List<CaptureOutcome>(2);
             VisualElement container = _terminal._uiDocument.rootVisualElement.Q("TerminalContainer");
             yield return CaptureThemedSurface(LightThemeName, LightScenarioName, themed, band);
-            Assert.AreEqual(new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f));
             yield return CaptureThemedSurface(DarkThemeName, DarkScenarioName, themed, band);
-            Assert.AreEqual(new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f));
             AssertAcceptable(themed[0]);
             AssertAcceptable(themed[1]);
 
@@ -1734,13 +1840,6 @@
             );
         }
 
-        /*
-            IMGUI inspector surfaces of the package's custom editors, drawn
-            through an InspectorDrawSurface that redirects the game view's
-            IMGUI pass into the capture target. The closed terminal
-            contributes no pixels, so each capture shows only the inspector
-            surface under test.
-         */
         [UnityTest]
         public IEnumerator CapturesTerminalUIInspectorSurface()
         {
@@ -1749,7 +1848,7 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
             yield return CaptureInspectorSurface(nameof(CapturesTerminalUIInspectorSurface), _terminal);
             AssertAcceptable(_lastOutcome);
         }
@@ -1762,8 +1861,8 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
-            yield return CaptureInspectorSurface(nameof(CapturesThemePackInspectorSurface), LoadPack<TerminalThemePack>(ThemePackPath));
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            yield return CaptureInspectorSurface(nameof(CapturesThemePackInspectorSurface), LoadPack<TerminalThemePack>(DxThemePackPath));
             AssertAcceptable(_lastOutcome);
         }
 
@@ -1775,8 +1874,8 @@
                 Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
             }
 
-            yield return SpawnTerminal();
-            yield return CaptureInspectorSurface(nameof(CapturesFontPackInspectorSurface), LoadPack<TerminalFontPack>(FontPackPath));
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            yield return CaptureInspectorSurface(nameof(CapturesFontPackInspectorSurface), LoadPack<TerminalFontPack>(TargetFontPackPath));
             AssertAcceptable(_lastOutcome);
         }
 
@@ -1786,6 +1885,33 @@
             harness can reject blank output instead of approving every
             capture.
          */
+        [UnityTest]
+        public IEnumerator CapturesPaletteAndAssetInspectorSurfaces()
+        {
+            if (!EditorInspectorCapture.IsSupported)
+            {
+                Assert.Ignore(EditorInspectorCapture.UnsupportedReason);
+            }
+
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, useEditorDefaults: true);
+            CommandPaletteUI palette = _surfaceObject.AddComponent<CommandPaletteUI>();
+            palette._uiDocument = _terminal._uiDocument;
+            palette._themePack = _terminal._themePack;
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            TerminalBuildProfile build = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                yield return CaptureInspectorSurface("CapturesQuickLaunchInspector", palette);
+                yield return CaptureInspectorSurface("CapturesSemanticThemeInspector", theme);
+                yield return CaptureInspectorSurface("CapturesBuildProfileInspector", build);
+            }
+            finally
+            {
+                Object.Destroy(theme);
+                Object.Destroy(build);
+            }
+        }
+
         [UnityTest]
         public IEnumerator BlankRenderFailsBounds()
         {
@@ -2340,18 +2466,26 @@
             TextField field = _terminal._commandInput;
             field.value = TargetInputLine;
             field.Focus();
-            TextSelectionFixture.PrepareCaret(field);
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && field.cursorIndex != TargetInputLine.Length)
-            {
-                field.SelectRange(TargetInputLine.Length, TargetInputLine.Length);
-                yield return null;
-            }
-
             _terminal.SetCursorBlinkPaused(true);
-            yield return CaptureSurface(scenario + "-terminal", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
-            AssertAcceptable(_lastOutcome);
-            Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+            string terminalFrame = scenario + "-terminal";
+            RenderTexture target = AttachRenderTarget(terminalFrame, TargetCaptureWidth, TargetCaptureHeight);
+            try
+            {
+                // Unity 2022.3 can reset selection while switching the panel to the capture size.
+                yield return SettleRenders();
+                yield return SelectTextRange(field, TargetInputLine.Length, TargetInputLine.Length);
+                yield return SettleRenders();
+                _lastOutcome = FinishCapture(terminalFrame, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+                TextSelectionFixture.PrepareCaret(field);
+                Assert.That(field.value, Is.EqualTo(TargetInputLine));
+                Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+                Assert.That(field.selectIndex, Is.EqualTo(TargetInputLine.Length), "The capture has no active selection");
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
 
             SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
             yield return WaitSeconds(SimulatedClickSeconds);
@@ -2525,7 +2659,10 @@
         {
             Terminal.Log("capture-input ready");
             _terminal.SetCursorBlinkPaused(true);
+            yield return SettleRenders();
             _terminal._commandInput.Focus();
+            yield return null;
+            Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input has focus before capture");
             yield return CaptureSurface(scenario + "TerminalFocused", CaptureBounds.Default(), TerminalBandRegion());
             AssertAcceptable(_lastOutcome);
             Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input holds focus");
@@ -2660,43 +2797,29 @@
             yield return SelectTextRange(field, cursorIndex, selectIndex);
         }
 
-        /*
-            Inspector captures bypass the panel entirely: the draw surface
-            paints the inspector into a standalone target during game view
-            repaints, so the wait floors on real repaint passes instead of
-            frame counts, and a missing or occluded Game View fails fast
-            with its own diagnostic.
-         */
         private IEnumerator CaptureInspectorSurface(string scenario, UnityEngine.Object target)
         {
-            RenderTexture renderTarget = CreateRenderTarget(scenario);
-            EditorInspectorCapture.InspectorScope inspector = EditorInspectorCapture.Attach(_surfaceObject, target, renderTarget, InspectorWidth, InspectorHeight);
-            try
+            foreach ((int width, int height, string suffix) in new[] { (397, 489, ""), (300, 1560, "-300"), (480, 1480, "-480") })
             {
-                InspectorDrawSurface surface = _surfaceObject.GetComponent<InspectorDrawSurface>();
-                Assert.That(surface != null, "Sanity: the inspector draw surface attached");
-                yield return WaitFrames(InspectorRepaintProbeFrames);
-                Assert.GreaterOrEqual(surface.RepaintCount, 1, "The Game View repainted the inspector; inspector capture needs a " + "visible Game View");
-                int frameBudget = FrameBudget;
-                while (0 < frameBudget-- && surface.RepaintCount < InspectorRepaintFloor)
-                {
-                    yield return null;
-                }
-
-                Assert.GreaterOrEqual(surface.RepaintCount, InspectorRepaintFloor, "The game view painted the inspector into the capture target");
-                yield return WaitFrames(SettleFrames);
-                _lastOutcome = FinishCapture(scenario, renderTarget, CaptureBounds.Default(), null);
-            }
-            finally
-            {
+                string name = scenario + suffix;
+                RenderTexture surface = AttachRenderTarget(name, width, height);
                 try
                 {
-                    inspector.Dispose();
+                    using EditorInspectorCapture.InspectorScope inspector = new(target, _panelSettings);
+                    VisualElement content = inspector.Content;
+                    content.style.width = width;
+                    yield return SettleRenders();
+                    Assert.That(content.panel, Is.Not.Null);
+                    Assert.That(content.layout.width, Is.EqualTo(width).Within(1f));
+                    Assert.That(content.Q<Label>(className: "dx-title"), Is.Not.Null);
+                    _lastOutcome = FinishCapture(name, surface, CaptureBounds.Default(), content);
+                    AssertAcceptable(_lastOutcome);
                 }
                 finally
                 {
-                    DetachRenderTarget(renderTarget);
+                    DetachRenderTarget(surface);
                 }
+                yield return null;
             }
         }
 

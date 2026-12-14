@@ -58,6 +58,20 @@
         private static readonly Dictionary<string, KeyControl> _memoControls = new(StringComparer.Ordinal);
 #endif
 
+        internal static InputMode DefaultInputMode
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                return InputMode.NewInputSystem;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+                return InputMode.LegacyInputSystem;
+#else
+                return default;
+#endif
+            }
+        }
+
         private static readonly Dictionary<string, KeyCode> KeyCodeMapping = new(StringComparer.OrdinalIgnoreCase)
         {
             { "~", KeyCode.BackQuote },

@@ -70,6 +70,7 @@
     "unity:mcp:configure": "npm --prefix tooling~ run unity:mcp:configure --",
     "unity:mcp:bridge": "npm --prefix tooling~ run unity:mcp:bridge --",
     "unity:mcp:install-capture": "npm --prefix tooling~ run unity:mcp:install-capture --",
+    "unity:mcp:capture": "npm --prefix tooling~ run unity:mcp:capture --",
     "unity:capture": "npm --prefix tooling~ run unity:capture --",
     "unity:tests": "npm --prefix tooling~ run unity:tests --",
     "mcp:grammar": "npm --prefix tooling~ run mcp:grammar",
