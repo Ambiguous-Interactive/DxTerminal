@@ -125,6 +125,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(inherited == project, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+p"));
+                Assert.That(palette.TryResolveShortcutSettings(out inherited), Is.True);
+                Assert.That(inherited == project, Is.True);
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, project, "ctrl+y"), Is.True);
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+y"));
+                palette.toggleHotkey = "f7";
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("f7"));
+
                 palette._settings = assigned;
                 palette._useLocalShortcut = true;
                 Assert.That(palette.TryResolveShortcutSettings(out TerminalSettings selected), Is.True);

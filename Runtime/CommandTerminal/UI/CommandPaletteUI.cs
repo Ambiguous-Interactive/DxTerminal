@@ -308,6 +308,7 @@
         private TerminalSignatureCard _signatureCard;
         private int _lastObservedCaret = -1;
         private int _lastRawCursorIndex = -1;
+        private string _lastSharedShortcut = DefaultShortcut;
         private string _activeQuery = string.Empty;
         private string _ghost;
         private string _matchTag = "<u>";
@@ -1060,8 +1061,10 @@
 
         internal bool TryResolveShortcutSettings(out TerminalSettings settings)
         {
-            // Keep customized shortcuts from scenes saved before recording was available.
-            if (_settings == null && (_useLocalShortcut || !string.Equals(toggleHotkey, DefaultShortcut, StringComparison.Ordinal)))
+            // Older scenes and scripts can set the public field without recording a local shortcut.
+            bool customized =
+                !string.Equals(toggleHotkey, DefaultShortcut, StringComparison.Ordinal) && !string.Equals(toggleHotkey, _lastSharedShortcut, StringComparison.Ordinal);
+            if (_settings == null && (_useLocalShortcut || customized))
             {
                 settings = null;
                 return false;
@@ -1075,7 +1078,8 @@
         {
             if (TryResolveShortcutSettings(out TerminalSettings settings))
             {
-                toggleHotkey = settings.paletteToggleHotkey;
+                _lastSharedShortcut = settings.paletteToggleHotkey;
+                toggleHotkey = _lastSharedShortcut;
             }
         }
 
