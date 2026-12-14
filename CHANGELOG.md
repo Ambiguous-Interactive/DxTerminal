@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add build profiles to select command tiers, terminal UI and opening gestures for each build ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Add Quick launch and pack inspectors with contrast checks and color repair for theme assets ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add **Tools > DxTerminal > Setup...** to preview a theme and choose where the terminal opens ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
@@ -29,6 +30,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
