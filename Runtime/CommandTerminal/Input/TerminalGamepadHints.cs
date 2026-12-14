@@ -22,10 +22,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
         private InputAction _toggle;
         private bool _bindingsChanged;
 
-        internal TerminalGamepadHints(VisualElement terminal, VisualElement actions)
+        internal TerminalGamepadHints(VisualElement terminal, VisualElement row)
         {
             _terminal = terminal;
-            _row = new VisualElement { name = "ActionPadHints", pickingMode = PickingMode.Ignore };
+            _row = row;
             _row.AddToClassList("terminal-pad-hints");
             _submit = new Hint(_row, "PadSubmit", "Select");
             _cancel = new Hint(_row, "PadCancel", "Close");
@@ -35,7 +35,6 @@ namespace WallstopStudios.DxCommandTerminal.Input
             _chord = new Label("Hold View + Menu 1 s to close") { name = "PadChord", pickingMode = PickingMode.Ignore };
             _chord.AddToClassList("terminal-pad-chord");
             _row.Add(_chord);
-            actions.parent.Insert(actions.parent.IndexOf(actions) + 1, _row);
             _terminal.RegisterCallback<FocusInEvent>(OnFocus);
             _terminal.RegisterCallback<KeyDownEvent>(HideForOtherInput, TrickleDown.TrickleDown);
             _terminal.RegisterCallback<PointerDownEvent>(HideForOtherInput, TrickleDown.TrickleDown);

@@ -24,6 +24,7 @@
     public sealed class TerminalUI : MonoBehaviour
     {
         private const int MinimumVisibleLogHeight = 30;
+        private const int MinimumGamepadActionsHeight = 96;
 
         // A short log fits a small panel and can keep its native selection without a recycler.
         private const int InlineLogLimit = 16;
@@ -525,6 +526,7 @@
         private Button _actionsTabButton;
         private Label _logTabCount;
         private TerminalActionsView _actionsView;
+        private VisualElement _actionPadHints;
         private TerminalWatchesView _watchesView;
         private Button _watchesTabButton;
         private Label _watchesTabCount;
@@ -2654,6 +2656,7 @@
 #endif
             _logTabCount = null;
             _actionsView = null;
+            _actionPadHints = null;
             _expandedSequence = null;
             _lastSeenBuffer = null;
             _lastSeenFilterGeneration = null;
@@ -3054,6 +3057,19 @@
             return true;
         }
 
+        internal VisualElement CreateActionPadHints()
+        {
+            VisualElement actions = _actionsView?.Root;
+            if (actions?.parent == null)
+            {
+                return null;
+            }
+
+            _actionPadHints = new VisualElement { name = "ActionPadHints", pickingMode = PickingMode.Ignore };
+            actions.parent.Insert(actions.parent.IndexOf(actions) + 1, _actionPadHints);
+            return _actionPadHints;
+        }
+
         internal float ResetWindowIdempotent(Rect viewport, Rect safeArea, Vector2 screenSize)
         {
             VisualElement root = _terminalContainer?.parent;
@@ -3082,8 +3098,9 @@
             float fullHeight = height * maxHeight;
             float smallHeight = fullHeight * smallTerminalRatio;
             float logRowFloor = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight;
+            float toolbarHeight = _logToolbar?.layout.height ?? 0f;
             float controlsHeight =
-                (_logToolbar?.layout.height ?? 0f)
+                toolbarHeight
                 + (_inputContainer?.layout.height ?? 0f)
                 + (_completionView?.Panel.layout.height ?? 0f)
                 + (_validationView?.Root.layout.height ?? 0f)
@@ -3110,6 +3127,18 @@
                 // Two fixed rows ensure any scroll offset still displays one unclipped log line.
                 float minimumLogHeight = Math.Max(MinimumVisibleLogHeight, logRowFloor * 2f);
                 smallHeight = Math.Min(fullHeight, Math.Max(smallHeight, controlsHeight + minimumLogHeight));
+            }
+            if (_activeTab == TerminalTab.Actions && _actionPadHints?.parent != null)
+            {
+                // Leave room for the focused control even when the button hints wrap.
+                float hintsHeight = _actionPadHints.layout.height;
+                float fit = toolbarHeight + hintsHeight + MinimumGamepadActionsHeight;
+                if (0f < hintsHeight && float.IsFinite(fit))
+                {
+                    float minimumHeight = Math.Min(height, fit);
+                    fullHeight = Math.Max(fullHeight, minimumHeight);
+                    smallHeight = Math.Max(smallHeight, minimumHeight);
+                }
             }
             float popupHeight = _completionView?.MinimumHeight ?? 0f;
             if (0f < popupHeight && _logScrollView != null && _inputContainer != null)
@@ -3608,6 +3637,7 @@
                 _syntaxStyleRoot.RemoveFromHierarchy();
             }
             _actionsView = null;
+            _actionPadHints = null;
             uiRoot.Clear();
             VisualElement root = new();
             uiRoot.Add(root);
