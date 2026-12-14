@@ -2,6 +2,7 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
     using System.Collections;
+    using System.Collections.Generic;
     using Backend;
     using DxCommandTerminal.Editor;
     using DxCommandTerminal.Editor.CustomEditors;
@@ -504,6 +505,94 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.white, Color.black), Is.EqualTo(-107.88).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.gray, Color.gray), Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SettingsBindEveryVisiblePropertyOnce(bool projectPage)
+        {
+            TerminalSettings settings = ScriptableObject.CreateInstance<TerminalSettings>();
+            try
+            {
+                using SerializedObject serialized = new(settings);
+                VisualElement contents = TerminalSettingsEditor.Fields(serialized, projectPage);
+                List<string> bound = new();
+                contents
+                    .Query<BindableElement>()
+                    .ForEach(field =>
+                    {
+                        if (!string.IsNullOrEmpty(field.bindingPath))
+                        {
+                            bound.Add(field.bindingPath);
+                        }
+                    });
+                List<string> visible = new();
+                using SerializedProperty property = serialized.GetIterator();
+                bool descend = true;
+                while (property.NextVisible(descend))
+                {
+                    descend = false;
+                    if (!string.Equals(property.propertyPath, "m_Script", System.StringComparison.Ordinal))
+                    {
+                        visible.Add(property.propertyPath);
+                    }
+                }
+                Assert.That(bound, Is.EquivalentTo(visible));
+                Assert.That(contents.Q<Foldout>("General") != null, Is.EqualTo(projectPage));
+                Assert.That(serialized.hasModifiedProperties, Is.False);
+                Assert.That(TerminalBuildProvider.Create().settingsPath, Is.EqualTo(TerminalBuildProvider.SettingsPath));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsFitNarrowInspectorsAndKeepUndoAndMinimumValues()
+        {
+            TerminalSettings settings = ScriptableObject.CreateInstance<TerminalSettings>();
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(settings);
+            Host host = ScriptableObject.CreateInstance<Host>();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                VisualElement contents = editor.CreateInspectorGUI();
+                host.Mount();
+                host.Surface.Add(contents);
+                contents.Bind(editor.serializedObject);
+                int initial = settings.historyBufferSize;
+                float rate = settings.watchesSampleRate;
+                foreach (int width in new[] { 300, 320, 480 })
+                {
+                    host.SetWidth(contents, width);
+                    yield return null;
+                    yield return null;
+                    AssertFits(contents, width);
+                }
+                Assert.That(settings.historyBufferSize, Is.EqualTo(initial));
+                Assert.That(settings.watchesSampleRate, Is.EqualTo(rate));
+                Undo.IncrementCurrentGroup();
+                int edit = Undo.GetCurrentGroup();
+                contents.Q<IntegerField>(nameof(TerminalSettings.historyBufferSize)).value = -1;
+                contents.Q<FloatField>(nameof(TerminalSettings.watchesSampleRate)).value = 0.25f;
+                yield return null;
+                Assert.That(settings.historyBufferSize, Is.EqualTo(1));
+                Assert.That(settings.watchesSampleRate, Is.EqualTo(0.5f));
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(edit);
+                yield return null;
+                Assert.That(settings.historyBufferSize, Is.EqualTo(initial));
+                Assert.That(settings.watchesSampleRate, Is.EqualTo(rate));
+            }
+            finally
+            {
+                host.Release();
+                Undo.RevertAllDownToGroup(group);
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [UnityTest]

@@ -32,6 +32,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).

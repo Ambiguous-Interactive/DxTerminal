@@ -14,42 +14,113 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     [CustomEditor(typeof(TerminalSettings))]
     internal sealed class TerminalSettingsEditor : Editor
     {
-        internal static VisualElement Fields(SerializedObject serialized)
+        internal static VisualElement Fields(SerializedObject serialized, bool projectPage = false)
         {
-            VisualElement fields = new();
-            using SerializedProperty property = serialized.GetIterator();
-            bool enterChildren = true;
-            while (property.NextVisible(enterChildren))
+            TerminalSettings settings = (TerminalSettings)serialized.targetObject;
+            VisualElement root = TerminalEditorControls.Inspector(
+                projectPage ? "DxTerminal" : "Terminal settings",
+                projectPage ? "Project defaults for the terminal and Quick launch." : "Session values for components that use this asset."
+            );
+            if (projectPage)
             {
-                enterChildren = false;
-                if (string.Equals(property.propertyPath, "m_Script", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                fields.Add(new PropertyField(property.Copy()));
-                if (string.Equals(property.propertyPath, nameof(TerminalSettings.disabledCommands), StringComparison.Ordinal))
-                {
-                    fields.Add(
-                        new Button(() =>
-                        {
-                            ShowCommands(serialized);
-                        })
-                        {
-                            text = "Disable a command",
-                        }
-                    );
-                    fields.Add(
-                        new Button(() =>
-                        {
-                            CleanUp(serialized);
-                        })
-                        {
-                            text = "Remove blanks and duplicates",
-                        }
-                    );
-                }
+                Foldout asset = TerminalEditorControls.Section(root, "General");
+                asset.Add(TerminalEditorStyles.Text("An asset assigned to a component overrides these defaults.", "dx-detail"));
+                asset.Add(
+                    new Button(() =>
+                    {
+                        Selection.activeObject = settings;
+                        EditorGUIUtility.PingObject(settings);
+                    })
+                    {
+                        text = "Select settings asset",
+                        tooltip = AssetDatabase.GetAssetPath(settings),
+                    }
+                );
             }
-            return fields;
+
+            Foldout logs = TerminalEditorControls.Section(root, "Log and history");
+            Bind(logs, "Log entries", nameof(TerminalSettings.logBufferSize), new CountField(1));
+            Bind(logs, "History entries", nameof(TerminalSettings.historyBufferSize), new CountField(1));
+            Check(logs, "Skip consecutive duplicates", nameof(TerminalSettings.skipSameCommandsInHistory));
+            Check(logs, "Include Unity messages", nameof(TerminalSettings.logUnityMessages));
+            Bind(logs, "Stack traces", nameof(TerminalSettings.stackTraceMode), new EnumField(settings.stackTraceMode));
+            logs.Add(new PropertyField(serialized.FindProperty(nameof(TerminalSettings.ignoredLogTypes)), "Ignored log types"));
+
+            Foldout input = TerminalEditorControls.Section(root, "Input");
+            Bind(input, "Caret", nameof(TerminalSettings.inputCaret), new TextField());
+            Bind(input, "Blink time (ms)", nameof(TerminalSettings.cursorBlinkRateMilliseconds), new CountField(0));
+            Bind(input, "Show hints", nameof(TerminalSettings.hintDisplayMode), new EnumField(settings.hintDisplayMode));
+            Check(input, "Make hints clickable", nameof(TerminalSettings.makeHintsClickable));
+            Bind(input, "Quick launch", nameof(TerminalSettings.paletteToggleHotkey), new TextField());
+
+            Foldout watches = TerminalEditorControls.Section(root, "Watches");
+            Check(watches, "Show pinned values", nameof(TerminalSettings.watchesHudEnabled));
+            Bind(watches, "Corner", nameof(TerminalSettings.watchesHudCorner), new EnumField(settings.watchesHudCorner));
+            Bind(watches, "Max rows", nameof(TerminalSettings.watchesHudMaxRows), new CountField(1));
+            Bind(watches, "Samples (Hz)", nameof(TerminalSettings.watchesSampleRate), new RateField());
+
+            Foldout commands = TerminalEditorControls.Section(root, "Commands");
+            Check(commands, "Reset state on start", nameof(TerminalSettings.resetStateOnInit));
+            Check(commands, "Ignore built-in commands", nameof(TerminalSettings.ignoreDefaultCommands));
+            commands.Add(new PropertyField(serialized.FindProperty(nameof(TerminalSettings.disabledCommands)), "Disabled commands"));
+            commands.Add(
+                new Button(() =>
+                {
+                    ShowCommands(serialized);
+                })
+                {
+                    text = "Disable a command",
+                }
+            );
+            commands.Add(
+                new Button(() =>
+                {
+                    CleanUp(serialized);
+                })
+                {
+                    text = "Remove blanks and duplicates",
+                }
+            );
+
+            Foldout builds = TerminalEditorControls.Section(root, "Builds");
+            Bind(builds, "Profile", nameof(TerminalSettings.buildProfile), new ObjectField { objectType = typeof(TerminalBuildProfile), allowSceneObjects = false });
+            if (projectPage)
+            {
+                builds.Add(
+                    new Button(() =>
+                    {
+                        SettingsService.OpenProjectSettings(TerminalBuildProvider.SettingsPath);
+                    })
+                    {
+                        text = "Edit build profiles",
+                    }
+                );
+            }
+            else
+            {
+                builds.Add(TerminalEditorStyles.Text("Builds use only the project default asset.", "dx-detail"));
+            }
+            return root;
+
+            void Bind(VisualElement parent, string label, string path, BindableElement field)
+            {
+                field.name = path;
+                field.bindingPath = path;
+                field.tooltip = serialized.FindProperty(path).tooltip;
+                TerminalEditorControls.Field(parent, label, field);
+            }
+
+            void Check(VisualElement parent, string label, string path)
+            {
+                parent.Add(
+                    new Toggle(label)
+                    {
+                        name = path,
+                        bindingPath = path,
+                        tooltip = serialized.FindProperty(path).tooltip,
+                    }
+                );
+            }
         }
 
         internal static void Disable(SerializedObject serialized, string command)
@@ -130,6 +201,38 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         public override VisualElement CreateInspectorGUI()
         {
             return Fields(serializedObject);
+        }
+
+        // Match the minimum values from the property drawers without writing on bind.
+        private sealed class CountField : IntegerField
+        {
+            public override int value
+            {
+                get { return base.value; }
+                set { base.value = Math.Max(_minimum, value); }
+            }
+
+            private readonly int _minimum;
+
+            internal CountField(int minimum)
+            {
+                _minimum = minimum;
+                isDelayed = true;
+            }
+        }
+
+        private sealed class RateField : FloatField
+        {
+            public override float value
+            {
+                get { return base.value; }
+                set { base.value = Mathf.Max(0.5f, value); }
+            }
+
+            internal RateField()
+            {
+                isDelayed = true;
+            }
         }
     }
 }

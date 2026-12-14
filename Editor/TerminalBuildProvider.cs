@@ -11,12 +11,14 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 
     internal sealed class TerminalBuildProvider : SettingsProvider
     {
+        internal const string SettingsPath = "Project/DxTerminal/Build profiles";
+
         private VisualElement _content;
         private SerializedObject _profile;
         private Undo.UndoRedoCallback _onUndo;
 
         private TerminalBuildProvider()
-            : base("Project/DxTerminal/Build profiles", SettingsScope.Project, new[] { "build", "profile", "release", "tiers", "strip", "player" }) { }
+            : base(SettingsPath, SettingsScope.Project, new[] { "build", "profile", "release", "tiers", "strip", "player" }) { }
 
         [SettingsProvider]
         internal static SettingsProvider Create()
