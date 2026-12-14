@@ -104,10 +104,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return false;
             }
 
-            // Font.HasCharacter can include a system fallback and only takes a UTF-16 code unit.
+            // Check the font's own texture. Font.HasCharacter can include a system fallback.
             if (!font.dynamic)
             {
-                return symbol <= char.MaxValue && font.HasCharacter((char)symbol);
+                return symbol <= char.MaxValue && font.GetCharacterInfo((char)symbol, out _);
             }
             return FontEngine.LoadFontFace(font) == FontEngineError.Success && FontEngine.TryGetGlyphIndex(symbol, out uint index) && 0 < index;
         }
