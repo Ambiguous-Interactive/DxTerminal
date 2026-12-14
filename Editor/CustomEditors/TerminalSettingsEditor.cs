@@ -14,6 +14,28 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     [CustomEditor(typeof(TerminalSettings))]
     internal sealed class TerminalSettingsEditor : Editor
     {
+        internal const string LiveSessionNote = "These controls edit the running component. Rebuilding the UI reapplies its settings asset.";
+        internal static readonly string[] LiveSessionFields =
+        {
+            nameof(TerminalUI.hintDisplayMode),
+            nameof(TerminalUI.makeHintsClickable),
+            nameof(TerminalUI.watchesHudEnabled),
+            nameof(TerminalUI.watchesHudCorner),
+            nameof(TerminalUI.watchesHudMaxRows),
+            nameof(TerminalUI.watchesSampleRate),
+            nameof(TerminalUI._logBufferSize),
+            nameof(TerminalUI._historyBufferSize),
+            nameof(TerminalUI._inputCaret),
+            nameof(TerminalUI._cursorBlinkRateMilliseconds),
+            nameof(TerminalUI.resetStateOnInit),
+            nameof(TerminalUI.skipSameCommandsInHistory),
+            nameof(TerminalUI.ignoreDefaultCommands),
+            nameof(TerminalUI._ignoredLogTypes),
+            nameof(TerminalUI._disabledCommands),
+            nameof(TerminalUI._logUnityMessages),
+            nameof(TerminalUI._stackTraceMode),
+        };
+
         internal static VisualElement Fields(SerializedObject serialized)
         {
             VisualElement fields = new();

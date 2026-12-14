@@ -164,6 +164,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void LiveSessionFieldsEditTheComponentWithoutChangingItsAsset()
+        {
+            TerminalSettings settings = ScriptableObject.CreateInstance<TerminalSettings>();
+            GameObject owner = new("Preview");
+            try
+            {
+                owner.SetActive(false);
+                TerminalUI terminal = owner.AddComponent<TerminalUI>();
+                terminal._settings = settings;
+                terminal.ApplySharedSettings();
+                using SerializedObject serialized = new(terminal);
+                Assert.That(TerminalSettingsEditor.LiveSessionFields, Has.Length.EqualTo(17));
+                Assert.That(TerminalSettingsEditor.LiveSessionFields, Is.Unique);
+                foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                {
+                    using SerializedProperty property = serialized.FindProperty(name);
+                    Assert.That(property, Is.Not.Null, name);
+                    if (name == nameof(TerminalUI.hintDisplayMode))
+                    {
+                        property.intValue = (int)HintDisplayMode.Never;
+                    }
+                }
+                Assert.That(serialized.ApplyModifiedPropertiesWithoutUndo(), Is.True);
+                Assert.That(terminal.hintDisplayMode, Is.EqualTo(HintDisplayMode.Never));
+                Assert.That(settings.hintDisplayMode, Is.EqualTo(HintDisplayMode.AutoCompleteOnly));
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.hintDisplayMode, Is.EqualTo(settings.hintDisplayMode));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
         public void UpgradeSkipsDefaultsAndRespectsExistingSettings()
         {
             string path = $"Assets/TerminalSession-{Guid.NewGuid():N}.asset";

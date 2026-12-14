@@ -44,6 +44,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private static string[] _secondFontKeyLabels = Array.Empty<string>();
 
         private TerminalUI _lastSeen;
+        private bool _showLiveSession;
 
         private readonly SortedDictionary<string, SortedDictionary<string, Font>> _fontsByPrefix = new(StringComparer.OrdinalIgnoreCase);
 
@@ -624,6 +625,20 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 nameof(TerminalUI._motionPresetMigrated),
                 nameof(TerminalUI._uiDocument)
             );
+
+            if (Application.IsPlaying(terminal.gameObject))
+            {
+                _showLiveSession = EditorGUILayout.Foldout(_showLiveSession, "Play Mode overrides", true);
+                if (_showLiveSession)
+                {
+                    EditorGUILayout.HelpBox(TerminalSettingsEditor.LiveSessionNote, MessageType.Info);
+                    foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                    {
+                        using SerializedProperty property = serializedObject.FindProperty(name);
+                        EditorGUILayout.PropertyField(property, true);
+                    }
+                }
+            }
 
             serializedObject.ApplyModifiedProperties();
             RenderSessionSettings(terminal);

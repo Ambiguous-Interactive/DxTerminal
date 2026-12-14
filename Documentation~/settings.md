@@ -23,6 +23,11 @@ An existing terminal with customized session fields and an empty settings slot k
 overrides those local values. [Upgrade the component](migration.md#keep-session-settings-from-rc25-and-10x) to edit the values in an asset. The window size, theme and font stay on
 the terminal.
 
+## Try settings during Play Mode
+
+On the running terminal, expand **Play Mode overrides** to try a different hint mode or adjust the log buffer. Leave **Track Changes In Editor** enabled. These controls edit the
+running component and leave the asset alone. A UI rebuild reapplies the assigned or project asset. Edit the asset to keep a change for the next run.
+
 ## Defaults
 
 | Setting                       | Default                    | When to change it                                                                            |
