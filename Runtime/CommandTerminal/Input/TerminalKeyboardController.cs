@@ -410,7 +410,7 @@
             if (
                 controlType is TerminalControlTypes.ToggleSmall or TerminalControlTypes.ToggleFull
                 && terminal != null
-                && terminal.State == TerminalState.Closed
+                && !TerminalUI.IsOpenState(terminal.State)
                 && !TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(OpenGestures.Keys)
             )
             {

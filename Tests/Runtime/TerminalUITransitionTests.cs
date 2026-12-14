@@ -326,6 +326,37 @@
             Assert.That(documentRoot.style.bottom.value.value, Is.Zero);
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator DisabledKeyboardGestureOnlyTogglesAnOpenTerminal()
+        {
+            yield return SpawnTerminal(open: false, withHotkeyController: true);
+            TerminalBuildOptions saved = TerminalBuildProfile.Current;
+            try
+            {
+                TerminalBuildOptions options = TerminalBuildOptions.Unrestricted;
+                options.OpenGestures = OpenGestures.Gamepad;
+                TerminalBuildProfile.Current = options;
+                foreach (TerminalState state in new[] { default(TerminalState), (TerminalState)97, TerminalState.Closed })
+                {
+                    _terminal.SetState(state);
+                    _hotkeyController.PressedHotkey = _hotkeyController.toggleHotkey;
+                    _hotkeyController.DriveUpdate();
+                    Assert.That(_terminal.State, Is.EqualTo(state));
+                }
+
+                _terminal.SetState(TerminalState.OpenSmall);
+                _hotkeyController.PressedHotkey = _hotkeyController.toggleHotkey;
+                _hotkeyController.DriveUpdate();
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = saved;
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator ToggleCyclesClosedSmallFullClosed()
         {

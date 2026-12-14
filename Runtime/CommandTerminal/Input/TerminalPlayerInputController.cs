@@ -782,7 +782,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 Touchscreen => OpenGestures.Touch,
                 _ => OpenGestures.Keys,
             };
-            return terminal != null && (terminal.State != TerminalState.Closed || TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(device));
+            return terminal != null && (TerminalUI.IsOpenState(terminal.State) || TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(device));
         }
 
         private bool RecordedKeyboard(InputAction action)
