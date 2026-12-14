@@ -458,6 +458,11 @@
          */
         internal static AutoCommandSource CollectAutoCommands(Assembly assembly, List<AutoCommand> commands)
         {
+            return CollectIntoBuffer(assembly, new DiscoveryBuffer(commands, false));
+        }
+
+        internal static AutoCommandSource CollectIntoBuffer(Assembly assembly, DiscoveryBuffer buffer)
+        {
             DiscoveryCache cache = GetOrCreateDiscoveryCache(assembly);
             if (TryGetCatalogCollector(assembly, cache, out Action<List<CommandCatalogEntry>> collector))
             {
@@ -479,13 +484,8 @@
                     );
                 }
 
-                if (collected && 0 < entries.Count)
+                if (collected && buffer.TryAddCatalog(entries))
                 {
-                    foreach (CommandCatalogEntry entry in entries)
-                    {
-                        commands.Add(AutoCommand.FromCatalog(entry));
-                    }
-
                     return AutoCommandSource.Catalog;
                 }
 
@@ -514,6 +514,7 @@
                     break;
                 }
 
+                List<AutoCommand> commands = buffer.Materialize();
                 ICommandDiscoveryProvider provider = providers[i];
                 int appended = commands.Count;
                 try
@@ -557,7 +558,10 @@
                 cache.ReflectedCommands = cached;
             }
 
-            commands.AddRange(cache.ReflectedCommands);
+            if (0 < cache.ReflectedCommands.Count)
+            {
+                buffer.Materialize().AddRange(cache.ReflectedCommands);
+            }
             return AutoCommandSource.Reflected;
         }
 
@@ -831,6 +835,19 @@
             });
         }
 
+        private static bool HasCompleteCatalog(List<CommandCatalogEntry> entries)
+        {
+            int count = entries.Count;
+            for (int index = 0; index < count; ++index)
+            {
+                if (entries[index] == null)
+                {
+                    return false;
+                }
+            }
+            return 0 < count;
+        }
+
         /*
             Catalog-built discovery for the public RegisteredCommands surface:
             an assembly with a non-empty catalog answers from its entries, one
@@ -863,7 +880,7 @@
                 );
             }
 
-            if (!collected || entries.Count == 0)
+            if (!collected || !HasCompleteCatalog(entries))
             {
                 return false;
             }
@@ -1954,7 +1971,7 @@
             Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
             List<Assembly> scanCandidates = CollectScanCandidates(loadedAssemblies, typeof(BuiltInCommands).Assembly);
 
-            List<AutoCommand> autoCommands = new();
+            DiscoveryBuffer autoCommands = new(new List<AutoCommand>(), DiscoveryProviders.Count == 0);
             foreach (Assembly assembly in scanCandidates)
             {
                 if (IsIncludedScanAssembly(assembly))
@@ -1962,7 +1979,7 @@
                     includedAssemblies++;
                 }
 
-                switch (CollectAutoCommands(assembly, autoCommands))
+                switch (CollectIntoBuffer(assembly, autoCommands))
                 {
                     case AutoCommandSource.Catalog:
                     {
@@ -1982,8 +1999,10 @@
                 }
             }
 
-            foreach (AutoCommand command in autoCommands)
+            int candidateCount = autoCommands.Count;
+            for (int index = 0; index < candidateCount; ++index)
             {
+                AutoCommand command = autoCommands[index];
 #if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
                 if (!command.Contexts.HasFlagNoAlloc(CommandExecutionContexts.Player))
                 {
@@ -2444,6 +2463,73 @@
             }
 
             return _commandBuilder.ToString();
+        }
+
+        /*
+            Generated entries already hold the metadata needed for registration.
+            Keep references until use. A provider can inspect earlier commands,
+            so expand pending entries before handing it the shared list.
+        */
+        internal readonly struct DiscoveryBuffer
+        {
+            public int Count
+            {
+                get { return _commands.Count + (_pending?.Count ?? 0); }
+            }
+
+            public AutoCommand this[int index]
+            {
+                get
+                {
+                    int count = _commands.Count;
+                    return index < count || _pending == null ? _commands[index] : AutoCommand.FromCatalog(_pending[index - count]);
+                }
+            }
+
+            private readonly List<AutoCommand> _commands;
+            private readonly List<CommandCatalogEntry> _pending;
+
+            public DiscoveryBuffer(List<AutoCommand> commands, bool compact)
+            {
+                _commands = commands;
+                _pending = compact ? new List<CommandCatalogEntry>() : null;
+            }
+
+            public bool TryAddCatalog(List<CommandCatalogEntry> entries)
+            {
+                if (!HasCompleteCatalog(entries))
+                {
+                    return false;
+                }
+
+                if (_pending == null)
+                {
+                    Append(entries);
+                }
+                else
+                {
+                    _pending.AddRange(entries);
+                }
+                return true;
+            }
+
+            public List<AutoCommand> Materialize()
+            {
+                if (_pending != null && 0 < _pending.Count)
+                {
+                    Append(_pending);
+                    _pending.Clear();
+                }
+                return _commands;
+            }
+
+            private void Append(List<CommandCatalogEntry> entries)
+            {
+                foreach (CommandCatalogEntry entry in entries)
+                {
+                    _commands.Add(AutoCommand.FromCatalog(entry));
+                }
+            }
         }
 
         /*

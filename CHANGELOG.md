@@ -116,6 +116,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Fix command discovery when a generated catalog contains a missing entry ([#282](https://github.com/Ambiguous-Interactive/DxTerminal/issues/282)).
 - Keep each terminal's theme and font when several terminals save together or start with an empty settings file ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Save theme and font changes at the configured interval while the game is paused ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Remove the focus outline from unavailable Run buttons in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).

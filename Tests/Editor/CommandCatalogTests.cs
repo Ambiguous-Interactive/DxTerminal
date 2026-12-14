@@ -44,6 +44,110 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return declared;
         }
 
+        private static CommandCatalogEntry CreateCatalogEntry(string name)
+        {
+            return new CommandCatalogEntry(
+                name,
+                name,
+                0,
+                0,
+                string.Empty,
+                string.Empty,
+                false,
+                false,
+                false,
+                false,
+                () =>
+                {
+                    return _ => { };
+                },
+                null
+            );
+        }
+
+        [Test]
+        public void GeneratedCommandsDoNotGrowTheProviderBuffer()
+        {
+            List<CommandShell.AutoCommand> commands = new();
+            CommandShell.DiscoveryBuffer buffer = new(commands, true);
+            CommandCatalogEntry entry = CreateCatalogEntry("a");
+            List<CommandCatalogEntry> catalog = Enumerable.Repeat(entry, 1000).ToList();
+            Assert.That(buffer.TryAddCatalog(catalog), Is.True);
+            catalog.Clear();
+
+            Assert.That(buffer.Count, Is.EqualTo(1000));
+            Assert.That(buffer[0].CatalogEntry, Is.SameAs(entry));
+            Assert.That(buffer[999].CatalogEntry, Is.SameAs(entry));
+            Assert.That(commands.Capacity, Is.Zero);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ProvidersSeeEarlierCatalogsInOrderAndCanAppendCommands(bool compact)
+        {
+            List<CommandShell.AutoCommand> commands = new();
+            CommandShell.DiscoveryBuffer buffer = new(commands, compact);
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry> { CreateCatalogEntry("first") }), Is.True);
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry> { CreateCatalogEntry("second") }), Is.True);
+
+            List<CommandShell.AutoCommand> provider = buffer.Materialize();
+            Assert.That(provider, Is.SameAs(commands));
+            Assert.That(
+                provider.Select(command =>
+                {
+                    return command.Name;
+                }),
+                Is.EqualTo(new[] { "first", "second" })
+            );
+            provider.Add(CommandShell.AutoCommand.FromCatalog(CreateCatalogEntry("provider")));
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry> { CreateCatalogEntry("last") }), Is.True);
+            Assert.That(buffer.Count, Is.EqualTo(4));
+            Assert.That(buffer[2].Name, Is.EqualTo("provider"));
+            Assert.That(buffer[3].Name, Is.EqualTo("last"));
+            Assert.That(
+                buffer
+                    .Materialize()
+                    .Select(command =>
+                    {
+                        return command.Name;
+                    }),
+                Is.EqualTo(new[] { "first", "second", "provider", "last" })
+            );
+            Assert.That(buffer.Materialize(), Has.Count.EqualTo(4));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void InvalidCatalogsLeaveTheBufferReadyForFallback(bool compact)
+        {
+            List<CommandShell.AutoCommand> commands = new();
+            CommandShell.DiscoveryBuffer buffer = new(commands, compact);
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry> { CreateCatalogEntry("first") }), Is.True);
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry>()), Is.False);
+            Assert.That(buffer.TryAddCatalog(new List<CommandCatalogEntry> { CreateCatalogEntry("second"), null }), Is.False);
+            Assert.That(buffer.Materialize(), Has.Count.EqualTo(1));
+            Assert.That(commands[0].Name, Is.EqualTo("first"));
+        }
+
+        [Test]
+        public void TheRuntimeCatalogHasTheSameOrderInBothDiscoveryPaths()
+        {
+            Assembly assembly = typeof(BuiltInCommands).Assembly;
+            List<CommandShell.AutoCommand> eager = new();
+            List<CommandShell.AutoCommand> providerCommands = new();
+            CommandShell.DiscoveryBuffer compact = new(providerCommands, true);
+            Assert.That(CommandShell.CollectAutoCommands(assembly, eager), Is.EqualTo(CommandShell.AutoCommandSource.Catalog));
+            Assert.That(CommandShell.CollectIntoBuffer(assembly, compact), Is.EqualTo(CommandShell.AutoCommandSource.Catalog));
+            Assert.That(eager, Is.Not.Empty);
+            int count = eager.Count;
+            Assert.That(compact.Count, Is.EqualTo(count));
+            for (int index = 0; index < count; ++index)
+            {
+                Assert.That(compact[index].CatalogEntry, Is.SameAs(eager[index].CatalogEntry));
+            }
+            Assert.That(providerCommands, Is.Empty);
+        }
+
         [Test]
         public void GeneratedCatalogIsPresentInTestAssembly()
         {
