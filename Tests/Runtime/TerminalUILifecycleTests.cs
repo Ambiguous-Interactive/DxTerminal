@@ -507,6 +507,66 @@
         }
 
         [UnityTest]
+        public IEnumerator EditablePromptCopiesCutsAndPastesBothSupplementarySymbols()
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset"));
+            string saved = GUIUtility.systemCopyBuffer;
+            try
+            {
+                custom._emojiFallback = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Source_Code_Pro/static/SourceCodePro-Regular.ttf");
+                Assert.That(custom._emojiFallback != null, Is.True);
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("Edit the focused prompt");
+                TextField field = _terminal._commandInput;
+                const string Sample = "Bot 🤖 🔒";
+                field.value = Sample;
+                VisualElement input = field.Q("unity-text-input");
+                input.Focus();
+                yield return null;
+                yield return null;
+                Assert.That(field.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(Sample.Length, 4);
+                Assert.That(TextFieldSelection.ReadCaret(field), Is.EqualTo(Sample.Length));
+
+                Send(KeyCode.C);
+                Assert.That(TerminalClipboard.Read(), Is.EqualTo("🤖 🔒"));
+                Assert.That(field.value, Is.EqualTo(Sample));
+
+                field.SelectRange(4, Sample.Length);
+                Send(KeyCode.X);
+                Assert.That(TerminalClipboard.Read(), Is.EqualTo("🤖 🔒"));
+                Assert.That(field.value, Is.EqualTo("Bot "));
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(4, 4);
+                Send(KeyCode.V);
+                Assert.That(field.value, Is.EqualTo(Sample));
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                Assert.That(TextFieldSelection.ReadCaret(field), Is.EqualTo(Sample.Length));
+
+                void Send(KeyCode code)
+                {
+                    using KeyDownEvent key = KeyDownEvent.GetPooled('\0', code, EventModifiers.Control);
+                    key.target = input;
+                    input.SendEvent(key);
+                    Assert.That(key.isPropagationStopped, Is.True, $"The prompt must handle Ctrl+{code}.");
+                }
+            }
+            finally
+            {
+                if (!TerminalClipboard.TryWrite(saved))
+                {
+                    GUIUtility.systemCopyBuffer = saved;
+                }
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SymbolFontPreservesSupplementaryCharactersInTheLogSelection()
         {
             yield return VerifySelectableSymbols("Source_Code_Pro/static/SourceCodePro-Regular.ttf", "Bot ", "🤖 🔒", 0x1F916, 0x1F512);

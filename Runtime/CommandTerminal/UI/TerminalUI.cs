@@ -2533,18 +2533,14 @@
                 marker (Bugbot: unfocused completion caret jump) so a later
                 fresh focus cannot send the caret to line end.
              */
-            if (InputOwnsFocus && _commandInput.cursorIndex == index)
+            int fieldIndex = TextFieldSelection.FieldIndex(_commandInput, index);
+            if (InputOwnsFocus && _commandInput.cursorIndex == fieldIndex)
             {
                 _pendingCaretIndex = null;
                 return;
             }
 
-#if UNITY_2022_1_OR_NEWER
-            _commandInput.cursorIndex = index;
-            _commandInput.selectIndex = index;
-#else
-            _commandInput.SelectRange(index, index);
-#endif
+            TextFieldSelection.SetCaret(_commandInput, fieldIndex);
         }
 
         /*
@@ -3180,7 +3176,7 @@
                 return false;
             }
 
-            if (!_commandUndo.Step(_input.CommandText, _commandInput.cursorIndex, forward, out string text, out int caret))
+            if (!_commandUndo.Step(_input.CommandText, TextFieldSelection.ReadCaret(_commandInput), forward, out string text, out int caret))
             {
                 return false;
             }
@@ -3587,7 +3583,7 @@
                 restarts the request from the live state.
              */
             string currentInput = _input.CommandText ?? string.Empty;
-            int liveCaret = _commandInput.cursorIndex;
+            int liveCaret = TextFieldSelection.ReadCaret(_commandInput);
             /*
                 The applied-input branch matches text only: panel handling
                 can move the caret after a programmatic sync, so a caret
@@ -4080,7 +4076,7 @@
                             dispatches re-enters this same branch, which stops
                             before the recording below can see it.
                          */
-                        context._commandUndo.Observe(context._input.CommandText, context._commandInput.cursorIndex);
+                        context._commandUndo.Observe(context._input.CommandText, TextFieldSelection.ReadCaret(context._commandInput));
                         evt.StopPropagation();
                         return;
                     }
@@ -4096,7 +4092,7 @@
                         Ctrl+Z would empty a line the developer had typed
                         rather than taking one keystroke back.
                      */
-                    context._commandUndo.Observe(evt.newValue, context._commandInput.cursorIndex);
+                    context._commandUndo.Observe(evt.newValue, TextFieldSelection.ReadCaret(context._commandInput));
 
                     bool echoFromCode = context._isCommandFromCode;
                     if (!echoFromCode && string.Equals(evt.newValue, context._lastCodeSyncedValue, StringComparison.Ordinal))
@@ -5340,9 +5336,7 @@
             // A fresh focus places the caret at the end of the input.
             _textInput.Focus();
 #if UNITY_2022_1_OR_NEWER
-            int textEndPosition = _commandInput.value.Length;
-            _commandInput.cursorIndex = textEndPosition;
-            _commandInput.selectIndex = textEndPosition;
+            TextFieldSelection.SetCaret(_commandInput, TextFieldSelection.FieldIndex(_commandInput, _commandInput.value.Length));
 #endif
         }
 
@@ -6372,7 +6366,7 @@
             }
 
             string line = _input.CommandText ?? string.Empty;
-            int? caret = _pendingCaretIndex ?? (InputOwnsFocus ? _commandInput.cursorIndex : null);
+            int? caret = _pendingCaretIndex ?? (InputOwnsFocus ? TextFieldSelection.ReadCaret(_commandInput) : null);
             List<string> prefixCandidates =
                 hintDisplayMode == HintDisplayMode.Always && string.Equals(line, _lastKnownCommandText, StringComparison.Ordinal) ? _lastCompletionBuffer : null;
             TryGetComponent(out TerminalKeyboardController keyboard);

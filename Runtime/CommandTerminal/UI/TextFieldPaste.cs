@@ -3,9 +3,7 @@
     using System;
     using System.Text;
     using Backend;
-    using Extensions;
     using Helper;
-    using UnityEngine;
     using UnityEngine.UIElements;
 
     /*
@@ -88,8 +86,7 @@
                 would carry it. Snapped, the paste lands beside the character
                 and replaces all of it.
              */
-            int start = value.SnapToTextBoundary(Math.Min(field.cursorIndex, field.selectIndex));
-            int end = value.SnapToTextBoundary(Math.Max(field.cursorIndex, field.selectIndex));
+            TextFieldSelection.GetRange(field, value, out int start, out int end);
 
             /*
                 A run at the very start of the value is dropped. The tokenizer
@@ -141,12 +138,7 @@
              */
             caret = Math.Min(start + flattened.Length, field.value.Length);
 
-#if UNITY_2022_1_OR_NEWER
-            field.cursorIndex = caret;
-            field.selectIndex = caret;
-#else
-            field.SelectRange(caret, caret);
-#endif
+            TextFieldSelection.SetCaret(field, TextFieldSelection.FieldIndex(field, caret));
             return true;
         }
 
