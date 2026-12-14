@@ -357,10 +357,18 @@
         {
             get
             {
+                if (string.IsNullOrEmpty(contents))
+                {
+                    return string.Empty;
+                }
+
                 string cleanedString = contents;
                 foreach (string ignoredValue in IgnoredValuesForCleanedTypes)
                 {
-                    cleanedString = cleanedString.Replace(ignoredValue, string.Empty, StringComparison.OrdinalIgnoreCase);
+                    if (!string.IsNullOrEmpty(ignoredValue))
+                    {
+                        cleanedString = cleanedString.Replace(ignoredValue, string.Empty, StringComparison.OrdinalIgnoreCase);
+                    }
                 }
 
                 return cleanedString;
@@ -525,8 +533,8 @@
 
         /// <summary>
         ///     Replaces the contents of <see cref="IgnoredValuesForCleanedTypes" />
-        ///     with <paramref name="values" />. The set stays the same instance;
-        ///     a null array throws.
+        ///     with <paramref name="values" />. A null array throws. The same
+        ///     set stays in use. Cleaning skips null and empty entries.
         /// </summary>
         public static void SetIgnoredValuesForCleanedTypes(params string[] values)
         {
@@ -811,7 +819,7 @@
                 return false;
             }
 
-            string stringValue = DoNotCleanTypes.Contains(type) ? contents : CleanedContents;
+            string stringValue = DoNotCleanTypes.Contains(type) ? contents ?? string.Empty : CleanedContents;
 
             if (RegisteredUntypedParsers.TryGetValue(type, out UntypedParser registered))
             {
@@ -892,14 +900,14 @@
 
         public override string ToString()
         {
-            return contents;
+            return contents ?? string.Empty;
         }
 
         internal bool TryGet<T>(out T parsed, CommandArgParser<T> parserOverride, out bool isNamedConstant)
         {
             Type type = typeof(T);
             bool usesRawContents = DoNotCleanTypes.Contains(type);
-            string stringValue = usesRawContents ? contents : CleanedContents;
+            string stringValue = usesRawContents ? contents ?? string.Empty : CleanedContents;
 
             if (parserOverride != null)
             {
