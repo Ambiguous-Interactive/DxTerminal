@@ -1422,6 +1422,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator TimestampFitsBeforeSeverityAtEveryTextSize()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("check the warning glyph", string.Empty, TerminalLogType.Warning);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = 480f;
+            yield return WaitForRows(1);
+
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _terminal.SetTextSize(size);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Label stamp = root.Q<Label>("TerminalLogTime");
+                Label glyph = stamp.parent.Q<Label>("TerminalLogGlyph");
+                Assert.That(stamp.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(stamp.text.Length, Is.EqualTo(12));
+                Assert.That(glyph.text, Is.EqualTo("▲"));
+                float width = stamp.MeasureTextSize(stamp.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(width, Is.GreaterThan(0f), size.ToString());
+                Assert.That(stamp.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(width), size.ToString());
+                Assert.That(glyph.worldBound.xMin - stamp.worldBound.xMax, Is.GreaterThanOrEqualTo(3f), size.ToString());
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LogRowsShowTimeGlyphAndRepeatBadge()
         {
             yield return SpawnOpenTerminal();
