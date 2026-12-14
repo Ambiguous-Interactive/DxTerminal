@@ -406,8 +406,8 @@ def github_actions_args() -> list[str]:
 
 
 EDITOR_CONTROLS = {
-    "old": ("974bde84eed1c203e8a9ed6b6578d3dc93c27246", "project,settings"),
-    "new": ("84c5291ac3f40201ed065bff5a065b92721ca908", "project,settings"),
+    "old": ("3f01c8854197dcb245a24d8b30ef48b1deca5f32", "project,settings"),
+    "new": ("66699fd38781bc7070f1eea9d6ad0f8798170aee", "project,settings"),
 }
 
 
@@ -477,15 +477,15 @@ def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Pa
 
 
 CARD_CONTROLS = {
-    "first": "9d64b479deae0c0943086f34ea17863cf8f60e97",
-    "mobile": "a076cd6ade37bae0bf08136ab8fbdeb760463389",
-    "symbols": "7611b84022614c8c68ff287b8d31604bc9057e4e",
-    "colors": "4c744d7160ea8c1491c0ff7f585ef32bf26bacfc",
-    "quick": "ad361b2e3752f08f8d66e5eb473de2d6158156d1",
-    "compose": "419fcddfc510f644ee30f71ba2b341f7eae1160b",
-    "keep": "776610fa1f09f4124f86f6d40ab74495bd759ad6",
-    "docs": "4da94605fb523ef31ffa9f268b6240477777ef35",
-    "touch": "19b495f41c1450ea99449ef88d636dc59c8d87ac"
+    "first": "fb0129e85b5c6022a2fd578ccf1ba6e4a91f3831",
+    "mobile": "0b0505abf4a0c6bf0308e63e5dbd251115e9ef18",
+    "symbols": "f067ae91fabb0b172cc2a2c3e48e411d45959450",
+    "colors": "a516c0afdbe435f1dc5553700fb0bc71e962f87a",
+    "quick": "5b0f931658ec2fcd1fee71dc1c89ff50a40799ea",
+    "compose": "da5d482dc3aa455585e91411dce9f2ee39cdd1e8",
+    "keep": "b3e765d023a794b3dc968347a6108626b680eb47",
+    "docs": "18651b2b369b68691d404493eb784d79b5b4a89c",
+    "touch": "aee2e2fd0eaa57366454b96e8b92965bd81353a7"
 }
 
 VIEWS = {

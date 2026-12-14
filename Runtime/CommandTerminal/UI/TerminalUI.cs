@@ -1747,6 +1747,7 @@
                     instead of re-running the refresh loop every frame.
                  */
                 _needsFocus = false;
+                _focusSearchWhenVisible = false;
                 if (_logCopyStatus != null)
                 {
                     _logCopyStatus.style.display = DisplayStyle.None;

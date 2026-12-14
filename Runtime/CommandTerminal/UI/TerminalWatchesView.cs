@@ -98,8 +98,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 hudParent.Add(_hudSpace);
                 _hudSpace.Add(_hudRoot);
-                _hudSpace.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
-                _hudRoot.RegisterCallback<GeometryChangedEvent>(OnHudGeometryChanged);
+                _hudSpace.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
+                _hudRoot.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
             }
         }
 
@@ -242,7 +242,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _scroll.Add(_rows);
             _root.Add(_scroll);
             _root.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
-            _hudRoot.RegisterCallback<GeometryChangedEvent>(OnBoundsChanged);
 
             _emptyLabel = new Label("No watches visible at this tier.") { name = "TerminalWatchesEmpty", pickingMode = PickingMode.Ignore };
             _emptyLabel.AddToClassList("terminal-watches-empty");
@@ -334,16 +333,14 @@ namespace WallstopStudios.DxCommandTerminal.UI
             RefreshValues();
         }
 
-        private void OnHudGeometryChanged(GeometryChangedEvent evt)
+        private bool ApplyHudVisibility(bool tableFits)
         {
             Rect bounds = _hudRoot.layout;
             Rect space = _hudSpace.layout;
-            bool fits = 0f <= bounds.xMin && 0f <= bounds.yMin && bounds.xMax <= space.width && bounds.yMax <= space.height;
-            if (_hudRoot.visible != fits)
-            {
-                // Hidden elements still measure, so the pin can return when there is room.
-                _hudRoot.visible = fits;
-            }
+            bool fits = tableFits && 0f <= bounds.xMin && 0f <= bounds.yMin && bounds.xMax <= space.width && bounds.yMax <= space.height;
+            // Hidden elements still measure, so the pins return when both surfaces fit.
+            _hudRoot.style.visibility = fits ? StyleKeyword.Null : Visibility.Hidden;
+            return fits;
         }
 
         private void ApplyHudLayout(TerminalHudCorner corner, bool show)
@@ -371,6 +368,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             if (_scroll == null)
             {
+                ApplyHudVisibility(tableFits: true);
                 return;
             }
 
@@ -384,7 +382,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             float vertical = 0f;
             StyleLength topOffset = StyleKeyword.Null;
             StyleLength rowLimit = StyleKeyword.Null;
-            StyleEnum<Visibility> visibility = StyleKeyword.Null;
+            bool tableFits = true;
             if (_visible && _lastHudEnabled && _hudEntries.Count != 0 && _hudRoot.parent != null && _root.panel != null && _root.panel == _hudRoot.panel)
             {
                 Rect grid = _root.worldBound;
@@ -418,8 +416,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                             int rows = Mathf.FloorToInt(available / rowHeight);
                             if (rows < 1)
                             {
-                                visibility = Visibility.Hidden;
-                                vertical = 0f;
+                                tableFits = false;
                             }
                             else if (rows < _hudEntries.Count)
                             {
@@ -432,8 +429,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             _hudRoot.style.top = topOffset;
-            _hudRoot.style.visibility = visibility;
             _hudRows.style.maxHeight = rowLimit;
+            if (!ApplyHudVisibility(tableFits))
+            {
+                horizontal = 0f;
+                vertical = 0f;
+            }
             _scroll.style.marginLeft = left ? horizontal : 0f;
             _scroll.style.marginRight = left ? 0f : horizontal;
             _scroll.style.marginTop = top ? vertical : 0f;

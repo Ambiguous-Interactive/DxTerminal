@@ -248,6 +248,20 @@
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
         }
 
+        private static void AssertThemeBackground(VisualElement container, Color expected)
+        {
+            Color actual = container.resolvedStyle.backgroundColor;
+#if UNITY_2022_3
+            Assert.That(actual.r, Is.EqualTo(expected.r));
+            Assert.That(actual.g, Is.EqualTo(expected.g));
+            Assert.That(actual.b, Is.EqualTo(expected.b));
+            // Unity 2022.3 stores the resolved USS alpha in eight bits.
+            Assert.That(Mathf.Abs(actual.a - expected.a) * 255f, Is.LessThanOrEqualTo(0.50001f));
+#else
+            Assert.AreEqual(expected, actual);
+#endif
+        }
+
         private static IEnumerator SelectTextRange(TextField field, int cursorIndex, int selectIndex)
         {
             TextSelectionFixture.PrepareCaret(field);
@@ -634,14 +648,7 @@
             try
             {
                 yield return SettleRenders();
-                int attempts = FrameBudget;
-                do
-                {
-                    field.SelectRange(caret, caret);
-                    yield return null;
-                } while (0 < --attempts && field.cursorIndex != caret);
-
-                Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                yield return SelectTextRange(field, caret, caret);
                 Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                 VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
                 Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--dxt-syn-number"), out Color number), Is.True);
@@ -1381,6 +1388,7 @@
             yield return null;
             _palette._input.value = PaletteQuery;
             yield return WaitForPaletteRows(PaletteQuery);
+            yield return SelectTextRange(_palette._input, PaletteQuery.Length, PaletteQuery.Length);
             _terminal.SetCursorBlinkPaused(true);
 
             string scenario = nameof(CapturesCommandPaletteSurface);
@@ -1763,9 +1771,9 @@
             List<CaptureOutcome> themed = new List<CaptureOutcome>(2);
             VisualElement container = _terminal._uiDocument.rootVisualElement.Q("TerminalContainer");
             yield return CaptureThemedSurface(LightThemeName, LightScenarioName, themed, band);
-            Assert.AreEqual(new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f));
             yield return CaptureThemedSurface(DarkThemeName, DarkScenarioName, themed, band);
-            Assert.AreEqual(new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f));
             AssertAcceptable(themed[0]);
             AssertAcceptable(themed[1]);
 
@@ -2417,17 +2425,12 @@
             TextField field = _terminal._commandInput;
             field.value = TargetInputLine;
             field.Focus();
-            TextSelectionFixture.PrepareCaret(field);
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && field.cursorIndex != TargetInputLine.Length)
-            {
-                field.SelectRange(TargetInputLine.Length, TargetInputLine.Length);
-                yield return null;
-            }
+            yield return SelectTextRange(field, TargetInputLine.Length, TargetInputLine.Length);
 
             _terminal.SetCursorBlinkPaused(true);
             yield return CaptureSurface(scenario + "-terminal", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
             AssertAcceptable(_lastOutcome);
+            TextSelectionFixture.PrepareCaret(field);
             Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
 
             SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
@@ -2602,7 +2605,10 @@
         {
             Terminal.Log("capture-input ready");
             _terminal.SetCursorBlinkPaused(true);
+            yield return SettleRenders();
             _terminal._commandInput.Focus();
+            yield return null;
+            Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input has focus before capture");
             yield return CaptureSurface(scenario + "TerminalFocused", CaptureBounds.Default(), TerminalBandRegion());
             AssertAcceptable(_lastOutcome);
             Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input holds focus");
