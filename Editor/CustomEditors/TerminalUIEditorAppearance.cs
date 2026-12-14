@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
     using Helper;
@@ -15,7 +15,63 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     {
         private const string ClassicGuid = "5c84fcacc1618bf44aecf333887191e1";
         private static readonly string[] ThemeTitles = { "Dx Dark", "Dx Paper", "Phosphor", "High Contrast" };
+        private static readonly string[] DxNames = { "dx-dark-theme", "dx-paper-theme", "phosphor-theme", "dx-high-contrast-theme" };
         private static readonly string[] Swatches = { "surface", "ink-body", "accent", "error" };
+
+        private static string DxTitle(string name, string fallback)
+        {
+            int index = Array.IndexOf(DxNames, name);
+            return 0 <= index ? ThemeTitles[index] : fallback;
+        }
+
+        private static bool SameThemeNames(string[] snapshot, List<string> current)
+        {
+            int count = current?.Count ?? 0;
+            if (count != snapshot.Length)
+            {
+                return false;
+            }
+            for (int index = 0; index < count; ++index)
+            {
+                if (!string.Equals(snapshot[index], current[index], StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool SameFonts(List<Font> snapshot, TerminalFontPack pack)
+        {
+            int index = 0;
+            if (pack != null && pack._fonts != null)
+            {
+                foreach (Font font in pack._fonts)
+                {
+                    if (font == null)
+                    {
+                        continue;
+                    }
+                    if (snapshot.Count <= index || snapshot[index] != font)
+                    {
+                        return false;
+                    }
+                    ++index;
+                }
+            }
+            return index == snapshot.Count;
+        }
+
+        private static string UniqueLabel(List<string> choices, string title)
+        {
+            string label = title;
+            int suffix = 2;
+            while (choices.Contains(label))
+            {
+                label = FormattableString.Invariant($"{title} ({suffix++})");
+            }
+            return label;
+        }
 
         private void BuildAppearance(VisualElement parent, TerminalUI terminal)
         {
@@ -28,6 +84,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             ObjectField fontPack = new() { objectType = typeof(TerminalFontPack), allowSceneObjects = false };
             List<Font> available = new();
             List<string> names = new();
+            string[] themeNames = Array.Empty<string>();
             TerminalThemePack activeThemes = null;
             TerminalFontPack activeFonts = null;
 
@@ -36,9 +93,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             cards.name = "ThemeCards";
             if (dx != null && dx._themeNames != null)
             {
-                for (int i = 0; i < Math.Min(dx._themeNames.Count, 3); ++i)
+                for (int i = 0; i < 3; ++i)
                 {
-                    string theme = dx._themeNames[i];
+                    string theme = DxNames[i];
+                    if (!dx._themeNames.Contains(theme))
+                    {
+                        continue;
+                    }
                     Button card = new(() =>
                     {
                         ApplyTheme(dx, theme);
@@ -133,20 +194,38 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             Refresh();
             themes.RegisterValueChangedCallback(evt =>
             {
-                if (activeThemes != null && 0 <= themes.index && themes.index < activeThemes._themeNames.Count)
+                int index = themes.index;
+                if (
+                    activeThemes != null
+                    && terminal._themePack == activeThemes
+                    && 0 <= index
+                    && index < themeNames.Length
+                    && activeThemes._themeNames != null
+                    && activeThemes._themeNames.Contains(themeNames[index])
+                )
                 {
-                    ApplyTheme(activeThemes, activeThemes._themeNames[themes.index]);
+                    ApplyTheme(activeThemes, themeNames[index]);
+                }
+                else
+                {
+                    Refresh();
                 }
             });
             fonts.RegisterValueChangedCallback(evt =>
             {
-                if (0 <= fonts.index && fonts.index < available.Count)
+                int index = fonts.index;
+                if (activeFonts != null && terminal._fontPack == activeFonts && 0 <= index && index < available.Count)
                 {
-                    Change(terminal, "Set terminal font", () =>
+                    Font font = available[index];
+                    if (font != null && activeFonts._fonts != null && activeFonts._fonts.Contains(font))
                     {
-                        terminal.SetFont(available[fonts.index], persist: true);
-                    });
+                        Change(terminal, "Set terminal font", () =>
+                        {
+                            terminal.SetFont(font, persist: true);
+                        });
+                    }
                 }
+                Refresh();
             });
             themePack.RegisterValueChangedCallback(evt =>
             {
@@ -173,6 +252,16 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 Refresh();
             });
+            // Pack edits in a second inspector do not change the serialized terminal.
+            parent
+                .schedule.Execute(() =>
+                {
+                    if (terminal != null && (ThemesChanged(terminal._themePack) || FontsChanged(terminal._fontPack)))
+                    {
+                        Refresh();
+                    }
+                })
+                .Every(250);
             BuildPreview(sources, terminal, Refresh);
 
             void ApplyTheme(TerminalThemePack pack, string name)
@@ -185,6 +274,16 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 Refresh();
             }
 
+            bool ThemesChanged(TerminalThemePack current)
+            {
+                return current != activeThemes || !SameThemeNames(themeNames, current == null ? null : current._themeNames);
+            }
+
+            bool FontsChanged(TerminalFontPack current)
+            {
+                return current != activeFonts || !SameFonts(available, current);
+            }
+
             void Refresh()
             {
                 if (terminal == null)
@@ -194,32 +293,35 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
                 TerminalThemePack current = terminal._themePack;
                 TerminalFontPack family = terminal._fontPack;
-                int themeCount = current != null && current._themeNames != null ? current._themeNames.Count : 0;
-                if (current != activeThemes || themes.choices.Count != themeCount)
+                if (ThemesChanged(current))
                 {
                     activeThemes = current;
                     themePack.SetValueWithoutNotify(current);
-                    List<string> choices = new();
-                    if (0 < themeCount)
+                    themeNames = current != null && current._themeNames != null ? current._themeNames.ToArray() : Array.Empty<string>();
+                    List<string> choices = new(themeNames.Length);
+                    if (0 < themeNames.Length)
                     {
-                        choices.AddRange(FriendlyThemeNames(current));
-                        if (current == dx && choices.Count == ThemeTitles.Length)
+                        string[] labels = FriendlyThemeNames(current);
+                        for (int i = 0; i < labels.Length; ++i)
                         {
-                            choices = new List<string>(ThemeTitles);
+                            string title = current == dx ? DxTitle(themeNames[i], labels[i]) : labels[i];
+                            choices.Add(UniqueLabel(choices, title));
                         }
                     }
                     themes.choices = choices;
                 }
 
-                int index = 0 < themeCount ? current._themeNames.IndexOf(terminal.CurrentTheme) : -1;
-                themes.SetValueWithoutNotify(0 <= index && index < themes.choices.Count ? themes.choices[index] : string.Empty);
-                themes.SetEnabled(0 < themeCount);
-                for (int i = 0; i < cards.childCount; ++i)
+                int index = Array.IndexOf(themeNames, terminal.CurrentTheme);
+                themes.SetValueWithoutNotify(0 <= index ? themes.choices[index] : string.Empty);
+                themes.SetEnabled(0 < themeNames.Length);
+                int cardCount = cards.childCount;
+                for (int i = 0; i < cardCount; ++i)
                 {
-                    cards[i].EnableInClassList("dx-selected", current == dx && index == i);
+                    VisualElement card = cards[i];
+                    card.EnableInClassList("dx-selected", current == dx && string.Equals(card.name, terminal.CurrentTheme, StringComparison.Ordinal));
                 }
 
-                if (activeFonts != family)
+                if (FontsChanged(family))
                 {
                     activeFonts = family;
                     fontPack.SetValueWithoutNotify(family);
@@ -234,7 +336,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                                 continue;
                             }
                             available.Add(font);
-                            names.Add(font.name.Replace("JetBrainsMono-Regular", "JetBrains Mono"));
+                            string title = font.name.Replace("JetBrainsMono-Regular", "JetBrains Mono", StringComparison.OrdinalIgnoreCase);
+                            names.Add(UniqueLabel(names, title));
                         }
                     }
                     fonts.choices = names;
@@ -268,7 +371,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             font.AddToClassList("dx-segment");
             random.Add(theme);
             random.Add(font);
-            if (Application.isPlaying)
+            if (Application.IsPlaying(terminal.gameObject))
             {
                 Toggle themes = new() { text = "Cycle themes" };
                 Toggle fonts = new() { text = "Cycle fonts" };
@@ -353,5 +456,5 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
     }
-}
 #endif
+}

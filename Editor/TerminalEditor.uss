@@ -238,6 +238,11 @@
     background-color: var(--editor-warn-surface);
 }
 
+.dx-inspector .dx-warning .unity-button:focus,
+.dx-inspector .dx-warning .unity-button:hover {
+    border-color: var(--editor-accent);
+}
+
 .dx-inspector .dx-section {
     margin: 6px 0 0 0;
     flex-shrink: 0;

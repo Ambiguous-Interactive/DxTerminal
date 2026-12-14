@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+#if UNITY_EDITOR
     using System.Collections;
     using DxCommandTerminal.Editor;
     using DxCommandTerminal.Editor.CustomEditors;
@@ -122,6 +122,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     VisualElement appearance = contents.Q("Appearance");
                     Assert.That(fix, Is.Not.Null);
                     Assert.That(fix.enabledInHierarchy, Is.True, "An Edit Mode repair is available immediately");
+                    fix.Focus();
+                    yield return null;
+                    Assert.That(contents.panel.focusController.focusedElement, Is.SameAs(fix));
+                    Assert.That(fix.resolvedStyle.borderTopColor, Is.Not.EqualTo(fix.parent.resolvedStyle.borderTopColor));
                     Assert.That(fix.worldBound.height, Is.Positive);
                     Assert.That(fix.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair button at {width} px");
                     Assert.That(fix.parent.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair notice at {width} px");
@@ -172,16 +176,25 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 }
                 Undo.IncrementCurrentGroup();
                 int edit = Undo.GetCurrentGroup();
+                Toggle track = contents.Q<Toggle>("TrackChangesInEditor");
+                Assert.That(track, Is.Not.Null);
+                Assert.That(track.value, Is.True);
+                Assert.That(contents.Q("Status").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                track.value = false;
                 Slider height = contents.Q<Slider>("FullHeight");
                 Assert.That(height.value, Is.EqualTo(terminal.maxHeight).Within(0.001f));
                 float before = terminal.maxHeight;
                 height.value = 0.58f;
                 yield return null;
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.58f).Within(0.001f));
+                editor.serializedObject.Update();
+                Assert.That(editor.serializedObject.FindProperty("_trackChangesInEditor").boolValue, Is.False);
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(edit);
                 yield return null;
                 Assert.That(terminal.maxHeight, Is.EqualTo(before).Within(0.001f));
+                editor.serializedObject.Update();
+                Assert.That(editor.serializedObject.FindProperty("_trackChangesInEditor").boolValue, Is.True);
             }
             finally
             {
@@ -219,6 +232,64 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void PackReorderingAndMatchingFontLabelsPreserveTheSelectedAsset()
+        {
+            Object previous = Selection.activeObject;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            TerminalUI terminal = TerminalSetup.Create(null);
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            Font first = new() { name = "JetBrainsMono-Regular" };
+            Font second = new() { name = "JetBrains Mono" };
+            UnityEditor.Editor editor = null;
+            try
+            {
+                themes._themeNames.Add("alpha-theme");
+                themes._themeNames.Add("beta-theme");
+                fonts._fonts.Add(first);
+                fonts._fonts.Add(second);
+                terminal._themePack = themes;
+                terminal._fontPack = fonts;
+                terminal.SetTheme("beta-theme", persist: true);
+                terminal.SetFont(first, persist: true);
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                VisualElement contents = editor.CreateInspectorGUI();
+                DropdownField theme = contents.Q<DropdownField>("Theme");
+                DropdownField font = contents.Q<DropdownField>("Font");
+                Assert.That(font.choices, Is.EqualTo(new[] { "JetBrains Mono", "JetBrains Mono (2)" }));
+                font.index = 1;
+                Assert.That(terminal.CurrentFont == second, Is.True);
+                Assert.That(theme.choices, Is.EqualTo(new[] { "alpha", "beta" }));
+
+                // Select the label that is still visible between the pack edit and the next refresh.
+                themes._themeNames.Reverse();
+                fonts._fonts.Reverse();
+                theme.value = "alpha";
+                Assert.That(terminal.CurrentTheme, Is.EqualTo("alpha-theme"));
+                Assert.That(theme.choices, Is.EqualTo(new[] { "beta", "alpha" }));
+                Assert.That(theme.value, Is.EqualTo("alpha"));
+                Assert.That(font.index, Is.Zero);
+                font.index = 1;
+                Assert.That(terminal.CurrentFont == first, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Undo.RevertAllDownToGroup(group);
+                if (terminal != null)
+                {
+                    Object.DestroyImmediate(terminal.gameObject);
+                }
+                Object.DestroyImmediate(themes);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+                Selection.activeObject = previous;
+            }
+        }
+
+        [Test]
         public void DxCardsReflectTheShippedThemeContrast()
         {
             System.Collections.Generic.Dictionary<string, string> verdicts = ClassicThemeContrast.ReadDxVerdicts();
@@ -227,6 +298,89 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
 #if ENABLE_INPUT_SYSTEM
+        [TestCase("SendMessages", "ToggleSmall", false)]
+        [TestCase("BroadcastMessages", "ToggleSmall", false)]
+        [TestCase("SendMessages", "CompleteCommand", true)]
+        [TestCase("BroadcastMessages", "CompleteCommand", true)]
+        [TestCase("InvokeUnityEvents", "ToggleSmall", true)]
+        [TestCase("InvokeCSharpEvents", "CompleteCommand", false)]
+        public void OpeningActionMustReachAToggleReceiver(string notification, string action, bool needsRepair)
+        {
+            GameObject owner = new("Input notifications");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            UnityEditor.Editor editor = null;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                controller.toggleSmallActionName = action;
+                using SerializedObject input = new(owner.GetComponent("PlayerInput"));
+                SerializedProperty mode = input.FindProperty("m_NotificationBehavior");
+                Object original = input.FindProperty("m_Actions").objectReferenceValue;
+                int selected = System.Array.IndexOf(mode.enumNames, notification);
+                Assert.That(selected, Is.GreaterThanOrEqualTo(0));
+                mode.enumValueIndex = selected;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                Button repair = editor.CreateInspectorGUI().Q<Button>("FixController");
+                Assert.That(repair != null, Is.EqualTo(needsRepair));
+                if (needsRepair)
+                {
+                    Assert.That(repair.text, Is.EqualTo("Use C# events"));
+                }
+
+                Undo.IncrementCurrentGroup();
+                int change = Undo.GetCurrentGroup();
+                TerminalSetup.RepairInput(terminal, "00000000000000000000000000000000");
+                input.Update();
+                Assert.That(mode.enumNames[mode.enumValueIndex], Is.EqualTo(needsRepair ? "InvokeCSharpEvents" : notification));
+                Assert.That(input.FindProperty("m_Actions").objectReferenceValue == original, Is.True);
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo(action));
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(change);
+                input.Update();
+                Assert.That(mode.enumValueIndex, Is.EqualTo(selected));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Undo.RevertAllDownToGroup(group);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void MissingDefaultActionsLeaveTheSceneUntouched()
+        {
+            GameObject owner = new("Missing default input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            try
+            {
+                if (!owner.TryGetComponent(out TerminalKeyboardController keyboard))
+                {
+                    keyboard = owner.AddComponent<TerminalKeyboardController>();
+                }
+                keyboard.enabled = true;
+                Component[] before = owner.GetComponents<Component>();
+                Assert.Throws<System.InvalidOperationException>(() =>
+                {
+                    TerminalSetup.RepairInput(terminal, "00000000000000000000000000000000");
+                });
+                Assert.That(owner.GetComponents<Component>(), Is.EqualTo(before));
+                Assert.That(keyboard.enabled, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
         [TestCase("Missing", "ToggleSmall", false)]
         [TestCase("", "ToggleSmall", false)]
         [TestCase("DxTerminal", "Missing", false)]
@@ -442,5 +596,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
         }
     }
-}
 #endif
+}
