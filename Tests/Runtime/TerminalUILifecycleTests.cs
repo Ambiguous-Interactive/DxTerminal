@@ -341,6 +341,35 @@
         }
 
         [UnityTest]
+        public IEnumerator UnsupportedSymbolsKeepThePanelFontUntilAGlyphIsReady()
+        {
+            Font primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset").Fonts[0];
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            VisualElement first = new();
+            VisualElement second = new();
+            first.style.unityFontDefinition = new StyleFontDefinition(primary);
+            Assert.That(log.SetFonts(primary, symbols), Is.True);
+            try
+            {
+                Assert.That(log.ObserveText(first, "🚀"), Is.False);
+                Assert.That(first.style.unityFontDefinition.value.font == primary, Is.True);
+                Assert.That(log.ObserveText(first, "🚀 ☀ 🚀"), Is.True);
+                Assert.That(first.style.unityFontDefinition.value.fontAsset != null, Is.True);
+                log.ObserveInput(second, "🚀");
+                Assert.That(first.style.unityFontDefinition.value.font == primary, Is.True);
+                Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                log.ObserveInput(second, "☀");
+                Assert.That(second.style.unityFontDefinition.value.fontAsset != null, Is.True);
+            }
+            finally
+            {
+                log.Clear();
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator AssignedFontFillsAllFourSymbolCategories()
         {
             Font primary = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Silkscreen/Silkscreen-Regular.ttf");
