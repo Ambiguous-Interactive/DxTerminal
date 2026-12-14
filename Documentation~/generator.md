@@ -21,20 +21,22 @@ The default Play Mode session defers registration until the first request. Readi
 
 ## IL2CPP and WebGL stripping
 
-Players strip managed code. The generated catalogs root attributed commands with generated code, so they survive any stripping level. Handlers that can only bind by name - private
-handlers in non-`partial` classes, shapes the catalog cannot call directly, and attributed methods in catalog-less DLLs - are preserved by a player-build step
-(`CommandCompatibilityBake`) that feeds the Unity linker a surgical `link.xml` manifest: it preserves exactly those handlers, nothing else. The manifest lives under `Temp` for the
-linker run only; your `Assets` folder is never touched.
+The generator omits attributed commands without a `Player` context from Unity player catalogs. It also skips any tiers marked for stripping by the compilation symbols. Filtering
+happens before it creates delegates, typed factories or private binders. An excluded command therefore has no generated reference keeping its handler alive.
 
-Standalone IL2CPP Medium and WebGL Medium/High drills validate this on real builds; evidence is summarized on
-[issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38).
+For the remaining commands, generated code keeps direct delegates reachable. The build step `CommandCompatibilityBake` writes a temporary `link.xml` under `Temp` for handlers
+resolved by name. These include private methods on non-partial classes and commands in precompiled libraries. See
+[issue #38](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38) for the original IL2CPP and WebGL registration drills.
+
+Omitting a catalog entry does not erase a handler from a managed assembly. Other callers or preservation rules can still keep the method. Commands registered by a builder follow
+the registration code in your game.
 
 ## Rules of thumb
 
-- Keep handlers in normal runtime assemblies; do not move commands into editor-only code you need at runtime (`Contexts` without `Player` prevents a command from running in
-  players; the obsolete `EditorOnly = true` maps to that set at registration).
-- Every registration path defaults to gameplay contexts; Edit Mode execution stays opt-in.
-- No runtime code may depend on `UnityEditor`.
+- Keep handlers needed in the player in runtime assemblies. Include `CommandExecutionContexts.Player` when specifying contexts. The obsolete `EditorOnly = true` excludes the
+  command from the player catalog.
+- Commands default to gameplay contexts. Opt in to Edit Mode execution explicitly.
+- Keep runtime code independent of `UnityEditor`.
 
 ## Enum helpers
 
