@@ -15,6 +15,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private static TerminalSettings _preloaded;
 #endif
 
+        [Header("Builds")]
+        [Tooltip("Select the terminal profile for the project. Scene overrides do not affect builds.")]
+        public TerminalBuildProfile buildProfile;
+
         [Header("Buffers")]
         [Min(1)]
         [Tooltip("Maximum number of log entries kept in the shared terminal buffer")]

@@ -57,6 +57,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             get { return _entries.Count; }
         }
 
+        private readonly TerminalBuildOptions _build;
         private readonly List<WatchEntry> _entries;
         private readonly Dictionary<string, WatchEntry> _entriesByName;
         private readonly HashSet<string> _pinnedNames;
@@ -64,7 +65,11 @@ namespace WallstopStudios.DxCommandTerminal.Backend
         private bool _discovered;
 
         public CommandWatchRegistry()
+            : this(TerminalBuildProfile.Current) { }
+
+        internal CommandWatchRegistry(TerminalBuildOptions build)
         {
+            _build = build;
             _entries = new List<WatchEntry>();
             _entriesByName = new Dictionary<string, WatchEntry>(StringComparer.OrdinalIgnoreCase);
             _pinnedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -543,7 +548,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             for (int index = 0; index < entryCount; ++index)
             {
                 WatchEntry entry = _entries[index];
-                if ((int)normalized < (int)entry.Tier)
+                if ((int)normalized < (int)entry.Tier || !_build.Allows(entry.Tier))
                 {
                     continue;
                 }
@@ -566,7 +571,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             for (int index = 0; index < entryCount; ++index)
             {
                 WatchEntry entry = _entries[index];
-                if ((int)normalized < (int)entry.Tier)
+                if ((int)normalized < (int)entry.Tier || !_build.Allows(entry.Tier))
                 {
                     continue;
                 }
