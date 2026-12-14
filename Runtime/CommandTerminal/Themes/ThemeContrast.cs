@@ -127,6 +127,12 @@
             return terminal;
         }
 
+        internal static Color HeaderSurface(Color terminal, Color card, Color hover, Color field)
+        {
+            Color surface = ResultSurface(terminal, card, hover);
+            return ResultSurface(surface, field, null);
+        }
+
         internal static bool UseWatchCard(Color terminal, Color card, Color selected)
         {
             // Use the theme's own opaque card when a translucent pin or panel loses contrast over the game.

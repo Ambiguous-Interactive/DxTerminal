@@ -6,6 +6,7 @@
     internal static class LegacyThemeStyles
     {
         private const string LegacyClass = "dxt-legacy";
+        private const string SolidHeader = "dxt-solid-header";
         private const string SolidResults = "dxt-solid-results";
 
         private static readonly CustomStyleProperty<Color>[] SemanticColors =
@@ -44,6 +45,20 @@
             (LegacyInk, InputFill, "dxt-field-black", "dxt-field-white", null),
             (SelectedInk, SelectedFill, "dxt-choice-black", "dxt-choice-white", "dxt-selected-detail"),
             (HoverInk, HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
+        };
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] HeaderColors =
+        {
+            (Detail, null, "dxt-header-detail-black", "dxt-header-detail-white"),
+            (new("--text-message"), null, "dxt-header-button-black", "dxt-header-button-white"),
+            (LegacyInk, null, "dxt-header-active-black", "dxt-header-active-white"),
+            (LegacyInk, InputFill, "dxt-header-search-black", "dxt-header-search-white"),
+            (Detail, InputFill, "dxt-header-hint-black", "dxt-header-hint-white"),
+            (LegacyInk, CardFill, "dxt-header-chip-black", "dxt-header-chip-white"),
+            (Detail, CardFill, "dxt-header-dot-black", "dxt-header-dot-white"),
+            (new("--text-warning"), CardFill, "dxt-header-warning-black", "dxt-header-warning-white"),
+            (LegacyError, CardFill, "dxt-header-error-black", "dxt-header-error-white"),
+            (HoverInk, HoverFill, "dxt-header-hover-black", "dxt-header-hover-white"),
         };
 
         private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] WatchColors =
@@ -140,7 +155,12 @@
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
             bool palette = root.ClassListContains("palette-root");
-            if (palette || root.ClassListContains("terminal-root"))
+            bool terminal = root.ClassListContains("terminal-root");
+            if (terminal)
+            {
+                ApplyHeaderContrast(root, styles, semantic);
+            }
+            if (palette || terminal)
             {
                 ApplyControlContrast(root, styles, semantic, palette);
             }
@@ -161,6 +181,43 @@
                     Debug.LogWarning("A legacy terminal theme is in use. Convert its colors to semantic roles.");
                     return;
                 }
+            }
+        }
+
+        private static void ApplyHeaderContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        {
+            Color panel = default;
+            Color card = default;
+            Color hover = default;
+            Color field = default;
+            bool available =
+                !semantic
+                && styles.TryGetValue(TerminalFill, out panel)
+                && styles.TryGetValue(CardFill, out card)
+                && styles.TryGetValue(HoverFill, out hover)
+                && styles.TryGetValue(InputFill, out field);
+            Color surface = available ? ThemeContrast.HeaderSurface(panel, card, hover, field) : panel;
+            bool solid = surface.a != panel.a;
+            if (solid || root.ClassListContains(SolidHeader))
+            {
+                VisualElement header = root.Q("TerminalHeader");
+                if (header != null)
+                {
+                    header.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(SolidHeader, solid);
+                }
+            }
+
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in HeaderColors)
+            {
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseInk(foreground, surface, layer);
+                }
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
             }
         }
 

@@ -21,6 +21,95 @@
 
 /* Keep widget-specific colors for legacy theme sheets. */
 
+/* Keep each adjustment on the control whose background was measured. */
+.dxt-legacy.dxt-header-detail-black .terminal-header-tabs,
+.dxt-legacy.dxt-header-detail-black .terminal-header-title,
+.dxt-legacy.dxt-header-detail-black .terminal-search-count,
+.dxt-legacy.dxt-header-detail-black .terminal-type-chip--excluded {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-detail-white .terminal-header-tabs,
+.dxt-legacy.dxt-header-detail-white .terminal-header-title,
+.dxt-legacy.dxt-header-detail-white .terminal-search-count,
+.dxt-legacy.dxt-header-detail-white .terminal-type-chip--excluded {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-button-black .terminal-header {
+    --text-message: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-button-white .terminal-header {
+    --text-message: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-active-black .terminal-header-tab {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-active-white .terminal-header-tab {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-search-black .terminal-search-field {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-search-white .terminal-search-field {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-hint-black .terminal-search-hint {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-hint-white .terminal-search-hint {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-chip-black .terminal-type-chip {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-chip-white .terminal-type-chip {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-warning-black .terminal-type-chip__glyph--warning {
+    --text-warning: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-warning-white .terminal-type-chip__glyph--warning {
+    --text-warning: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-error-black .terminal-type-chip__glyph--error {
+    --text-error: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-error-white .terminal-type-chip__glyph--error {
+    --text-error: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-hover-black .terminal-header {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-hover-white .terminal-header {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-header-title,
+.dxt-legacy .terminal-search-count {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-header .terminal-search,
+.dxt-legacy .terminal-header .terminal-severities {
+    background-color: transparent;
+}
+
 .dxt-legacy .terminal-header,
 .dxt-legacy .terminal-search,
 .dxt-legacy .terminal-severities {
@@ -183,6 +272,14 @@
     color: var(--text-shell);
 }
 
+.dxt-legacy.dxt-header-dot-black .terminal-type-chip__glyph--message {
+    color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-dot-white .terminal-type-chip__glyph--message {
+    color: rgba(255, 255, 255, 1);
+}
+
 .dxt-legacy .terminal-severities .terminal-type-chip__glyph--error {
     color: var(--text-error);
 }
@@ -210,6 +307,10 @@
 
 .dxt-legacy .terminal-severities .terminal-type-chip--off .terminal-type-chip__text {
     color: var(--text-message);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text {
+    color: var(--button-text);
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
@@ -260,6 +361,20 @@
 
 .dxt-legacy.terminal-root--narrow .terminal-type-chip:focus .terminal-type-chip__face {
     border-color: var(--caret-color);
+}
+
+/* The chip face, tab count and caption use the hover color while the pointer is down. */
+.dxt-legacy .terminal-header-tab:hover,
+.dxt-legacy .terminal-header-tab:active,
+.dxt-legacy .terminal-header-tab:hover .terminal-header-tab-count,
+.dxt-legacy .terminal-header-tab:active .terminal-header-tab-count,
+.dxt-legacy .terminal-header .terminal-type-chip:hover .terminal-type-chip__text,
+.dxt-legacy .terminal-header .terminal-type-chip:active .terminal-type-chip__text,
+.dxt-legacy .terminal-header .terminal-type-chip:hover .terminal-type-chip__glyph,
+.dxt-legacy .terminal-header .terminal-type-chip:active .terminal-type-chip__glyph,
+.dxt-legacy.terminal-root--narrow .terminal-header-tab:hover .terminal-control-text,
+.dxt-legacy.terminal-root--narrow .terminal-header-tab:active .terminal-control-text {
+    color: var(--button-hover-text);
 }
 
 .dxt-legacy .terminal-type-chip__strike {
@@ -710,6 +825,7 @@
 }
 
 /* Correct only the failing foreground in the affected subtree. */
+.dxt-legacy.dxt-card-black .terminal-header-tab--active,
 .dxt-legacy.dxt-card-black .terminal-actions,
 .dxt-legacy.dxt-card-black .terminal-help-card,
 .dxt-legacy.dxt-card-black .terminal-log-row__trace-actions,
@@ -717,6 +833,7 @@
     --button-text: rgba(0, 0, 0, 1);
 }
 
+.dxt-legacy.dxt-card-white .terminal-header-tab--active,
 .dxt-legacy.dxt-card-white .terminal-actions,
 .dxt-legacy.dxt-card-white .terminal-help-card,
 .dxt-legacy.dxt-card-white .terminal-log-row__trace-actions,

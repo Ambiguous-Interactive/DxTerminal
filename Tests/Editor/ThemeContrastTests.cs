@@ -380,6 +380,56 @@
             TestContext.WriteLine($"Underline search hits in {underlines} of {sheets} Classic sheets.");
         }
 
+        [TestCase("text-shell", null)]
+        [TestCase("text-message", null)]
+        [TestCase("input-text-color", null)]
+        [TestCase("input-text-color", "input-field-bg")]
+        [TestCase("text-shell", "input-field-bg")]
+        [TestCase("input-text-color", "button-bg")]
+        [TestCase("text-shell", "button-bg")]
+        [TestCase("text-warning", "button-bg")]
+        [TestCase("text-error", "button-bg")]
+        [TestCase("button-hover-text", "button-hover-bg")]
+        public void ClassicHeaderKeepsEachTextRoleReadable(string role, string layer)
+        {
+            int count = 0;
+            List<string> failed = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color? fill = layer == null ? null : colors[layer].ToColor();
+                    Color original = colors[role].ToColor();
+                    panel = ThemeContrast.HeaderSurface(panel, colors["button-bg"].ToColor(), colors["button-hover-bg"].ToColor(), colors["input-field-bg"].ToColor());
+                    Color ink = ThemeContrast.ChooseInk(original, panel, fill) switch
+                    {
+                        ThemeContrast.TextInk.Black => Color.black,
+                        ThemeContrast.TextInk.White => Color.white,
+                        _ => original,
+                    };
+                    if (4.5 <= ThemeContrast.Measure(original, panel, fill).Ratio)
+                    {
+                        Assert.That(ink, Is.EqualTo(original), theme.Key);
+                    }
+                    if (ThemeContrast.Measure(ink, panel, fill).Ratio < 4.5)
+                    {
+                        failed.Add(theme.Key);
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failed, Is.Empty, $"{failed.Count} Classic themes failed for {role} over {layer}. {string.Join(", ", failed)}");
+        }
+
         [Test]
         public void ClassicActionPreviewsKeepEveryInlineTokenReadable()
         {
