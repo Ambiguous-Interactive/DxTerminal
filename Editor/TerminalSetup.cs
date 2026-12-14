@@ -17,7 +17,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         private const string DefaultActionsGuid = "f40eb2f460394757a946a7e3bf5b7108";
 #endif
 
-        internal static TerminalUI Create(GameObject parent)
+        internal static TerminalUI Create(GameObject parent, TerminalAnchor anchor = TerminalAnchor.Auto, string theme = null, bool quickLaunch = false)
         {
             GameObject owner = new("DxTerminal");
             try
@@ -37,6 +37,17 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 #endif
                 TerminalUI terminal = owner.AddComponent<TerminalUI>();
                 TerminalUIEditor.ConfigureTerminal(terminal);
+                terminal.windowAnchor = anchor;
+                if (!string.IsNullOrEmpty(theme))
+                {
+                    terminal.SetTheme(theme, persist: true);
+                }
+                if (quickLaunch)
+                {
+                    CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+                    palette._uiDocument = terminal._uiDocument;
+                    palette._themePack = terminal._themePack;
+                }
                 owner.SetActive(true);
                 Undo.RegisterCreatedObjectUndo(owner, "Create DxTerminal");
                 Selection.activeGameObject = owner;

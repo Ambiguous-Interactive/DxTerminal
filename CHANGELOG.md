@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add **Tools > DxTerminal > Setup...** to preview a theme and choose where the terminal opens ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add shared defaults under **Project Settings > DxTerminal**. An assigned settings asset still wins ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Show the bound gamepad controls and outline the active card in Actions ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
