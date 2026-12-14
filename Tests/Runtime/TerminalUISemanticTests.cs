@@ -458,6 +458,10 @@
                     Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(narrow));
                     yield return WaitForSelectedHint(list, "golem", $"Resizing preserves selection at {width} px and {size}", requireVisible: true);
                     Assert.That(list.fixedItemHeight, Is.EqualTo(narrow ? 44f : metrics.CompletionRowHeight));
+                    Rect viewport = list.Q<ScrollView>().contentViewport.worldBound;
+                    Rect selection = list.Q(className: "autocomplete-item-selected").worldBound;
+                    Assert.That(selection.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), $"Top of golem at {width} px and {size}");
+                    Assert.That(selection.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), $"Bottom of golem at {width} px and {size}");
                     List<VisualElement> arguments = root.Q("CommandSignature").Query(className: "completion-signature-argument").ToList();
                     Assert.That(arguments, Has.Count.EqualTo(2));
                     Assert.That(arguments[1].resolvedStyle.display, Is.EqualTo(narrow ? DisplayStyle.None : DisplayStyle.Flex));
@@ -1883,7 +1887,11 @@
             Assert.That(SelectedName(), Is.EqualTo(expectedText), $"{message}. List bounds: {hints.worldBound}");
             if (requireVisible)
             {
-                Assert.That(IsVisibleInList(Selected(), hints), Is.True, $"{message}. Row bounds: {Selected()?.worldBound}");
+                Assert.That(
+                    IsVisibleInList(Selected(), hints),
+                    Is.True,
+                    $"{message}. Row {Selected()?.worldBound}, viewport {hints.Q<ScrollView>().contentViewport.worldBound}, offset {hints.Q<ScrollView>().scrollOffset}"
+                );
             }
         }
 

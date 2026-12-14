@@ -55,6 +55,8 @@
         private List<string> _prefixCandidates;
         private readonly List<CommandToken> _tokens = new();
         private readonly ListView _list;
+        private readonly ScrollView _scroll;
+        private bool _revealAfterResize;
         private readonly Label _keys;
         private readonly VisualElement _body;
         private readonly VisualElement _suggestions;
@@ -124,7 +126,18 @@
             _list.bindItem = BindRow;
             _list.itemsSource = _rows;
             _list.AddToClassList("autocomplete-popup");
-            TerminalScrollBar.Attach(_list.Q<ScrollView>(), "TerminalCompletionThumb");
+            _scroll = _list.Q<ScrollView>();
+            TerminalScrollBar.Attach(_scroll, "TerminalCompletionThumb");
+            _scroll.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalCompletionView>(
+                static (evt, view) =>
+                {
+                    if (evt.newRect.size != evt.oldRect.size && view.HasSelection)
+                    {
+                        view._revealAfterResize = true;
+                    }
+                },
+                this
+            );
             _keys = MakeLabel("CompletionKeys", "completion-keys");
             _keys.style.height = _footerHeight;
             _keys.style.flexShrink = 0f;
@@ -311,10 +324,7 @@
             if (_list.panel != null)
             {
                 _list.Rebuild();
-                if (HasSelection)
-                {
-                    _list.ScrollToItem(_selection);
-                }
+                _revealAfterResize = HasSelection;
             }
 
             if (_shell != null)
@@ -341,6 +351,7 @@
                     Panel.style.display = DisplayStyle.None;
                     Panel.style.minHeight = 0f;
                     _rows.Clear();
+                    _revealAfterResize = false;
 
                     /*
                         A close lands here in the frame after the rows were
@@ -375,6 +386,10 @@
                 if (changedBindings)
                 {
                     RefreshSelection();
+                }
+                if (_revealAfterResize)
+                {
+                    RevealAfterResize();
                 }
                 return;
             }
@@ -623,6 +638,26 @@
                 out length,
                 wholeToken: rawStart == _start && rawLength == _length
             );
+        }
+
+        private void RevealAfterResize()
+        {
+            // A resize can replace the viewport after RefreshItems without changing the input.
+            _revealAfterResize = false;
+            float height = _scroll.contentViewport.layout.height;
+            if (!HasSelection || !(0f < height))
+            {
+                return;
+            }
+
+            Vector2 offset = _scroll.scrollOffset;
+            float top = _selection * _rowHeight;
+            float bottom = top + _rowHeight;
+            if (top < offset.y || offset.y + height < bottom)
+            {
+                offset.y = top < offset.y ? top : Mathf.Min(top, bottom - height);
+                _scroll.scrollOffset = offset;
+            }
         }
 
         private void RefreshSelection()
