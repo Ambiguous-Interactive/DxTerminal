@@ -36,8 +36,8 @@ class FrameTests(unittest.TestCase):
 
     def test_complete_matrix(self) -> None:
         frames = media.expected("all")
-        self.assertEqual(len(frames), 108)
-        self.assertEqual(len(media.expected("docs")), 30)
+        self.assertEqual(len(frames), 111)
+        self.assertEqual(len(media.expected("docs")), 33)
         self.assertEqual(len(media.expected("baseline")), 60)
         self.assertEqual(len(media.expected("store")), 18)
         for size in "sml":
@@ -45,6 +45,8 @@ class FrameTests(unittest.TestCase):
                 self.assertEqual(frames[f"docs/{size}/{state}.png"], (1600, 900))
                 self.assertEqual(frames[f"baseline/397x489/{size}/{state}.png"], (397, 489))
                 self.assertEqual(frames[f"baseline/640x360/{size}/{state}.png"], (640, 360))
+            self.assertEqual(frames[f"docs/{size}/Search.png"], (1600, 900))
+            self.assertNotIn(f"baseline/397x489/{size}/Search.png", frames)
             for shot in range(1, 7):
                 self.assertEqual(frames[f"store/{size}/{shot:02}.png"], (2400, 1300))
         with self.assertRaises(ValueError):

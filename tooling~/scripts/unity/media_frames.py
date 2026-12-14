@@ -23,6 +23,8 @@ def expected(selection: str) -> dict[str, tuple[int, int]]:
             if selection in ("all", "baseline"):
                 for width, height in ((397, 489), (640, 360)):
                     frames[f"baseline/{width}x{height}/{size}/{state}.png"] = (width, height)
+        if selection in ("all", "docs"):
+            frames[f"docs/{size}/Search.png"] = (1600, 900)
         if selection in ("all", "store"):
             for index in SHOTS:
                 frames[f"store/{size}/{index}.png"] = (2400, 1300)
