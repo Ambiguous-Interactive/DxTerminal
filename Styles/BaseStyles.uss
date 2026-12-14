@@ -777,6 +777,20 @@
     flex-shrink: 0;
 }
 
+.terminal-root--narrow .completion-keys,
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    min-height: 0;
+    flex-grow: 1;
+}
+
 .terminal-root--narrow .completion-row {
     height: 44px;
 }

@@ -305,6 +305,7 @@
             _list.fixedItemHeight = _rowHeight;
             _list.style.minHeight = _rowHeight;
             _details.style.minHeight = _detailsHeight;
+            _details.style.height = narrow ? new StyleLength(detailsHeight) : new StyleLength(StyleKeyword.Auto);
             _keys.style.height = _footerHeight;
             _signature.style.height = _signatureHeight;
             if (_list.panel != null)
@@ -651,11 +652,9 @@
             _details.style.display = showDetails ? DisplayStyle.Flex : DisplayStyle.None;
             _list.style.height = Math.Min(count, VisibleRows) * _rowHeight;
             int footerHeight = RefreshFooter(count);
-            int bodyHeight = 0;
-            if (showSuggestions)
-            {
-                bodyHeight = _rowHeight + footerHeight;
-            }
+            // Keep a full row and the key hints together when the details stack below them.
+            int bodyHeight = showSuggestions ? _rowHeight + footerHeight : 0;
+            _suggestions.style.minHeight = bodyHeight;
             if (showDetails)
             {
                 bodyHeight = _narrow ? bodyHeight + _detailsHeight : Math.Max(bodyHeight, _detailsHeight);
@@ -725,6 +724,7 @@
             {
                 _argument.text = $"{_activeArgument.Name} · {activeIndex + 1} of {totalArguments} arguments";
                 _argumentDescription.text = LogTextSanitizer.Sanitize(_activeArgument.Description ?? string.Empty);
+                _argumentDescription.style.display = string.IsNullOrEmpty(_argumentDescription.text) ? DisplayStyle.None : DisplayStyle.Flex;
             }
         }
 
