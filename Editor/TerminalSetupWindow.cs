@@ -30,6 +30,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         private Label _anchorNote;
         private VisualElement _anchors;
 
+        internal static bool CanImportCommands(string displayName, bool imported, string importPath)
+        {
+            return string.Equals(displayName, "Typed Command Builder Examples", System.StringComparison.Ordinal)
+                && !imported
+                && !string.IsNullOrWhiteSpace(importPath)
+                && !Directory.Exists(importPath)
+                && !File.Exists(importPath);
+        }
+
         [MenuItem("Tools/DxTerminal/Setup...")]
         private static void Open()
         {
@@ -46,7 +55,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             }
             foreach (Sample sample in Sample.FindByPackage(package.name, package.version))
             {
-                if (!sample.isImported && !Directory.Exists(sample.importPath))
+                if (CanImportCommands(sample.displayName, sample.isImported, sample.importPath))
                 {
                     return sample;
                 }

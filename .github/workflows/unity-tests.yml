@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       capture_graphics:
-        description: Verify Unity 6 and 2022.3 graphics serially
+        description: Run Unity 6 batch graphics and retain runtime surface screenshots
         type: boolean
         default: false
 
@@ -86,15 +86,13 @@ jobs:
         }}
     strategy:
       fail-fast: false
-      # Run the two graphics checks serially on this diagnostic branch.
-      max-parallel: 1
       matrix:
         unity-version:
-          - 6000.5.2f1
           - 2021.3.45f1
           - 2022.3.45f1
+          - 6000.5.2f1
         exclude:
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.capture_graphics)) && '2021.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2021.3.45f1' || '' }}
           - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2022.3.45f1' || '' }}
     steps:
       - name: Require current PR head before setup
@@ -122,8 +120,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Include seven input, panel and Actions revisions.
-          fetch-depth: 48
 
       - name: Set up portable Python
         timeout-minutes: 5
@@ -216,7 +212,7 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && (matrix.unity-version == '6000.5.2f1' || matrix.unity-version == '2022.3.45f1') }}
+          CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
       - name: Upload package test evidence

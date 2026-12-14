@@ -487,6 +487,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             BuildAppearance(TerminalEditorControls.Section(root, "Appearance"), terminal);
             BuildLayout(TerminalEditorControls.Section(root, "Layout"), terminal);
             AddRemainingSettings(root, terminal);
+            Foldout live = null;
             TerminalState? lastState = null;
             CommandTier? lastTier = null;
             int lastCount = -1;
@@ -501,6 +502,29 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 if (terminal == null || this == null)
                 {
                     return;
+                }
+
+                if (Application.IsPlaying(terminal.gameObject))
+                {
+                    if (live == null)
+                    {
+                        live = TerminalEditorControls.Section(root, "Play Mode overrides", false);
+                        live.Add(TerminalEditorStyles.Text(TerminalSettingsEditor.LiveSessionNote, "dx-detail"));
+                        foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                        {
+                            live.Add(new PropertyField(serializedObject.FindProperty(name)));
+                        }
+                        if (root.panel != null)
+                        {
+                            live.Bind(serializedObject);
+                        }
+                    }
+                }
+                else if (live != null)
+                {
+                    live.Unbind();
+                    live.RemoveFromHierarchy();
+                    live = null;
                 }
 
                 int problems = Problems(terminal);

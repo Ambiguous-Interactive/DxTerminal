@@ -99,9 +99,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
                 scene = default;
 
+                TerminalUI saved = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath).GetComponent<TerminalUI>();
+                Assert.That(EditorUtility.IsPersistent(saved), Is.True);
+                Assert.That(saved.HasLegacySessionValues, Is.True);
+                Assert.That(TerminalSessionUpgrade.Upgrade(saved, assetPath) == null, Is.True);
+                Assert.That(AssetDatabase.LoadAssetAtPath<TerminalSettings>(assetPath) == null, Is.True);
+
                 contents = PrefabUtility.LoadPrefabContents(prefabPath);
                 terminal = contents.GetComponent<TerminalUI>();
                 Assert.That(terminal.id, Is.EqualTo(id));
+                Assert.That(EditorUtility.IsPersistent(terminal), Is.False);
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.625f), "Saved legacy prefab");
                 Assert.That(terminal.HasLegacySessionValues, Is.True);
 
@@ -153,6 +160,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 AssetDatabase.DeleteAsset(prefabPath);
                 AssetDatabase.DeleteAsset(assetPath);
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+            }
+        }
+
+        [Test]
+        public void LiveSessionFieldsEditTheComponentWithoutChangingItsAsset()
+        {
+            TerminalSettings settings = ScriptableObject.CreateInstance<TerminalSettings>();
+            GameObject owner = new("Preview");
+            try
+            {
+                owner.SetActive(false);
+                TerminalUI terminal = owner.AddComponent<TerminalUI>();
+                terminal._settings = settings;
+                terminal.ApplySharedSettings();
+                using SerializedObject serialized = new(terminal);
+                Assert.That(TerminalSettingsEditor.LiveSessionFields, Has.Length.EqualTo(17));
+                Assert.That(TerminalSettingsEditor.LiveSessionFields, Is.Unique);
+                foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                {
+                    using SerializedProperty property = serialized.FindProperty(name);
+                    Assert.That(property, Is.Not.Null, name);
+                    if (name == nameof(TerminalUI.hintDisplayMode))
+                    {
+                        property.intValue = (int)HintDisplayMode.Never;
+                    }
+                }
+                Assert.That(serialized.ApplyModifiedPropertiesWithoutUndo(), Is.True);
+                Assert.That(terminal.hintDisplayMode, Is.EqualTo(HintDisplayMode.Never));
+                Assert.That(settings.hintDisplayMode, Is.EqualTo(HintDisplayMode.AutoCompleteOnly));
+                terminal.ApplySharedSettings();
+                Assert.That(terminal.hintDisplayMode, Is.EqualTo(settings.hintDisplayMode));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(settings);
             }
         }
 

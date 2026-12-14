@@ -1838,6 +1838,38 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ReboundSearchRevealsTheQueryFromWatches()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = 390;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            search.value = "checkpoint";
+            _terminal.keyBindings.focusSearch[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F, EventModifiers.Control);
+            _terminal.SelectTab(TerminalTab.Watches);
+            yield return WaitForRefresh();
+            Button watches = root.Q<Button>("TerminalWatchesTab");
+            watches.Focus();
+            yield return WaitForRefresh();
+            Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+            {
+                watches.SendEvent(slash);
+            }
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Watches));
+            using (KeyDownEvent find = KeyDownEvent.GetPooled('\0', KeyCode.F, EventModifiers.Control))
+            {
+                watches.SendEvent(find);
+            }
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_terminal.SearchOwnsFocus, Is.True);
+            Assert.That(search.value, Is.EqualTo("checkpoint"));
+        }
+
+        [UnityTest]
         public IEnumerator SearchShortcutTracksBindingsAndLeavesRoomForTheQuery()
         {
             yield return SpawnOpenTerminal();

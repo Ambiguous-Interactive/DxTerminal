@@ -793,6 +793,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     root.style.left = narrow ? Math.Max(0, (points - 390) * .5f) : 0;
                 }
                 yield return Settle();
+                if (string.Equals(state, "S1", StringComparison.Ordinal) && name.StartsWith("baseline/", StringComparison.Ordinal))
+                {
+                    // Resizing a log at its tail can leave the copy buttons on screen without their error.
+                    ScrollView log = _content.Q<ScrollView>("LogScrollView");
+                    VisualElement error = _content.Q(className: "terminal-log-row--expanded");
+                    Assert.That(error, Is.Not.Null, name);
+                    Rect viewport = log.contentViewport.worldBound;
+                    Rect message = error.Q<TextField>().worldBound;
+                    Rect copy = error.Q<Button>("TerminalLogCopyTrace").worldBound;
+                    Assert.That(message.height, Is.Positive, name);
+                    Assert.That(copy.height, Is.Positive, name);
+                    Assert.That(message.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), name);
+                    Assert.That(copy.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), name);
+                }
                 if (string.Equals(state, "E1", StringComparison.Ordinal))
                 {
                     Assert.That(_content.Q<Button>("FixAppearance"), Is.Null);

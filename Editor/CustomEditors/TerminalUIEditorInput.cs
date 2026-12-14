@@ -306,6 +306,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                         }
                     );
                 }
+                else if (terminal.HasLegacySessionValues && EditorUtility.IsPersistent(terminal))
+                {
+                    source.Add(
+                        TerminalEditorStyles.Text("Open the prefab in Prefab Mode, select this terminal, then choose Move settings to asset and save the prefab.", "dx-detail")
+                    );
+                }
                 else if (terminal.HasLegacySessionValues)
                 {
                     TerminalEditorControls.Warning(source, "This terminal uses its original scene settings.", "Move settings to asset", "Upgrade", () =>

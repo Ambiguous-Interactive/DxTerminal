@@ -177,6 +177,8 @@ The upgrader copies custom session values to a new `TerminalSettings` asset in `
 hints, disabled commands, ignored log types, trace options and watch preferences. Scene IDs, window layout and style packs stay on their components. It skips terminals with an
 assigned asset and terminals with current defaults. You can run the command again safely. Review prefab overrides separately.
 
+To upgrade a prefab, open it in Prefab Mode, select the terminal and click **Move settings to asset**. Save the prefab and commit it with the new asset and its `.meta` file.
+
 Undo restores the scene assignments and local values. The new assets stay on disk. Remove an unused asset only after checking that no other component references it.
 
 You can keep using an old scene without upgrading. Its local overrides stay active. After upgrading, edit the assigned asset or clear its slot to use **Project Settings >
