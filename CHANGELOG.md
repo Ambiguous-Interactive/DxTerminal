@@ -27,6 +27,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
