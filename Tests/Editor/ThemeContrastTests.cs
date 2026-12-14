@@ -467,7 +467,9 @@
                     Color panel = colors["terminal-bg"].ToColor();
                     Color fill = colors["input-field-bg"].ToColor();
                     Color original = colors[role].ToColor();
-                    Color ink = role == "text-error" ? ThemeContrast.LogInk(original, panel, fill) : ThemeContrast.FieldText(original, panel, fill);
+                    Color ink = string.Equals(role, "text-error", StringComparison.Ordinal)
+                        ? ThemeContrast.LogInk(original, panel, fill)
+                        : ThemeContrast.FieldText(original, panel, fill);
                     if (4.5 <= ThemeContrast.Measure(original, panel, fill).Ratio)
                     {
                         Assert.That(ink, Is.EqualTo(original), theme.Key);
