@@ -26,6 +26,8 @@
     [DisallowMultipleComponent]
     public sealed class CommandPaletteUI : MonoBehaviour
     {
+        internal const float MinimumWidth = 320f;
+        internal const float MinimumRowHeight = 16f;
         internal const string DefaultShortcut = "ctrl+space";
         private const string PaletteRootName = "PaletteRoot";
         private const string PalettePanelName = "PalettePanel";
@@ -147,7 +149,7 @@
         /// <summary>Requested panel width. The panel fits within the viewport.</summary>
         [Header("Window")]
         [Tooltip("Width of the palette panel in pixels, clamped to the viewport")]
-        [Min(320f)]
+        [Min(MinimumWidth)]
         public float width = 640f;
 
         /// <summary>Distance from the viewport top to the panel top as a fraction of the viewport height.</summary>
@@ -162,7 +164,7 @@
 
         /// <summary>Height of a single result row.</summary>
         [Tooltip("Height of one result row in pixels")]
-        [Min(16f)]
+        [Min(MinimumRowHeight)]
         public float rowHeight = 40f;
 
         /// <summary>Closes Quick launch after a successful command with no output. Results stay visible for reading.</summary>

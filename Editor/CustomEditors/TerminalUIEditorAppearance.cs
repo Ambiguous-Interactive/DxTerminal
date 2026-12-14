@@ -24,7 +24,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return 0 <= index ? ThemeTitles[index] : fallback;
         }
 
-        private static bool SameThemeNames(string[] snapshot, List<string> current)
+        private static bool SameItems<T>(T[] snapshot, List<T> current)
         {
             int count = current?.Count ?? 0;
             if (count != snapshot.Length)
@@ -33,7 +33,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
             for (int index = 0; index < count; ++index)
             {
-                if (!string.Equals(snapshot[index], current[index], StringComparison.Ordinal))
+                if (!EqualityComparer<T>.Default.Equals(snapshot[index], current[index]))
                 {
                     return false;
                 }
@@ -85,6 +85,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             List<Font> available = new();
             List<string> names = new();
             string[] themeNames = Array.Empty<string>();
+            StyleSheet[] themeSheets = Array.Empty<StyleSheet>();
             TerminalThemePack activeThemes = null;
             TerminalFontPack activeFonts = null;
 
@@ -276,7 +277,9 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
             bool ThemesChanged(TerminalThemePack current)
             {
-                return current != activeThemes || !SameThemeNames(themeNames, current == null ? null : current._themeNames);
+                return current != activeThemes
+                    || !SameItems(themeNames, current == null ? null : current._themeNames)
+                    || !SameItems(themeSheets, current == null ? null : current._themes);
             }
 
             bool FontsChanged(TerminalFontPack current)
@@ -298,6 +301,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     activeThemes = current;
                     themePack.SetValueWithoutNotify(current);
                     themeNames = current != null && current._themeNames != null ? current._themeNames.ToArray() : Array.Empty<string>();
+                    themeSheets = current != null && current._themes != null ? current._themes.ToArray() : Array.Empty<StyleSheet>();
                     List<string> choices = new(themeNames.Length);
                     if (0 < themeNames.Length)
                     {
