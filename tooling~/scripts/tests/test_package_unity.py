@@ -120,6 +120,10 @@ class PackageTests(unittest.TestCase):
                 for name, content in assets.items():
                     archive.writestr(f"{sample}/{name}", content)
 
+                archive.writestr("Tests/Runtime/Fixture~/ShippedPadTests.cs", "fixture source")
+                archive.writestr("Tests/Runtime/Fixture~/ImportedActionTests.cs", "sample fixture")
+                archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
+                                 json.dumps({"references": ["Unity.InputSystem"]}))
             with patch.object(runner.subprocess, "run"):
                 package = runner.create_project(project, "2021.3.45f1", "test-revision")
             for name, content in assets.items():
@@ -127,6 +131,15 @@ class PackageTests(unittest.TestCase):
                 imported = project / "Assets/Samples/TerminalCommands" / name
                 self.assertTrue(imported.is_file(), f"Missing imported sample asset: {name}")
                 self.assertEqual(imported.read_text(encoding="utf-8"), content)
+
+            manifest = json.loads((project / "Packages/manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("com.unity.inputsystem", manifest["testables"])
+            staged = package / "Tests/Runtime"
+            self.assertEqual((staged / "ImportedActionTests.cs").read_text(encoding="utf-8"), "sample fixture")
+            self.assertEqual((staged / "ShippedPadTests.cs").read_text(encoding="utf-8"), "fixture source")
+            definition = staged / (runner.ASSEMBLIES["PlayMode"] + ".asmdef")
+            self.assertEqual(json.loads(definition.read_text(encoding="utf-8"))["references"],
+                             ["Unity.InputSystem", "Unity.InputSystem.TestFramework"])
 
             compiled = project / "Library/ScriptAssemblies" / (assembly + ".dll")
             with self.assertRaisesRegex(ValueError, "TerminalCommands"):
@@ -147,6 +160,10 @@ class PackageTests(unittest.TestCase):
                 with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
                     archive.writestr("Samples~/TerminalCommands/SimpleCommands.cs", "class Commands {}")
                     archive.writestr("Tests/Runtime/Fixture~/PanelClipboard.cs", "class PanelClipboard {}")
+                    archive.writestr("Tests/Runtime/Fixture~/ShippedPadTests.cs", "fixture source")
+                    archive.writestr("Tests/Runtime/Fixture~/ImportedActionTests.cs", "sample fixture")
+                    archive.writestr("Tests/Runtime/" + runner.ASSEMBLIES["PlayMode"] + ".asmdef",
+                                     json.dumps({"references": ["Unity.InputSystem"]}))
                     for name in names:
                         archive.writestr("Tests/Editor/" + name, "detached " + name)
                 with patch.object(runner.subprocess, "run"):
@@ -243,6 +260,38 @@ class PackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Both profile"):
                 runner.read_results(path, runner.ASSEMBLIES["PlayMode"])
 
+            only_device = xml.replace("Target.dll", runner.ASSEMBLIES["PlayMode"] + ".dll")
+            path.write_text(only_device.replace("Tests.One", runner.INPUT_TEST))
+            with self.assertRaisesRegex(ValueError, "ShippedPadTests"):
+                runner.read_results(path, runner.ASSEMBLIES["PlayMode"])
+
+    def test_play_mode_must_exercise_the_imported_sample(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "PlayMode.xml"
+            assembly = runner.ASSEMBLIES["PlayMode"]
+            for name, result in (("Unrelated", "Passed"), ("TerminalActionsTests.ImportedSampleCommandsExposeTheExpectedControls", "Skipped")):
+                passed = 3 if result == "Passed" else 2
+                path.write_text(f'<test-run result="Passed" total="3" passed="{passed}" failed="0" skipped="{3 - passed}" inconclusive="0">'
+                                f'<test-suite type="Assembly" name="{assembly}.dll" result="Passed">'
+                                f'<test-case fullname="{runner.INPUT_TEST}" result="Passed"/>'
+                                f'<test-case fullname="{runner.PAD_TEST}" result="Passed"/>'
+                                f'<test-case fullname="{assembly}.{name}" result="{result}"/></test-suite></test-run>')
+                with self.assertRaisesRegex(ValueError, "ImportedSampleCommands"):
+                    runner.read_results(path, assembly)
+
+    def test_required_gamepad_trial_must_be_unambiguous(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "PlayMode.xml"
+            assembly = runner.ASSEMBLIES["PlayMode"]
+            path.write_text(f'<test-run result="Passed" total="4" passed="4" failed="0" skipped="0" inconclusive="0">'
+                            f'<test-suite type="Assembly" name="{assembly}.dll" result="Passed">'
+                            f'<test-case fullname="{runner.INPUT_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.PAD_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.PAD_TEST}" result="Passed"/>'
+                            f'<test-case fullname="{runner.SAMPLE_TEST}" result="Passed"/></test-suite></test-run>')
+            with self.assertRaisesRegex(ValueError, "ShippedPadTests"):
+                runner.read_results(path, assembly)
+
     def test_both_modes_run_and_keep_the_failing_assembly_result(self) -> None:
         for failed_mode in ("EditMode", "PlayMode", None):
             with self.subTest(failed_mode=failed_mode), TemporaryDirectory() as directory:
@@ -259,9 +308,12 @@ class PackageTests(unittest.TestCase):
                     self.assertGreater(timeout, 0)
                     modes.append(mode)
                     result = "Failed" if mode == failed_mode else "Passed"
-                    xml = (f'<test-run result="{result}" total="1" passed="1" failed="0" skipped="0" inconclusive="0">'
+                    xml = (f'<test-run result="{result}" total="3" passed="3" failed="0" skipped="0" inconclusive="0">'
                            f'<test-suite type="Assembly" name="{assembly}.dll" result="{result}">'
-                           f'<test-case fullname="{runner.INPUT_TEST}" result="{result}"/></test-suite></test-run>')
+                           f'<test-case fullname="{runner.INPUT_TEST}" result="{result}"/>'
+                           f'<test-case fullname="{runner.PAD_TEST}" result="{result}"/>'
+                           f'<test-case fullname="{assembly}.TerminalActionsTests.ImportedSampleCommandsExposeTheExpectedControls" '
+                           f'result="{result}"/></test-suite></test-run>')
                     Path(command[command.index("-testResults") + 1]).write_text(xml)
                     Path(command[command.index("-logFile") + 1]).write_text("Editor diagnostics")
                     return 0

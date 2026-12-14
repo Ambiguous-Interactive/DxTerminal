@@ -12,6 +12,11 @@ without a new menu script.
 
 The preview uses the same argument order as the command line. If a card is unavailable, read its reason. A command can require a different audience tier or execution context.
 
+## Find commands with subcommands
+
+A parent command gets its own card when it has a handler. Attach `GameTimeCommands` from the sample. Choose **game** to see a list of commands in the log, or choose **game time
+set** to set the hour. There is no **game time** card because that path only groups subcommands.
+
 ## Design a card
 
 Use the [typed builder](commands.md) so the card knows which values it can accept. For example, insert these calls before `.Handler(...)` on the sample builder.
