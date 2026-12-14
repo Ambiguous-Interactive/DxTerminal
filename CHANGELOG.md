@@ -115,6 +115,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep help text selected during theme changes and use the card colors for examples and signatures ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
+- Keep Quick launch results, validation messages and Watches readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Skip excluded commands before generating player handler references ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
