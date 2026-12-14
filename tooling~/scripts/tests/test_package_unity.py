@@ -1,14 +1,14 @@
 """Terminal package test evidence must come from both named Unity assemblies."""
 from __future__ import annotations
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from tempfile import TemporaryDirectory
 import unittest
 import zipfile
@@ -343,6 +343,127 @@ class PackageTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         runner.prepare_profile(Path("Unity"), project, raw, raw / "out")
 
+    def test_restart_manager_limits_the_query_to_one_file_and_ends_started_sessions(self) -> None:
+        import ctypes
+
+        path = Path("private-folder") / "create-project.log"
+
+        def fill(handle, needed, count, users, reason) -> int:
+            self.assertEqual(ctypes.sizeof(users[0]), 668)
+            self.assertEqual(len(users), 16)
+            count._obj.value = 3
+            users[0].pid = 105
+            users[1].pid = 28
+            users[2].pid = 105
+            return 0
+
+        for failing in ("start", "register", "list", "none"):
+            with self.subTest(failing=failing), patch.object(ctypes, "WinDLL", create=True) as load:
+                api = load.return_value
+                api.RmStartSession.return_value = 1 if failing == "start" else 0
+                api.RmRegisterResources.return_value = 1 if failing == "register" else 0
+                api.RmGetList.side_effect = fill if failing != "list" else lambda *args: 234
+                result = runner_workspace._file_users(path)
+                self.assertEqual(result, (28, 105) if failing == "none" else None)
+                load.assert_called_once_with("Rstrtmgr.dll", winmode=0x0800)
+                if failing == "start":
+                    api.RmRegisterResources.assert_not_called()
+                    api.RmEndSession.assert_not_called()
+                else:
+                    args = api.RmRegisterResources.call_args.args
+                    self.assertEqual(list(args[2]), [str(path)])
+                    self.assertEqual(args[3:], (0, None, 0, None))
+                    api.RmEndSession.assert_called_once_with(args[0])
+
+    def test_sharing_observation_only_starts_on_known_absolute_windows_logs(self) -> None:
+        log = Path.cwd() / "PlayMode.log"
+        with patch.object(runner_workspace, "Thread") as thread:
+            with patch.object(sys, "platform", "linux"):
+                runner_workspace._SharingWait(log)
+            with patch.object(sys, "platform", "win32"):
+                runner_workspace._SharingWait(log.with_name("private.log"))
+                runner_workspace._SharingWait(Path("PlayMode.log"))
+                thread.assert_not_called()
+                probe = runner_workspace._SharingWait(log)
+                thread.assert_called_once_with(target=probe._observe, args=(log,), daemon=True)
+                thread.return_value.start.assert_called_once_with()
+                self.assertEqual(probe.users, "pending")
+                thread.return_value.start.side_effect = RuntimeError("no thread")
+                self.assertEqual(runner_workspace._SharingWait(log).users, "unavailable")
+
+    def test_observation_failure_stays_private_and_does_not_block_recovery(self) -> None:
+        for outcome, text in ((OSError("private failure"), "unavailable"), ((), "none"), ((42, 69), "42,69")):
+            with self.subTest(text=text):
+                output = StringIO()
+                probe = runner_workspace._SharingWait(Path("activation.log"))
+                with patch.object(runner_workspace, "_file_users", return_value=outcome, side_effect=outcome if isinstance(outcome, OSError) else None):
+                    probe._observe(Path("activation.log"))
+                with redirect_stderr(output):
+                    probe.report("read", 2, "recovered")
+                self.assertIn("candidate_pids=" + text, output.getvalue())
+                self.assertNotIn("private failure", output.getvalue())
+
+    def test_sharing_retry_names_known_operations_and_bounds_the_observation(self) -> None:
+        log = Path("private-name") / "activation.log"
+        diagnostics = StringIO()
+        blocked = windows_error(32)
+        blocked.filename = str(log)
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "monotonic_ns", side_effect=[1_000_000, 1_026_000_000]),
+            patch.object(runner_workspace.time, "sleep") as delay,
+            patch.object(Path, "read_text", side_effect=[blocked, blocked, "private contents"]),
+        ):
+            self.assertEqual(runner_workspace.read_editor_text(log), "private contents")
+        self.assertEqual(delay.call_count, 2)
+        output = diagnostics.getvalue()
+        self.assertEqual(output.count("Waiting for Windows"), 1)
+        self.assertIn("operation=read first_file=activation.log", output)
+        self.assertIn("retries=2 elapsed_ms=1025 outcome=recovered", output)
+        self.assertNotIn("private", output)
+
+    def test_sharing_retry_does_not_echo_unknown_names_or_hide_failure(self) -> None:
+        diagnostics = StringIO()
+        blocked = windows_error(32)
+        path = Path("private-name") / "token1234\n::warning::secret.log"
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "sleep"),
+            patch.object(Path, "read_text", side_effect=blocked),
+            self.assertRaises(OSError) as failure,
+        ):
+            runner_workspace.read_editor_text(path)
+        self.assertIs(failure.exception, blocked)
+        output = diagnostics.getvalue()
+        self.assertIn("first_file=other", output)
+        self.assertIn("retries=20", output)
+        self.assertIn("outcome=exhausted", output)
+        for term in ("private", "token", "secret", "::warning::"):
+            self.assertNotIn(term, output)
+
+    def test_workspace_cleanup_uses_the_failing_file_and_keeps_the_original_error(self) -> None:
+        blocked = windows_error(32)
+        blocked.filename = "private-name/create-project.log"
+        diagnostics = StringIO()
+        denied = windows_error(5)
+        workspace = Mock()
+        workspace.name = "private-name"
+        workspace.cleanup.side_effect = [blocked, denied]
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "sleep") as delay,
+            patch.object(runner_workspace.tempfile, "TemporaryDirectory", return_value=workspace),
+            self.assertRaises(OSError) as failure,
+        ):
+            with runner_workspace.temporary_workspace(prefix="private-name-", directory=None):
+                pass
+        self.assertIs(failure.exception, denied)
+        delay.assert_called_once_with(runner_workspace.SHARING_RETRY_DELAY)
+        output = diagnostics.getvalue()
+        self.assertIn("operation=cleanup first_file=create-project.log", output)
+        self.assertIn("outcome=interrupted", output)
+        self.assertNotIn("private", output)
+
     def test_project_preparation_reads_log_after_sharing_violation(self) -> None:
         with TemporaryDirectory() as directory:
             raw = Path(directory)
@@ -423,6 +544,23 @@ class PackageTests(unittest.TestCase):
                         self.assertIn(diagnostic, (out / "create-project-retry.log").read_text())
                     for log in out.glob("*.log"):
                         self.assertNotIn("fake-token", log.read_text())
+
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows Restart Manager")
+    def test_restart_manager_finds_the_process_holding_a_real_log(self) -> None:
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "create-project.log"
+            with log.open("wb"):
+                # A second process checks the exact file while this process keeps it open.
+                query = (
+                    "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                    "import runner_workspace; users = runner_workspace._file_users(Path(sys.argv[2])); "
+                    "print(int(sys.argv[3]) in (users or ()))"
+                )
+                result = subprocess.run(
+                    [sys.executable, "-IS", "-c", query, str(Path(runner_workspace.__file__).parent), str(log), str(os.getpid())],
+                    check=True, timeout=30, capture_output=True, text=True,
+                )
+                self.assertEqual(result.stdout.strip(), "True")
 
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows file sharing")
     def test_workspace_cleanup_waits_for_a_real_windows_log_handle(self) -> None:
