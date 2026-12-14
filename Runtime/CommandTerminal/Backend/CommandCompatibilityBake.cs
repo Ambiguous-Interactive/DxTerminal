@@ -18,7 +18,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
     /*
         Player compatibility bake (PLAN.md T05): at player build time,
-        preserves every [RegisterCommand] handler whose bind path is
+        preserves each player-eligible [RegisterCommand] handler whose bind path is
         reflection-by-name - the sites managed stripping cannot see. Three
         classes of handler bind that way:
 
@@ -114,17 +114,12 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             does not contain are inert through ignoreIfMissing="1".
          */
 
-        /*
-            Preserves every attributed static handler a reflection-by-name bind
-            can reach, whatever its availability flags. The obsolete
-            EditorOnly/DevelopmentOnly flags map to contexts and tier at
-            registration (#237 E3b2); contexts gate dispatch, not
-            registration, so an editor-scoped command still binds its handler
-            when a player registers it. Dropping any of them from the manifest
-            turns that bind into a per-session registration error.
-         */
-
         internal static List<PreservationEntry> CollectPreservations(IReadOnlyList<AttributedCommand> commands)
+        {
+            return CollectPreservations(commands, TerminalBuildOptions.Unrestricted);
+        }
+
+        internal static List<PreservationEntry> CollectPreservations(IReadOnlyList<AttributedCommand> commands, TerminalBuildOptions build)
         {
             List<PreservationEntry> entries = new();
             if (commands == null || commands.Count == 0)
@@ -148,7 +143,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
                 }
 
                 RegisterCommandAttribute attribute = command.Attribute;
-                if (attribute == null)
+                if (attribute == null || !build.KeepsPlayerHandler(attribute))
                 {
                     continue;
                 }
@@ -496,7 +491,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public string GenerateAdditionalLinkXmlFile(BuildReport report, UnityLinkerBuildPipelineData data)
         {
-            List<PreservationEntry> entries = CollectPreservations(CollectAttributedCommands());
+            List<PreservationEntry> entries = CollectPreservations(CollectAttributedCommands(), TerminalBuild.Active(report));
             if (!TryBuildManifest(entries, out string manifest))
             {
                 Debug.Log("[DxTerminal] Player compatibility bake: every discovered " + "command handler is rooted by generated code; nothing to preserve");
