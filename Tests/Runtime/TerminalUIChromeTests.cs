@@ -732,6 +732,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClosingCancelsDeferredActionsSearchFocus()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = 390;
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return WaitForRefresh();
+            root.Q<Button>("TerminalActionsTab").Focus();
+            yield return WaitForRefresh();
+            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+            {
+                root.SendEvent(slash);
+            }
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            _terminal.Close();
+            Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(_terminal.SearchOwnsFocus, Is.False);
+            Assert.That(_terminal.InputOwnsFocus, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator HeaderControlsFitTheirTextWithoutOverlapping()
         {
             yield return SpawnOpenTerminal();

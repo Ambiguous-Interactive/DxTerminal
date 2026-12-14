@@ -110,6 +110,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        private static void AssertInside(Rect bounds, Rect viewport, string message)
+        {
+            Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(viewport.xMin), message);
+            Assert.That(bounds.xMax, Is.LessThanOrEqualTo(viewport.xMax), message);
+            Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(viewport.yMin), message);
+            Assert.That(bounds.yMax, Is.LessThanOrEqualTo(viewport.yMax), message);
+        }
+
         private static void AssertVisibleFocus(VisualElement root, string message)
         {
             VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
@@ -119,8 +127,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             message += $" Focused {focused.name} ({focused.GetType().Name}) at {bounds}, screen {root.panel.visualTree.worldBound}.";
             Assert.That(bounds.width, Is.GreaterThan(0f), message);
             Assert.That(bounds.height, Is.GreaterThan(0f), message);
-            Vector2 center = bounds.center;
-            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
+            AssertInside(bounds, root.panel.visualTree.worldBound, message);
             for (VisualElement element = focused; element != null; element = element.parent)
             {
                 Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
@@ -128,11 +135,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
                 if (element is ScrollView view)
                 {
-                    Assert.That(
-                        view.contentViewport.worldBound.Contains(center),
-                        Is.True,
-                        $"{message} {view.name} viewport {view.contentViewport.worldBound}, offset {view.scrollOffset}."
-                    );
+                    Rect viewport = view.contentViewport.worldBound;
+                    AssertInside(bounds, viewport, $"{message} {view.name} viewport {viewport}, offset {view.scrollOffset}.");
                 }
             }
         }
@@ -806,6 +810,44 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                _terminal.smallTerminalRatio = 0.1f;
+                _terminal.SetState(TerminalState.OpenSmall);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 640f;
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
+
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
+                Rect screen = new(0f, 0f, 640f, 480f);
+                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
+                Rect safe = new(0f, 0f, 640f, 100f);
+                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
+
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GamepadHintsFollowRemappedBindingsAndLeaveWithTheController()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
@@ -841,6 +883,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminalObject.GetComponent<TerminalPlayerInputController>().enabled = false;
                 yield return Settle();
                 Assert.That(root.Q("ActionPadHints"), Is.Null);
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GamepadNavigationKeepsFocusWithOnlyTheCloseChordOrNoPrompts()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                InputActionMap map = _terminalObject.GetComponent<PlayerInput>().currentActionMap;
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(hints, Is.Not.Null);
+                foreach (string action in new[] { "Submit", "Cancel", "EditValues", "PreviousTab", "NextTab" })
+                {
+                    map.FindAction(action, true).Disable();
+                }
+
+                yield return Settle();
+                Assert.That(hints.Q("PadSubmit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(hints.Q("PadChord").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The close chord still needs its parent.");
+
+                InputAction toggle = map.FindAction("ToggleSmall", true);
+                toggle.Disable();
+                yield return MoveDown(pad, shipped: true);
+                Assert.That(map.FindAction("Navigate", true).enabled, Is.True);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.True, "The focused card can still draw its outline.");
+
+                toggle.Enable();
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.False);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             }
             finally
             {

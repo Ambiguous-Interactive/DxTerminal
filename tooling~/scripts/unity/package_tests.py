@@ -115,6 +115,14 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("total") != str(total) or root.get("passed") != str(counts["Passed"])
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
+        # Keep the method list if the upload fails. Arguments and messages stay in the report.
+        for case in cases:
+            if case.get("result") != "Failed":
+                continue
+            name = case.get("classname", "") + "." + case.get("methodname", "")
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)+", name):
+                name = "(unknown method)"
+            print(f"Unity case failed {name}", file=sys.stderr, flush=True)
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
     if assembly == ASSEMBLIES["PlayMode"]:
         for required in (INPUT_TEST, PAD_TEST, SAMPLE_TEST):
@@ -269,7 +277,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
 
 
 def request_media(package: Path, version: str, graphics: bool, revision: str) -> Path | None:
-    if not graphics or not version.startswith("6000."):
+    if not graphics or not version.startswith(("2022.3.", "6000.")):
         return None
     folder = package / ".artifacts/media"
     folder.mkdir(parents=True)
@@ -380,6 +388,80 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+LAYOUT_LABELS = ("Bare", "Theme", "Absolute", "Remove", "NoMinimum", "NoLogs", "NoHints")
+FIXTURE = "TerminalUIStandardOperationsBenchmarkTests"
+LAYOUT_CONTROLS = {"before": "b1c31a3e39ed1324f7bbf1f1462beb41aa348a98", "review": "5f2cd1bc23ceb5983fa662923210d658ae36c152"}
+
+
+def stage_layout(work: Path, version: str, revision: str, settings: Path, labels: tuple[str, ...]) -> list[str]:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / ("Tests/Runtime/" + FIXTURE + ".cs")
+    text = fixture.read_text(encoding="utf-8-sig")
+    marker = "        private IEnumerator SpawnTerminal(HintDisplayMode hintMode)"
+    panel = "            _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();"
+    code = Path(__file__).with_name("trace_layout.cs.txt").read_text(encoding="utf-8")
+    if text.count(marker) != 1 or text.count(panel) != 1 or code.count("/* diagnostics */") != 1:
+        raise ValueError("The layout control changed")
+    theme = 'LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss")'
+    text = text.replace(panel, panel + "\n            if (_traceWithTheme) _panelSettings.themeStyleSheet = " + theme + ";")
+    methods = [f'[UnityTest] public IEnumerator Trace{label}() {{ return TraceSteadyLayout("{label}"); }}' for label in labels]
+    code = code.replace("/* diagnostics */", "\n        ".join(methods))
+    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
+    return [FIXTURE + ".Trace" + name for name in labels]
+
+
+def check_layout(xml: Path, log: Path, code: int, project: Path, evidence: Path, labels: tuple[str, ...]) -> None:
+    if not log.is_file() or not log.stat().st_size:
+        raise ValueError("Missing layout log")
+    cases = list(ET.parse(xml).iter("test-case"))
+    if sorted(t.get("name", "") for t in cases) != sorted("Trace" + name for name in labels):
+        raise ValueError("Did not run each requested layout exactly once")
+    for label in labels:
+        source = project / ("probe-" + label + ".txt")
+        if not source.is_file() or not source.stat().st_size:
+            raise ValueError("Missing layout trace for " + label)
+        copy_text(source, evidence / source.name)
+    if code or any(t.get("result") != "Passed" for t in cases):
+        raise ValueError("Failed layout controls: " + str([t.get("name") for t in cases if t.get("result") != "Passed"]))
+
+
+def trace_layout(unity: Path, raw: Path, out: Path, project: Path, report: dict[str, Any]) -> None:
+    if report["editorVersion"] != "2022.3.45f1" or not report["graphics"]:
+        return
+    xml = raw / "PlayMode.xml"
+    if not xml.is_file():
+        return
+    try:
+        cases = ET.parse(xml).iter("test-case")
+    except ET.ParseError as exc:
+        report["errors"].append("Malformed Play Mode results: " + str(exc))
+        return
+    if not any(FIXTURE in t.get("fullname", "") and t.get("result") == "Failed" for t in cases):
+        return
+    for name, revision in {**LAYOUT_CONTROLS, "candidate": report["commit"]}.items():
+        evidence = out / "layout" / name
+        evidence.mkdir(parents=True)
+        work = raw / "l" / name
+        labels = LAYOUT_LABELS if name == "candidate" else LAYOUT_LABELS[:2]
+        log, result, console = (work / f for f in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            methods = stage_layout(work, report["editorVersion"], revision, project / "ProjectSettings", labels)
+            (evidence / "revision.txt").write_text(revision + "\n", encoding="utf-8")
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"],
+                                "-testFilter", ";".join(methods), "-testResults", str(result), "-logFile", str(log)],
+                               480, console)
+            check_layout(result, log, code, work / "p", evidence, labels)
+        except (OSError, ValueError, ET.ParseError, subprocess.SubprocessError) as exc:
+            report["errors"].append(f"Layout {name}: {exc}")
+        finally:
+            for file in (log, result, console):
+                copy_text(file, evidence / file.name)
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -450,6 +532,7 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            trace_layout(unity, raw, out, project, report)
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

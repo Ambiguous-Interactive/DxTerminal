@@ -1,0 +1,94 @@
+        private bool _traceWithTheme;
+        /* diagnostics */
+
+        private IEnumerator TraceSteadyLayout(string variant)
+        {
+            _traceWithTheme = variant == "Theme";
+            yield return SpawnTerminal(HintDisplayMode.Always);
+            PrepareTier(1000);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            if (variant == "Absolute" || variant == "Remove")
+            {
+                List<VisualElement> thumbs = root.Query<VisualElement>(className: "terminal-scroll-thumb").ToList();
+                Assert.That(thumbs.Count, Is.GreaterThanOrEqualTo(2));
+                foreach (VisualElement thumb in thumbs)
+                {
+                    if (variant == "Remove")
+                    {
+                        thumb.RemoveFromHierarchy();
+                    }
+                    else
+                    {
+                        thumb.style.position = Position.Absolute;
+                    }
+                }
+            }
+
+            var trace = new System.Text.StringBuilder();
+            var changes = new Dictionary<string, int>();
+            int frame = 0;
+            var elements = new HashSet<VisualElement>();
+            void Observe(VisualElement current, string parent)
+            {
+                string path = parent + "/" + (string.IsNullOrEmpty(current.name) ? current.GetType().Name : current.name);
+                if (elements.Add(current))
+                {
+                    current.RegisterCallback<GeometryChangedEvent>(evt =>
+                    {
+                        if (evt.target != current)
+                        {
+                            return;
+                        }
+                        string id = frame + " " + path;
+                        changes.TryGetValue(id, out int count);
+                        changes[id] = count + 1;
+                        if (count < 16 && trace.Length < 240000)
+                        {
+                            trace.AppendLine(id + " " + evt.oldRect + " -> " + evt.newRect);
+                        }
+                    });
+                }
+                for (int index = 0; index < current.hierarchy.childCount; ++index)
+                {
+                    Observe(current.hierarchy[index], path + "[" + index + "]");
+                }
+            }
+            Observe(root, string.Empty);
+            try
+            {
+                if (variant != "NoLogs")
+                {
+                    for (int i = 0; i < SteadyStateLogCount; ++i)
+                    {
+                        Terminal.Buffer.HandleLog($"bench log {i}", string.Empty, TerminalLogType.Message);
+                    }
+                }
+                if (variant != "NoHints")
+                {
+                    _terminal._commandInput.value = SelectiveToken;
+                }
+                if (variant == "NoMinimum")
+                {
+                    root.Q<VisualElement>(className: "completion-suggestions").style.minHeight = StyleKeyword.Null;
+                }
+                Observe(root, string.Empty);
+                yield return null;
+                ++frame;
+                Observe(root, string.Empty);
+                yield return null;
+                ++frame;
+                _terminal.RefreshUI();
+                yield return null;
+            }
+            finally
+            {
+                foreach (var pair in changes)
+                {
+                    if (pair.Value >= 3)
+                    {
+                        trace.AppendLine("REPEAT " + pair.Value + " " + pair.Key);
+                    }
+                }
+                System.IO.File.WriteAllText(System.IO.Path.Combine(Application.dataPath, "..", "probe-" + variant + ".txt"), trace.ToString());
+            }
+        }
