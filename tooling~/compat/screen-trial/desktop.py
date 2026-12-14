@@ -1,0 +1,250 @@
+"""Drive only the fixture in its private Xvfb display and read the X11 clipboard."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import time
+from typing import Any
+import zipfile
+
+from Xlib import display, X, XK
+from Xlib.ext import xtest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/unity"))
+import media_frames
+
+SIZE = (960, 720)
+COPY = {"clipboard": "marker", "range": "MARKER", "line": "marker failed", "trace": "marker failed\n  at Game.Start () (at Assets/S.cs:1)"}
+FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow", "next", "cut", "pasted", "choices", "chosen", "input", "preedit", "committed")
+
+
+def require(condition: bool, reason: str) -> None:
+    if not condition:
+        raise ValueError(reason)
+
+
+class Desktop:
+    def __init__(self, pid: int, directory: Path) -> None:
+        require(bool(re.fullmatch(r":[0-9]+", os.environ["DISPLAY"])), "Expected an isolated local display")
+        require(os.environ["DX_TERMINAL_XVFB"] == os.environ["DISPLAY"], "Run under the dedicated Xvfb session")
+        self.session = display.Display()
+        self.root = self.session.screen().root
+        require(self.session.has_extension("XTEST"), "The test display must accept pointer and keyboard input")
+        self.pid = pid
+        self.directory = directory
+        self.events: list[dict[str, Any]] = []
+        self.clipboard: dict[str, str] = {}
+        self.window: Any = None
+        self.down = False
+
+    def focus(self) -> None:
+        require(self.window is None, "Unexpected focus request")
+        pid_atom = self.session.intern_atom("_NET_WM_PID")
+        candidates = []
+        for window in self.root.query_tree().children:
+            if window.get_attributes().map_state != X.IsViewable:
+                continue
+            size = window.get_geometry()
+            if (size.width, size.height) != SIZE:
+                continue
+            owner = window.get_full_property(pid_atom, X.AnyPropertyType)
+            title = window.get_wm_name() or ""
+            if owner is not None:
+                if tuple(owner.value) == (self.pid,):
+                    candidates.append(window)
+            elif title == "InputTrial":
+                candidates.append(window)
+        require(len(candidates) == 1, f"Expected one fixture window, found {len(candidates)}")
+        self.window = candidates[0]
+        self.window.set_input_focus(X.RevertToParent, X.CurrentTime)
+        self.session.sync()
+
+    def demand_focus(self) -> None:
+        focus = self.session.get_input_focus().focus
+        require(self.window is not None and getattr(focus, "id", None) == self.window.id, "Test game lost window focus")
+
+    def key(self, key: str, down: bool) -> None:
+        self.demand_focus()
+        code = self.session.keysym_to_keycode(XK.string_to_keysym(key))
+        require(code > 0, "Key is unavailable on the test keyboard")
+        xtest.fake_input(self.session, X.KeyPress if down else X.KeyRelease, code)
+        self.session.sync()
+        time.sleep(0.06)
+
+    def pointer(self, data: dict[str, Any]) -> None:
+        x, y, down = (data[name] for name in ("x", "y", "down"))
+        require(type(x) is int and type(y) is int and type(down) is bool, "Invalid pointer state")
+        require(0 <= x < SIZE[0] and 0 <= y < SIZE[1], "Pointer outside game")
+        position = self.root.translate_coords(self.window, x, y)
+        xtest.fake_input(self.session, X.MotionNotify, x=position.x, y=position.y, root=self.root)
+        self.session.sync()
+        if self.down != down:
+            xtest.fake_input(self.session, X.ButtonPress if down else X.ButtonRelease, 1)
+            self.session.sync()
+            self.down = down
+        physical = self.root.query_pointer()
+        require(bool(physical.mask & X.Button1Mask) == down, "X11 missed a button transition")
+        require((physical.root_x, physical.root_y) == (position.x, position.y), "X11 did not reach the target")
+
+    def step(self) -> None:
+        order = len(self.events) + 1
+        request = self.directory / f"event-{order}.json"
+        if not request.is_file():
+            time.sleep(0.01)
+            return
+        data = json.loads(request.read_text(encoding="utf-8-sig"))
+        require(order <= 100 and data["id"] == order, "Unexpected event order")
+        action = data["action"]
+        if action == "focus":
+            self.focus()
+        self.demand_focus()
+        if action == "mouse":
+            self.pointer(data)
+        elif action in ("copy", "select", "cut", "paste"):
+            key = {"copy": "c", "select": "a", "cut": "x", "paste": "v"}[action]
+            self.key("Control_L", True)
+            self.key(key, True)
+            self.key(key, False)
+            self.key("Control_L", False)
+        elif action in ("marker", "prefix"):
+            for character in ("marker" if action == "marker" else "spawn go"):
+                if character == " ":
+                    character = "space"
+                self.key(character, True)
+                self.key(character, False)
+        elif action == "replace":
+            for k in ("e", "c", "h", "o", "space", "t"):
+                self.key(k, True)
+                self.key(k, False)
+        elif action == "preedit":
+            self.key("Control_L", True)
+            self.key("Shift_L", True)
+            self.key("u", True)
+            self.key("u", False)
+            self.key("Shift_L", False)
+            self.key("Control_L", False)
+            for k in ("0", "0", "e", "9"):
+                self.key(k, True)
+                self.key(k, False)
+        elif action == "commit":
+            self.key("space", True)
+            self.key("space", False)
+        elif action in COPY:
+            result = subprocess.run(["xclip", "-selection", "clipboard", "-o"], timeout=5, capture_output=True, check=True)
+            require(result.stdout == COPY[action].encode("utf-8"), f"Unexpected X11 clipboard after {action}")
+            self.clipboard[action] = hashlib.sha256(result.stdout).hexdigest()
+        elif action != "focus":
+            raise ValueError("Unknown desktop request")
+        self.events.append(data)
+        request.with_suffix(".done").touch(exist_ok=False)
+        print("Delivered", order, action, flush=True)
+
+    def save(self) -> None:
+        try:
+            data = {"events": self.events, "clipboard": self.clipboard, "pid": self.pid}
+            (self.directory / "native.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+        finally:
+            self.session.close()
+
+
+def check_player(directory: Path, token: str) -> None:
+    report = json.loads((directory / "screen.json").read_text(encoding="utf-8-sig"))
+    require(report.get("platform") == "LinuxPlayer" and report.get("batchMode") is False, "Expected a graphical Linux player")
+    require(report.get("version") == "6000.5.2f1" and report.get("token") == token, "Unexpected test identity")
+    require(report.get("graphics") in {"OpenGLCore", "Vulkan"}, "Expected a real graphics device")
+    require((report.get("width"), report.get("height")) == SIZE, "Unexpected display size")
+    for flag in ("nativeMouse", "nativeKeyboard", "focus", "drag", "range", "line", "trace", "filters", "search", "resized", "navigated", "cut", "pasted", "chosen", "narrow", "restored", "passed"):
+        require(report.get(flag) is True, f"Missing {flag} at {report.get('phase')}")
+    require(report.get("phase") == "done" and report.get("failure") == "", "Player did not finish")
+    require(report.get("presses") == report.get("releases") == 18 and report.get("keys") == 1 and report.get("ordinaryCharacterEvents") == 14,
+            "Missing or duplicate input")
+    require(report.get("panelPresses") == 18 and type(report.get("panelReleases")) is int
+            and 0 <= report["panelReleases"] <= 18, "Unexpected panel input")
+    for flag in ("highlightedBefore", "composing", "nativeVisible", "highlightRestored", "ime"):
+        require(report.get(flag) is True, f"Missing native composition witness {flag}")
+    require(report.get("selectedDraft") == "spawn golem"
+            and type(report.get("selectionStart")) is int and report["selectionStart"] == 0
+            and type(report.get("selectionEnd")) is int and report["selectionEnd"] == len(report["selectedDraft"]),
+            "Command selection was incomplete")
+    require(report.get("before") == "echo t" and report.get("committed") == "echo té", "Input method result differs")
+    require(isinstance(report.get("preedit"), str) and "00e9" in report["preedit"].lower(), "No observed IME composition")
+    require(report.get("preloadedCaption") == "Execute from preload" and type(report.get("preloadedRows")) is int
+            and report["preloadedRows"] == 7, "Wrong settings in the player")
+    require(43.99 <= report["choiceHeight"] <= 44.01, "Unexpected touch target")
+    native = json.loads((directory / "native.json").read_text())
+    expected = {name: hashlib.sha256(value.encode("utf-8")).hexdigest() for name, value in COPY.items()}
+    require(native.get("clipboard") == expected, "Missing external clipboard checks")
+    events = native["events"]
+    require([e["id"] for e in events] == list(range(1, len(events) + 1)), "Broken event sequence")
+    require([e["action"] for e in events if e["action"] != "mouse"] == ["focus", "copy", "range", "line", "trace", "marker", "select", "cut", "clipboard", "paste", "prefix", "select", "replace", "preedit", "commit"],
+            "Missing desktop interaction")
+    pressed = [e["down"] for e in events if e["action"] == "mouse"]
+    require(pressed == [False] + [True] * 9 + [False] + [False, True, False] * 17, "Unexpected pointer sequence")
+    frames = {}
+    for scenario in FRAMES:
+        data = (directory / (scenario + ".png")).read_bytes()
+        scanlines = media_frames.pixels(data, SIZE)
+        require(len(set(scanlines)) >= 12, f"Blank {scenario} frame")
+        frames[scenario] = hashlib.sha256(data).hexdigest()
+    require(len(set(frames.values())) == len(FRAMES), "Repeated frames")
+    (directory / "frames.json").write_text(json.dumps(frames, indent=2), encoding="utf-8")
+
+
+def extract_player(bundle: Path, target: Path, sha: str) -> Path:
+    receipt = json.loads((bundle / "build.json").read_text())
+    require(receipt["sha"] == sha and receipt["version"] == "6000.5.2f1", "Unexpected build")
+    archive = bundle / "linux.zip"
+    require(hashlib.sha256(archive.read_bytes()).hexdigest() == receipt["digest"], "Wrong player digest")
+    target.mkdir()
+    with zipfile.ZipFile(archive) as z:
+        require(sorted(z.namelist()) == sorted(receipt["files"]), "Unexpected player file list")
+        for name in z.namelist():
+            require("\\" not in name and (target / name).resolve().is_relative_to(target.resolve()), "Unsafe player path")
+            path = Path(z.extract(name, target))
+            require(hashlib.sha256(path.read_bytes()).hexdigest() == receipt["files"][name], "Corrupted player data")
+    player = target / "Game.x86_64"
+    player.chmod(0o700)
+    return player
+
+
+def main() -> None:
+    job = Path(os.environ["RUNNER_TEMP"])
+    out = job / "visual-input"
+    out.mkdir()
+    player = extract_player(job / "screen-game", job / "game", os.environ["GITHUB_SHA"])
+    token = secrets.token_hex(16)
+    home = Path(os.environ["HOME"])
+    require(home.is_relative_to(job) and home.name == "unit-home", "Use a private home")
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "DISPLAY", "XAUTHORITY", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR",
+                                                       "DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_HOME", "IBUS_ADDRESS", "SDL_IM_MODULE",
+                                                       "SDL_IME_INTERNAL_EDITING", "SDL_IME_SUPPORT_EXTENDED_TEXT", "XMODIFIERS", "LC_ALL")}
+    env.update(HOME=str(home), LIBGL_ALWAYS_SOFTWARE="1", SDL_VIDEODRIVER="x11")
+    command = [str(player), "-force-glcore", "-screen-fullscreen", "0", "-screen-width", str(SIZE[0]),
+               "-screen-height", str(SIZE[1]), "-dxScreen", str(out), "-dxToken", token, "-logFile", str(out / "player.log")]
+    with (out / "console.log").open("wb") as log, subprocess.Popen(command, cwd=player.parent, env=env, stdout=log, stderr=log) as game:
+        deadline = time.monotonic() + 150
+        desktop = None
+        try:
+            desktop = Desktop(game.pid, out)
+            while game.poll() is None:
+                require(time.monotonic() < deadline, "Player did not quit")
+                desktop.step()
+            require(game.returncode == 0, f"Player exit {game.returncode}")
+        finally:
+            if game.poll() is None:
+                game.kill()
+                game.wait(timeout=10)
+            if desktop is not None:
+                desktop.save()
+    check_player(out, token)
+    print("Native mouse, keyboard, clipboard, search, narrow layout and operating system IME passed")
+
+
+if __name__ == "__main__":
+    main()

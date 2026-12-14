@@ -1,0 +1,67 @@
+        private static void ReportRenderTextures(string phase)
+        {
+            RenderTexture[] live = Resources.FindObjectsOfTypeAll<RenderTexture>();
+            TestContext.Out.WriteLine($"Display {phase} count {live.Length}");
+            foreach (RenderTexture item in live)
+            {
+                TestContext.Out.WriteLine($"Display {phase} item {item.GetHashCode()} {item.name} {item.width}x{item.height} {item.hideFlags} {item.IsCreated()}");
+            }
+        }
+
+        private static IEnumerator StartDisplay()
+        {
+            ReportRenderTextures("entry");
+            for (int frame = 0; frame < 6; ++frame)
+            {
+                yield return null;
+            }
+            ReportRenderTextures("empty");
+
+            // Exercise the first UI Toolkit render without constructing the terminal or its runtime state.
+            GameObject owner = new GameObject("Display control");
+            PanelSettings settings = ScriptableObject.CreateInstance<PanelSettings>();
+            RenderTexture surface = new RenderTexture(240, 90, 24, RenderTextureFormat.ARGB32)
+            {
+                name = "T5DisplayControl",
+            };
+            try
+            {
+                // The LTS batch Editor can leave the runtime panel unpainted until a target is assigned.
+                Assert.IsTrue(surface.Create(), "Cannot start the display control");
+                owner.SetActive(false);
+                settings.targetTexture = surface;
+#if UNITY_EDITOR
+                settings.themeStyleSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>($"{PackageRoot}/Styles/TerminalThemeSettings-Base.tss");
+#endif
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                owner.SetActive(true);
+                document.rootVisualElement.Add(new Label("Display control"));
+                for (int frame = 0; frame < 5; ++frame)
+                {
+                    yield return null;
+                }
+                TerminalSurfaceCapture.ForcePanelRender(document.rootVisualElement, 2);
+                yield return null;
+                Assert.IsTrue(surface.IsCreated(), "The display control lost its target");
+                ReportRenderTextures("control");
+            }
+            finally
+            {
+                settings.targetTexture = null;
+                surface.Release();
+                Object.DestroyImmediate(surface);
+                Object.Destroy(owner);
+                Object.Destroy(settings);
+            }
+
+            for (int frame = 0; frame < 5; ++frame)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(surface == null, "The display control leaked its render texture");
+            ReportRenderTextures("before");
+            int settled = TerminalSurfaceCapture.CountRenderTextures();
+            yield return null;
+            Assert.AreEqual(settled, TerminalSurfaceCapture.CountRenderTextures(), "The render surface must settle before the terminal starts");
+        }
