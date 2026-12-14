@@ -55,6 +55,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(expected, value.SnapToTextBoundary(caret));
         }
 
+        [TestCase(null, 1, 0)]
+        [TestCase("", 2, 0)]
+        [TestCase("plain", -1, 0)]
+        [TestCase("plain", 3, 3)]
+        [TestCase("Bot 🤖 🔒", 4, 4)]
+        [TestCase("Bot 🤖 🔒", 5, 6)]
+        [TestCase("Bot 🤖 🔒", 6, 7)]
+        [TestCase("Bot 🤖 🔒", 7, 9)]
+        [TestCase("🤖🔒", 1, 2)]
+        [TestCase("🤖🔒", int.MaxValue, 4)]
+        [TestCase("👩‍💻!", 3, 5)]
+        public void StandardTextSelectionsMapBackToTheOriginalString(string text, int index, int expected)
+        {
+            Assert.That(text.Utf16OffsetFromScalarIndex(index), Is.EqualTo(expected));
+        }
+
         [Test]
         public void SnapToTextBoundaryNeverLandsInsideASurrogatePair()
         {
