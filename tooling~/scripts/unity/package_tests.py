@@ -203,8 +203,9 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     assembly = json.loads(definition.read_text(encoding="utf-8"))
     assembly["references"].append("Unity.InputSystem.TestFramework")
     definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
-    for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
-        shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
+    if revision != T5_BASELINE:
+        for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
+            shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -387,6 +388,117 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(workspace / leg / name, target / name)
             for log in (workspace / leg / "logs").glob("*.log"):
                 copy_text(log, target / "logs" / log.name)
+
+
+T5_BASELINE = "84ffdbc4d43cde823dde6a2a50854a15f23e959e"
+T5_TEST = ASSEMBLIES["PlayMode"] + ".TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget"
+
+
+def stage_budget(work: Path, version: str, revision: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    if revision != T5_BASELINE:
+        key = "    using Object = UnityEngine.Object;"
+        marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+        if text.count(key) != 1 or text.count(marker) != 1 or "MeasuresT5RenderedLogBudget" in text:
+            raise ValueError("The T5 host fixture changed")
+        extra = Path(__file__).with_name("measure_t5.cs.txt").read_text(encoding="utf-8")
+        text = text.replace(key, key + "\n    using Stopwatch = System.Diagnostics.Stopwatch;")
+        text = text.replace(marker, extra + "\n" + marker)
+        fixture.write_text(text, encoding="utf-8")
+    if text.count("public IEnumerator MeasuresT5RenderedLogBudget()") != 1:
+        raise ValueError("Missing T5 control")
+    return package
+
+
+def budget_counts(xml: Path, virtual: bool) -> dict[str, list[int]]:
+    cases = list(ET.parse(xml).iter("test-case"))
+    if len(cases) != 1 or cases[0].get("fullname") != T5_TEST or cases[0].get("result") != "Passed":
+        raise ValueError("T5 did not pass exactly once")
+    text = cases[0].findtext("output") or ""
+    data: dict[str, list[int]] = {}
+
+    def numbers(label: str, count: int) -> list[int]:
+        lines = re.findall("^T5 " + re.escape(label) + " ([-0-9,]+)$", text.replace("\r", ""), re.M)
+        if len(lines) != 1:
+            raise ValueError(f"Missing or duplicate {label}")
+        result = [int(n) for n in lines[0].split(",")]
+        if len(result) != count:
+            raise ValueError(f"Invalid sample count for {label}")
+        data[label] = result
+        return result
+
+    for phase in ("rebuild-empty", "reopen-10000"):
+        if numbers(phase + " frequency", 1)[0] <= 0:
+            raise ValueError("Invalid timer")
+        open_ticks = numbers(phase + " open", 30)
+        frames = numbers(phase + " frame", 30)
+        if any(start <= 0 or end < start for start, end in zip(open_ticks, frames)):
+            raise ValueError("Invalid open or rendered frame timing")
+        if min(numbers(phase + " elements", 30)) <= 0:
+            raise ValueError("Missing visual tree")
+    if data["rebuild-empty frequency"] != data["reopen-10000 frequency"]:
+        raise ValueError("Mismatched clocks")
+    rows = numbers("reopen-10000 rows", 1)[0]
+    if (virtual and not 1 <= rows <= 256) or (not virtual and rows != 10000):
+        raise ValueError(f"Wrong pool size: {rows}")
+    if min(numbers("idle ticks", 1000)) < 0:
+        raise ValueError("Invalid steady measurement")
+    if set(numbers("idle verified event-free, thread bytes (-1 means unavailable)", 1000)) not in ({-1}, {0}):
+        raise ValueError("Missing or nonzero thread samples")
+    if virtual:
+        previous = -1
+        for name in ("idle", "filtered"):
+            frames = numbers(name + " refresh frames", 30)
+            for frame in frames:
+                if frame <= previous:
+                    raise ValueError("Frame replay")
+                previous = frame
+            for unit in ("bytes", "events"):
+                row = numbers(name + " profiler " + unit, 32)
+                if min(row[0], row[-1]) <= 0 or any(row[1:-1]):
+                    raise ValueError("Invalid allocation controls or nonzero idle samples")
+    return data
+
+
+def compare_budget(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
+    failures = []
+    for label, source in (("retained", T5_BASELINE), ("virtual", revision)):
+        work = raw / "b" / label
+        evidence = out / "budget" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            package = stage_budget(work, version, source, project / "ProjectSettings")
+            fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+            normalized = fixture.read_text(encoding="utf-8-sig").encode("utf-8")
+            provenance = {"revision": source, "editorVersion": version, "fixture": hashlib.sha256(fixture.read_bytes()).hexdigest(),
+                          "normalized": hashlib.sha256(normalized).hexdigest()}
+            for folder in ("Runtime", "Styles", "Fonts", "Packs"):
+                provenance[folder] = subprocess.check_output(["git", "rev-parse", source + ":" + folder],
+                                                             cwd=ROOT, text=True, timeout=20).strip()
+            (evidence / "source.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", T5_TEST,
+                                "-testResults", str(xml), "-logFile", str(log)], 540, console)
+            if code or not log.is_file() or not log.stat().st_size:
+                raise ValueError(f"T5 editor exit {code} or missing editor log")
+            values = budget_counts(xml, label == "virtual")
+            (evidence / "raw.json").write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, xml, console):
+                copy_text(file, evidence / file.name)
+            copy_text(work / "p/Packages/packages-lock.json", evidence / "packages-lock.json")
+            copy_text(work / "p/Packages/manifest.json", evidence / "manifest.json")
+    if failures:
+        raise ValueError(". ".join(failures))
 
 
 def github_actions_args() -> list[str]:
@@ -658,7 +770,7 @@ def main() -> int:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
             if args.graphics:
-                for control in (compare_editors, compare_card_controls):
+                for control in (compare_budget, compare_editors, compare_card_controls):
                     try:
                         control(unity, raw, out, args.version, project)
                     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
