@@ -500,6 +500,7 @@
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
         private bool _checkTailAfterResize;
+        private bool _keepTraceOnResize;
         private (int Index, long Sequence, int Cursor, int Anchor, bool PlainText)? _pendingLogSelection;
         private int _logSelectionPasses;
         private CommandLog _lastSeenBuffer;
@@ -533,6 +534,7 @@
             that jumped to none.
          */
         private int? _pendingFindScroll;
+        private long? _findResizeAnchor;
 
         private int _findScrollPasses;
         private int _findScrollAlignedFrames;
@@ -2174,6 +2176,7 @@
                  */
                 if (!_pendingFindScroll.HasValue)
                 {
+                    _findResizeAnchor = null;
                     _logTail.Attach();
                     _needsScrollToEnd = true;
                 }
@@ -3223,6 +3226,13 @@
                 height *= safeArea.height / screenSize.y;
             }
             float fullHeight = height * maxHeight;
+            // A wide full window only needs the control heights to fit gamepad hints.
+            bool fitActions = _activeTab == TerminalTab.Actions && _actionPadHints?.parent != null;
+            if (_state == TerminalState.OpenFull && !narrow && !fitActions)
+            {
+                return ApplyWindowHeight(fullHeight);
+            }
+
             float smallHeight = fullHeight * smallTerminalRatio;
             float logRowFloor = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight;
             float toolbarHeight = _logToolbar?.layout.height ?? 0f;
@@ -3256,7 +3266,7 @@
                 float minimumLogHeight = Math.Max(MinimumVisibleLogHeight, logRowFloor * 2f);
                 smallHeight = Math.Min(fullHeight, Math.Max(smallHeight, controlsHeight + minimumLogHeight));
             }
-            if (_activeTab == TerminalTab.Actions && _actionPadHints?.parent != null)
+            if (fitActions)
             {
                 // Leave room for the focused control even when the button hints wrap.
                 float hintsHeight = _actionPadHints.layout.height;
@@ -3278,38 +3288,18 @@
                 }
             }
 
+            return ApplyWindowHeight(_state == TerminalState.OpenFull ? fullHeight : smallHeight);
+        }
+
+        private float ApplyWindowHeight(float height)
+        {
             float oldTargetHeight = _targetWindowHeight;
-            try
+            _realWindowHeight = height;
+            _targetWindowHeight = IsOpenState(_state) ? height : 0f;
+            // ReSharper disable once CompareOfFloatsByEqualityOperator
+            if (oldTargetHeight != _targetWindowHeight)
             {
-                switch (_state)
-                {
-                    case TerminalState.OpenSmall:
-                    {
-                        _realWindowHeight = smallHeight;
-                        _targetWindowHeight = _realWindowHeight;
-                        break;
-                    }
-                    case TerminalState.OpenFull:
-                    {
-                        _realWindowHeight = fullHeight;
-                        _targetWindowHeight = _realWindowHeight;
-                        break;
-                    }
-                    default:
-                    {
-                        _realWindowHeight = smallHeight;
-                        _targetWindowHeight = 0;
-                        break;
-                    }
-                }
-            }
-            finally
-            {
-                // ReSharper disable once CompareOfFloatsByEqualityOperator
-                if (oldTargetHeight != _targetWindowHeight)
-                {
-                    StartHeightAnimation();
-                }
+                StartHeightAnimation();
             }
             return _targetWindowHeight;
         }
@@ -3383,6 +3373,7 @@
             }
 
             _expandedSequence = expanded;
+            _keepTraceOnResize = expanded.HasValue;
             VisualElement content = _logScrollView?.contentContainer;
             if (content == null)
             {
@@ -4775,6 +4766,7 @@
             if (narrow != _narrowHeader)
             {
                 _narrowHeader = narrow;
+                _completionView?.SetLayout(CurrentTextSize, narrow);
                 _jumpLatestButton.Q<Label>("TerminalControlText").text = narrow ? "Latest" : _jumpLatestButton.tooltip;
                 // A label change bubbles to the parent field and would replace the active query.
                 ((INotifyValueChanged<string>)_logSearchHint).SetValueWithoutNotify(narrow ? "Filter" : "Filter log");
@@ -5303,14 +5295,6 @@
 
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
-                _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
-                    static (evt, context) =>
-                    {
-                        // Resizing the pool can remove the last row while the bar still reads as pinned.
-                        context._checkTailAfterResize |= evt.newRect.size != evt.oldRect.size;
-                    },
-                    this
-                );
             }
             else
             {
@@ -5319,6 +5303,28 @@
                 _logHost = _logScrollView;
             }
 
+            _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                static (evt, context) =>
+                {
+                    if (evt.newRect.size == evt.oldRect.size)
+                    {
+                        return;
+                    }
+
+                    // Layout can also clamp the scrollbar of an inline log before its range settles.
+                    context._checkTailAfterResize = true;
+
+                    /*
+                        When all hits fit, the bar is also at the end. Shrinking the view would follow
+                        the tail past the hit. Keep only the line we reached, until the user scrolls.
+                     */
+                    if (context._findResizeAnchor.HasValue && context._highlightedLogRow?.Sequence == context._findResizeAnchor && 0f < evt.newRect.height)
+                    {
+                        context.QueueFindScroll();
+                    }
+                },
+                this
+            );
             InitializeScrollView(_logScrollView);
             TerminalScrollBar.Attach(_logScrollView, "TerminalLogThumb");
             _logScrollView.name = "LogScrollView";
@@ -5337,6 +5343,17 @@
                 {
                     context.DropFindScroll();
                     context._logTail.CancelRowRequest();
+                },
+                this,
+                TrickleDown.TrickleDown
+            );
+            _logScrollView.RegisterCallback<PointerMoveEvent, TerminalUI>(
+                static (evt, context) =>
+                {
+                    if (evt.pressedButtons != 0)
+                    {
+                        context._logTail.CancelRowRequest();
+                    }
                 },
                 this,
                 TrickleDown.TrickleDown
@@ -5641,6 +5658,12 @@
 
             long bufferVersion = buffer.Version;
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
+            if (newLogs && !_logTail.Detached)
+            {
+                _keepTraceOnResize = false;
+                _findResizeAnchor = null;
+            }
+
             string echoMonoTag = _commandInputHighlight?.MonoTag;
             bool styleChanged = _lastSeenLogPaletteVersion != _logPaletteVersion || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
             bool dirty = newLogs || styleChanged || _lastSeenFilterGeneration != _logFilter.Generation || _lastSeenCollapse != _collapseLogs;
@@ -5759,6 +5782,8 @@
             }
 
             _logTail.CancelRowRequest();
+            _keepTraceOnResize = false;
+            _findResizeAnchor = null;
             _pendingFindScroll = match;
             _findScrollPasses = FindScrollFrameBudget;
             _findScrollAlignedFrames = 0;
@@ -5772,6 +5797,8 @@
          */
         private void DropFindScroll()
         {
+            _keepTraceOnResize = false;
+            _findResizeAnchor = null;
             _pendingFindScroll = null;
             _findScrollPasses = 0;
             _findScrollAlignedFrames = 0;
@@ -5830,6 +5857,7 @@
                 if (_logList == null || 2 <= _findScrollAlignedFrames)
                 {
                     DropFindScroll();
+                    _findResizeAnchor = match.Sequence;
                     return;
                 }
             }
@@ -5875,6 +5903,31 @@
             return aligned;
         }
 
+        private bool TryKeepTraceInView()
+        {
+            TerminalLogRow row = _focusedLogField?.GetFirstAncestorOfType<TerminalLogRow>();
+            if (row == null || !row.IsExpanded || row.Sequence != _expandedSequence || !_logScrollView.Contains(row))
+            {
+                return false;
+            }
+
+            float height = _logScrollView.contentViewport.layout.height;
+            if (!(0f < height) || !(0f < row.layout.height))
+            {
+                return false;
+            }
+
+            // Move only as far as needed. A trace taller than the viewport starts at its message.
+            Scroller bar = _logScrollView.verticalScroller;
+            float top = row.layout.yMin;
+            float bottom = Math.Min(top, row.layout.yMax - height);
+            float offset = Mathf.Clamp(bar.value, bottom, top);
+            bar.value = Mathf.Clamp(offset, 0f, bar.highValue);
+            _logTail.Detach(bar.value, bar.highValue);
+            _needsScrollToEnd = false;
+            return true;
+        }
+
         /*
             New output scrolls into view only while the log view is at its own
             end. A developer who scrolls up reads at their own pace, and
@@ -5908,8 +5961,13 @@
 
             bool resized = _checkTailAfterResize;
             _checkTailAfterResize = false;
+            if (resized && _keepTraceOnResize && TryKeepTraceInView())
+            {
+                return false;
+            }
+
             bool ready = (!resized && !_logTail.AwaitingRow) || IsTailRowReady();
-            return _logTail.Observe(scroller.value, scroller.highValue, newLogs || (resized && !ready), ready);
+            return _logTail.Observe(scroller.value, scroller.highValue, newLogs || (resized && !ready), ready, resized);
         }
 
         /*
@@ -6292,7 +6350,7 @@
             }
 
             ApplyTextSizeClasses(root, normalized);
-            _completionView?.SetTextSize(normalized);
+            _completionView?.SetLayout(normalized, _narrowHeader);
             if (_logList != null)
             {
                 _logList.fixedItemHeight = TerminalTextSizeMetrics.For(normalized).LogRowHeight;

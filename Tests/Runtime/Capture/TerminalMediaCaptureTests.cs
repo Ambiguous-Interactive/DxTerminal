@@ -800,10 +800,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     VisualElement error = _content.Q(className: "terminal-log-row--expanded");
                     Assert.That(error, Is.Not.Null, name);
                     Rect viewport = log.contentViewport.worldBound;
-                    float space = Math.Max(0f, viewport.height - error.worldBound.height);
-                    log.verticalScroller.value += error.worldBound.yMin - viewport.yMin - (space * 0.5f);
-                    yield return Settle();
-
                     Rect message = error.Q<TextField>().worldBound;
                     Rect copy = error.Q<Button>("TerminalLogCopyTrace").worldBound;
                     Assert.That(message.height, Is.Positive, name);
