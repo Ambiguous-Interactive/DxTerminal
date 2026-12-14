@@ -3,7 +3,13 @@
 import hashlib
 from pathlib import Path
 import struct
+import sys
 import zlib
+
+if not __package__:
+    # package_tests.py also runs directly on the licensed runner.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from t11.comparator import decode_png
 
 STATES = ("S1", "S2", "S3", "S4", "S5", "S6", "E1", "E2", "E3", "E4")
 SHOTS = ("01", "02", "03", "04", "05", "06")
@@ -80,10 +86,10 @@ def verify(root: Path, selection: str, revision: str) -> list[Path]:
             raise ValueError(f"Capture missing {name}")
         try:
             data = path.read_bytes()
-            rows = pixels(data, dimensions)
+            pixels(data, dimensions)
+            digest = hashlib.sha256(decode_png(data).data).digest()
         except ValueError as error:
             raise ValueError(f"{name}: {error}") from error
-        digest = hashlib.sha256(rows).digest()
         if digest in seen:
             raise ValueError(f"{name} duplicates {seen[digest]}. Recapture both states.")
         seen[digest] = name
