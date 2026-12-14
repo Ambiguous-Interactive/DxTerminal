@@ -83,11 +83,41 @@ class ComparatorTests(unittest.TestCase):
         self.assertTrue(custom.passed)
         with tempfile.TemporaryDirectory() as folder:
             written = Path(folder)
-            outcome = compare_scenario(encode_png(baseline), encode_png(actual), {}, {})
+            metadata = {
+                "unityVersion": "6000.5.2f1", "graphicsApi": "Metal", "colorSpace": "Linear",
+                "theme": "dark", "font": None, "width": 3, "height": 1, "logicalScale": 1,
+            }
+            outcome = compare_scenario(encode_png(baseline), encode_png(actual), metadata, metadata)
             emit_comparison_artifacts(written, encode_png(baseline), encode_png(actual), outcome)
             self.assertEqual({entry.name for entry in written.iterdir()},
                              {"baseline.png", "actual.png", "diff.png", "overlay.png", "report.json"})
             self.assertFalse(json.loads((written / "report.json").read_bytes())["pass"])
+
+    def test_identical_pixels_cannot_hide_invalid_provenance(self) -> None:
+        valid: dict[str, object] = {
+            "unityVersion": "6000.5.2f1", "graphicsApi": "Metal", "colorSpace": "Linear",
+            "theme": "dark", "font": None, "width": 1, "height": 1, "logicalScale": 1,
+        }
+        pixels = encode_png(Image(1, 1, bytes(4)))
+        self.assertTrue(compare_scenario(pixels, pixels, valid, {**valid, "logicalScale": 1.0}).passed)
+        for field in valid:
+            incomplete = dict(valid)
+            del incomplete[field]
+            with self.subTest(missing=field):
+                self.assertFalse(compare_scenario(pixels, pixels, incomplete, incomplete).passed)
+        for field, value in (("width", True), ("height", True), ("logicalScale", True), ("unityVersion", ""),
+                             ("colorSpace", " "), ("graphicsApi", 12), ("theme", []), ("font", False)):
+            broken = {**valid, field: value}
+            with self.subTest(field=field, value=value):
+                self.assertFalse(compare_scenario(pixels, pixels, broken, broken).passed)
+                self.assertFalse(compare_scenario(pixels, pixels, valid, broken).passed)
+        for field in ("unityVersion", "colorSpace", "graphicsApi"):
+            with self.subTest(key=field), self.assertRaisesRegex(ValueError, field):
+                environment_key({**valid, field: ""})
+        wrong = {**valid, "height": 2}
+        outcome = compare_scenario(pixels, pixels, wrong, wrong)
+        self.assertFalse(outcome.passed)
+        self.assertIsNone(outcome.result)
 
     def test_every_provenance_field_must_match_before_decode(self) -> None:
         manifest = {
