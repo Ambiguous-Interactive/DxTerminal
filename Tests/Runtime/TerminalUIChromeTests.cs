@@ -1259,6 +1259,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowTerminalSuggestionStaysInsideTheValidationBar()
+        {
+            yield return SpawnOpenTerminal();
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            _terminal._commandInput.value = "spwan goblin";
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                CheckResponsiveControl(panel, panel.Q("CommandValidation"), panel.Q<Button>("CommandValidationSuggestion"), width);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SearchKeepsTheRowInkAndAdaptsToClassicThemeChanges()
         {
             yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
