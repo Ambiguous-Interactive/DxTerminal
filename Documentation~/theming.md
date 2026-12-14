@@ -10,6 +10,9 @@ assets to extend either list.
 New terminals use the Dx pack. To use the older themes, select **Classic Themes** in the Terminal UI inspector. This pack replaces Everything and preserves existing asset
 references. The theme picker shows the lowest text contrast for themes that keep their legacy colors.
 
+Check Classic themes against both a bright scene and a dark scene. When a color falls below 4.5:1, the terminal can substitute a more readable color for Quick launch results,
+validation messages and Watches. It can also use a solid background for the results or pinned values. These changes leave the theme asset intact.
+
 `list-themes` and `list-fonts` print every entry in the active packs.
 
 ### Check your theme colors

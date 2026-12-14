@@ -6,6 +6,7 @@
     internal static class LegacyThemeStyles
     {
         private const string LegacyClass = "dxt-legacy";
+        private const string SolidResults = "dxt-solid-results";
 
         private static readonly CustomStyleProperty<Color>[] SemanticColors =
         {
@@ -24,40 +25,57 @@
             new("--dxt-surface-raised"),
             new("--dxt-warning"),
         };
+        private static readonly CustomStyleProperty<Color> TerminalFill = new("--terminal-bg");
+        private static readonly CustomStyleProperty<Color> CardFill = new("--button-bg");
+
+        private static readonly CustomStyleProperty<Color> Detail = new("--text-shell");
+        private static readonly CustomStyleProperty<Color> HoverFill = new("--button-hover-bg");
+        private static readonly CustomStyleProperty<Color> SelectedFill = new("--button-selected-bg");
+
+        private static readonly CustomStyleProperty<Color> LegacyInk = new("--input-text-color");
+        private static readonly CustomStyleProperty<Color> LegacyError = new("--text-error");
+        private static readonly CustomStyleProperty<Color> HoverInk = new("--button-hover-text");
+        private static readonly CustomStyleProperty<Color> SelectedInk = new("--button-selected-text");
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White, string StrongDetail)[] ControlColors =
+        {
+            (new("--button-text"), null, "dxt-card-black", "dxt-card-white", "dxt-strong-detail"),
+            (LegacyInk, new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white", null),
+            (SelectedInk, SelectedFill, "dxt-choice-black", "dxt-choice-white", "dxt-selected-detail"),
+            (HoverInk, HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
+        };
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] WatchColors =
+        {
+            (new("--text-message"), null, "dxt-watch-black", "dxt-watch-white"),
+            (Detail, null, "dxt-source-black", "dxt-source-white"),
+            (new("--text-input-echo"), null, "dxt-value-black", "dxt-value-white"),
+            (new("--button-text"), CardFill, "dxt-pin-black", "dxt-pin-white"),
+            (SelectedInk, SelectedFill, "dxt-pinned-black", "dxt-pinned-white"),
+            (Detail, TerminalFill, "dxt-rate-black", "dxt-rate-white"),
+        };
+
         private static readonly CustomStyleProperty<Color>[] LegacyColors =
         {
-            new("--terminal-bg"),
-            new("--button-bg"),
+            TerminalFill,
+            CardFill,
             new("--input-field-bg"),
-            new("--button-selected-bg"),
-            new("--button-hover-bg"),
+            SelectedFill,
+            HoverFill,
             new("--scroll-bg"),
             new("--scroll-inverse-bg"),
             new("--scroll-active-bg"),
             new("--button-text"),
-            new("--button-selected-text"),
-            new("--button-hover-text"),
-            new("--input-text-color"),
+            SelectedInk,
+            HoverInk,
+            LegacyInk,
             new("--text-message"),
             new("--text-warning"),
             new("--text-input-echo"),
-            new("--text-shell"),
-            new("--text-error"),
+            Detail,
+            LegacyError,
             new("--scroll-color"),
             new("--caret-color"),
-        };
-
-        private static readonly CustomStyleProperty<Color> TerminalFill = new("--terminal-bg");
-        private static readonly CustomStyleProperty<Color> CardFill = new("--button-bg");
-        private static readonly CustomStyleProperty<Color> Detail = new("--text-shell");
-        private static readonly CustomStyleProperty<Color> LegacyError = new("--text-error");
-
-        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] ControlColors =
-        {
-            (new("--button-text"), null, "dxt-card-black", "dxt-card-white"),
-            (new("--button-hover-text"), new CustomStyleProperty<Color>("--button-hover-bg"), "dxt-hover-black", "dxt-hover-white"),
-            (new("--button-selected-text"), new CustomStyleProperty<Color>("--button-selected-bg"), "dxt-choice-black", "dxt-choice-white"),
-            (new("--input-text-color"), new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white"),
         };
 
         private static bool _reportedLegacyTheme;
@@ -68,15 +86,55 @@
             root.RegisterCallback<CustomStyleResolvedEvent>(Apply);
         }
 
+        internal static (Color Ink, Color Error) ApplyValidation(VisualElement bar, ICustomStyle styles, Color ink, Color error)
+        {
+            Color terminal = default;
+            Color card = default;
+            bool available = !HasSemanticColors(styles) && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card);
+
+            // Return the same colors for inline rich text that the sheet uses for labels and glyphs.
+            Color message = ApplyColor(LegacyInk, null, ink, "dxt-message-black", "dxt-message-white");
+            Color failure = ApplyColor(LegacyError, null, error, "dxt-error-black", "dxt-error-white");
+            ApplyColor(Detail, null, ink, "dxt-hint-black", "dxt-hint-white");
+            ApplyColor(SelectedInk, SelectedFill, ink, "dxt-fix-black", "dxt-fix-white");
+            ApplyColor(HoverInk, HoverFill, ink, "dxt-fix-hover-black", "dxt-fix-hover-white");
+            return (message, failure);
+
+            Color ApplyColor(CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, Color fallback, string black, string white)
+            {
+                Color original = fallback;
+                ThemeContrast.TextInk choice = ThemeContrast.TextInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    original = foreground;
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    choice = ThemeContrast.ChooseInk(original, terminal, card, layer);
+                }
+                bar.EnableInClassList(black, choice == ThemeContrast.TextInk.Black);
+                bar.EnableInClassList(white, choice == ThemeContrast.TextInk.White);
+                return choice switch
+                {
+                    ThemeContrast.TextInk.Black => Color.black,
+                    ThemeContrast.TextInk.White => Color.white,
+                    _ => original,
+                };
+            }
+        }
+
         private static void Apply(CustomStyleResolvedEvent evt)
         {
             VisualElement root = (VisualElement)evt.currentTarget;
             ICustomStyle styles = evt.customStyle;
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
-            if (root.ClassListContains("terminal-root"))
+            bool palette = root.ClassListContains("palette-root");
+            if (palette || root.ClassListContains("terminal-root"))
             {
-                ApplyControlContrast(root, styles, semantic);
+                ApplyControlContrast(root, styles, semantic, palette);
+            }
+            if (!palette)
+            {
+                ApplyWatchContrast(root, styles, semantic);
             }
             if (semantic || _reportedLegacyTheme)
             {
@@ -94,20 +152,91 @@
             }
         }
 
-        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        private static void ApplyControlContrast(VisualElement root, ICustomStyle styles, bool semantic, bool palette)
         {
-            // Read the original palette here. Apply corrected text colors only to the cards and trace controls.
+            /*
+                Measure original tokens on the root. Scope corrections to the Actions
+                or Quick launch subtree so a later style pass reads the same inputs.
+             */
             Color terminal = default;
             Color card = default;
-            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card);
-            Color panel = available ? ThemeContrast.ResultSurface(terminal, card, null) : default;
-            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in ControlColors)
+            Color detail = default;
+            bool available = !semantic && styles.TryGetValue(TerminalFill, out terminal);
+            if (palette)
+            {
+                available = available && styles.TryGetValue(Detail, out detail);
+                terminal = ApplyResultSurface(root, styles, terminal, available);
+            }
+            else
+            {
+                available = available && styles.TryGetValue(CardFill, out card);
+            }
+
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white, string strongDetail) in ControlColors)
+            {
+                if (palette && strongDetail == null)
+                {
+                    continue;
+                }
+
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                bool useName = false;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseInk(foreground, terminal, palette ? null : card, layer);
+                    useName = palette && !ThemeContrast.IsReadable(detail, terminal, layer);
+                }
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
+                if (palette)
+                {
+                    root.EnableInClassList(strongDetail, useName);
+                }
+            }
+        }
+
+        private static Color ApplyResultSurface(VisualElement root, ICustomStyle styles, Color terminal, bool available)
+        {
+            Color result = terminal;
+            if (available)
+            {
+                styles.TryGetValue(HoverFill, out Color hover);
+                styles.TryGetValue(SelectedFill, out Color selected);
+                result = ThemeContrast.ResultSurface(terminal, hover, selected);
+            }
+            bool solid = terminal.a != result.a;
+            if (solid || root.ClassListContains(SolidResults))
+            {
+                VisualElement results = root.Q(className: "palette-results");
+                if (results != null)
+                {
+                    results.style.backgroundColor = solid ? new StyleColor(result) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(SolidResults, solid);
+                }
+            }
+            return result;
+        }
+
+        private static void ApplyWatchContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        {
+            Color terminal = default;
+            Color card = default;
+            Color selected = default;
+            bool available =
+                !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card) && styles.TryGetValue(SelectedFill, out selected);
+            bool solid = available && ThemeContrast.UseWatchCard(terminal, card, selected);
+            root.EnableInClassList("dxt-watch-card", solid);
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in WatchColors)
             {
                 ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
                 if (available && styles.TryGetValue(text, out Color foreground))
                 {
+                    // The sampling rate is in the header, outside the Watches panel.
+                    bool header = fill.HasValue && fill.Value.Equals(TerminalFill);
+                    Color surface = solid && !header ? card : terminal;
                     Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
-                    ink = ThemeContrast.ChooseInk(foreground, panel, card, layer);
+                    ink = ThemeContrast.ChooseInk(foreground, surface, layer);
                 }
                 root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
                 root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
@@ -152,6 +281,7 @@
                 get { return _previous.HasValue; }
             }
             internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
+            internal (Color Command, Color Muted, Color Error) HelpText { get; private set; }
             internal bool UnderlineMatches { get; private set; }
             internal StyleColor Background { get; private set; } = StyleKeyword.Null;
             internal StyleColor Message { get; private set; } = StyleKeyword.Null;
@@ -199,6 +329,7 @@
                     }
 
                     _previous = null;
+                    EchoText = HelpText = default;
                     UnderlineMatches = underline;
                     Background = Message = Warning = Echo = Time = Error = Badge = Marker = StyleKeyword.Null;
                     ExpandedTime = ExpandedError = ExpandedBadge = ExpandedMarker = Trace = StyleKeyword.Null;
@@ -242,6 +373,7 @@
                 ExpandedMarker = Adjust(marker, card, outline: true);
                 Trace = Adjust(message, card);
                 EchoText = (Resolve(Echo, echo), Resolve(Time, time), Resolve(Error, error));
+                HelpText = (Resolve(Trace, message), Resolve(ExpandedTime, time), Resolve(ExpandedError, error));
                 ++Version;
                 return true;
 

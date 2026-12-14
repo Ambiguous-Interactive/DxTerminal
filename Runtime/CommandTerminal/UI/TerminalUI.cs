@@ -476,6 +476,7 @@
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
         private CommandInputHighlight.Palette _classicEcho;
+        private CommandInputHighlight.Palette _classicHelp;
         private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
@@ -4474,6 +4475,7 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            LegacyThemeStyles.Register(hudRoot);
             // Pinned watches can appear before the first open creates TerminalRoot.
             ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
@@ -6264,7 +6266,9 @@
                 if (logChanged && _logColors.IsClassic)
                 {
                     _classicEcho ??= new CommandInputHighlight.Palette();
+                    _classicHelp ??= new CommandInputHighlight.Palette();
                     _classicEcho.ApplyClassic(_logColors.EchoText);
+                    _classicHelp.ApplyClassic(_logColors.HelpText);
                 }
                 ++_logPaletteVersion;
             }
@@ -6318,7 +6322,7 @@
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (logItem.HelpCard != null)
             {
-                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
+                logText.SetHelpCard(logItem.HelpCard, _logColors.IsClassic ? _classicHelp : _syntaxPalette, _logFilter.Query, sequenceChanged);
                 return;
             }
 
@@ -6714,14 +6718,17 @@
 
             public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette, string query, bool sequenceChanged)
             {
-                bool selectText = !sequenceChanged && _helpPlainTextMode;
-                ClearRichContent();
-                EnsureTextInputReferences();
-                EnsureHelpCardView();
-                _helpPlainTextMode = selectText;
-                ApplyHelpCardSelectionMode();
-                AddToClassList("terminal-output-label--help-card");
-                _helpCardRoot.style.display = DisplayStyle.Flex;
+                // Keep the selectable field and its caret in place while recoloring a card or changing the query.
+                if (sequenceChanged || _helpCardRoot == null || _helpCardRoot.style.display != DisplayStyle.Flex)
+                {
+                    ClearRichContent();
+                    EnsureTextInputReferences();
+                    EnsureHelpCardView();
+                    ApplyHelpCardSelectionMode();
+                    AddToClassList("terminal-output-label--help-card");
+                    _helpCardRoot.style.display = DisplayStyle.Flex;
+                }
+
                 TerminalRichText.MatchWriter matches = new(value, query);
                 string signatureMarkup = palette.FormatHelpSignature(card, ref matches);
                 ((INotifyValueChanged<string>)_helpSignature).SetValueWithoutNotify(signatureMarkup);
