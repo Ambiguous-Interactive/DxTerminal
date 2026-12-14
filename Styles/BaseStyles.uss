@@ -2179,6 +2179,7 @@
 }
 
 .terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
@@ -2192,6 +2193,7 @@
 }
 
 .terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
@@ -2205,6 +2207,7 @@
 }
 
 .terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
@@ -2230,6 +2233,10 @@
 }
 
 .terminal-actions-group {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
     min-height: 28px;
     margin: 2px 0;
     padding: 4px 10px;
@@ -2239,6 +2246,32 @@
     background-color: transparent;
     color: var(--dxt-ink-body);
     -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-name,
+.terminal-actions-group-detail {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-count {
+    flex-shrink: 0;
+    min-width: 20px;
+    min-height: 20px;
+    margin-left: 4px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 6px;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.terminal-actions-group-summary {
+    display: none;
 }
 
 /* Keep the theme while a keyboard or gamepad submit holds the button down. */
@@ -2568,6 +2601,20 @@
 
 .terminal-root--narrow .terminal-actions-group-title {
     padding: 4px 0;
+}
+
+.terminal-root--narrow .terminal-actions-group {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.terminal-root--narrow .terminal-actions-group-count {
+    display: none;
+}
+
+.terminal-root--narrow .terminal-actions-group-summary {
+    display: flex;
 }
 
 .terminal-root--narrow .terminal-actions-card {
