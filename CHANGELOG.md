@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add an optional fallback font for missing symbols in the prompt, log and Quick launch ([#187](https://github.com/Ambiguous-Interactive/DxTerminal/issues/187)).
 - Add a three-finger tap, an optional Development corner button and a narrow keyboard bar ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add build profiles to select command tiers, terminal UI and opening gestures for each build ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Add Quick launch and pack inspectors with contrast checks and color repair for theme assets ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
@@ -115,6 +116,10 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Check Quick launch hints and matches on the selected and hovered row backgrounds when repairing theme colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep Quick launch shortcuts visible in short windows and wrap suggested corrections on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Keep help text selected during theme changes and use the card colors for examples and signatures ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
+- Keep Quick launch results, validation messages and Watches readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Skip excluded commands before generating player handler references ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Finish closing the window when you disable the terminal, even if a Closed listener throws ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).

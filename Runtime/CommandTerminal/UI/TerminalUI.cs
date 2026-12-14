@@ -476,6 +476,7 @@
         private TerminalValidationView _validationView;
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
         private CommandInputHighlight.Palette _classicEcho;
+        private CommandInputHighlight.Palette _classicHelp;
         private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
@@ -550,6 +551,7 @@
         private bool _isAnimating;
 
         private VisualElement _terminalContainer;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private ScrollView _logScrollView;
         private VisualElement _logHost;
         private ListView _logList;
@@ -2689,6 +2691,7 @@
          */
         internal void TeardownUI()
         {
+            _glyphFallback.Clear();
             _terminalContainer = null;
             _logScrollView = null;
             _pendingLogSelection = null;
@@ -2925,6 +2928,7 @@
             RefreshCompletion();
             RefreshValidation();
 
+            _glyphFallback.ObserveInput(_terminalContainer, _commandInput.value);
             bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
@@ -3491,6 +3495,25 @@
             if (_watchesView != null)
             {
                 _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
+            if (_glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null))
+            {
+                // A pack swap can change fallback coverage without changing the primary font.
+                ++_logPaletteVersion;
+#if UNITY_6000_0_OR_NEWER
+                // The Inspector can remove the font before LateUpdate binds the rows again.
+                VisualElement content = _logScrollView?.contentContainer;
+                if (content != null)
+                {
+                    for (int i = 0; i < content.childCount; ++i)
+                    {
+                        if (content[i] is TerminalLogRow row)
+                        {
+                            row.Field.UseSymbolFont(false);
+                        }
+                    }
+                }
+#endif
             }
         }
 
@@ -4458,6 +4481,7 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            LegacyThemeStyles.Register(hudRoot);
             // Pinned watches can appear before the first open creates TerminalRoot.
             ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
@@ -6248,7 +6272,9 @@
                 if (logChanged && _logColors.IsClassic)
                 {
                     _classicEcho ??= new CommandInputHighlight.Palette();
+                    _classicHelp ??= new CommandInputHighlight.Palette();
                     _classicEcho.ApplyClassic(_logColors.EchoText);
+                    _classicHelp.ApplyClassic(_logColors.HelpText);
                 }
                 ++_logPaletteVersion;
             }
@@ -6294,9 +6320,15 @@
 
         private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+#if UNITY_6000_0_OR_NEWER
+            logText.UseSymbolFont(_glyphFallback.ObserveText(_terminalContainer, logItem.message));
+#else
+            _glyphFallback.ObserveText(_terminalContainer, logItem.message);
+#endif
+            _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (logItem.HelpCard != null)
             {
-                logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
+                logText.SetHelpCard(logItem.HelpCard, _logColors.IsClassic ? _classicHelp : _syntaxPalette, _logFilter.Query, sequenceChanged);
                 return;
             }
 
@@ -6549,6 +6581,10 @@
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
+#if UNITY_6000_0_OR_NEWER
+            private StyleEnum<TextGeneratorType> _originalGenerator;
+            private bool _usingSymbols;
+#endif
             private StyleColor _logInk = StyleKeyword.Null;
             private bool _showingMatches;
             private Label _echoHighlight;
@@ -6688,14 +6724,17 @@
 
             public void SetHelpCard(CommandHelpCard card, CommandInputHighlight.Palette palette, string query, bool sequenceChanged)
             {
-                bool selectText = !sequenceChanged && _helpPlainTextMode;
-                ClearRichContent();
-                EnsureTextInputReferences();
-                EnsureHelpCardView();
-                _helpPlainTextMode = selectText;
-                ApplyHelpCardSelectionMode();
-                AddToClassList("terminal-output-label--help-card");
-                _helpCardRoot.style.display = DisplayStyle.Flex;
+                // Keep the selectable field and its caret in place while recoloring a card or changing the query.
+                if (sequenceChanged || _helpCardRoot == null || _helpCardRoot.style.display != DisplayStyle.Flex)
+                {
+                    ClearRichContent();
+                    EnsureTextInputReferences();
+                    EnsureHelpCardView();
+                    ApplyHelpCardSelectionMode();
+                    AddToClassList("terminal-output-label--help-card");
+                    _helpCardRoot.style.display = DisplayStyle.Flex;
+                }
+
                 TerminalRichText.MatchWriter matches = new(value, query);
                 string signatureMarkup = palette.FormatHelpSignature(card, ref matches);
                 ((INotifyValueChanged<string>)_helpSignature).SetValueWithoutNotify(signatureMarkup);
@@ -6790,6 +6829,34 @@
                 _echoHighlight.style.width = content.width;
                 _echoHighlight.style.height = content.height;
             }
+
+#if UNITY_6000_0_OR_NEWER
+            public void UseSymbolFont(bool needed)
+            {
+                if (needed == _usingSymbols)
+                {
+                    return;
+                }
+
+                EnsureTextInputReferences();
+                if (_nativeText == null)
+                {
+                    return;
+                }
+
+                // Advanced text skips the private symbol face when the platform lacks the glyph.
+                if (needed)
+                {
+                    _originalGenerator = _nativeText.style.unityTextGenerator;
+                    _nativeText.style.unityTextGenerator = TextGeneratorType.Standard;
+                }
+                else
+                {
+                    _nativeText.style.unityTextGenerator = _originalGenerator;
+                }
+                _usingSymbols = needed;
+            }
+#endif
 
             private void EnsureTextInputReferences()
             {

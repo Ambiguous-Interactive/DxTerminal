@@ -21,9 +21,12 @@
                 ("ink-body", "surface-raised", TextMinimum),
                 ("ink-muted", "surface", TextMinimum),
                 ("ink-muted", "input", TextMinimum),
+                ("ink-muted", "selection", TextMinimum),
+                ("ink-muted", "hover", TextMinimum),
                 ("accent", "input", TextMinimum),
                 ("accent-soft", "surface", TextMinimum),
                 ("accent-soft", "selection", TextMinimum),
+                ("accent-soft", "hover", TextMinimum),
                 ("on-accent", "accent", TextMinimum),
                 ("warning", "surface", TextMinimum),
                 ("warning", "surface-raised", TextMinimum),
@@ -122,6 +125,12 @@
                 terminal.a = 1f;
             }
             return terminal;
+        }
+
+        internal static bool UseWatchCard(Color terminal, Color card, Color selected)
+        {
+            // Use the theme's own opaque card when a translucent pin or panel loses contrast over the game.
+            return 1f <= card.a && terminal.a != ResultSurface(terminal, card, selected).a;
         }
 
         internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)
