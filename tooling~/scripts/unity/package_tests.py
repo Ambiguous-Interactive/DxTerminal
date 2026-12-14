@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -396,6 +397,172 @@ def github_actions_args() -> list[str]:
     return args
 
 
+EDITOR_CONTROLS = {
+    "legacy": ("5d6c011c326cd127cba4063f903728fd39cf06f9", "palette.default,fonts.immediate,themes.immediate"),
+    "retained": ("c61e52ddc0c7ac249af0671c29648ccc4606af2c", "palette,fonts,themes,theme.immediate"),
+    "appearance": ("160cef98960969042d4f0c469f0962bed12b04fe", "theme"),
+    "tiers": ("4dc8bd93928467cdeb4776ee9d60a069ed779832", "profiles.immediate"),
+    "profiles": ("400473bed33ca547802d47cccbfb67a3cd950f0e", "profiles"),
+}
+
+
+def probe_native(package: Path) -> None:
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    marker = "        [UnityTest]\n        public IEnumerator CapturesHighlightedCommandInput()"
+    start = text.index(marker)
+    limit = text.index("\n        }", start) + len("\n        }")
+    original = text[start:limit]
+    control = original.replace(marker, "        private IEnumerator ProbeNative(string mode)")
+    control = control.replace("nameof(CapturesHighlightedCommandInput)", '"ProbeNative" + mode')
+    before = "                highlight.SetNativeTextVisible(true);\n                try\n                {"
+    after = "                    CaptureOutcome plain = FinishCapture("
+    if control.count(before) != 1 or control.count(after) != 1:
+        raise ValueError("Missing command input control")
+    controls = ['Reference', 'Paint', 'Later', 'White', 'Spacing', 'Retype', 'Focus', 'Font', 'Select', 'Value', 'Parent', 'Opacity']
+    extra = r'''
+                    TextElement element = (TextElement)nativeText;
+                    string shown = element.text;
+                    string Describe()
+                    {
+                        IResolvedStyle style = nativeText.resolvedStyle;
+                        return $"edit={field.text} value={field.value} glyphs={element.text} fg={style.color} parent={element.parent.resolvedStyle.color} " +
+                            $"alpha={style.opacity} visibility={style.visibility} display={style.display} native={nativeText.worldBound} " +
+                            $"cursor={field.cursorIndex} select={field.selectIndex} hints={element.usageHints} focus={_terminal.InputOwnsFocus} font={style.fontSize} spacing={style.letterSpacing} rich={element.enableRichText}";
+                    }
+                    Debug.Log($"NATIVEPROBE {mode} before {Describe()}");
+                    if (mode != "Reference")
+                    {
+                        yield return SettleRenders();
+                        Debug.Log($"NATIVEPROBE {mode} resolved {Describe()}");
+                    }
+                    switch (mode)
+                    {
+                        case "Paint":
+                            nativeText.MarkDirtyRepaint();
+                            break;
+                        case "Later":
+                            element.MarkDirtyText();
+                            break;
+                        case "White":
+                            element.style.color = Color.white;
+                            break;
+                        case "Spacing":
+                            element.style.letterSpacing = new Length(0.02f);
+                            break;
+                        case "Retype":
+                            field.SetValueWithoutNotify(input + " ");
+                            yield return SettleRenders();
+                            field.SetValueWithoutNotify(input);
+                            yield return SelectTextRange(field, caret, caret);
+                            break;
+                        case "Focus":
+                            field.Blur();
+                            yield return SettleRenders();
+                            field.Focus();
+                            yield return SelectTextRange(field, caret, caret);
+                            break;
+                        case "Font":
+                            element.style.fontSize = 16;
+                            yield return SettleRenders();
+                            element.style.fontSize = StyleKeyword.Null;
+                            break;
+                        case "Select":
+                            yield return SelectTextRange(field, 1, 2);
+                            yield return SelectTextRange(field, caret, caret);
+                            break;
+                        case "Value":
+                            INotifyValueChanged<string> value = element;
+                            value.SetValueWithoutNotify(string.Empty);
+                            value.SetValueWithoutNotify(shown);
+                            yield return SelectTextRange(field, caret, caret);
+                            break;
+                        case "Parent":
+                            overlay.RemoveFromHierarchy();
+                            yield return SettleRenders();
+                            element.Add(overlay);
+                            break;
+                        case "Opacity":
+                            element.style.opacity = 0.999f;
+                            break;
+                    }
+'''
+    control = control.replace(before, before + extra)
+    control = control.replace(after, '                    Debug.Log($"NATIVEPROBE {mode} final {Describe()}");\n' + after)
+    cases = [f"        [UnityTest]\n        public IEnumerator ProbeNative{kind}()\n        {{\n            yield return ProbeNative(\"{kind}\");\n        }}" for kind in controls]
+    staged = text[:limit] + "\n\n" + control + "\n\n" + "\n\n".join(cases) + text[limit:]
+    if original not in staged or staged.count("AssertCommandInk(plain.Frame.Value, hidden.Frame.Value, bounds") != 2:
+        raise ValueError("Missing native glyph comparison")
+    fixture.write_text(staged, encoding="utf-8-sig")
+
+
+def stage_editor(work: Path, version: str, revision: str, states: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    code = Path(__file__).with_name("review_editors.cs.txt").read_text(encoding="utf-8")
+    code = code.replace("/* states */", ", ".join(json.dumps(name) for name in states.split(",")))
+    if "profiles" in states:
+        code = code.replace("/* profile */", '"profiles" => ScriptableObject.CreateInstance<TerminalBuildProfile>(),')
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    if text.count(marker) != 1:
+        raise ValueError("The Editor control fixture changed")
+    baseline = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    guard = "            if (_renderTexturesBefore.HasValue)"
+    if text.count(baseline) != 1 or text.count(guard) != 1:
+        raise ValueError("Unexpected render target accounting")
+    text = text.replace(baseline, "            yield return PrepareInspectorHost();\n" + baseline)
+    text = text.replace(guard, "            VerifyInspectorHost();\n" + guard)
+    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
+    return package
+
+
+def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    results: dict[str, dict[str, str]] = {}
+    for label, (revision, states) in EDITOR_CONTROLS.items():
+        work = raw / "i" / label
+        evidence = out / "inspectors" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            stage_editor(work, version, revision, states, project / "ProjectSettings")
+            assembly = ASSEMBLIES["PlayMode"]
+            test = assembly + ".TerminalSurfaceCaptureTests.CompareInspector"
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
+                                "-testResults", str(xml), "-logFile", str(log)], 240, console)
+            cases = ET.parse(xml).findall(".//test-case")
+            if code or len(cases) != 1 or cases[0].get("fullname") != test or cases[0].get("result") != "Passed":
+                raise ValueError(f"Inspector control failed at {revision} (exit {code})")
+            results[label] = {"commit": revision}
+            for state in states.split(","):
+                for width in (300, 320, 480):
+                    name = f"{state.split('.')[0]}-{width}.png"
+                    data = (work / "p/EditorReview" / name).read_bytes()
+                    rows = media_frames.pixels(data, (width, 1152))
+                    results[label][name] = hashlib.sha256(rows).hexdigest()
+        except (OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as exc:
+            failures.append(f"{label}: {exc}")
+        finally:
+            for file in (xml, log, console):
+                if file.is_file():
+                    copy_text(file, evidence / file.name)
+            for file in (work / "p/EditorReview").glob("*.png"):
+                shutil.copyfile(file, evidence / file.name)
+    (out / "inspectors/control.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    for before, after, count in (("legacy", "retained", 9), ("retained", "appearance", 3), ("tiers", "profiles", 3)):
+        if before in results and after in results:
+            names = (results[before].keys() & results[after].keys()) - {"commit"}
+            if len(names) != count or any(results[before][name] == results[after][name] for name in names):
+                failures.append(f"Missing change for {before} and {after}")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -434,6 +601,8 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            if args.graphics and args.version.startswith("6000."):
+                probe_native(package)
             media = request_media(package, args.version, args.graphics, revision)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
@@ -450,6 +619,11 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics and args.version.startswith("6000."):
+                try:
+                    compare_editors(unity, raw, out, args.version, project)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Inspector controls: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
