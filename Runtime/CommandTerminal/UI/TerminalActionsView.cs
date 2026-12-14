@@ -51,6 +51,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly VisualElement _root;
         private readonly ScrollView _sidebar;
         private readonly ScrollView _cardsScroll;
+        private readonly VisualElement _cards;
+        private readonly Label _groupTitle;
         private readonly Action<string, string, string[]> _onRun;
         private readonly Func<string, string> _formatPreview;
         private readonly List<ActionGroup> _groups = new();
@@ -83,11 +85,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
             _sidebar = new ScrollView { name = "ActionsGroupSidebar" };
             _sidebar.AddToClassList("terminal-actions-sidebar");
+            _groupTitle = new Label("Groups") { pickingMode = PickingMode.Ignore };
+            _groupTitle.AddToClassList("terminal-actions-group-title");
             DisableScrollerFocus(_sidebar);
             _root.Add(_sidebar);
 
             _cardsScroll = new ScrollView { name = "ActionsCardsScroll" };
             _cardsScroll.AddToClassList("terminal-actions-cards");
+            _cards = new VisualElement { name = "ActionCards" };
+            _cards.AddToClassList("terminal-actions-grid");
+            _cardsScroll.Add(_cards);
             DisableScrollerFocus(_cardsScroll);
             _root.Add(_cardsScroll);
 
@@ -96,6 +103,26 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _sidebar.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             parent.Add(_root);
+        }
+
+        private static void AddFieldHeading(VisualElement row, ActionField field)
+        {
+            VisualElement heading = new() { pickingMode = PickingMode.Ignore };
+            heading.AddToClassList("terminal-actions-field-heading");
+            Label label = new(field.Name) { enableRichText = false };
+            label.AddToClassList("terminal-actions-field-label");
+            heading.Add(label);
+            if (field.Spec != null)
+            {
+                Label type = new(field.Spec.HelpType) { name = $"ActionType-{field.Name}", enableRichText = false };
+                type.AddToClassList("terminal-actions-field-type");
+                if (field.HasRange)
+                {
+                    type.AddToClassList("terminal-actions-field-type--range");
+                }
+                heading.Add(type);
+            }
+            row.Add(heading);
         }
 
         private static void DisableScrollerFocus(ScrollView scrollView)
@@ -387,12 +414,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
             if (groupCount == 0)
             {
                 _selectedGroup = null;
-                _cardsScroll.Clear();
+                _cards.Clear();
                 _cardBindings.Clear();
                 _focusRows.Clear();
                 return;
             }
 
+            _sidebar.Add(_groupTitle);
             bool hasSelected = false;
             for (int i = 0; i < groupCount; ++i)
             {
@@ -457,7 +485,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private void RebuildCards(CommandShell shell, CommandExecutionContext context)
         {
-            _cardsScroll.Clear();
+            _cards.Clear();
             _cardBindings.Clear();
             _focusRows.Clear();
 
@@ -483,7 +511,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 CardBinding binding = BuildCard(cards[i], shell, context);
                 _cardBindings.Add(binding);
-                _cardsScroll.Add(binding.CardElement);
+                _cards.Add(binding.CardElement);
             }
         }
 
@@ -647,9 +675,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private VisualElement BuildSegmentedControl(CardBinding binding, int index, ActionField field, VisualElement row)
         {
-            Label label = new(field.Name);
-            label.AddToClassList("terminal-actions-field-label");
-            row.Add(label);
+            AddFieldHeading(row, field);
 
             VisualElement segmentRow = new();
             segmentRow.AddToClassList("terminal-actions-segmented");
@@ -683,9 +709,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private VisualElement BuildMenuControl(CardBinding binding, int index, ActionField field, CommandShell shell, CommandExecutionContext context, VisualElement row)
         {
-            Label label = new(field.Name);
-            label.AddToClassList("terminal-actions-field-label");
-            row.Add(label);
+            AddFieldHeading(row, field);
 
             string[] choices = ResolveMenuChoices(binding, index, field, shell, context);
             if (string.IsNullOrWhiteSpace(binding.Values[index]) && 0 < choices.Length)
@@ -730,9 +754,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return BuildTextControl(binding, index, field, row);
             }
 
-            Label label = new(field.Name);
-            label.AddToClassList("terminal-actions-field-label");
-            row.Add(label);
+            AddFieldHeading(row, field);
 
             VisualElement rangeRow = new();
             rangeRow.AddToClassList("terminal-actions-range");
@@ -802,9 +824,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private VisualElement BuildComponentControl(CardBinding binding, int index, ActionField field, VisualElement row, string[] labels)
         {
-            Label title = new(field.Name);
-            title.AddToClassList("terminal-actions-field-label");
-            row.Add(title);
+            AddFieldHeading(row, field);
 
             VisualElement components = new();
             components.AddToClassList("terminal-actions-components");

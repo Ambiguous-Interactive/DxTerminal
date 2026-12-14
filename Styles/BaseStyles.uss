@@ -2037,6 +2037,45 @@
     padding: 8px;
 }
 
+.terminal-text-size--small .terminal-actions .unity-text-element,
+.terminal-text-size--small .terminal-actions .unity-base-text-field__input {
+    font-size: 13px;
+}
+
+.terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--small .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 11px;
+}
+
+.terminal-text-size--medium .terminal-actions .unity-text-element,
+.terminal-text-size--medium .terminal-actions .unity-base-text-field__input {
+    font-size: 15px;
+}
+
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--medium .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 13px;
+}
+
+.terminal-text-size--large .terminal-actions .unity-text-element,
+.terminal-text-size--large .terminal-actions .unity-base-text-field__input {
+    font-size: 18px;
+}
+
+.terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-type,
+.terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
+.terminal-text-size--large .terminal-actions .terminal-actions-unavailable-reason {
+    font-size: 15px;
+}
+
 .terminal-actions-sidebar {
     min-height: 0;
     width: 170px;
@@ -2045,6 +2084,13 @@
     padding-right: 6px;
     border-right-width: 1px;
     border-right-color: var(--dxt-line);
+}
+
+.terminal-actions-group-title {
+    margin: 0 0 4px 0;
+    padding: 6px 10px;
+    color: var(--dxt-ink-body);
+    -unity-font-style: bold;
 }
 
 .terminal-actions-group {
@@ -2059,12 +2105,14 @@
     -unity-text-align: middle-left;
 }
 
-.terminal-actions-group:hover {
+/* Keep the theme while a keyboard or gamepad submit holds the button down. */
+.terminal-actions .terminal-actions-group:hover,
+.terminal-actions .terminal-actions-group:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
 
-.terminal-actions-group--active {
+.terminal-actions .terminal-actions-group.terminal-actions-group--active {
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
@@ -2077,8 +2125,20 @@
     min-width: 0;
 }
 
+.terminal-actions-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    flex-shrink: 0;
+}
+
 .terminal-actions-card {
-    margin: 0 0 8px 0;
+    flex-basis: 420px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0 4px 10px 4px;
     padding: 10px 12px;
     background-color: var(--dxt-surface-raised);
     border-width: 1px;
@@ -2087,11 +2147,12 @@
 }
 
 .terminal-actions-card--unavailable {
-    opacity: 0.45;
+    border-color: var(--dxt-error-line);
 }
 
 .terminal-actions-card-header {
     flex-direction: row;
+    justify-content: space-between;
     flex-wrap: wrap;
     align-items: center;
     margin-bottom: 6px;
@@ -2105,7 +2166,7 @@
 
 .terminal-actions-card-desc {
     margin: 0;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
 }
 
@@ -2123,16 +2184,92 @@
     margin: 0 0 6px 0;
 }
 
+.terminal-actions-field-heading {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 0 4px 0;
+}
+
+.terminal-actions-field-type {
+    margin: 0;
+    white-space: normal;
+    color: var(--dxt-syn-choice);
+}
+
+.terminal-actions-field-type--range {
+    color: var(--dxt-syn-number);
+}
+
 .terminal-actions-field-label {
-    margin: 0 0 2px 0;
+    margin: 0 5px 0 0;
     color: var(--dxt-ink-body);
 }
 
 .terminal-actions-field-desc {
     margin: 2px 0 0 0;
-    font-size: 11px;
-    color: var(--dxt-ink-muted);
+    color: var(--dxt-ink-body);
     white-space: normal;
+}
+
+/* Keep Toggle's label, input and submit handling. Position carries the state without color. */
+.terminal-actions-toggle {
+    min-height: 32px;
+    align-items: center;
+    border-width: 2px;
+    border-color: transparent;
+    border-radius: 6px;
+    margin: 2px 0;
+}
+
+.terminal-actions-toggle > .unity-toggle__label {
+    min-width: 0;
+    width: auto;
+    flex-grow: 1;
+    white-space: normal;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-actions-toggle > .unity-toggle__input {
+    width: 44px;
+    height: 26px;
+    min-width: 44px;
+    min-height: 26px;
+    margin: 0;
+    padding: 2px;
+    border-width: 1px;
+    border-radius: 13px;
+    border-color: var(--dxt-ink-muted);
+    background-color: var(--dxt-input);
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.terminal-actions-toggle:checked > .unity-toggle__input {
+    justify-content: flex-end;
+    background-color: var(--dxt-selection);
+    border-color: var(--dxt-ink-body);
+}
+
+.terminal-actions-toggle #unity-checkmark {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 10px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    background-image: none;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-actions-toggle:checked #unity-checkmark {
+    background-image: none;
+    background-color: var(--dxt-ink);
 }
 
 .terminal-actions-segmented,
@@ -2142,20 +2279,94 @@
     align-items: center;
 }
 
-.terminal-actions-segment {
-    margin-right: 4px;
-    border-radius: 6px;
+.terminal-actions .unity-base-field__label {
+    color: var(--dxt-ink-body);
 }
 
-.terminal-actions-segment--selected {
+.terminal-actions .unity-base-text-field__input {
+    min-height: 32px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    background-color: var(--dxt-input);
+    color: var(--dxt-ink);
+}
+
+.terminal-actions .unity-base-text-field__input > .unity-text-element {
+    color: var(--dxt-ink);
+}
+
+.terminal-actions .unity-base-text-field__input:focus {
+    border-color: var(--dxt-accent);
+}
+
+.terminal-actions-segment,
+.terminal-actions-menu {
+    flex-grow: 1;
+    min-height: 32px;
+    margin: 2px;
+    padding: 3px 8px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--dxt-ink-body);
+}
+
+.terminal-actions .terminal-actions-segment:hover,
+.terminal-actions .terminal-actions-segment:active,
+.terminal-actions .terminal-actions-menu:hover,
+.terminal-actions .terminal-actions-menu:active {
+    background-color: var(--dxt-hover);
+    color: var(--dxt-ink);
+}
+
+.terminal-actions .terminal-actions-segment.terminal-actions-segment--selected {
+    -unity-font-style: bold;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
     color: var(--dxt-ink);
 }
 
+/* The track and thumb fit inside the field, which keeps the keyboard focus ring and touch target. */
 .terminal-actions-slider {
     flex-grow: 1;
+    min-height: 28px;
     margin-right: 8px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: transparent;
+}
+
+.terminal-actions-slider .unity-base-slider__tracker {
+    height: 4px;
+    min-height: 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-image: none;
+    background-color: var(--dxt-ink-muted);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.terminal-actions-slider .unity-base-slider__dragger {
+    top: 50%;
+    margin-top: -8px;
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+    border-radius: 8px;
+    border-color: var(--dxt-surface-raised);
+    background-image: none;
+    background-color: var(--dxt-accent);
+}
+
+.terminal-actions-slider .unity-base-slider__dragger:hover,
+.terminal-actions-slider .unity-base-slider__dragger:active {
+    border-color: var(--dxt-ink);
 }
 
 .terminal-actions-number {
@@ -2190,22 +2401,130 @@
 }
 
 .terminal-actions-run {
+    min-width: 64px;
+    min-height: 32px;
+    -unity-font-style: bold;
     flex-shrink: 0;
     padding: 4px 14px;
     border-radius: 6px;
+    border-width: 2px;
+    border-color: transparent;
+}
+
+.terminal-actions .terminal-actions-run,
+.terminal-actions .terminal-actions-run:hover,
+.terminal-actions .terminal-actions-run:active {
     background-color: var(--dxt-accent);
     color: var(--dxt-on-accent);
 }
 
-.terminal-actions-group:focus,
-.terminal-actions-segment:focus,
-.terminal-actions-menu:focus,
+/* Leave space for a full touch target in both scroll views. */
+.terminal-root--narrow .terminal-actions {
+    padding: 4px;
+}
+
+.terminal-root--narrow .terminal-actions-sidebar {
+    width: 30%;
+    min-width: 104px;
+    margin-right: 4px;
+    padding-right: 4px;
+}
+
+.terminal-root--narrow .terminal-actions-group-title {
+    padding: 4px 0;
+}
+
+.terminal-root--narrow .terminal-actions-card {
+    margin: 0 0 8px 0;
+    padding: 8px 6px;
+}
+
+.terminal-root--narrow .terminal-actions-group,
+.terminal-root--narrow .terminal-actions-segment,
+.terminal-root--narrow .terminal-actions-menu {
+    padding: 4px;
+    white-space: normal;
+    max-width: 100%;
+}
+
+.terminal-root--narrow .terminal-actions-card-title,
+.terminal-root--narrow .terminal-actions-field-label {
+    white-space: normal;
+    max-width: 100%;
+}
+
+.terminal-root--narrow .terminal-actions-segmented {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-actions-range,
+.terminal-root--narrow .terminal-actions-components,
+.terminal-root--narrow .terminal-actions-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.terminal-root--narrow .terminal-actions-number,
+.terminal-root--narrow .terminal-actions-slider,
+.terminal-root--narrow .terminal-actions-component-input,
+.terminal-root--narrow .terminal-actions-preview {
+    width: auto;
+    margin-right: 0;
+    flex-grow: 0;
+}
+
+.terminal-root--narrow .terminal-actions-group,
+.terminal-root--narrow .terminal-actions-run,
+.terminal-root--narrow .terminal-actions-segment,
+.terminal-root--narrow .terminal-actions-menu,
+.terminal-root--narrow .terminal-actions-toggle,
+.terminal-root--narrow .terminal-actions-slider,
+.terminal-root--narrow .terminal-actions-number,
+.terminal-root--narrow .terminal-actions-component-input,
+.terminal-root--narrow .terminal-actions-text,
+.terminal-root--narrow .terminal-actions .unity-base-text-field__input {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.terminal-root--narrow .terminal-actions .unity-base-field__label {
+    min-width: 0;
+    width: 32%;
+    white-space: normal;
+}
+
+/* Reverse the primary fill so the accent ring stays visible. */
+.terminal-actions .terminal-actions-run:focus {
+    background-color: var(--dxt-on-accent);
+    color: var(--dxt-accent);
+    border-color: var(--dxt-accent);
+}
+
+.terminal-actions .terminal-actions-group:focus,
+.terminal-actions .terminal-actions-segment:focus,
+.terminal-actions .terminal-actions-menu:focus,
 .terminal-actions-toggle:focus,
 .terminal-actions-slider:focus,
-.terminal-actions-run:focus,
 .terminal-header-tab:focus {
     border-width: 2px;
     border-color: var(--dxt-accent);
+}
+
+.terminal-actions .terminal-actions-run:disabled,
+.terminal-actions-field:disabled,
+.terminal-actions-field:disabled .terminal-actions-toggle {
+    opacity: 1;
+}
+
+.terminal-actions .terminal-actions-run:disabled {
+    color: var(--dxt-ink-muted);
+    background-color: transparent;
+    border-color: var(--dxt-line);
+}
+
+.terminal-actions-field:disabled .terminal-actions-toggle > .unity-toggle__label,
+.terminal-actions-field:disabled .terminal-actions-field-label {
+    color: var(--dxt-ink-muted);
 }
 
 .terminal-motion--snappy .log-scroll-view .unity-scroller .unity-base-slider__tracker,
