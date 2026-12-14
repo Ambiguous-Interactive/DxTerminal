@@ -913,6 +913,9 @@
 
         private void CompleteDisable()
         {
+            // A disabled component cannot advance the close animation.
+            _currentWindowHeight = _targetWindowHeight;
+            _isAnimating = false;
             TeardownUI();
 
             /*

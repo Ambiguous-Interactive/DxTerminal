@@ -404,6 +404,7 @@
             _terminal.enabled = false;
 
             Assert.AreEqual(1, closed, "Disabling the open terminal must notify subscribers");
+            Assert.That(_terminal.IsClosed, Is.True);
             Assert.AreEqual(TerminalState.Closed, _terminal.State);
 
             _terminal.enabled = true;
@@ -412,6 +413,24 @@
             _terminalObject = null;
 
             Assert.AreEqual(2, closed, "Destroying the open terminal must notify subscribers once");
+        }
+
+        [UnityTest]
+        public IEnumerator DisableFinishesAnActiveCloseWithoutRepeatingTheEvent()
+        {
+            yield return SpawnTerminal(open: true);
+            _terminal.SetMotionPreset(TerminalMotionPreset.Subtle);
+            _terminal.StepHeightAnimation(1f);
+            int closed = 0;
+            _terminal._onClosed.AddListener(() =>
+            {
+                ++closed;
+            });
+            _terminal.SetState(TerminalState.Closed);
+            Assert.That(_terminal.IsClosed, Is.False, "The window is closing");
+            _terminal.enabled = false;
+            Assert.That(_terminal.IsClosed, Is.True);
+            Assert.That(closed, Is.EqualTo(1));
         }
 
         [UnityTest]

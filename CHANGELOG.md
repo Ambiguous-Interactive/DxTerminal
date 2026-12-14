@@ -110,6 +110,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Finish closing the window when you disable the terminal, even if a Closed listener throws ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Match the scrollbars for Actions, Watches and suggestions to the active theme. Keep full touch targets behind narrow indicators ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the window controls beside Actions and show the Log tab when you search ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
