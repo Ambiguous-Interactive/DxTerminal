@@ -296,6 +296,7 @@
 
         [SerializeField]
         private Font _font;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private VisualElement _panel;
         private VisualElement _inputContainer;
         private Label _prompt;
@@ -1197,6 +1198,7 @@
             _validationView?.Dispose();
             _validationView = null;
             _inputHighlight = null;
+            _glyphFallback.Clear();
             _paletteRoot = null;
             _panel = null;
             _inputContainer = null;
@@ -1279,6 +1281,7 @@
                     }
                 }
 
+                _glyphFallback.ObserveInput(_panel, line);
                 RefreshValidation(line);
                 RefreshHighlight(line);
             }
@@ -1499,6 +1502,11 @@
             }
 
             _paletteRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            TerminalUI active = TerminalUI.Instance;
+            if (_glyphFallback.SetFonts(font, active != null && active._fontPack != null ? active._fontPack._emojiFallback : null))
+            {
+                _glyphFallback.ObserveInput(_panel, _input?.value);
+            }
         }
 
         private void ApplyTextSize()
