@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections;
     using Backend;
@@ -143,5 +143,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
     }
-}
 #endif
+}
