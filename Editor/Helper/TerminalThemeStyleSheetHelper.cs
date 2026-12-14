@@ -7,6 +7,7 @@
     using System.Text.RegularExpressions;
     using Themes;
     using UnityEditor;
+    using PackageInfo = UnityEditor.PackageManager.PackageInfo;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -50,7 +51,16 @@
 
             try
             {
-                string ussContent = File.ReadAllText(assetPath);
+                PackageInfo package = PackageInfo.FindForAssetPath(assetPath);
+                string path =
+                    package != null && assetPath.StartsWith(package.assetPath + "/", StringComparison.Ordinal)
+                        ? Path.Combine(package.resolvedPath, assetPath[(package.assetPath.Length + 1)..])
+                        : assetPath;
+                string ussContent = TerminalThemeAsset.TryReadText(path);
+                if (ussContent == null)
+                {
+                    return Array.Empty<string>();
+                }
 
                 // Remove block comments /* ... */
                 ussContent = Regex.Replace(ussContent, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);

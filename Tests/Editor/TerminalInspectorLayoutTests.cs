@@ -611,6 +611,130 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(shortcut, Is.Empty);
         }
 
+        [Test]
+        public void QuickLaunchRepairRequiresPanelSettingsBeforeChangingTheScene()
+        {
+            GameObject owner = new("Quick launch repair");
+            owner.SetActive(false);
+            CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            PanelSettings defaults = ScriptableObject.CreateInstance<PanelSettings>();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Assert.That(CommandPaletteUIEditor.TryRepairDocument(palette, null), Is.False);
+                Assert.That(owner.GetComponent<UIDocument>() == null, Is.True);
+                Assert.That(palette._uiDocument == null, Is.True);
+                Assert.That(CommandPaletteUIEditor.TryRepairDocument(palette, defaults), Is.True);
+                Assert.That(palette._uiDocument.panelSettings, Is.SameAs(defaults));
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(owner.GetComponent<UIDocument>() == null, Is.True);
+                Assert.That(palette._uiDocument == null, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(defaults);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PaletteAndAssetInspectorsFitAllSupportedWidths()
+        {
+            GameObject owner = new("Quick launch");
+            owner.SetActive(false);
+            CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                host.Mount();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
+                foreach (Object item in new Object[] { palette, fonts, themes })
+                {
+                    UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(item);
+                    try
+                    {
+                        VisualElement contents = editor.CreateInspectorGUI();
+                        Assert.That(contents, Is.Not.Null, item.GetType().Name);
+                        if (item == palette)
+                        {
+                            Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                            Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
+                        }
+                        else
+                        {
+                            Assert.That(contents.Q<Button>("Sort"), Is.Not.Null);
+                            Assert.That(contents.Q<Button>("AddFolder"), Is.Not.Null);
+                        }
+
+                        host.Surface.Add(contents);
+                        contents.Bind(editor.serializedObject);
+                        foreach (int width in new[] { 300, 360, 480 })
+                        {
+                            host.SetWidth(contents, width);
+                            yield return null;
+                            yield return null;
+                            AssertFits(contents, width, 6);
+                            if (item == palette)
+                            {
+                                yield return CheckExpansion(contents, width, "Session", "Override", 6);
+                            }
+                        }
+                        Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
+                    }
+                    finally
+                    {
+                        host.Surface.Clear();
+                        Object.DestroyImmediate(editor);
+                    }
+                }
+            }
+            finally
+            {
+                host.Release();
+                Object.DestroyImmediate(themes);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void RemovingBoldPreservesSemiboldAndItalicVariants()
+        {
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            Font bold = new() { name = "Source-Bold" };
+            Font italic = new() { name = "Source-BoldItalic" };
+            Font semibold = new() { name = "Source-SemiBold" };
+            try
+            {
+                fonts._fonts.AddRange(new[] { bold, italic, semibold });
+                TerminalFontPackEditor.Remove(fonts._fonts, TerminalFontPackEditor.FontType.Bold);
+                Assert.That(fonts.Fonts, Is.EqualTo(new[] { italic, semibold }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(bold);
+                Object.DestroyImmediate(italic);
+                Object.DestroyImmediate(semibold);
+            }
+        }
+
+        [Test]
+        public void InstalledDxSheetHasAllFourThemes()
+        {
+            string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+            StyleSheet sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+            Assert.That(sheet != null, Is.True);
+            Assert.That(
+                TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet),
+                Is.EquivalentTo(new[] { "dx-dark-theme", "dx-paper-theme", "dx-high-contrast-theme", "phosphor-theme" })
+            );
+        }
+
         private sealed class Host : EditorWindow
         {
             private const string DefaultThemeGuid = "b860532e0a5827a4cbeb2d1deb9d4c34";
