@@ -2,7 +2,6 @@ namespace WallstopStudios.DxCommandTerminal.UI
 {
     using System;
     using System.Collections.Generic;
-    using System.Globalization;
     using UnityEngine;
     using UnityEngine.TextCore.LowLevel;
     using UnityEngine.TextCore.Text;
@@ -133,12 +132,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
             for (int i = 0; i < value.Length; ++i)
             {
                 char ch = value[i];
-                if (ch < 0x80)
-                {
-                    continue;
-                }
                 bool pair = char.IsSurrogatePair(value, i);
-                if (!pair && (char.GetUnicodeCategory(ch) != UnicodeCategory.OtherSymbol || PrimaryHasSymbol(ch)))
+                if (!pair && (!char.IsSymbol(ch) || PrimaryHasSymbol(ch)))
                 {
                     continue;
                 }
