@@ -12,6 +12,8 @@ An existing scene with custom session fields keeps its values until you assign a
    trace options and watch preferences. It leaves scene IDs, window layout and style packs on the components.
 3. Review and save the scenes. Commit each new asset and its `.meta` file with the corresponding scene.
 
+To upgrade a prefab, open it in Prefab Mode, select the terminal and click **Move settings to asset**. Save the prefab and commit it with the new asset and its `.meta` file.
+
 The command skips terminals that already have a settings asset or use the built-in defaults. You can run it again safely. Undo restores component assignments and local values. The
 created assets stay on disk. Check for references before removing them.
 

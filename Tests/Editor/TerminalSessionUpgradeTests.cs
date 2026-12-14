@@ -99,9 +99,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
                 scene = default;
 
+                TerminalUI saved = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath).GetComponent<TerminalUI>();
+                Assert.That(EditorUtility.IsPersistent(saved), Is.True);
+                Assert.That(saved.HasLegacySessionValues, Is.True);
+                Assert.That(TerminalSessionUpgrade.Upgrade(saved, assetPath) == null, Is.True);
+                Assert.That(AssetDatabase.LoadAssetAtPath<TerminalSettings>(assetPath) == null, Is.True);
+
                 contents = PrefabUtility.LoadPrefabContents(prefabPath);
                 terminal = contents.GetComponent<TerminalUI>();
                 Assert.That(terminal.id, Is.EqualTo(id));
+                Assert.That(EditorUtility.IsPersistent(terminal), Is.False);
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.625f), "Saved legacy prefab");
                 Assert.That(terminal.HasLegacySessionValues, Is.True);
 

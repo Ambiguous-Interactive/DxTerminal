@@ -563,6 +563,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
             if (!EditorApplication.isPlayingOrWillChangePlaymode && terminal.HasLegacySessionValues)
             {
+                if (EditorUtility.IsPersistent(terminal))
+                {
+                    EditorGUILayout.HelpBox("Open the prefab in Prefab Mode, select this terminal, then choose Move settings to asset and save the prefab.", MessageType.Info);
+                    return;
+                }
+
                 EditorGUILayout.HelpBox("This terminal has local session settings. Move them into an asset to keep editing them.", MessageType.Info);
                 if (GUILayout.Button("Move settings to asset"))
                 {
