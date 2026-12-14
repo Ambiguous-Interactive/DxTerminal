@@ -257,6 +257,9 @@
 #if UNITY_2022_1_OR_NEWER
             field.selectIndex = selectIndex;
             field.cursorIndex = cursorIndex;
+#else
+            field.SelectRange(cursorIndex, selectIndex);
+#endif
             if (field.selectIndex != selectIndex || field.cursorIndex != cursorIndex)
             {
                 Assert.Ignore(
@@ -265,9 +268,6 @@
                         + "whose detached fields hold caret writes (#250)"
                 );
             }
-#else
-            Assert.Ignore("2021.3 exposes the caret getters only; the engine owns placement, " + "so this fixture's arranged selection cannot be built here");
-#endif
             return field;
         }
 

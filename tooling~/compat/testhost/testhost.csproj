@@ -84,6 +84,8 @@
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalActionsView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalWatchesView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalScrollBar.cs" />
+    <!-- Dynamic TextCore atlases require a Unity player or an editor. -->
+    <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalGlyphFallback.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/CommandPaletteUI.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/KeyEvents.cs" />
     <!-- UI/TerminalSignatureCard.cs: the pooled signature card behind both
@@ -93,6 +95,8 @@
     <Compile Remove="../../../Runtime/CommandTerminal/Themes/TerminalFontPack.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Themes/LegacyThemeStyles.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Input/TerminalKeyboardController.cs" />
+    <!-- Touch sampling needs an active Unity input backend. The recognizer runs here. -->
+    <Compile Remove="../../../Runtime/CommandTerminal/Input/TerminalTouchController.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Persistence/TerminalThemePersister.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/Persistence/TerminalThemeConfigurations.cs" />
     <!-- SceneObjectArgumentAdapter resolves scene objects by name and type,

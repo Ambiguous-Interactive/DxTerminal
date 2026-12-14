@@ -21,9 +21,12 @@
                 ("ink-body", "surface-raised", TextMinimum),
                 ("ink-muted", "surface", TextMinimum),
                 ("ink-muted", "input", TextMinimum),
+                ("ink-muted", "selection", TextMinimum),
+                ("ink-muted", "hover", TextMinimum),
                 ("accent", "input", TextMinimum),
                 ("accent-soft", "surface", TextMinimum),
                 ("accent-soft", "selection", TextMinimum),
+                ("accent-soft", "hover", TextMinimum),
                 ("on-accent", "accent", TextMinimum),
                 ("warning", "surface", TextMinimum),
                 ("warning", "surface-raised", TextMinimum),
@@ -124,6 +127,18 @@
             return terminal;
         }
 
+        internal static Color ControlSurface(Color terminal, Color card, Color hover, Color control)
+        {
+            Color surface = ResultSurface(terminal, card, hover);
+            return ResultSurface(surface, control, null);
+        }
+
+        internal static bool UseWatchCard(Color terminal, Color card, Color selected)
+        {
+            // Use the theme's own opaque card when a translucent pin or panel loses contrast over the game.
+            return 1f <= card.a && terminal.a != ResultSurface(terminal, card, selected).a;
+        }
+
         internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)
         {
             Color marked = Over(tint, ink);
@@ -150,6 +165,28 @@
             double dark = Measure(Color.black, terminal, card, control).Ratio;
             double light = Measure(Color.white, terminal, card, control).Ratio;
             return dark < light ? TextInk.White : TextInk.Black;
+        }
+
+        internal static Color FieldText(Color foreground, Color panel, Color field)
+        {
+            return ChooseInk(foreground, panel, field) switch
+            {
+                TextInk.Black => Color.black,
+                TextInk.White => Color.white,
+                _ => foreground,
+            };
+        }
+
+        internal static (Color Command, Color Muted, Color Error) PreviewText(Color ink, Color error, Color terminal, Color card, Color? field)
+        {
+            ink = ChooseInk(ink, terminal, card, field) switch
+            {
+                TextInk.Black => Color.black,
+                TextInk.White => Color.white,
+                _ => ink,
+            };
+            error = LogInk(error, terminal, card, field);
+            return (ink, ink, error);
         }
 
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
