@@ -371,30 +371,47 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             font.AddToClassList("dx-segment");
             random.Add(theme);
             random.Add(font);
-            if (Application.IsPlaying(terminal.gameObject))
+            VisualElement cycles = new() { name = "PreviewCycles" };
+            Toggle cycleThemes = new() { text = "Cycle themes", name = "CycleThemes" };
+            Toggle cycleFonts = new() { text = "Cycle fonts", name = "CycleFonts" };
+            cycles.Add(cycleThemes);
+            cycles.Add(cycleFonts);
+            parent.Add(cycles);
+            persist.RegisterValueChangedCallback(evt =>
             {
-                Toggle themes = new() { text = "Cycle themes" };
-                Toggle fonts = new() { text = "Cycle fonts" };
-                parent.Add(themes);
-                parent.Add(fonts);
-                persist.RegisterValueChangedCallback(evt =>
+                StopCycles();
+            });
+            bool? wasPlaying = null;
+            RefreshCycles();
+            parent.schedule.Execute(RefreshCycles).Every(750);
+
+            void StopCycles()
+            {
+                cycleThemes.SetValueWithoutNotify(false);
+                cycleFonts.SetValueWithoutNotify(false);
+            }
+
+            void RefreshCycles()
+            {
+                bool playing = terminal != null && this != null && Application.IsPlaying(terminal.gameObject);
+                if (playing != wasPlaying)
                 {
-                    themes.value = false;
-                    fonts.value = false;
-                });
-                parent
-                    .schedule.Execute(() =>
-                    {
-                        if (themes.value)
-                        {
-                            Preview(true, true);
-                        }
-                        if (fonts.value)
-                        {
-                            Preview(false, true);
-                        }
-                    })
-                    .Every(750);
+                    StopCycles();
+                    cycles.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
+                    wasPlaying = playing;
+                }
+                if (!playing)
+                {
+                    return;
+                }
+                if (cycleThemes.value)
+                {
+                    Preview(true, true);
+                }
+                if (cycleFonts.value)
+                {
+                    Preview(false, true);
+                }
             }
 
             void Preview(bool changeTheme, bool cycle)

@@ -176,6 +176,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 }
                 Undo.IncrementCurrentGroup();
                 int edit = Undo.GetCurrentGroup();
+                VisualElement cycles = contents.Q("PreviewCycles");
+                Assert.That(cycles, Is.Not.Null);
+                Assert.That(cycles.style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(cycles.Q<Toggle>("CycleThemes").value, Is.False);
+                Assert.That(cycles.Q<Toggle>("CycleFonts").value, Is.False);
                 Toggle track = contents.Q<Toggle>("TrackChangesInEditor");
                 Assert.That(track, Is.Not.Null);
                 Assert.That(track.value, Is.True);
@@ -243,6 +248,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Font first = new() { name = "JetBrainsMono-Regular" };
             Font second = new() { name = "JetBrains Mono" };
             UnityEditor.Editor editor = null;
+            Host host = ScriptableObject.CreateInstance<Host>();
             try
             {
                 themes._themeNames.Add("alpha-theme");
@@ -255,8 +261,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 terminal.SetFont(first, persist: true);
                 editor = UnityEditor.Editor.CreateEditor(terminal);
                 VisualElement contents = editor.CreateInspectorGUI();
+                // UI Toolkit only dispatches field change events on an attached panel.
+                host.Mount();
+                host.Surface.Add(contents);
+                contents.Bind(editor.serializedObject);
+                host.SetWidth(contents, 360);
                 DropdownField theme = contents.Q<DropdownField>("Theme");
                 DropdownField font = contents.Q<DropdownField>("Font");
+                Assert.That(theme.panel, Is.Not.Null);
+                Assert.That(font.panel, Is.SameAs(theme.panel));
                 Assert.That(font.choices, Is.EqualTo(new[] { "JetBrains Mono", "JetBrains Mono (2)" }));
                 font.index = 1;
                 Assert.That(terminal.CurrentFont == second, Is.True);
@@ -275,6 +288,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
             finally
             {
+                host.Release();
                 Object.DestroyImmediate(editor);
                 Undo.RevertAllDownToGroup(group);
                 if (terminal != null)
