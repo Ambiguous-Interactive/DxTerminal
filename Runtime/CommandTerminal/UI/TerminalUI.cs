@@ -2523,8 +2523,6 @@
                 return;
             }
 
-            bool focused = _textInput != null && _textInput.focusController != null && _textInput.focusController.focusedElement == _textInput;
-
             /*
                 The field applies programmatic value writes on its own
                 schedule, and that apply can re-clamp the caret after this
@@ -2533,7 +2531,7 @@
                 marker (Bugbot: unfocused completion caret jump) so a later
                 fresh focus cannot send the caret to line end.
              */
-            if (focused && _commandInput.cursorIndex == index)
+            if (InputOwnsFocus && _commandInput.cursorIndex == index)
             {
                 _pendingCaretIndex = null;
                 return;
@@ -2905,7 +2903,7 @@
                 && _commandInput.resolvedStyle.display != DisplayStyle.None
             )
             {
-                if (_textInput.focusController.focusedElement != _textInput)
+                if (!InputOwnsFocus)
                 {
                     /*
                         Retry focus only: the scheduled pass must not re-run
@@ -5274,8 +5272,7 @@
                 return;
             }
 
-            bool alreadyFocused = _textInput.focusController.focusedElement == _textInput;
-            if (alreadyFocused || _pendingCaretIndex.HasValue)
+            if (InputOwnsFocus || _pendingCaretIndex.HasValue)
             {
                 /*
                     The field already holds focus, or a completion queued a
