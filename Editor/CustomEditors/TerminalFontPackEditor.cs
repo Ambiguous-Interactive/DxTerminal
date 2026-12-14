@@ -3,204 +3,92 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 #if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
-    using DxCommandTerminal.Helper;
-    using Extensions;
-    using Helper;
     using Themes;
     using UnityEditor;
+    using UnityEditor.UIElements;
     using UnityEngine;
-    using Object = UnityEngine.Object;
+    using UnityEngine.UIElements;
 
     [CustomEditor(typeof(TerminalFontPack))]
     public sealed class TerminalFontPackEditor : Editor
     {
-        private readonly HashSet<Font> _fontCache = new();
-        private FontType _fontRemovalType = default;
-        private FontType _fontAdditionType = default;
-        private string _lastSelectedDirectory;
-        private GUIStyle _impactButtonStyle;
-
-        private static bool Matches(Font font, FontType toCheck)
+        internal static void Remove(List<Font> fonts, FontType selected)
         {
-            if (font == null)
+            fonts.RemoveAll(font =>
+            {
+                return Matches(font, selected);
+            });
+        }
+
+        private static bool Matches(Font font, FontType selected)
+        {
+            if (font == null || selected == default)
             {
                 return false;
             }
-
-            if (toCheck == default)
+            string name = font.name;
+            int longest = 0;
+            FontType match = default;
+            foreach (FontType type in TerminalFontPackEditor_FontTypeHelpers.Values)
             {
-                return false;
-            }
-
-            foreach (FontType fontType in TerminalFontPackEditor_FontTypeHelpers.Values)
-            {
-                if ((fontType & toCheck) == 0)
+                string suffix = type.GetName();
+                if (type != default && longest < suffix.Length && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
                 {
-                    continue;
+                    match = type;
+                    longest = suffix.Length;
                 }
+            }
+            return match != default && selected.HasFlagNoAlloc(match);
+        }
 
-                if (font.name.EndsWith(fontType.GetName(), StringComparison.OrdinalIgnoreCase))
+        public override VisualElement CreateInspectorGUI()
+        {
+            TerminalFontPack pack = (TerminalFontPack)target;
+            pack._fonts ??= new();
+            VisualElement root = TerminalEditorControls.Inspector("Font pack", "Terminal typefaces");
+            TerminalPackControls<Font> controls = new(
+                root,
+                serializedObject,
+                nameof(TerminalFontPack._fonts),
+                () =>
+                {
+                    return pack._fonts;
+                },
+                font =>
                 {
                     return true;
                 }
-            }
-
-            return false;
-        }
-
-        public override void OnInspectorGUI()
-        {
-            if (_impactButtonStyle == null)
+            );
+            Foldout load = TerminalEditorControls.Section(root, "Add fonts");
+            EnumFlagsField include = new(default(FontType));
+            TerminalEditorControls.Field(load, "Styles", include);
+            load.Add(TerminalEditorStyles.Text("Leave empty to include all fonts.", "dx-detail"));
+            controls.AddFolders(load, font =>
             {
-                _impactButtonStyle = new GUIStyle(GUI.skin.button) { normal = { textColor = Color.yellow }, fontStyle = FontStyle.Bold };
-            }
-
-            serializedObject.Update();
-            TerminalFontPack fontPack = target as TerminalFontPack;
-            base.OnInspectorGUI();
-
-            if (fontPack == null)
+                FontType selected = (FontType)include.value;
+                return selected == default || Matches(font, selected);
+            });
+            Foldout remove = TerminalEditorControls.Section(root, "Remove fonts", false);
+            EnumFlagsField exclude = new(default(FontType));
+            TerminalEditorControls.Field(remove, "Styles", exclude);
+            Button action = new(() =>
             {
-                return;
-            }
-
-            bool anyChanged = false;
-            if (fontPack._fonts == null)
-            {
-                anyChanged = true;
-                fontPack._fonts = new List<Font>();
-            }
-
-            _fontCache.Clear();
-            bool anyNullFont = false;
-            foreach (Font font in fontPack._fonts)
-            {
-                if (font == null)
+                controls.Change("Remove font styles", fonts =>
                 {
-                    anyNullFont = true;
-                }
-                _fontCache.Add(font);
-            }
-
-            EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("Data Manipulation", EditorStyles.boldLabel);
-
-            if (anyNullFont || _fontCache.Count != fontPack._fonts.Count)
+                    Remove(fonts, (FontType)exclude.value);
+                });
+            })
             {
-                if (GUILayout.Button("Fix Invalid Fonts", _impactButtonStyle))
-                {
-                    _fontCache.Clear();
-                    for (int i = fontPack._fonts.Count - 1; 0 <= i; --i)
-                    {
-                        Font font = fontPack._fonts[i];
-                        if (font != null && _fontCache.Add(font))
-                        {
-                            continue;
-                        }
-
-                        anyChanged = true;
-                        fontPack._fonts.RemoveAt(i);
-                    }
-                }
-            }
-
-            if (0 < fontPack._fonts.Count)
+                name = "RemoveStyles",
+                text = "Remove selected styles",
+            };
+            action.SetEnabled(false);
+            exclude.RegisterValueChangedCallback(evt =>
             {
-                EditorGUILayout.BeginHorizontal();
-                try
-                {
-                    _fontRemovalType = (FontType)EditorGUILayout.EnumFlagsField(_fontRemovalType);
-                    if (GUILayout.Button("Remove Fonts Of Type", _impactButtonStyle))
-                    {
-                        foreach (FontType fontType in TerminalFontPackEditor_FontTypeHelpers.Values)
-                        {
-                            int removed = fontPack._fonts.RemoveAll(font =>
-                            {
-                                return Matches(font, fontType);
-                            });
-                            anyChanged |= removed != 0;
-                        }
-                    }
-                }
-                finally
-                {
-                    EditorGUILayout.EndHorizontal();
-                }
-            }
-
-            EditorGUILayout.BeginHorizontal();
-            try
-            {
-                _fontAdditionType = (FontType)EditorGUILayout.EnumFlagsField(_fontAdditionType);
-                Object activeObject = Selection.activeObject;
-                if (activeObject == null)
-                {
-                    activeObject = fontPack;
-                }
-
-                string assetPath = DirectoryHelper.GetAssetFolder(activeObject);
-
-                GUIContent loadFromCurrentDirectoryContent = new("Load From Current Directory", $"Loads all fonts from '{LogTextSanitizer.Sanitize(assetPath)}'");
-
-                if (GUILayout.Button(loadFromCurrentDirectoryContent))
-                {
-                    UpdateFromDirectory(assetPath);
-                }
-                else if (GUILayout.Button("Load From Directory (Select)"))
-                {
-                    _lastSelectedDirectory = EditorUtility.OpenFolderPanel(
-                        "Select Directory",
-                        string.IsNullOrWhiteSpace(_lastSelectedDirectory) ? Application.dataPath : _lastSelectedDirectory,
-                        string.Empty
-                    );
-                    UpdateFromDirectory(_lastSelectedDirectory);
-                }
-            }
-            finally
-            {
-                EditorGUILayout.EndHorizontal();
-            }
-
-            if (anyChanged || (!fontPack._fonts.IsSorted(UnityObjectNameComparer.Instance) && GUILayout.Button("Sort Fonts")))
-            {
-                fontPack._fonts.SortByName();
-                EditorUtility.SetDirty(fontPack);
-                serializedObject.ApplyModifiedProperties();
-            }
-
-            return;
-
-            void UpdateFromDirectory(string directory)
-            {
-                if (!DirectoryHelper.TryGetAssetFolder(directory, out string folder))
-                {
-                    return;
-                }
-
-                string[] fontGuids = AssetDatabase.FindAssets("t:Font", new[] { folder });
-                foreach (string guid in fontGuids)
-                {
-                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-
-                    if (string.IsNullOrWhiteSpace(assetPath))
-                    {
-                        continue;
-                    }
-
-                    Font font = AssetDatabase.LoadAssetAtPath<Font>(assetPath);
-                    if (Matches(font, _fontAdditionType) && _fontCache.Add(font))
-                    {
-                        anyChanged = true;
-                        fontPack._fonts.Add(font);
-                    }
-                }
-            }
-        }
-
-        private void OnEnable()
-        {
-            _fontCache.Clear();
-            _fontRemovalType = default;
+                action.SetEnabled((FontType)evt.newValue != default);
+            });
+            remove.Add(action);
+            return root;
         }
 
         [Flags]
