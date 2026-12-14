@@ -614,8 +614,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal.narrowWindowBreakpoint = 10000;
             Rect viewport = new(0, 0, 390, 640);
             Rect safe = new(0, 10, 390, 620);
+            _terminal.maxHeight = 1f;
+            _terminal.SetMotionPreset(TerminalMotionPreset.Subtle);
+            _terminal.ResetWindowIdempotent(viewport, safe, viewport.size);
+            _terminal.StepHeightAnimation(1f);
+            _terminal.RefreshUI();
+            Assert.That(_terminal._uiDocument.rootVisualElement.style.height.value.value, Is.EqualTo(620f).Within(0.01f));
             _terminal.ResetWindowIdempotent(viewport, safe, viewport.size, new Rect(0, 0, 390, 240));
             VisualElement root = _terminal._uiDocument.rootVisualElement;
+            for (int frame = 0; frame < 8; ++frame)
+            {
+                _terminal.StepHeightAnimation(1f / 60f);
+                _terminal.RefreshUI();
+                Assert.That(root.style.height.value.value, Is.EqualTo(390f).Within(0.01f), $"Keyboard frame {frame}");
+            }
             Assert.That(root.style.bottom.value.value, Is.EqualTo(240f));
             VisualElement row = root.Q("TerminalTouchKeys");
             Assert.That(row, Is.Not.Null);

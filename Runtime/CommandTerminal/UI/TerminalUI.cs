@@ -3236,6 +3236,12 @@
             {
                 height *= safeArea.height / screenSize.y;
             }
+            // The keyboard moves the anchor immediately. Keep both ends of the tween inside the remaining space.
+            if (typing && 0f < height && height < _currentWindowHeight)
+            {
+                _currentWindowHeight = height;
+                _initialWindowHeight = height;
+            }
             float fullHeight = height * maxHeight;
             // A wide full window only needs the control heights to fit gamepad hints.
             bool fitActions = _activeTab == TerminalTab.Actions && _actionPadHints?.parent != null;
