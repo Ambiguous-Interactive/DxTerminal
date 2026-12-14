@@ -75,6 +75,11 @@ the child's `ZAI_AUTH_HEADER` env var, never argv. Antigravity CLI entries use `
 editor-state snapshots, and play-mode Game View screenshots, written under `<project>/Packages/com.wallstop-studios.dxcommandterminal/.artifacts/unity-state/`. Details:
 [capture-unity-state](../../.llm/skills/capture-unity-state/SKILL.md).
 
+## Documentation and store screenshots
+
+Use `npm run unity:mcp:capture -- --set all` from the repository root. To reuse a licensed graphics run, add `--source .artifacts/unity/media`. See the
+[capture guide](../../store-bands/README.md) for the scene list, dimensions, artifact download and output paths.
+
 ## Test run claim file
 
 `DxTerminalTestRunReporter` (same install command) makes a test run report itself, so `unity:tests` and `t4:capture` never ask a busy editor for a result. The editor answers MCP
