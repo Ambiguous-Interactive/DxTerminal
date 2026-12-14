@@ -17,7 +17,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
 
         internal TerminalTouchController(InputMode mode)
         {
-            _mode = mode;
+            _mode = InputHelpers.ResolveInputMode(mode);
 #if ENABLE_INPUT_SYSTEM
             if (_mode == InputMode.NewInputSystem)
             {

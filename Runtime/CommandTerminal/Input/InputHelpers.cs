@@ -20,6 +20,20 @@
         internal static int ControlResolutionsForTesting { get; private set; }
 #endif
 
+        internal static InputMode DefaultInputMode
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                return InputMode.NewInputSystem;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+                return InputMode.LegacyInputSystem;
+#else
+                return default;
+#endif
+            }
+        }
+
         private static readonly string[] ShiftModifiers = { "shift+", "#" };
 
         private static readonly string[] CtrlModifiers = { "ctrl+", "control+" };
@@ -57,20 +71,6 @@
 
         private static readonly Dictionary<string, KeyControl> _memoControls = new(StringComparer.Ordinal);
 #endif
-
-        internal static InputMode DefaultInputMode
-        {
-            get
-            {
-#if ENABLE_INPUT_SYSTEM
-                return InputMode.NewInputSystem;
-#elif ENABLE_LEGACY_INPUT_MANAGER
-                return InputMode.LegacyInputSystem;
-#else
-                return default;
-#endif
-            }
-        }
 
         private static readonly Dictionary<string, KeyCode> KeyCodeMapping = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -422,6 +422,18 @@
 #endif
             }
             return false;
+        }
+
+        internal static InputMode ResolveInputMode(InputMode mode)
+        {
+            // A scene can outlive a change to Active Input Handling.
+#if ENABLE_INPUT_SYSTEM && ENABLE_LEGACY_INPUT_MANAGER
+            if (mode == InputMode.LegacyInputSystem)
+            {
+                return mode;
+            }
+#endif
+            return DefaultInputMode;
         }
 
 #if ENABLE_INPUT_SYSTEM

@@ -7,6 +7,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
     public sealed class TerminalTouchTests
     {
+        private static void AssertNextTapSucceeds(ThreeFingerTap tap)
+        {
+            for (int index = 0; index < 3; ++index)
+            {
+                tap.Read(index, Vector2.zero, true, false);
+            }
+            Assert.That(tap.FinishFrame(5), Is.False);
+            for (int index = 0; index < 3; ++index)
+            {
+                tap.Read(index, Vector2.zero, false, true);
+            }
+            Assert.That(tap.FinishFrame(5.1), Is.True);
+        }
+
         [Test]
         public void OnlyDevelopmentOptsIntoTapByDefault()
         {
@@ -21,7 +35,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(TerminalBuildOptions.Unrestricted.OpenGestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap), Is.False);
                 Assert.That(TerminalBuildOptions.Unrestricted.OpenGestures.HasFlagNoAlloc(OpenGestures.Touch), Is.True);
                 TerminalBuildOptions options = profile.Development;
-                options.OpenGestures |= OpenGestures.CornerButton;
+                options.OpenGestures = TerminalBuildOptions.AllGestures;
                 string[] symbols = options.WithDefines(null);
                 Assert.That(symbols, Does.Contain("DXTERMINAL_THREE_FINGER_TAP"));
                 Assert.That(symbols, Does.Contain("DXTERMINAL_CORNER_BUTTON"));
@@ -33,6 +47,55 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Object.DestroyImmediate(profile);
 #endif
             }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(int.MaxValue)]
+        public void TouchUsesAnAvailableBackendForTheSavedMode(int saved)
+        {
+#if ENABLE_INPUT_SYSTEM && ENABLE_LEGACY_INPUT_MANAGER
+            InputMode expected = saved == (int)InputMode.LegacyInputSystem ? InputMode.LegacyInputSystem : InputMode.NewInputSystem;
+#elif ENABLE_INPUT_SYSTEM
+            InputMode expected = InputMode.NewInputSystem;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            InputMode expected = InputMode.LegacyInputSystem;
+#else
+            InputMode expected = default;
+#endif
+            Assert.That(InputHelpers.ResolveInputMode((InputMode)saved), Is.EqualTo(expected));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void AThirdContactMustOverlapBothOthers(bool thirdFirst, bool liftBoth)
+        {
+            ThreeFingerTap tap = new();
+            tap.Read(0, Vector2.zero, true, false);
+            tap.Read(1, Vector2.up, true, false);
+            Assert.That(tap.FinishFrame(1), Is.False);
+            if (thirdFirst)
+            {
+                tap.Read(2, Vector2.left, true, false);
+            }
+            tap.Read(0, Vector2.zero, false, true);
+            tap.Read(1, Vector2.up, false, liftBoth);
+            if (!thirdFirst)
+            {
+                tap.Read(2, Vector2.left, true, false);
+            }
+            Assert.That(tap.FinishFrame(1.1), Is.False);
+            if (!liftBoth)
+            {
+                tap.Read(1, Vector2.up, false, true);
+            }
+            tap.Read(2, Vector2.left, false, true);
+            Assert.That(tap.FinishFrame(1.2), Is.False);
+
+            AssertNextTapSucceeds(tap);
         }
 
         [Test]
@@ -84,16 +147,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             tap.Read(string.Equals(interruption, "replaced", System.StringComparison.Ordinal) ? 3 : 2, Vector2.left, false, true);
             Assert.That(tap.FinishFrame(string.Equals(interruption, "long", System.StringComparison.Ordinal) ? 3 : 2.15), Is.False);
             Assert.That(tap.FinishFrame(4), Is.False);
-            for (int index = 0; index < 3; ++index)
-            {
-                tap.Read(index, Vector2.zero, true, false);
-            }
-            Assert.That(tap.FinishFrame(5), Is.False);
-            for (int index = 0; index < 3; ++index)
-            {
-                tap.Read(index, Vector2.zero, false, true);
-            }
-            Assert.That(tap.FinishFrame(5.1), Is.True);
+            AssertNextTapSucceeds(tap);
         }
 
         [TestCase(1)]

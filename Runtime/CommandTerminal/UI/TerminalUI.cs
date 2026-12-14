@@ -3772,7 +3772,10 @@
                 _touchKeys.AddToClassList("terminal-touch-keys");
                 AddKey("Tab", "Complete command", () =>
                 {
-                    CompleteCommand();
+                    if (!TryCompletionKey(KeyCode.Tab))
+                    {
+                        CompleteCommand();
+                    }
                 });
                 AddKey("↑", "Previous command", HandlePrevious);
                 AddKey("↓", "Next command", HandleNext);
@@ -3912,6 +3915,7 @@
             }
             _actionsView = null;
             _actionPadHints = null;
+            _touchKeys = null;
             uiRoot.Clear();
             VisualElement root = new();
             uiRoot.Add(root);
