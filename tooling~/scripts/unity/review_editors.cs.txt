@@ -29,7 +29,7 @@
                 Color32[] colors = image.GetPixels32();
                 HashSet<int> values = new();
                 // The legacy pack arrays are collapsed.
-                bool folded = label.StartsWith("fonts-", StringComparison.Ordinal) || label.StartsWith("themes-", StringComparison.Ordinal);
+                bool folded = label.StartsWith("theme-", StringComparison.Ordinal) || label.StartsWith("fonts-", StringComparison.Ordinal) || label.StartsWith("themes-", StringComparison.Ordinal);
                 int threshold = folded && legacy ? 132 : 165;
                 int inkRows = 0;
                 int lastRow = -1;
@@ -298,6 +298,7 @@
                     "setup" => _terminal,
                     "palette" => owner.AddComponent<CommandPaletteUI>(),
                     "fonts" => Object.Instantiate(LoadPack<TerminalFontPack>(TargetFontPackPath)),
+                    "theme" => TerminalThemeAsset.CreateSemantic(),
                     "themes" => Object.Instantiate(LoadPack<TerminalThemePack>(DxThemePackPath)),
                     _ => throw new InvalidOperationException(surface),
                 };

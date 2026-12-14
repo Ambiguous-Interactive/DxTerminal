@@ -403,7 +403,7 @@ EDITOR_CONTROLS = {
     "component": ("a00686975e8e075edf775e69bafe412ca5acf667", "setup.immediate"),
     "window": ("1c2ded04c1d3f308f232cb8dbe5770a7e6d6c678", "setup"),
     "legacy": ("fd0c1c5d2661f8b69dbfd9cc065345561008c52f", "palette.default,fonts.immediate,themes.immediate"),
-    "retained": ("0469b93f2399f7bef721e21a995ebd891a774b99", "palette,fonts,themes"),
+    "retained": ("0469b93f2399f7bef721e21a995ebd891a774b99", "palette,fonts,themes,theme.immediate"),
 }
 
 
@@ -475,6 +475,7 @@ def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Pa
 CARD_CONTROLS = {
     "before": "20f8c66014467833569ecdb844839f174401b3f5",
     "after": "6b5db0583001343956bdbf3527633fb84da5321c",
+    "header": "7c7152f7945c7f133e0c4ef4ce7b2dcbb80b6f4e",
 }
 
 
@@ -537,15 +538,18 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
                 copy_text(file, evidence / file.name)
             for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
                 shutil.copyfile(frame, evidence / frame.name)
-    if len(record) == 2:
+    if len(record) == 3:
         for name in ("classic-wide.png", "classic-touch.png"):
+            if record["after"]["sha256"][name] == record["header"]["sha256"][name]:
+                failures.append(f"Classic header is unchanged at {name}")
             if record["before"]["sha256"][name] == record["after"]["sha256"][name]:
                 failures.append(f"Classic preview is unchanged at {name}")
         for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
             name = f"dark-{layout}.png"
             before = media_frames.pixels((out / "forms/before" / name).read_bytes(), size)
             after = media_frames.pixels((out / "forms/after" / name).read_bytes(), size)
-            if before != after:
+            header = media_frames.pixels((out / "forms/header" / name).read_bytes(), size)
+            if before != after or header != after:
                 failures.append(f"The semantic Actions view changed at {name}")
     report = {"forms": record, "errors": failures}
     (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
