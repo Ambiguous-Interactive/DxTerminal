@@ -431,22 +431,40 @@
 
             VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
             ListView list = _terminal.CompletionList;
-            root.style.width = 390;
-            root.style.height = 844;
-            for (int index = 0; index < 40; ++index)
+            // Layout reads the panel height. Resizing only the terminal leaves the batch Game view at 480 px.
+            RenderTexture phone = new(390, 844, 24, RenderTextureFormat.ARGB32);
+            try
             {
-                Terminal.Log($"Checkpoint {index} saved in 20 ms");
+                _panelSettings.targetTexture = phone;
+                VisualElement viewportRoot = root.panel.visualTree;
+                int frames = FrameBudget;
+                while (0 < frames-- && (viewportRoot.layout.width != phone.width || viewportRoot.layout.height != phone.height))
+                {
+                    yield return null;
+                }
+                Assert.That(viewportRoot.layout.size, Is.EqualTo(new Vector2(390f, 844f)), "Use the phone viewport");
+                root.style.width = 390;
+                for (int index = 0; index < 40; ++index)
+                {
+                    Terminal.Log($"Checkpoint {index} saved in 20 ms");
+                }
+                _terminal.SetTextSize(TerminalTextSize.Medium);
+                yield return SetInputText("spawn go");
+                yield return SetInputCaret(8);
+                yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
+                yield return null;
+                yield return null;
+                Rect suggestions = list.Q<ScrollView>().contentViewport.worldBound;
+                Assert.That(suggestions.height, Is.GreaterThanOrEqualTo(87f), "Two full 44 px choices fit above the key hints");
+                Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.height, Is.GreaterThanOrEqualTo(30f));
+                Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
             }
-            _terminal.SetTextSize(TerminalTextSize.Medium);
-            yield return SetInputText("spawn go");
-            yield return SetInputCaret(8);
-            yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
-            yield return null;
-            yield return null;
-            Rect suggestions = list.Q<ScrollView>().contentViewport.worldBound;
-            Assert.That(suggestions.height, Is.GreaterThanOrEqualTo(87f), "Two full 44 px choices fit above the key hints");
-            Assert.That(root.Q<ScrollView>("LogScrollView").contentViewport.worldBound.height, Is.GreaterThanOrEqualTo(30f));
-            Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
+            finally
+            {
+                _panelSettings.targetTexture = null;
+                phone.Release();
+                UnityEngine.Object.Destroy(phone);
+            }
 
             root.style.height = 489;
             foreach (TerminalTextSize size in new[] { TerminalTextSize.Medium, TerminalTextSize.Large, TerminalTextSize.Small })
