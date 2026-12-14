@@ -40,6 +40,33 @@
             };
         }
 
+        [TestCase(KeyCode.Slash, EventModifiers.None, false, "/")]
+        [TestCase(KeyCode.Alpha7, EventModifiers.Shift, false, "Shift+7")]
+        [TestCase(KeyCode.F, EventModifiers.Control, false, "Ctrl+F")]
+        [TestCase(KeyCode.F, EventModifiers.None, true, "Ctrl/Cmd+F")]
+        [TestCase(KeyCode.F8, EventModifiers.Control | EventModifiers.Alt, true, "Ctrl+Alt+F8")]
+        [TestCase(KeyCode.Space, EventModifiers.Command | EventModifiers.Shift, true, "Cmd+Shift+Space")]
+        [TestCase(KeyCode.Tab, EventModifiers.Control | EventModifiers.Command, false, "Ctrl+Cmd+Tab")]
+        public void SearchShortcutNamesTheFirstUsableChord(KeyCode key, EventModifiers modifiers, bool portable, string label)
+        {
+            ConsoleKeyBindings.Shortcut binding = new(key, modifiers, portable);
+            ConsoleKeyBindings keys = new() { focusSearch = new[] { default, binding, new ConsoleKeyBindings.Shortcut(KeyCode.K) } };
+            Assert.That(keys.PrimarySearchShortcut().DisplayName(), Is.EqualTo(label));
+            AssertMatch(keys.focusSearch, key, portable && modifiers == EventModifiers.None ? EventModifiers.Command : modifiers, true);
+            AssertMatch(keys.focusSearch, key, modifiers ^ EventModifiers.Shift, false);
+        }
+
+        [Test]
+        public void EmptySearchBindingsHaveNoShortcutLabel()
+        {
+            ConsoleKeyBindings keys = new() { focusSearch = null };
+            Assert.That(keys.PrimarySearchShortcut().DisplayName(), Is.Empty);
+            keys.focusSearch = Array.Empty<ConsoleKeyBindings.Shortcut>();
+            Assert.That(keys.PrimarySearchShortcut().DisplayName(), Is.Empty);
+            keys.focusSearch = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.None, EventModifiers.Control) };
+            Assert.That(keys.PrimarySearchShortcut().DisplayName(), Is.Empty);
+        }
+
         [TestCase(nameof(ConsoleKeyBindings.copy), KeyCode.C, EventModifiers.Control)]
         [TestCase(nameof(ConsoleKeyBindings.copy), KeyCode.C, EventModifiers.Command)]
         [TestCase(nameof(ConsoleKeyBindings.cut), KeyCode.X, EventModifiers.Control)]

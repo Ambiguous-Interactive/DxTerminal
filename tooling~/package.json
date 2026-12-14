@@ -43,6 +43,7 @@
     "unity:mcp:configure": "node scripts/mcp/unity-mcp.mjs configure",
     "unity:mcp:bridge": "node scripts/mcp/unity-mcp.mjs bridge",
     "unity:mcp:install-capture": "node scripts/mcp/unity-mcp.mjs install-capture",
+    "unity:mcp:capture": "uv run python scripts/capture_media.py",
     "unity:capture": "node scripts/mcp/unity-mcp.mjs capture",
     "unity:tests": "node scripts/mcp/unity-mcp.mjs tests",
     "mcp:grammar": "node --test scripts/mcp/grammar/grammar.test.mjs",

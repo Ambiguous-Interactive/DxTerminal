@@ -155,6 +155,48 @@ class DocsBuildTests(unittest.TestCase):
         self.assertEqual((self.obj / "_site/api/Terminal.html").read_bytes(), b"published")
         self.assertEqual((self.guides / "api/Terminal.md").read_bytes(), b"reference")
 
+    def test_publication_baselines_do_not_enter_the_pinned_environment_catalog(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        try:
+            from capture_media import DESTINATIONS
+        finally:
+            sys.path.pop(0)
+        sample = DESTINATIONS["baseline"] / "397x489/m/S1.png"
+        self.write(sample.as_posix(), b"publication")
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            docs_build.build(self.docs, guides_only=True)
+        self.assertEqual((self.guides / "images/Visible.png").read_bytes(), b"primary.png")
+
+    def test_incomplete_publication_does_not_fall_back_to_the_old_gallery(self) -> None:
+        self.write("Documentation~/images/captures/m/S1.png", b"partial")
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            with self.assertRaisesRegex(ValueError, "Missing Unity captures"):
+                docs_build.build(self.docs, guides_only=True)
+
+    def test_all_sizes_are_staged_without_changing_the_reference_gallery(self) -> None:
+        frames = ("S1", "Search", "S2", "S3", "S4", "S5", "S6", "E1", "E2", "E3", "E4")
+        for state in frames:
+            for size in ("s", "m", "l"):
+                self.write(f"Documentation~/images/captures/{size}/{state}.png", (size + state).encode())
+        with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
+            with self.assertRaisesRegex(ValueError, "Invalid PNG"):
+                docs_build.build(self.docs, guides_only=True)
+            with patch.object(docs_build.media_frames, "pixels") as validate:
+                docs_build.build(self.docs, guides_only=True)
+        self.assertEqual(validate.call_count, 33)
+        screen = (self.guides / "screenshots.md").read_text(encoding="utf-8")
+        self.assertIn("## In game", screen)
+        self.assertIn("## In the Unity Editor", screen)
+        self.assertIn("## Reference images", screen)
+        self.assertIn("### Small terminal { #visible }", screen)
+        self.assertIn("![Visible terminal](images/Visible.png)", screen)
+        for state in frames:
+            for size in ("s", "m", "l"):
+                name = f"images/captures/{size}/{state}.png"
+                self.assertIn(f'href="{name}"', screen)
+                self.assertEqual((self.guides / name).read_bytes(), (size + state).encode())
+                validate.assert_any_call((size + state).encode(), (1600, 900))
+
     def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
         self.write("tooling~/docs/obj/_site/stale.html", b"stale")
         self.write("tooling~/docs/obj/api/toc.yml", b"stale")

@@ -21,6 +21,95 @@
 
 /* Keep widget-specific colors for legacy theme sheets. */
 
+/* Keep each adjustment on the control whose background was measured. */
+.dxt-legacy.dxt-header-detail-black .terminal-header-tabs,
+.dxt-legacy.dxt-header-detail-black .terminal-header-title,
+.dxt-legacy.dxt-header-detail-black .terminal-search-count,
+.dxt-legacy.dxt-header-detail-black .terminal-type-chip--excluded {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-detail-white .terminal-header-tabs,
+.dxt-legacy.dxt-header-detail-white .terminal-header-title,
+.dxt-legacy.dxt-header-detail-white .terminal-search-count,
+.dxt-legacy.dxt-header-detail-white .terminal-type-chip--excluded {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-button-black .terminal-header {
+    --text-message: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-button-white .terminal-header {
+    --text-message: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-active-black .terminal-header-tab {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-active-white .terminal-header-tab {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-search-black .terminal-search-field {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-search-white .terminal-search-field {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-hint-black .terminal-search-hint {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-hint-white .terminal-search-hint {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-chip-black .terminal-type-chip {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-chip-white .terminal-type-chip {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-warning-black .terminal-type-chip__glyph--warning {
+    --text-warning: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-warning-white .terminal-type-chip__glyph--warning {
+    --text-warning: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-error-black .terminal-type-chip__glyph--error {
+    --text-error: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-error-white .terminal-type-chip__glyph--error {
+    --text-error: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-header-hover-black .terminal-header {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-hover-white .terminal-header {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-header-title,
+.dxt-legacy .terminal-search-count {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-header .terminal-search,
+.dxt-legacy .terminal-header .terminal-severities {
+    background-color: transparent;
+}
+
 .dxt-legacy .terminal-header,
 .dxt-legacy .terminal-search,
 .dxt-legacy .terminal-severities {
@@ -58,6 +147,10 @@
 
 .dxt-legacy .terminal-search-field > .terminal-search-hint {
     color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-search-field > .terminal-search-key {
+    border-color: var(--button-bg);
 }
 
 .dxt-legacy .terminal-search-field > #unity-text-input > .unity-text-element {
@@ -102,39 +195,45 @@
     color: var(--text-message);
 }
 
+.dxt-legacy .terminal-help-card {
+    border-color: var(--button-hover-bg);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-help-select-button {
+    background-color: transparent;
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy .terminal-help-signature,
+.dxt-legacy .terminal-help-description,
+.dxt-legacy .terminal-help-example,
+.dxt-legacy .terminal-help-arg-name,
+.dxt-legacy .terminal-help-arg-type,
+.dxt-legacy .terminal-help-arg-default,
+.dxt-legacy .terminal-help-select-button,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button {
     color: var(--button-text);
 }
 
+.dxt-legacy .terminal-help-select-button:hover,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button:hover,
+.dxt-legacy .terminal-help-select-button:active,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button:active {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);
 }
 
+.dxt-legacy .terminal-help-select-button:focus,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus {
     border-color: var(--button-text);
 }
 
+.dxt-legacy .terminal-help-select-button:focus:hover,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus:hover,
+.dxt-legacy .terminal-help-select-button:focus:active,
 .dxt-legacy .terminal-log-row__trace-actions .terminal-button:focus:active {
     border-color: var(--button-hover-text);
-}
-
-.dxt-legacy.dxt-card-black .terminal-log-row__trace-actions {
-    --button-text: rgba(0, 0, 0, 1);
-}
-
-.dxt-legacy.dxt-card-white .terminal-log-row__trace-actions {
-    --button-text: rgba(255, 255, 255, 1);
-}
-
-.dxt-legacy.dxt-hover-black .terminal-log-row__trace-actions {
-    --button-hover-text: rgba(0, 0, 0, 1);
-}
-
-.dxt-legacy.dxt-hover-white .terminal-log-row__trace-actions {
-    --button-hover-text: rgba(255, 255, 255, 1);
 }
 
 .dxt-legacy .terminal-header-tab {
@@ -177,6 +276,14 @@
     color: var(--text-shell);
 }
 
+.dxt-legacy.dxt-header-dot-black .terminal-type-chip__glyph--message {
+    color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-dot-white .terminal-type-chip__glyph--message {
+    color: rgba(255, 255, 255, 1);
+}
+
 .dxt-legacy .terminal-severities .terminal-type-chip__glyph--error {
     color: var(--text-error);
 }
@@ -204,6 +311,10 @@
 
 .dxt-legacy .terminal-severities .terminal-type-chip--off .terminal-type-chip__text {
     color: var(--text-message);
+}
+
+.dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text {
+    color: var(--button-text);
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-header-tab--active .terminal-control-text,
@@ -234,7 +345,7 @@
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-container .input-container {
-    background-color: var(--terminal-bg);
+    background-color: transparent;
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
@@ -256,8 +367,42 @@
     border-color: var(--caret-color);
 }
 
+/* The chip face, tab count and caption use the hover color while the pointer is down. */
+.dxt-legacy .terminal-header-tab:hover,
+.dxt-legacy .terminal-header-tab:active,
+.dxt-legacy .terminal-header-tab:hover .terminal-header-tab-count,
+.dxt-legacy .terminal-header-tab:active .terminal-header-tab-count,
+.dxt-legacy .terminal-header .terminal-type-chip:hover .terminal-type-chip__text,
+.dxt-legacy .terminal-header .terminal-type-chip:active .terminal-type-chip__text,
+.dxt-legacy .terminal-header .terminal-type-chip:hover .terminal-type-chip__glyph,
+.dxt-legacy .terminal-header .terminal-type-chip:active .terminal-type-chip__glyph,
+.dxt-legacy.terminal-root--narrow .terminal-header-tab:hover .terminal-control-text,
+.dxt-legacy.terminal-root--narrow .terminal-header-tab:active .terminal-control-text {
+    color: var(--button-hover-text);
+}
+
 .dxt-legacy .terminal-type-chip__strike {
     background-color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-touch-keys {
+    background-color: var(--terminal-bg);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button .terminal-control-text {
+    border-color: var(--button-hover-bg);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button:hover .terminal-control-text,
+.dxt-legacy .terminal-touch-keys .terminal-button:active .terminal-control-text {
+    color: var(--button-hover-text);
+    border-color: var(--caret-color);
+    background-color: var(--button-hover-bg);
 }
 
 .dxt-legacy .terminal-copy-status {
@@ -275,6 +420,34 @@
 .dxt-legacy .input-container .terminal-button-jump-latest:hover {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);
+}
+
+.dxt-legacy.dxt-command-black .input-container,
+.dxt-legacy.dxt-command-black .palette-input-container {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-command-white .input-container,
+.dxt-legacy.dxt-command-white .palette-input-container {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-input-hint-black .terminal-input-hints {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-input-hint-white .terminal-input-hints {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-prompt-black .palette-prompt,
+.dxt-legacy.dxt-prompt-black .palette-input {
+    --caret-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-prompt-white .palette-prompt,
+.dxt-legacy.dxt-prompt-white .palette-input {
+    --caret-color: rgba(255, 255, 255, 1);
 }
 
 .dxt-legacy .terminal-input-field > #unity-text-input {
@@ -323,6 +496,69 @@
     background-color: var(--scroll-active-bg);
 }
 
+.dxt-legacy.dxt-completion-name-black .completion-panel {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-name-white .completion-panel {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-help-black .completion-panel {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-help-white .completion-panel {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-button-black .completion-panel {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-button-white .completion-panel {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-black .completion-panel {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-white .completion-panel {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-black .completion-panel {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-white .completion-panel {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .autocomplete-popup {
+    background-color: transparent;
+}
+
+.dxt-legacy .completion-details {
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .completion-detail-title,
+.dxt-legacy .completion-detail-description,
+.dxt-legacy .autocomplete-item > .unity-label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .autocomplete-item-selected > .unity-label {
+    color: var(--button-selected-text);
+}
+
+.dxt-legacy .autocomplete-item:hover > .unity-label,
+.dxt-legacy .autocomplete-item-selected:hover > .unity-label {
+    color: var(--button-hover-text);
+}
+
 .dxt-legacy .autocomplete-item {
     background-color: var(--button-bg);
     color: var(--button-text);
@@ -369,7 +605,7 @@
 .dxt-legacy .terminal-output-label--message > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--message #unity-text-input,
 .dxt-legacy .terminal-output-label--message #unity-text-input .unity-text-element,
-.dxt-legacy .terminal-output-label--message .unity-text-element {
+.dxt-legacy .terminal-output-label--message > .unity-text-element {
     color: var(--text-message);
 }
 
@@ -377,7 +613,7 @@
 .dxt-legacy .terminal-output-label--warning > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--warning #unity-text-input,
 .dxt-legacy .terminal-output-label--warning #unity-text-input .unity-text-element,
-.dxt-legacy .terminal-output-label--warning .unity-text-element {
+.dxt-legacy .terminal-output-label--warning > .unity-text-element {
     color: var(--text-warning);
 }
 
@@ -385,7 +621,7 @@
 .dxt-legacy .terminal-output-label--input > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--input #unity-text-input,
 .dxt-legacy .terminal-output-label--input #unity-text-input .unity-text-element,
-.dxt-legacy .terminal-output-label--input .unity-text-element {
+.dxt-legacy .terminal-output-label--input > .unity-text-element {
     color: var(--text-input-echo);
 }
 
@@ -393,7 +629,7 @@
 .dxt-legacy .terminal-output-label--shell > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--shell #unity-text-input,
 .dxt-legacy .terminal-output-label--shell #unity-text-input .unity-text-element,
-.dxt-legacy .terminal-output-label--shell .unity-text-element {
+.dxt-legacy .terminal-output-label--shell > .unity-text-element {
     color: var(--text-shell);
 }
 
@@ -401,7 +637,7 @@
 .dxt-legacy .terminal-output-label--error > .unity-base-field__label,
 .dxt-legacy .terminal-output-label--error #unity-text-input,
 .dxt-legacy .terminal-output-label--error #unity-text-input .unity-text-element,
-.dxt-legacy .terminal-output-label--error .unity-text-element {
+.dxt-legacy .terminal-output-label--error > .unity-text-element {
     color: var(--text-error);
 }
 
@@ -438,13 +674,80 @@
     background-color: transparent;
 }
 
+/* The terminal and Quick launch share one validation surface. */
+.dxt-legacy .terminal-validation,
 .dxt-legacy .palette-panel .terminal-validation {
     background-color: var(--button-bg);
     border-color: var(--button-bg);
 }
 
+.dxt-legacy .terminal-validation--error,
 .dxt-legacy .palette-panel .terminal-validation--error {
     border-color: var(--text-error);
+}
+
+.dxt-legacy .terminal-validation-glyph--error {
+    color: var(--text-error);
+}
+
+.dxt-legacy .terminal-validation-glyph--note,
+.dxt-legacy .terminal-validation-hint {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-validation-message {
+    color: var(--input-text-color);
+}
+
+.dxt-legacy .terminal-validation-chip {
+    color: var(--button-selected-text);
+    background-color: var(--button-selected-bg);
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy .terminal-validation-chip:hover {
+    color: var(--button-hover-text);
+    background-color: var(--button-hover-bg);
+}
+
+.dxt-legacy .terminal-validation.dxt-message-black {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-message-white {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-error-black {
+    --text-error: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-error-white {
+    --text-error: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-hint-black {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-hint-white {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-fix-black {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-fix-white {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-fix-hover-black {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy .terminal-validation.dxt-fix-hover-white {
+    --button-hover-text: rgba(255, 255, 255, 1);
 }
 
 .dxt-legacy .palette-divider {
@@ -486,13 +789,44 @@
     color: var(--button-hover-text);
 }
 
-.dxt-legacy .palette-row-selected .palette-row-name {
+.dxt-legacy .palette-row-selected .palette-row-name,
+.dxt-legacy .palette-row-selected:hover .palette-row-name {
     color: var(--button-selected-text);
 }
 
+/* Keep readable muted text. Otherwise share the corrected name color for this state. */
 .dxt-legacy .palette-row-help,
 .dxt-legacy .palette-row-hint {
     color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-strong-detail .palette-row-help,
+.dxt-legacy.dxt-strong-detail .palette-row-hint {
+    color: var(--button-text);
+}
+
+.dxt-legacy .palette-row:hover .palette-row-help,
+.dxt-legacy .palette-row:hover .palette-row-hint {
+    color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-hover-detail .palette-row:hover .palette-row-help,
+.dxt-legacy.dxt-hover-detail .palette-row:hover .palette-row-hint {
+    color: var(--button-hover-text);
+}
+
+.dxt-legacy .palette-row-selected .palette-row-help,
+.dxt-legacy .palette-row-selected .palette-row-hint,
+.dxt-legacy .palette-row.palette-row-selected:hover .palette-row-help,
+.dxt-legacy .palette-row.palette-row-selected:hover .palette-row-hint {
+    color: var(--text-shell);
+}
+
+.dxt-legacy.dxt-selected-detail .palette-row-selected .palette-row-help,
+.dxt-legacy.dxt-selected-detail .palette-row-selected .palette-row-hint,
+.dxt-legacy.dxt-selected-detail .palette-row-selected:hover .palette-row-help,
+.dxt-legacy.dxt-selected-detail .palette-row-selected:hover .palette-row-hint {
+    color: var(--button-selected-text);
 }
 
 .dxt-legacy .palette-output {
@@ -585,12 +919,20 @@
     background-color: var(--button-selected-text);
 }
 
-/* Replace only the foreground that misses the text minimum, inside Actions. */
-.dxt-legacy.dxt-card-black .terminal-actions {
+/* Correct only the failing foreground in the affected subtree. */
+.dxt-legacy.dxt-card-black .terminal-header-tab--active,
+.dxt-legacy.dxt-card-black .terminal-actions,
+.dxt-legacy.dxt-card-black .terminal-help-card,
+.dxt-legacy.dxt-card-black .terminal-log-row__trace-actions,
+.dxt-legacy.dxt-card-black .palette-results {
     --button-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-card-white .terminal-actions {
+.dxt-legacy.dxt-card-white .terminal-header-tab--active,
+.dxt-legacy.dxt-card-white .terminal-actions,
+.dxt-legacy.dxt-card-white .terminal-help-card,
+.dxt-legacy.dxt-card-white .terminal-log-row__trace-actions,
+.dxt-legacy.dxt-card-white .palette-results {
     --button-text: rgba(255, 255, 255, 1);
 }
 
@@ -602,19 +944,27 @@
     --input-text-color: rgba(255, 255, 255, 1);
 }
 
-.dxt-legacy.dxt-choice-black .terminal-actions {
+.dxt-legacy.dxt-choice-black .terminal-actions,
+.dxt-legacy.dxt-choice-black .palette-results {
     --button-selected-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-choice-white .terminal-actions {
+.dxt-legacy.dxt-choice-white .terminal-actions,
+.dxt-legacy.dxt-choice-white .palette-results {
     --button-selected-text: rgba(255, 255, 255, 1);
 }
 
-.dxt-legacy.dxt-hover-black .terminal-actions {
+.dxt-legacy.dxt-hover-black .terminal-actions,
+.dxt-legacy.dxt-hover-black .terminal-help-card,
+.dxt-legacy.dxt-hover-black .terminal-log-row__trace-actions,
+.dxt-legacy.dxt-hover-black .palette-results {
     --button-hover-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-hover-white .terminal-actions {
+.dxt-legacy.dxt-hover-white .terminal-actions,
+.dxt-legacy.dxt-hover-white .terminal-help-card,
+.dxt-legacy.dxt-hover-white .terminal-log-row__trace-actions,
+.dxt-legacy.dxt-hover-white .palette-results {
     --button-hover-text: rgba(255, 255, 255, 1);
 }
 
@@ -622,6 +972,19 @@
 .dxt-legacy .terminal-actions-card {
     border-color: var(--button-bg);
     background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-actions-group-count {
+    border-color: var(--button-text);
+}
+
+.dxt-legacy .terminal-actions-group:hover .terminal-actions-group-count,
+.dxt-legacy .terminal-actions-group:active .terminal-actions-group-count {
+    border-color: var(--button-hover-text);
+}
+
+.dxt-legacy .terminal-actions-group--active .terminal-actions-group-count {
+    border-color: var(--button-selected-text);
 }
 
 .dxt-legacy .terminal-actions-group,
@@ -680,10 +1043,11 @@
     border-color: var(--button-text);
 }
 
+/* The command card already explains the restriction. Reserve the ring for focus. */
 .dxt-legacy .terminal-actions .terminal-actions-run:disabled {
     color: var(--button-text);
     background-color: transparent;
-    border-color: var(--button-text);
+    border-color: transparent;
 }
 
 .dxt-legacy .terminal-actions-field:disabled .terminal-actions-toggle > .unity-toggle__label,
@@ -703,4 +1067,106 @@
 
 .dxt-legacy .terminal-actions .unity-base-text-field__input > .unity-text-element {
     color: var(--input-text-color);
+}
+
+/* The pinned HUD and the Watches tab live in separate documents. */
+.dxt-legacy .terminal-watches-hud {
+    background-color: var(--terminal-bg);
+    border-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-watches-header {
+    border-bottom-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-toolbar--watches .terminal-watches-sampling-rate,
+.dxt-legacy .terminal-watches-header-label,
+.dxt-legacy .terminal-watches-source,
+.dxt-legacy .terminal-watches-empty,
+.dxt-legacy .terminal-watches-hud-header,
+.dxt-legacy .terminal-watches-hud-name {
+    color: var(--text-shell);
+}
+
+.dxt-legacy .terminal-watches-name,
+.dxt-legacy .terminal-watches-value,
+.dxt-legacy .terminal-watches-value--body,
+.dxt-legacy .terminal-watches-hud-value {
+    color: var(--text-message);
+}
+
+.dxt-legacy .terminal-watches-value--number,
+.dxt-legacy .terminal-watches-value--string,
+.dxt-legacy .terminal-watches-value--choice {
+    color: var(--text-input-echo);
+}
+
+.dxt-legacy .terminal-watches-pin {
+    color: var(--button-text);
+    background-color: var(--button-bg);
+    border-color: var(--button-hover-bg);
+}
+
+.dxt-legacy .terminal-watches-pin--pinned {
+    color: var(--button-selected-text);
+    background-color: var(--button-selected-bg);
+}
+
+.dxt-legacy.dxt-watch-card .terminal-watches,
+.dxt-legacy.dxt-watch-card .terminal-watches-hud {
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy.dxt-watch-black .terminal-watches,
+.dxt-legacy.dxt-watch-black .terminal-watches-hud {
+    --text-message: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-watch-white .terminal-watches,
+.dxt-legacy.dxt-watch-white .terminal-watches-hud {
+    --text-message: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-source-black .terminal-watches,
+.dxt-legacy.dxt-source-black .terminal-watches-hud {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-source-white .terminal-watches,
+.dxt-legacy.dxt-source-white .terminal-watches-hud {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-value-black .terminal-watches,
+.dxt-legacy.dxt-value-black .terminal-watches-hud {
+    --text-input-echo: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-value-white .terminal-watches,
+.dxt-legacy.dxt-value-white .terminal-watches-hud {
+    --text-input-echo: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-pin-black .terminal-watches {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-pin-white .terminal-watches {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-pinned-black .terminal-watches {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-pinned-white .terminal-watches {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-rate-black .terminal-watches-sampling-rate {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-rate-white .terminal-watches-sampling-rate {
+    --text-shell: rgba(255, 255, 255, 1);
 }

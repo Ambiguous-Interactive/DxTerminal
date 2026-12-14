@@ -923,6 +923,65 @@
         }
 
         [UnityTest]
+        public IEnumerator LargeLogShowsItsPartialLastBlockAndCanReturnToOneFilteredEntry()
+        {
+            yield return SpawnOpenTerminal();
+            const int count = 10003;
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.Resize(count);
+            for (int i = 0; i < count - 1; ++i)
+            {
+                Terminal.Log("line " + i.ToString(CultureInfo.InvariantCulture));
+            }
+            Terminal.Log("tail-marker");
+            Assert.That(Terminal.Buffer.Count, Is.EqualTo(count));
+            yield return RequireLaidOutLog();
+            ListView list = LogList();
+            Assert.That(list, Is.Not.Null);
+            Assert.That(list.virtualizationMethod, Is.EqualTo(CollectionVirtualizationMethod.DynamicHeight));
+            int last = list.itemsSource.Count - 1;
+#if UNITY_6000_0_OR_NEWER
+            Assert.That(last, Is.EqualTo(count - 1));
+#else
+            Assert.That(last, Is.InRange(1, 1023));
+            int rows = (int)list.itemsSource[1];
+            for (int i = 0; i <= last; ++i)
+            {
+                Assert.That(list.itemsSource[i], Is.EqualTo(i * rows));
+            }
+            Assert.That(count - last * rows, Is.InRange(1, rows - 1));
+#endif
+            int budget = FrameBudget;
+            TextField tail = null;
+            while (0 < budget--)
+            {
+                VisualElement item = list.GetRootElementForIndex(last);
+#if UNITY_6000_0_OR_NEWER
+                tail = item?.Q<TextField>();
+#else
+                tail = item?[count - last * rows - 1].Q<TextField>();
+#endif
+                if (tail != null && tail.worldBound.Overlaps(LogView().contentViewport.worldBound))
+                {
+                    break;
+                }
+                yield return null;
+            }
+            Assert.That(tail, Is.Not.Null);
+            Assert.That(tail.value, Is.EqualTo("tail-marker"));
+            Assert.That(tail.worldBound.Overlaps(LogView().contentViewport.worldBound), Is.True);
+            Assert.That(LogContent().Query<TextField>().ToList().Count, Is.InRange(1, 256));
+
+            _terminal.SetLogFilter("tail-marker", false);
+            yield return WaitForDrawnCount(1, "The last logical entry survives filtering");
+            Assert.That(LogContent()[0].Q<TextField>().value, Is.EqualTo("tail-marker"));
+            _terminal.ClearLogFilter(false);
+            yield return RequireLaidOutLog();
+            Assert.That(LogList(), Is.Not.Null);
+            Assert.That(LogList().itemsSource.Count, Is.EqualTo(last + 1));
+        }
+
+        [UnityTest]
         public IEnumerator AJumpToALaterPageBindsTheActualTargetAndDropsTheOldHighlight()
         {
             yield return SpawnOpenTerminal();
@@ -1236,6 +1295,115 @@
             yield return Settle();
 
             Assert.That(LastLogText(), Does.Contain("No log line matches"), "A repeat of the search does not find the answer the first one wrote");
+        }
+
+        [UnityTest]
+        public IEnumerator ResizingPreservesTheFocusedErrorUntilTheUserJumpsToLatest()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Log("Starting");
+            Terminal.Buffer.HandleLog("Missing target", "  at EnemyBrain.Tick ()", TerminalLogType.Error);
+            for (int i = 0; i < 10; ++i)
+            {
+                Terminal.Log("frame " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            yield return WaitForDrawnCount(12, "The short log shows the error and the lines below it");
+            ScrollView view = LogView();
+            view.style.minWidth = 520f;
+            view.style.minHeight = 600f;
+            yield return Settle();
+            VisualElement error = LogContent()[1];
+            TextField message = error.Q<TextField>();
+            message.Focus();
+            yield return Settle();
+            Assert.That(error.ClassListContains("terminal-log-row--expanded"), Is.True);
+            Assert.That(view.verticalScroller.highValue, Is.LessThanOrEqualTo(Tolerance));
+
+            view.style.minHeight = 0f;
+            view.style.maxHeight = 160f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            Assert.That(message.worldBound.yMin, Is.GreaterThanOrEqualTo(view.contentViewport.worldBound.yMin - 1f));
+            Button copy = error.Q<Button>("TerminalLogCopyTrace");
+            Assert.That(
+                copy.worldBound.yMax,
+                Is.LessThanOrEqualTo(view.contentViewport.worldBound.yMax + 1f),
+                $"Viewport {view.contentViewport.worldBound}, row {error.worldBound}, message {message.worldBound}, copy {copy.worldBound}, offset {view.verticalScroller.value}/{view.verticalScroller.highValue}"
+            );
+            Assert.That(copy.worldBound.height, Is.Positive);
+
+            Scroller bar = view.verticalScroller;
+            StringBuilder positions = new();
+            void RecordOffset(float value)
+            {
+                positions.Append($" frame {Time.frameCount} at {value}/{bar.highValue}");
+            }
+
+            bar.valueChanged += RecordOffset;
+            using (KeyDownEvent end = KeyDownEvent.GetPooled('\0', KeyCode.End, EventModifiers.Control))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(end);
+            }
+
+            yield return Settle();
+            RecordOffset(bar.value);
+            positions.Append(" before resize.");
+            view.style.maxHeight = 120f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            bar.valueChanged -= RecordOffset;
+            Assert.That(bar.value, Is.EqualTo(bar.highValue).Within(Tolerance), $"Ctrl+End should follow the tail.{positions}");
+            Assert.That(LogViewportProbe.VisibleField(view, error), Is.Null, "The previous focus must not override an explicit scroll");
+        }
+
+        [UnityTest]
+        public IEnumerator ResizingKeepsTheCurrentHitInViewUntilTheUserScrolls()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 6; ++i)
+            {
+                Terminal.Log("hit " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            yield return WaitForDrawnCount(6, "The short log uses inline rows");
+            ScrollView view = LogView();
+            view.style.minHeight = 240f;
+            yield return Settle();
+            _terminal.SetLogFilter("hit", false);
+            _terminal.RefreshUI();
+            yield return Settle();
+            Assert.That(view.verticalScroller.highValue, Is.LessThanOrEqualTo(Tolerance), "All matches fit before the resize");
+
+            view.style.minHeight = 0f;
+            view.style.maxHeight = 54f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            VisualElement first = LogContent()[0];
+            Assert.That(first.ClassListContains("terminal-log-row--current-match"), Is.True);
+            Assert.That(LogViewportProbe.VisibleField(view, first), Is.Not.Null, "Shrinking the viewport must not scroll past the match");
+            Assert.That(view.verticalScroller.value, Is.EqualTo(0f).Within(Tolerance));
+
+            _terminal.StepLogFilter(true, false);
+            _terminal.RefreshUI();
+            yield return Settle();
+            VisualElement second = LogContent()[1];
+            Assert.That(second.ClassListContains("terminal-log-row--current-match"), Is.True);
+            Assert.That(LogViewportProbe.VisibleField(view, second), Is.Not.Null);
+            using (KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.End, EventModifiers.Control))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(key);
+            }
+
+            yield return Settle();
+            Assert.That(view.verticalScroller.value, Is.EqualTo(view.verticalScroller.highValue).Within(Tolerance));
+            view.style.maxHeight = 42f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            Assert.That(view.verticalScroller.value, Is.EqualTo(view.verticalScroller.highValue).Within(Tolerance), "Ctrl+End wins over the old search");
+            Assert.That(LogViewportProbe.VisibleField(view, second), Is.Null);
         }
 
         [UnityTest]

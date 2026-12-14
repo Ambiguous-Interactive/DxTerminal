@@ -67,6 +67,9 @@ Configure the shared `CommandArg` collections before handling commands. The sett
 | `SetDoNotCleanTypes`              | Preserve the original input for specified types.           |
 | `SetIgnoredValuesForComplexTypes` | Remove selected strings when parsing multi-part values.    |
 
+A default `CommandArg` parses and displays as empty text. Cleaning skips null patterns and empty strings. A single space still removes spaces. Passing a null array to
+`SetIgnoredValuesForCleanedTypes` throws `ArgumentNullException`.
+
 `CommandArg.ResetParsingConfiguration()` restores the five collections. At the start of each Play Mode session, DxTerminal also removes custom parsers, even when domain reload is
 disabled.
 
