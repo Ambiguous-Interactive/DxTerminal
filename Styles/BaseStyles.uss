@@ -1258,7 +1258,9 @@
 }
 
 .terminal-log-row__time {
-    flex-basis: 96px;
+    flex-basis: auto;
+    min-width: 96px;
+    margin-right: 4px;
     flex-shrink: 0;
     padding-top: 1px;
     color: var(--dxt-ink-muted);
