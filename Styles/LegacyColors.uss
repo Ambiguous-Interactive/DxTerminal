@@ -1030,10 +1030,11 @@
     border-color: var(--button-text);
 }
 
+/* The command card already explains the restriction. Reserve the ring for focus. */
 .dxt-legacy .terminal-actions .terminal-actions-run:disabled {
     color: var(--button-text);
     background-color: transparent;
-    border-color: var(--button-text);
+    border-color: transparent;
 }
 
 .dxt-legacy .terminal-actions-field:disabled .terminal-actions-toggle > .unity-toggle__label,

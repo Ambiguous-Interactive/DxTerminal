@@ -628,6 +628,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicRunFocusStaysDistinctFromAnUnavailableCard()
+        {
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
+            CommandTier originalTier = Terminal.Shell.ActiveTier;
+            Terminal.Shell.ActiveTier = CommandTier.Player;
+            CommandRegistrationHandle allowed = default;
+            CommandRegistrationHandle blocked = default;
+            try
+            {
+                CommandBuilder play = CommandBuilder.Create("play-probe").Group("Contrast").Tier(CommandTier.Player).Handler((_, _) => { });
+                CommandBuilder test = CommandBuilder.Create("test-probe").Group("Contrast").Tier(CommandTier.Tester).Handler((_, _) => { });
+                Assert.That(Terminal.Shell.AddCommand(play, out allowed), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(test, out blocked), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 1280f;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Contrast"));
+                yield return Settle();
+
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Button active = root.Q("ActionCard-play-probe").Q<Button>("ActionRunButton");
+                    Button disabled = root.Q("ActionCard-test-probe").Q<Button>("ActionRunButton");
+                    active.Focus();
+                    yield return Settle();
+                    CheckRunFocus(active, "--button-bg", "--button-text");
+                    Assert.That(disabled.enabledInHierarchy, Is.False, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopColor.a, Is.Zero, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopWidth, Is.EqualTo(active.resolvedStyle.borderTopWidth), theme);
+                    Assert.AreEqual((Color32)active.resolvedStyle.color, (Color32)disabled.resolvedStyle.color, theme);
+                    Assert.That(disabled.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                }
+            }
+            finally
+            {
+                Terminal.Shell.ActiveTier = originalTier;
+                blocked?.Dispose();
+                allowed?.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnavailableCommandShowsReasonAndDisablesRun()
         {
             yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
