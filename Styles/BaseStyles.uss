@@ -858,6 +858,8 @@
 }
 
 .completion-signature-name {
+    min-width: 0;
+    flex-shrink: 1;
     -unity-font-style: bold;
     margin-right: 5px;
 }
@@ -874,20 +876,28 @@
 
 .completion-signature-part {
     min-width: 0;
+    flex-shrink: 1;
     margin: 0;
     padding: 0;
 }
 
 /* UI Toolkit can drop spaces at the edges of adjacent labels. */
 .completion-argument-name {
+    max-width: 46%;
+    flex-shrink: 0;
     margin-right: 6px;
 }
 
 .completion-argument-default {
+    max-width: 30%;
+    flex-shrink: 0;
     margin-left: 6px;
 }
 
+/* Keep the current argument legible before allocating space to the other hints. */
 .completion-argument-active {
+    flex-shrink: 0;
+    max-width: 72%;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
 }
@@ -1194,7 +1204,9 @@
 }
 
 .terminal-validation-hint {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
     margin-left: 8px;
     color: var(--dxt-ink-muted);
     font-size: 11px;
