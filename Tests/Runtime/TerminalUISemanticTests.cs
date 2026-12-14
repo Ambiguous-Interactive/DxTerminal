@@ -804,6 +804,44 @@
         }
 
         [UnityTest]
+        public IEnumerator TouchTabAcceptsTheSelectedCompletion()
+        {
+            yield return SpawnOpenTerminal();
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("zptab", "Select a target")
+                        .Arg<string>("target", spec =>
+                        {
+                            return spec.Required().Choices("goblin", "golem");
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+            yield return SetInputText("zptab g");
+            yield return SetInputCaret(7);
+            yield return WaitForHintCount(2);
+            yield return WaitForSelectedHint(_terminal.CompletionList, "goblin", "Select the first target initially");
+            Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
+            yield return WaitForSelectedHint(_terminal.CompletionList, "golem", "Move to the second target");
+
+            _terminal.narrowWindowBreakpoint = 10000;
+            Rect viewport = new(0, 0, 390, 640);
+            _terminal.ResetWindowIdempotent(viewport, viewport, viewport.size, new Rect(0, 0, 390, 240));
+            VisualElement row = _terminal._uiDocument.rootVisualElement.Q("TerminalTouchKeys");
+            Assert.That(row, Is.Not.Null);
+            Button tab = (Button)row.ElementAt(0);
+            using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = tab;
+                tab.SendEvent(evt);
+            }
+            yield return WaitForInputText("zptab golem", "Touch Tab applies the selected target");
+        }
+
+        [UnityTest]
         public IEnumerator RankedCompletionSelectsWithoutWritingAndAppliesTheActiveToken()
         {
             yield return SpawnOpenTerminal();

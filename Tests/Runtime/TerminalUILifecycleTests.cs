@@ -563,6 +563,42 @@
         }
 
         [UnityTest]
+        public IEnumerator TouchKeysFollowTheDocumentAfterAnInspectorSwap()
+        {
+            yield return SpawnTerminalWithDocument();
+            _terminal.narrowWindowBreakpoint = 10000;
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForInputVisible("Open the terminal before replacing its document");
+            yield return null;
+            yield return null;
+            Rect viewport = new(0, 0, 390, 640);
+            Rect keyboard = new(0, 0, 390, 240);
+            _terminal.ResetWindowIdempotent(viewport, viewport, viewport.size, keyboard);
+            VisualElement previous = _terminal._uiDocument.rootVisualElement.Q("TerminalTouchKeys");
+            Assert.That(previous, Is.Not.Null);
+
+            GameObject swapObject = new("TerminalTouchKeysSwapDocument");
+            _spawnedSwapObjects.Add(swapObject);
+            UIDocument replacement = swapObject.AddComponent<UIDocument>();
+            replacement.panelSettings = _panelSettings;
+            SwapDocumentInInspector(replacement);
+            int frameBudget = FrameBudget;
+            while (0 < frameBudget-- && replacement.rootVisualElement.Q<TextField>("CommandInput") == null)
+            {
+                yield return null;
+            }
+            yield return WaitForInputVisible("Wait for the replacement document to finish layout");
+            yield return null;
+            yield return null;
+            _terminal.ResetWindowIdempotent(viewport, viewport, viewport.size, keyboard);
+            VisualElement current = replacement.rootVisualElement.Q("TerminalTouchKeys");
+            Assert.That(current, Is.Not.Null.And.Not.SameAs(previous));
+            Assert.That(current.childCount, Is.EqualTo(4));
+            Assert.That(current.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(previous.panel, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator RunButtonFollowsTheDocumentAfterAnInspectorSwap()
         {
             yield return SpawnTerminalWithDocument();
