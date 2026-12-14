@@ -124,6 +124,12 @@
             return terminal;
         }
 
+        internal static bool UseWatchCard(Color terminal, Color card, Color selected)
+        {
+            // Use the theme's own opaque card when a translucent pin or panel loses contrast over the game.
+            return 1f <= card.a && terminal.a != ResultSurface(terminal, card, selected).a;
+        }
+
         internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)
         {
             Color marked = Over(tint, ink);

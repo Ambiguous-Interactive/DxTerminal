@@ -5,6 +5,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System.Text;
     using Backend;
     using Helper;
+    using Themes;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -246,6 +247,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 styles.TryGetValue(ErrorText, out Color c3) ? c3
                 : styles.TryGetValue(LegacyError, out Color c4) ? c4
                 : Color.red;
+            (ink, error) = LegacyThemeStyles.ApplyValidation(Root, styles, ink, error);
             string inkTag = "<color=#" + ColorUtility.ToHtmlStringRGBA(ink) + ">";
             string errorTag = "<color=#" + ColorUtility.ToHtmlStringRGBA(error) + ">";
             if (string.Equals(_inkTag, inkTag, StringComparison.Ordinal) && string.Equals(_errorTag, errorTag, StringComparison.Ordinal))
