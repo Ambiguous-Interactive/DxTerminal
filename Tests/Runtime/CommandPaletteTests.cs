@@ -546,7 +546,12 @@
             terminal.easeOutTime = 0f;
             terminal.easeInTime = 0f;
             terminal._themePack = LoadPack<TerminalThemePack>("Packs/Themes/Medium.asset");
-            terminal._fontPack = LoadPack<TerminalFontPack>("Packs/Fonts/Medium.asset");
+            TerminalFontPack pack = UnityEngine.Object.Instantiate(LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset"));
+            _spawnedAssets.Add(pack);
+            Font symbols = LoadPack<Font>("Fonts/B612_Mono/B612Mono-Regular.ttf");
+            Assert.That(symbols != null, Is.True);
+            pack._emojiFallback = symbols;
+            terminal._fontPack = pack;
             _terminalObject.SetActive(true);
             terminal.SetState(TerminalState.OpenFull);
 
@@ -566,13 +571,16 @@
             Font appliedFont = _palette._paletteRoot.style.unityFontDefinition.value.font;
             Assert.AreEqual(terminal.CurrentFont, appliedFont, "A palette opened after the terminal's first build renders the pack font");
 
-            _palette._input.value = "launch 🚀";
+            const string draft = "launch 🚀 ☀";
+            _palette._input.value = draft;
             yield return null;
             VisualElement panel = _palette._paletteRoot.Q("PalettePanel");
             UnityEngine.TextCore.Text.FontAsset composite = panel.style.unityFontDefinition.value.fontAsset;
             Assert.That(composite != null, Is.True, "Quick launch can display a symbol before any log contains it");
-            Assert.That(composite.fallbackFontAssetTable[0].sourceFontFile == terminal._fontPack._emojiFallback, Is.True);
-            Assert.That(_palette._input.value, Is.EqualTo("launch 🚀"));
+            UnityEngine.TextCore.Text.FontAsset fallback = composite.fallbackFontAssetTable[0];
+            Assert.That(fallback.sourceFontFile == symbols, Is.True);
+            Assert.That(fallback.HasCharacter(0x2600), Is.True, "B612 provides the sun symbol");
+            Assert.That(_palette._input.value, Is.EqualTo(draft));
         }
 
         /*
