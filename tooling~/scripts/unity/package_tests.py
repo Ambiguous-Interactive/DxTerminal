@@ -398,6 +398,8 @@ def github_actions_args() -> list[str]:
 
 
 CARD_CONTROLS = {
+    "current": "b1c31a3e39ed1324f7bbf1f1462beb41aa348a98",
+    "narrow": "2b1e86c227cc4538bf84d4f791c0a384e10dcac4",
     "before": "7c7152f7945c7f133e0c4ef4ce7b2dcbb80b6f4e",
     "after": "94ad6a2ea6f3169f030c3e9c65a8564baac6ede8",
     "suggestions": "f3d85b3c43e900697c6602aeb668f17be5eae2bb",
@@ -414,6 +416,16 @@ def stage_cards(work: Path, version: str, revision: str, settings: Path, label: 
     shutil.copytree(settings, archive / "ProjectSettings")
     package = create_project(archive, version, revision)
     scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    if label in ("current", "narrow"):
+        source = Path(__file__).with_name("compare_narrow.cs.txt")
+        shutil.copyfile(source, package / scene)
+        shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+        media = package / ".artifacts/media"
+        (media / revision / "review").mkdir(parents=True)
+        (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+        methods = ["S2ReviewDark", "S2ReviewClassic", "S3Watches", "S6Gamepad", "CompletionReview"]
+        names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in methods]
+        return media / revision, names, ["dark", "classic", "watches", "gamepad", "suggestions"]
     fixture = (package / scene).read_text(encoding="utf-8-sig")
     extras = Path(__file__).with_name("compare_cards.cs.txt").read_text(encoding="utf-8")
     marker = "        private IEnumerator ShowGame(string state)"
@@ -489,6 +501,13 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
                 shutil.copyfile(frame, evidence / frame.name)
     if len(record) == len(CARD_CONTROLS):
         for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+            for state in ("watches", "dark", "classic", "gamepad", "suggestions"):
+                name = f"{state}-{layout}.png"
+                current, narrow = (media_frames.pixels((out / "forms" / key / name).read_bytes(), size)
+                                   for key in ("current", "narrow"))
+                changed = ("suggestions", "watches") if layout == "touch" else ("dark", "classic", "gamepad")
+                if state in changed and current == narrow:
+                    failures.append(f"Expected a visible layout change at {name}")
             for view in ("command", "launch"):
                 for theme in ("classic", "dark"):
                     name = f"{view}-{theme}-{layout}.png"
