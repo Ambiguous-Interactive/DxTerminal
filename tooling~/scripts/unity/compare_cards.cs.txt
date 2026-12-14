@@ -1,0 +1,48 @@
+        [UnityTest]
+        public IEnumerator CommandClassic()
+        {
+            return CommandView("command-classic");
+        }
+
+        [UnityTest]
+        public IEnumerator CommandDark()
+        {
+            return CommandView("command-dark");
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchClassic()
+        {
+            return LaunchView("launch-classic");
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchDark()
+        {
+            return LaunchView("launch-dark");
+        }
+
+        private IEnumerator CommandView(string key)
+        {
+            yield return ShowGame("Completion");
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            _terminal._commandInput.value = "spawn go";
+            _terminal._commandInput.Focus();
+            _terminal._commandInput.SelectRange(8, 8);
+            yield return Settle();
+            Assert.That(_content.Q("TerminalRoot").ClassListContains("dxt-legacy"), Is.EqualTo(_classic));
+            Assert.That(_content.Q<Label>("CommandInputHighlight").text, Does.Contain("spawn"));
+            yield return Draw("Completion", $"review/{key}-wide", 1280, 720, 1f);
+            yield return Draw("Completion", $"review/{key}-touch", 390, 844, 1f);
+        }
+
+        private IEnumerator LaunchView(string key)
+        {
+            yield return ShowGame("S4");
+            _palette.SetTextSize(TerminalTextSize.Medium);
+            yield return Settle();
+            Assert.That(_palette._paletteRoot.ClassListContains("dxt-legacy"), Is.EqualTo(_classic));
+            Assert.That(_palette._input.value, Is.EqualTo("spa"));
+            yield return Draw("S4", $"review/{key}-wide", 1280, 720, 1f);
+            yield return Draw("S4", $"review/{key}-touch", 390, 844, 1f);
+        }

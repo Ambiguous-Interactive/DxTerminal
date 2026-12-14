@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -11,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, TypedDict
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -396,6 +397,103 @@ def github_actions_args() -> list[str]:
     return args
 
 
+CARD_CONTROLS = {
+    "before": "7c7152f7945c7f133e0c4ef4ce7b2dcbb80b6f4e",
+    "after": "94ad6a2ea6f3169f030c3e9c65a8564baac6ede8",
+    "suggestions": "f3d85b3c43e900697c6602aeb668f17be5eae2bb",
+}
+
+
+def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    fixture = (package / scene).read_text(encoding="utf-8-sig")
+    extras = Path(__file__).with_name("compare_cards.cs.txt").read_text(encoding="utf-8")
+    marker = "        private IEnumerator ShowGame(string state)"
+    for old, new in (
+        ("        private string _selection;", "        private bool _classic;\n        private string _selection;"),
+        ('is "all" or "docs" or "baseline" or "store"', 'is "review" or "all" or "docs" or "baseline" or "store"'),
+        ('_terminal._themePack = Load<TerminalThemePack>("Packs/Themes/Dx.asset");',
+         '_classic = scenario.EndsWith("Classic", StringComparison.Ordinal);\n'
+         '            _terminal._themePack = Load<TerminalThemePack>(_classic ? "Packs/Themes/ClassicThemes.asset" : "Packs/Themes/Dx.asset");'),
+        ('_terminal.SetTheme("dx-dark");', '_terminal.SetTheme(_classic ? "berry-smoothie-theme" : "dx-dark");'),
+        (marker, extras + "\n" + marker),
+    ):
+        if fixture.count(old) != 1:
+            raise ValueError("The publication fixture changed")
+        fixture = fixture.replace(old, new)
+    (package / scene).write_text(fixture, encoding="utf-8")
+    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision / "review").mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in ("CommandClassic", "CommandDark", "LaunchClassic", "LaunchDark")]
+    return media / revision, names, ["command-classic", "command-dark", "launch-classic", "launch-dark"]
+
+
+class CardResult(TypedDict):
+    revision: str
+    tests: list[str]
+    sha256: dict[str, str]
+
+
+def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    record: dict[str, CardResult] = {}
+    for label, revision in CARD_CONTROLS.items():
+        work = raw / "forms" / label
+        evidence = out / "forms" / label
+        evidence.mkdir(parents=True)
+        results = work / "PlayMode.xml"
+        log = work / "PlayMode.log"
+        console = work / "console.log"
+        try:
+            media, names, layouts = stage_cards(work, version, revision, project / "ProjectSettings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            tests = list(ET.parse(results).iter("test-case"))
+            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
+                raise ValueError(f"Failed Actions tests at {revision} (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Source revision mismatch")
+            hashes = {}
+            for theme in layouts:
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    data = (media / "review" / name).read_bytes()
+                    media_frames.pixels(data, size)
+                    hashes[name] = hashlib.sha256(data).hexdigest()
+            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
+            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, results, console):
+                copy_text(file, evidence / file.name)
+            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
+                shutil.copyfile(frame, evidence / frame.name)
+    if len(record) == 3:
+        for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+            for view in ("command", "launch"):
+                for theme in ("classic", "dark"):
+                    name = f"{view}-{theme}-{layout}.png"
+                    initial, typed, choices = (media_frames.pixels((out / "forms" / key / name).read_bytes(), size)
+                                                for key in ("before", "after", "suggestions"))
+                    if (initial == typed) != (theme == "dark"):
+                        failures.append(f"Unexpected input comparison at {name}")
+                    if (typed != choices) != (theme == "classic" and view == "command"):
+                        failures.append(f"Unexpected completion comparison at {name}")
+    report = {"forms": record, "errors": failures}
+    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -450,6 +548,12 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics:
+                for control in (compare_card_controls,):
+                    try:
+                        control(unity, raw, out, args.version, project)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"{control.__name__}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
