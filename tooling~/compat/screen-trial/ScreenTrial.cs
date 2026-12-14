@@ -70,6 +70,8 @@ namespace DxTerminalScreenTrial
             public bool copiedQuery;
             public bool commandEcho;
             public bool commandReply;
+            public string replyType;
+            public string replyText;
             public int restoredRows;
             public int restoredEntries;
             public bool pasted;
@@ -484,7 +486,9 @@ namespace DxTerminalScreenTrial
             _report.restoredRows = view.contentContainer.childCount;
             _report.restoredEntries = Terminal.Buffer.CopyTo(restored);
             _report.commandEcho = restored[4].type == TerminalLogType.Input && string.Equals(restored[4].message, "find marker", StringComparison.Ordinal);
-            _report.commandReply = restored[5].type == TerminalLogType.Message && string.Equals(restored[5].message, "Showing 2 of 4 log lines.", StringComparison.Ordinal);
+            _report.replyType = restored[5].type.ToString();
+            _report.replyText = restored[5].message;
+            _report.commandReply = restored[5].type == TerminalLogType.ShellMessage && string.Equals(restored[5].message, "Showing 2 of 4 log lines.", StringComparison.Ordinal);
             _report.cut =
                 _report.clearedField && _report.copiedQuery && view.contentContainer.childCount == 6 && _report.restoredEntries == 6 && _report.commandEcho && _report.commandReply;
             yield return Capture("cut");

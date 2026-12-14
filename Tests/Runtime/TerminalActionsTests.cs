@@ -110,6 +110,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        private static void AssertInside(Rect bounds, Rect viewport, string message)
+        {
+            Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(viewport.xMin), message);
+            Assert.That(bounds.xMax, Is.LessThanOrEqualTo(viewport.xMax), message);
+            Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(viewport.yMin), message);
+            Assert.That(bounds.yMax, Is.LessThanOrEqualTo(viewport.yMax), message);
+        }
+
         private static void AssertVisibleFocus(VisualElement root, string message)
         {
             VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
@@ -119,8 +127,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             message += $" Focused {focused.name} ({focused.GetType().Name}) at {bounds}, screen {root.panel.visualTree.worldBound}.";
             Assert.That(bounds.width, Is.GreaterThan(0f), message);
             Assert.That(bounds.height, Is.GreaterThan(0f), message);
-            Vector2 center = bounds.center;
-            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
+            AssertInside(bounds, root.panel.visualTree.worldBound, message);
             for (VisualElement element = focused; element != null; element = element.parent)
             {
                 Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
@@ -128,11 +135,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
                 if (element is ScrollView view)
                 {
-                    Assert.That(
-                        view.contentViewport.worldBound.Contains(center),
-                        Is.True,
-                        $"{message} {view.name} viewport {view.contentViewport.worldBound}, offset {view.scrollOffset}."
-                    );
+                    Rect viewport = view.contentViewport.worldBound;
+                    AssertInside(bounds, viewport, $"{message} {view.name} viewport {viewport}, offset {view.scrollOffset}.");
                 }
             }
         }

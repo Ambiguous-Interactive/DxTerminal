@@ -50,6 +50,18 @@
                 Assert.That(_terminal._commandInput.value, Is.EqualTo("spawn go"));
             }
             Assert.That(labels.Count, Is.EqualTo(3));
+            float spare = 0f;
+            float gap = 0f;
+            float stampWidth = 0f;
+            if (current == 1 && root.worldBound.width >= 480f)
+            {
+                Label stamp = root.Q<Label>("TerminalLogTime");
+                Label severity = stamp.parent.Q<Label>("TerminalLogGlyph");
+                Assert.That(stamp.text.Length, Is.EqualTo(12));
+                stampWidth = stamp.MeasureTextSize(stamp.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+                spare = stamp.contentRect.width - stampWidth;
+                gap = severity.worldBound.xMin - stamp.worldBound.xMax;
+            }
             string[] data =
             {
                 FormattableString.Invariant($"width={root.worldBound.width}"),
@@ -71,6 +83,9 @@
                 FormattableString.Invariant($"nameWidth={labels[0].worldBound.width}"),
                 FormattableString.Invariant($"typeWidth={labels[1].worldBound.width}"),
                 FormattableString.Invariant($"defaultWidth={labels[2].worldBound.width}"),
+                FormattableString.Invariant($"stampWidth={stampWidth}"),
+                FormattableString.Invariant($"timeFit={spare}"),
+                FormattableString.Invariant($"timeGap={gap}"),
                 FormattableString.Invariant($"endGap={active.worldBound.xMax - labels[current + 1].worldBound.xMax}"),
             };
             File.WriteAllLines(Path.Combine(_output, name + ".txt"), data);
