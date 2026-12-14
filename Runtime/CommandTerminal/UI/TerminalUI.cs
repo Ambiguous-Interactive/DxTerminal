@@ -533,6 +533,7 @@
             that jumped to none.
          */
         private int? _pendingFindScroll;
+        private long? _findResizeAnchor;
 
         private int _findScrollPasses;
         private int _findScrollAlignedFrames;
@@ -2170,6 +2171,7 @@
                  */
                 if (!_pendingFindScroll.HasValue)
                 {
+                    _findResizeAnchor = null;
                     _logTail.Attach();
                     _needsScrollToEnd = true;
                 }
@@ -5290,14 +5292,6 @@
                 _logList.AddToClassList("terminal-log-list");
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
-                _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
-                    static (evt, context) =>
-                    {
-                        // Resizing the pool can remove the last row while the bar still reads as pinned.
-                        context._checkTailAfterResize |= evt.newRect.size != evt.oldRect.size;
-                    },
-                    this
-                );
             }
             else
             {
@@ -5306,6 +5300,28 @@
                 _logHost = _logScrollView;
             }
 
+            _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                static (evt, context) =>
+                {
+                    if (evt.newRect.size == evt.oldRect.size)
+                    {
+                        return;
+                    }
+
+                    // Resizing the pool can remove the last row while the bar still reads as pinned.
+                    context._checkTailAfterResize |= context._logList != null;
+
+                    /*
+                        When all hits fit, the bar is also at the end. Shrinking the view would follow
+                        the tail past the hit. Keep only the line we reached, until the user scrolls.
+                     */
+                    if (context._findResizeAnchor.HasValue && context._highlightedLogRow?.Sequence == context._findResizeAnchor && 0f < evt.newRect.height)
+                    {
+                        context.QueueFindScroll();
+                    }
+                },
+                this
+            );
             InitializeScrollView(_logScrollView);
             TerminalScrollBar.Attach(_logScrollView, "TerminalLogThumb");
             _logScrollView.name = "LogScrollView";
@@ -5628,6 +5644,11 @@
 
             long bufferVersion = buffer.Version;
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
+            if (newLogs && !_logTail.Detached)
+            {
+                _findResizeAnchor = null;
+            }
+
             string echoMonoTag = _commandInputHighlight?.MonoTag;
             bool styleChanged = _lastSeenLogPaletteVersion != _logPaletteVersion || !string.Equals(_lastSeenEchoMonoTag, echoMonoTag, StringComparison.Ordinal);
             bool dirty = newLogs || styleChanged || _lastSeenFilterGeneration != _logFilter.Generation || _lastSeenCollapse != _collapseLogs;
@@ -5746,6 +5767,7 @@
             }
 
             _logTail.CancelRowRequest();
+            _findResizeAnchor = null;
             _pendingFindScroll = match;
             _findScrollPasses = FindScrollFrameBudget;
             _findScrollAlignedFrames = 0;
@@ -5759,6 +5781,7 @@
          */
         private void DropFindScroll()
         {
+            _findResizeAnchor = null;
             _pendingFindScroll = null;
             _findScrollPasses = 0;
             _findScrollAlignedFrames = 0;
@@ -5817,6 +5840,7 @@
                 if (_logList == null || 2 <= _findScrollAlignedFrames)
                 {
                     DropFindScroll();
+                    _findResizeAnchor = match.Sequence;
                     return;
                 }
             }
