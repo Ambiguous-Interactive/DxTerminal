@@ -560,6 +560,8 @@
         private LogTextField _focusedLogField;
         private readonly List<LogItem> _logItems = new();
         private readonly List<int> _logRepeats = new();
+        private List<int> _blockStarts;
+        private int _rowsPerItem = 1;
         private int? _highlightedIndex;
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
@@ -588,6 +590,7 @@
         private int? _lastSearchPosition;
         private bool _lastSearchActive;
         private int? _lastTabCount;
+        private float? _headerWidth;
         private bool _narrowHeader;
         private bool _shortTabLabels;
         private TerminalTab _activeTab = TerminalTab.Log;
@@ -2728,6 +2731,7 @@
             _lastTabCount = null;
             _logTabButton = null;
             _actionsTabButton = null;
+            _headerWidth = null;
             _narrowHeader = false;
             _shortTabLabels = false;
             _watchesTabButton = null;
@@ -3198,8 +3202,11 @@
             VisualElement root = _terminalContainer?.parent;
             float width = root?.layout.width ?? 0f;
             bool narrow = 0 < width && width < Math.Max(0, narrowWindowBreakpoint);
-            root?.EnableInClassList("terminal-root--narrow", narrow);
-            FitHeaderToWindow(narrow, width);
+            if (_headerWidth != width || _narrowHeader != narrow)
+            {
+                root?.EnableInClassList("terminal-root--narrow", narrow);
+                FitHeaderToWindow(narrow, width);
+            }
 
             if (!respectSafeArea)
             {
@@ -3374,18 +3381,40 @@
 
             _expandedSequence = expanded;
             _keepTraceOnResize = expanded.HasValue;
+            _checkTailAfterResize |= _keepTraceOnResize;
             VisualElement content = _logScrollView?.contentContainer;
             if (content == null)
             {
                 return;
             }
 
-            int rowCount = content.childCount;
-            for (int i = 0; i < rowCount; ++i)
+            int itemCount = content.childCount;
+            for (int i = 0; i < itemCount; ++i)
             {
-                if (content[i] is TerminalLogRow pooled && pooled.IsExpanded != (pooled.Sequence == _expandedSequence))
+                VisualElement item = content[i];
+                if (item is TerminalLogRow single)
                 {
-                    pooled.SetExpanded(pooled.Sequence == _expandedSequence);
+                    UpdateTrace(single);
+                }
+                else if (1 < _rowsPerItem)
+                {
+                    int rows = item.childCount;
+                    for (int j = 0; j < rows; ++j)
+                    {
+                        if (item[j] is TerminalLogRow pooled)
+                        {
+                            UpdateTrace(pooled);
+                        }
+                    }
+                }
+            }
+
+            void UpdateTrace(TerminalLogRow pooled)
+            {
+                bool active = pooled.Sequence == _expandedSequence;
+                if (pooled.IsExpanded != active)
+                {
+                    pooled.SetExpanded(active);
                 }
             }
         }
@@ -4176,6 +4205,7 @@
         private void SetupLogToolbar()
         {
             // Inspector document swaps can rebuild the toolbar without tearing down the old one.
+            _headerWidth = null;
             _narrowHeader = false;
             _shortTabLabels = false;
             _lastSearchCount = null;
@@ -4607,6 +4637,25 @@
         }
 #endif
 
+        /*
+            On Unity 2021 and 2022, DynamicHeight recursively walks each unmeasured
+            item before a jump. Opening a 10,000-line log at the tail overflows the
+            player stack. Recycle blocks of ordinary variable-height rows there.
+            Selection, search, the filter and the ring still use logical line indices.
+         */
+        private static int LogRowsPerItem(int count)
+        {
+#if !UNITY_6000_0_OR_NEWER
+            const int maxItems = 1024;
+            if (maxItems < count)
+            {
+                // Keep the block size stable as a filter narrows a large log.
+                return Math.Max(16, 1 + (count - 1) / maxItems);
+            }
+#endif
+            return 1;
+        }
+
         private void RunActionsCommand(string commandPath, string commandLine, string[] fieldValues)
         {
             if (string.IsNullOrWhiteSpace(commandLine))
@@ -4763,6 +4812,7 @@
             {
                 return;
             }
+            _headerWidth = width;
             if (narrow != _narrowHeader)
             {
                 _narrowHeader = narrow;
@@ -5248,11 +5298,10 @@
          */
         private bool IsPaletteSurfaceOpen()
         {
-            UIDocument document = _uiDocument;
-            return document != null && CommandPaletteUI.IsOpenOn(document);
+            return CommandPaletteUI.IsOpenOn(_uiDocument);
         }
 
-        private void SetUpLogView(bool virtualize)
+        private void SetUpLogView(bool virtualize, int rowsPerItem = 1)
         {
             // Inspector edits can replace the whole document before the old log is torn down.
             bool replacing = _logHost != null && ReferenceEquals(_logHost.parent, _terminalContainer);
@@ -5270,19 +5319,21 @@
             _highlightedLogRow = null;
             _logItems.Clear();
             _logRepeats.Clear();
+            _blockStarts?.Clear();
+            _rowsPerItem = rowsPerItem;
             if (virtualize)
             {
                 _logList = new ListView
                 {
                     name = "LogList",
                     virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
-                    fixedItemHeight = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight,
+                    fixedItemHeight = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight * _rowsPerItem,
                     selectionType = SelectionType.None,
                     // A nonfocusable ListView also blocks focus on its text fields.
                     tabIndex = -1,
-                    makeItem = MakeLogRow,
-                    bindItem = BindVirtualRow,
-                    unbindItem = ReleaseVirtualRow,
+                    makeItem = 1 < _rowsPerItem ? MakeLogBlock : MakeLogRow,
+                    bindItem = 1 < _rowsPerItem ? BindLogBlock : BindVirtualRow,
+                    unbindItem = 1 < _rowsPerItem ? ReleaseLogBlock : ReleaseVirtualRow,
                 };
                 _logList.AddToClassList("terminal-log-list");
                 PanelSettings panel = _uiDocument.panelSettings;
@@ -5321,6 +5372,17 @@
                     if (context._findResizeAnchor.HasValue && context._highlightedLogRow?.Sequence == context._findResizeAnchor && 0f < evt.newRect.height)
                     {
                         context.QueueFindScroll();
+                    }
+                },
+                this
+            );
+            // Wrapping the trace can update the scroll range after the viewport size has settled.
+            _logScrollView.contentContainer.RegisterCallback<GeometryChangedEvent, TerminalUI>(
+                static (evt, context) =>
+                {
+                    if (context._keepTraceOnResize && evt.newRect.size != evt.oldRect.size)
+                    {
+                        context._checkTailAfterResize = true;
                     }
                 },
                 this
@@ -5426,6 +5488,43 @@
             return row;
         }
 
+        private VisualElement MakeLogBlock()
+        {
+            VisualElement block = new();
+            block.style.flexDirection = FlexDirection.Column;
+            block.style.flexShrink = 0;
+            for (int i = 0; i < _rowsPerItem; ++i)
+            {
+                block.Add(MakeLogRow());
+            }
+            return block;
+        }
+
+        private void BindLogBlock(VisualElement block, int index)
+        {
+            int start = _blockStarts[index];
+            int length = _logItems.Count - start;
+            int rows = block.childCount;
+            for (int i = 0; i < rows; ++i)
+            {
+                VisualElement row = block[i];
+                bool used = i < length;
+                row.style.display = used ? DisplayStyle.Flex : DisplayStyle.None;
+                if (used)
+                {
+                    BindVirtualRow(row, start + i);
+                }
+            }
+        }
+
+        private void ReleaseLogBlock(VisualElement block, int index)
+        {
+            if (_highlightedLogRow != null && ReferenceEquals(_highlightedLogRow.parent, block))
+            {
+                ReleaseVirtualRow(_highlightedLogRow, index);
+            }
+        }
+
         private void BindVirtualRow(VisualElement element, int index)
         {
             TerminalLogRow row = (TerminalLogRow)element;
@@ -5492,9 +5591,10 @@
                 int slots = content.childCount;
                 for (int i = 0; i < slots; ++i)
                 {
-                    if (content[i] is TerminalLogRow row && row.style.display == DisplayStyle.None)
+                    VisualElement slot = content[i];
+                    if ((1 < _rowsPerItem || slot is TerminalLogRow) && slot.style.display == DisplayStyle.None)
                     {
-                        row.style.display = DisplayStyle.Flex;
+                        slot.style.display = DisplayStyle.Flex;
                     }
                 }
             }
@@ -5514,9 +5614,20 @@
                 _logRepeats.Add(_logWindowCache.GetRepeatCount(i));
             }
 
+            if (1 < _rowsPerItem)
+            {
+                _blockStarts ??= new List<int>();
+                _blockStarts.Clear();
+                int blocks = 1 + (count - 1) / _rowsPerItem;
+                for (int i = 0; i < blocks; ++i)
+                {
+                    _blockStarts.Add(i * _rowsPerItem);
+                }
+            }
+
             if (_logList.itemsSource == null)
             {
-                _logList.itemsSource = _logItems;
+                _logList.itemsSource = 1 < _rowsPerItem ? _blockStarts : _logItems;
             }
             else
             {
@@ -5606,6 +5717,17 @@
             if (_logList == null)
             {
                 return index < content.childCount ? content[index] as TerminalLogRow : null;
+            }
+
+            if (1 < _rowsPerItem)
+            {
+                if (_logItems.Count <= index)
+                {
+                    return null;
+                }
+
+                VisualElement block = _logList.GetRootElementForIndex(index / _rowsPerItem);
+                return block?[index % _rowsPerItem] as TerminalLogRow;
             }
 
             return _logList.GetRootElementForIndex(index) as TerminalLogRow;
@@ -5702,9 +5824,10 @@
                 int cursor = restoring ? field.cursorIndex : 0;
                 int selection = restoring ? field.selectIndex : 0;
                 bool plainText = restoring && field.HelpPlainText;
-                if (virtualize != (_logList != null))
+                int rowsPerItem = LogRowsPerItem(logCount);
+                if (virtualize != (_logList != null) || _rowsPerItem != rowsPerItem)
                 {
-                    SetUpLogView(virtualize);
+                    SetUpLogView(virtualize, rowsPerItem);
                 }
 
                 if (virtualize)
@@ -5870,7 +5993,7 @@
                 }
                 else
                 {
-                    _logList.ScrollToItem(index);
+                    _logList.ScrollToItem(index / _rowsPerItem);
                 }
             }
 
@@ -5895,7 +6018,7 @@
         private bool ScrollToLogLine(VisualElement line)
         {
             Scroller scroller = _logScrollView.verticalScroller;
-            float target = Math.Max(0f, Math.Min(line.layout.yMin, scroller.highValue));
+            float target = Math.Max(0f, Math.Min(LogRowTop(line), scroller.highValue));
             bool aligned = Mathf.Abs(scroller.value - target) <= LogTailFollower.EndTolerance;
             scroller.value = target;
             _logTail.Detach(scroller.value, scroller.highValue);
@@ -5903,26 +6026,45 @@
             return aligned;
         }
 
+        private float LogRowTop(VisualElement row)
+        {
+            return 1 < _rowsPerItem ? row.parent.layout.yMin + row.layout.yMin : row.layout.yMin;
+        }
+
         private bool TryKeepTraceInView()
         {
             TerminalLogRow row = _focusedLogField?.GetFirstAncestorOfType<TerminalLogRow>();
-            if (row == null || !row.IsExpanded || row.Sequence != _expandedSequence || !_logScrollView.Contains(row))
+            if (row == null || !row.IsExpanded)
+            {
+                // Focus can move from the message into the same row's copy actions.
+                row = _logScrollView.Q<TerminalLogRow>(className: "terminal-log-row--expanded");
+            }
+            if (row == null || row.Sequence != _expandedSequence || !_logScrollView.Contains(row))
             {
                 return false;
             }
 
-            float height = _logScrollView.contentViewport.layout.height;
-            if (!(0f < height) || !(0f < row.layout.height))
+            Rect viewport = _logScrollView.contentViewport.worldBound;
+            Rect message = row.Field.worldBound;
+            Rect copy = row.CopyBounds;
+            if (!(0f < viewport.height) || !(0f < message.height) || !(0f < copy.height))
             {
                 return false;
             }
 
-            // Move only as far as needed. A trace taller than the viewport starts at its message.
+            /*
+                On the LTS panels a wrapped trace can draw below its row's layout
+                rectangle. Keep both ends of the visible content in view. A long
+                trace still starts at the message so it reads in source order.
+             */
             Scroller bar = _logScrollView.verticalScroller;
-            float top = row.layout.yMin;
-            float bottom = Math.Min(top, row.layout.yMax - height);
-            float offset = Mathf.Clamp(bar.value, bottom, top);
-            bar.value = Mathf.Clamp(offset, 0f, bar.highValue);
+            float top = message.yMin - viewport.yMin;
+            float bottom = Math.Min(top, copy.yMax - viewport.yMax);
+            float delta = Mathf.Clamp(0f, bottom, top);
+            if (0.5f < Mathf.Abs(delta))
+            {
+                bar.value = Mathf.Clamp(bar.value + delta, 0f, bar.highValue);
+            }
             _logTail.Detach(bar.value, bar.highValue);
             _needsScrollToEnd = false;
             return true;
@@ -6353,7 +6495,7 @@
             _completionView?.SetLayout(normalized, _narrowHeader);
             if (_logList != null)
             {
-                _logList.fixedItemHeight = TerminalTextSizeMetrics.For(normalized).LogRowHeight;
+                _logList.fixedItemHeight = TerminalTextSizeMetrics.For(normalized).LogRowHeight * _rowsPerItem;
             }
             _lastSeenEchoMonoTag = null;
             if (updateWindow && _terminalContainer != null && IsOpenState(_state))
@@ -6437,6 +6579,11 @@
                 get { return _trace; }
             }
 
+            public Rect CopyBounds
+            {
+                get { return _copyTraceButton.worldBound; }
+            }
+
             public bool CanExpandTrace
             {
                 get { return _isErrorFamily && !string.IsNullOrEmpty(_trace); }
@@ -6466,6 +6613,9 @@
             {
                 _colors = owner._logColors;
                 AddToClassList("terminal-log-row");
+                VisualElement line = new() { pickingMode = PickingMode.Ignore };
+                line.AddToClassList("terminal-log-row__line");
+                Add(line);
                 _time = new Label
                 {
                     name = "TerminalLogTime",
@@ -6473,16 +6623,16 @@
                     pickingMode = PickingMode.Ignore,
                 };
                 _time.AddToClassList("terminal-log-row__time");
-                Add(_time);
+                line.Add(_time);
                 _glyph = new Label { name = "TerminalLogGlyph", pickingMode = PickingMode.Ignore };
                 _glyph.AddToClassList("terminal-log-row__glyph");
-                Add(_glyph);
+                line.Add(_glyph);
                 Field = new LogTextField();
-                Add(Field);
+                line.Add(Field);
                 _badge = new Label { name = "TerminalLogBadge", pickingMode = PickingMode.Ignore };
                 _badge.AddToClassList("terminal-log-row__badge");
                 _badge.style.display = DisplayStyle.None;
-                Add(_badge);
+                line.Add(_badge);
                 _traceRoot = new VisualElement { name = "TerminalLogTrace" };
                 _traceRoot.AddToClassList("terminal-log-row__trace");
                 _traceRoot.style.display = DisplayStyle.None;

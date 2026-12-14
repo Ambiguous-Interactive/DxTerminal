@@ -802,10 +802,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Rect viewport = log.contentViewport.worldBound;
                     Rect message = error.Q<TextField>().worldBound;
                     Rect copy = error.Q<Button>("TerminalLogCopyTrace").worldBound;
-                    Assert.That(message.height, Is.Positive, name);
-                    Assert.That(copy.height, Is.Positive, name);
-                    Assert.That(message.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), name);
-                    Assert.That(copy.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), name);
+                    string position =
+                        $"{name} viewport {viewport}, row {error.worldBound}, message {message}, copy {copy}, offset {log.verticalScroller.value}/{log.verticalScroller.highValue}";
+                    Assert.That(message.height, Is.Positive, position);
+                    Assert.That(copy.height, Is.Positive, position);
+                    Assert.That(message.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), position);
+                    Assert.That(copy.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), position);
+                    Assert.That(copy.yMax, Is.LessThanOrEqualTo(error.worldBound.yMax + 1f), position);
                 }
                 if (string.Equals(state, "E1", StringComparison.Ordinal))
                 {
