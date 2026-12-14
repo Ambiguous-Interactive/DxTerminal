@@ -237,6 +237,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(restored, Is.Not.Null);
             Assert.That(restored.value, Is.EqualTo(field.value));
             Assert.That(restored.Q("unity-text-input").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            TextSelectionFixture.PrepareCaret(restored);
             Assert.That(restored.cursorIndex, Is.EqualTo(4));
             Assert.That(restored.selectIndex, Is.Zero);
             Assert.That(_terminal.LogOwnsFocus, Is.True);
@@ -323,6 +324,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(JumpButton().resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(_terminal.LogOwnsFocus, Is.True);
             Assert.That(current.value, Is.EqualTo(text + "0"));
+            TextSelectionFixture.PrepareCaret(current);
             Assert.That(current.cursorIndex, Is.EqualTo(11));
             Assert.That(current.selectIndex, Is.EqualTo(7));
 

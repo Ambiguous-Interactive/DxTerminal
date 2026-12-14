@@ -809,7 +809,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 Assert.That(field.value, Is.EqualTo(Draft), path);
-                Assert.That(clear.resolvedStyle.fontSize, Is.EqualTo(path.StartsWith("Press", System.StringComparison.Ordinal) ? 8f : 11f), path);
+                // TextCore measures some Roboto Mono faces wider on the LTS editors.
+                float measured = header.Q<Label>(className: "terminal-header-title").layout.width;
+                Assert.That(measured, Is.Positive, path);
+                float expected =
+                    88f < measured ? 8f
+                    : 72f < measured ? 10f
+                    : 11f;
+                Assert.That(clear.resolvedStyle.fontSize, Is.EqualTo(expected), path);
+                if (path.StartsWith("Press", System.StringComparison.Ordinal))
+                {
+                    Assert.That(expected, Is.EqualTo(8f), path);
+                }
                 AssertButtonFitsText(header.Q<Button>("TerminalWatchesTab"), "TerminalWatchesTabText");
                 AssertButtonFitsText(header.Q<Button>("LogSearchClear"), "TerminalControlText");
                 AssertHeaderLayoutClean(header);

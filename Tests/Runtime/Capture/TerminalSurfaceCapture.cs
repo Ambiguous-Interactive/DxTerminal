@@ -724,9 +724,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 get { return _cursorColor != null; }
             }
 
+            private readonly TextField _field;
             private readonly VisualElement _textInput;
             private readonly PropertyInfo _cursorColor;
-            private readonly Color _previousColor;
+            private Color _previousColor;
             private readonly string _reason;
 
             internal CursorFreezeScope(TextField field)
@@ -736,6 +737,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     throw new ArgumentNullException(nameof(field));
                 }
 
+                _field = field;
                 _textInput = field.Q(TextInputName);
                 if (_textInput == null)
                 {
@@ -746,6 +748,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _cursorColor = _textInput.GetType().GetProperty(CursorColorProperty);
                 if (_cursorColor == null || !_cursorColor.CanRead || !_cursorColor.CanWrite)
                 {
+                    _cursorColor = null;
                     _reason = $"no {CursorColorProperty} property on {_textInput.GetType().Name}";
                     return;
                 }
@@ -759,7 +762,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     _cursorColor = null;
                     _reason = (exception.InnerException ?? exception).Message;
+                    return;
                 }
+
+                // The field and its input can each restore the USS cursor color on first layout.
+                _field.RegisterCallback<CustomStyleResolvedEvent>(KeepCursorHidden);
+                _textInput.RegisterCallback<CustomStyleResolvedEvent>(KeepCursorHidden);
             }
 
             public string Describe()
@@ -774,7 +782,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     return;
                 }
 
+                _field.UnregisterCallback<CustomStyleResolvedEvent>(KeepCursorHidden);
+                _textInput.UnregisterCallback<CustomStyleResolvedEvent>(KeepCursorHidden);
                 _cursorColor.SetValue(_textInput, _previousColor);
+            }
+
+            private void KeepCursorHidden(CustomStyleResolvedEvent evt)
+            {
+                Color resolved = (Color)_cursorColor.GetValue(_textInput);
+                if (resolved != Color.clear)
+                {
+                    _previousColor = resolved;
+                    _cursorColor.SetValue(_textInput, Color.clear);
+                }
             }
         }
     }
