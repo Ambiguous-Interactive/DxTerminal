@@ -1059,6 +1059,28 @@
     background-color: var(--dxt-surface);
 }
 
+.terminal-root--narrow .terminal-validation,
+.palette-root--narrow .terminal-validation {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-validation-chip,
+.palette-root--narrow .terminal-validation-chip {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    margin: 2px 0;
+    white-space: normal;
+}
+
+.terminal-root--narrow .terminal-validation-hint,
+.palette-root--narrow .terminal-validation-hint {
+    max-width: 100%;
+    margin-left: 0;
+    white-space: normal;
+}
+
 .terminal-validation--error {
     border-top-color: var(--dxt-error-line);
 }
@@ -1746,6 +1768,8 @@
 /* -- Command palette -- */
 
 .palette-panel {
+    flex-shrink: 0;
+    max-height: 100%;
     background-color: var(--dxt-surface);
     border-color: var(--dxt-line);
     border-width: 1px;
@@ -1754,6 +1778,7 @@
 }
 
 .palette-input-container {
+    flex-shrink: 0;
     flex-direction: row;
     align-items: center;
     height: 44px;
@@ -1843,6 +1868,8 @@
 }
 
 .palette-results {
+    min-height: 0;
+    flex-shrink: 1;
     margin-top: 4px;
     background-color: transparent;
 }
@@ -2003,12 +2030,24 @@
 }
 
 .palette-footer {
+    white-space: normal;
+    flex-shrink: 0;
     min-height: 24px;
     margin: 6px 0 0 0;
     padding: 0 2px;
     font-size: 11px;
     -unity-text-align: middle-left;
     color: var(--dxt-ink-muted);
+}
+
+.palette-root--narrow .palette-input-container {
+    /* Keep the target inside the 1 px ring. */
+    min-height: 46px;
+}
+
+.palette-root--narrow .palette-input {
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .palette-root--narrow .palette-panel {
