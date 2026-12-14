@@ -4,20 +4,17 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using Backend;
     using UnityEngine;
 
-    /*
-        Shared session-config asset (issue #72, option B): one asset for the
-        cross-terminal configuration that used to live only on component
-        fields — buffer sizes, ignored types/commands, button text, logging,
-        and the palette hotkey. Assign it on a `TerminalUI` or
-        `CommandPaletteUI` and the asset's values win over the component's
-        serialized values when the component wakes; leave the slot empty and
-        behavior is exactly as before. Genuinely per-terminal fields
-        (window geometry, animation curves, ids, persisted theme/font
-        preferences) stay on the components.
-     */
-    [CreateAssetMenu(menuName = "Wallstop Studios/DxTerminal/Terminal Settings", fileName = nameof(TerminalSettings), order = 1_111_125)]
+    /// <summary>
+    /// Session defaults shared by the terminal and Quick launch. A settings
+    /// asset assigned to a component takes precedence over the project default.
+    /// </summary>
+    [CreateAssetMenu(menuName = "DxTerminal/Terminal Settings", fileName = nameof(TerminalSettings), order = 1_111_125)]
     public sealed class TerminalSettings : ScriptableObject
     {
+#if !UNITY_EDITOR
+        private static TerminalSettings _preloaded;
+#endif
+
         [Header("Buffers")]
         [Min(1)]
         [Tooltip("Maximum number of log entries kept in the shared terminal buffer")]
@@ -98,5 +95,57 @@ namespace WallstopStudios.DxCommandTerminal.UI
         [Header("Command Palette")]
         [Tooltip("Hotkey that opens/closes the command palette (supports ctrl+ and shift+ modifiers)")]
         public string paletteToggleHotkey = "ctrl+space";
+
+        [SerializeField]
+        [HideInInspector]
+        internal bool _projectDefault;
+
+        internal static TerminalSettings Resolve(TerminalSettings assigned)
+        {
+            if (assigned != null)
+            {
+                return assigned;
+            }
+#if UNITY_EDITOR
+            return FindProjectDefault(UnityEditor.PlayerSettings.GetPreloadedAssets());
+#else
+            return _preloaded;
+#endif
+        }
+
+        internal static TerminalSettings FindProjectDefault(Object[] assets)
+        {
+            foreach (Object asset in assets)
+            {
+                if (asset is TerminalSettings settings && settings != null && settings._projectDefault)
+                {
+                    return settings;
+                }
+            }
+
+            return null;
+        }
+
+#if !UNITY_EDITOR
+        /*
+            Unity loads preloaded assets before scene components. Keep the
+            first project asset even if a scene later loads a copy of it.
+         */
+        internal void OnEnable()
+        {
+            if (_projectDefault && _preloaded == null)
+            {
+                _preloaded = this;
+            }
+        }
+
+        internal void OnDisable()
+        {
+            if (_preloaded == this)
+            {
+                _preloaded = null;
+            }
+        }
+#endif
     }
 }
