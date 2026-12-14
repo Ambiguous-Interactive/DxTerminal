@@ -14,6 +14,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
         private int _seen;
         private int _held;
         private bool _cancelled;
+        private bool _overlapped;
         private double _start;
         private bool _tracking;
 
@@ -66,13 +67,18 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 _tracking = true;
                 _start = now;
             }
-            if (_active != _seen || MaximumDuration < now - _start || (_count < _ids.Length && _held != _seen))
+            // Evaluate a whole frame so a lift and a new contact cannot form a chord in either slot order.
+            if (_count == _ids.Length && _held == _active)
+            {
+                _overlapped = true;
+            }
+            if (_active != _seen || MaximumDuration < now - _start || (!_overlapped && _held != _seen))
             {
                 Cancel();
             }
 
             bool released = _held == 0;
-            bool tapped = released && !_cancelled && _count == _ids.Length;
+            bool tapped = released && !_cancelled && _overlapped;
             _active = _held;
             _seen = 0;
             _held = 0;
@@ -81,6 +87,7 @@ namespace WallstopStudios.DxCommandTerminal.Input
                 _count = 0;
                 _tracking = false;
                 _cancelled = false;
+                _overlapped = false;
             }
             return tapped;
         }

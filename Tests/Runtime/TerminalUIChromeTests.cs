@@ -528,7 +528,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
-                settings.OpenGestures |= OpenGestures.CornerButton;
+                settings.OpenGestures = OpenGestures.CornerButton;
                 TerminalBuildProfile.Current = settings;
                 yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
                 yield return null;
@@ -591,6 +591,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal.ResetWindowIdempotent(viewport, safe, viewport.size);
             Assert.That(root.style.bottom.value.value, Is.EqualTo(10f));
             Assert.That(row.style.display.value, Is.EqualTo(DisplayStyle.None));
+            _terminal.StepHeightAnimation(1f);
+            _terminal.RefreshUI();
+            Assert.That(root.style.height.value.value, Is.EqualTo(620f).Within(0.01f));
         }
 
 #if ENABLE_INPUT_SYSTEM
@@ -611,7 +614,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                 screen = InputSystem.AddDevice<Touchscreen>();
                 TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
-                settings.OpenGestures |= OpenGestures.ThreeFingerTap;
+                settings.OpenGestures = OpenGestures.ThreeFingerTap;
                 TerminalBuildProfile.Current = settings;
                 yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
                 yield return null;
