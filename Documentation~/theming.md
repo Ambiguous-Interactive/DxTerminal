@@ -69,7 +69,8 @@ For additional scripts, the larger packs include these fonts.
 DxTerminal keeps the text you enter. The font determines what you see. The package includes no color emoji font. A symbol such as a rocket (U+1F680) can appear as a box even when
 copying the line preserves the original character.
 
-1. Choose a font that contains the characters your game uses and that Unity can render on the target platform.
+1. Choose a font that contains the characters your game uses. In the import settings for both fonts, set **Characters** to **Dynamic** and enable **Include Font Data**. Select
+   **Apply**. These settings let Unity load the glyphs in the player.
 2. Select **Assets > Create > DxTerminal > Font Pack**. Add your main font to **Fonts**. To fill gaps, assign a second font to **Symbols**. Leave **Symbols** empty to keep the
    platform defaults.
 3. In the Terminal UI inspector, select that pack and font. In Play Mode, `list-fonts` shows the names accepted by `set-font`.
@@ -82,8 +83,8 @@ Try either of these examples with JetBrains Mono as the main font. Both fallback
 | `SourceCodePro-Regular.ttf` | `log-terminal Bot 🤖 🔒` | A monochrome robot and lock |
 | `B612Mono-Regular.ttf`      | `log-terminal Sky ☀ ☁`   | A sun and cloud             |
 
-Select and copy the symbols from the log to check the text. For the rocket, assign a font that includes U+1F680. The first missing symbol can allocate a dynamic atlas. The fallback
-leaves the project's panel settings unchanged.
+Select and copy the symbols from the log to check the text. For the rocket, assign a dynamic font that includes U+1F680. The first missing symbol can allocate a dynamic atlas. The
+fallback leaves the project's panel settings unchanged.
 
 A font with individual symbols may still lack the combined glyph or its color layers. Use a text label alongside any symbol that conveys important information.
 

@@ -1416,28 +1416,6 @@
             return button;
         }
 
-#if UNITY_6000_0_OR_NEWER
-        private static void SetSymbolGenerator(VisualElement text, bool needed, ref StyleEnum<TextGeneratorType>? original)
-        {
-            if (text == null || needed == original.HasValue)
-            {
-                return;
-            }
-
-            // Advanced text skips the private symbol face when the platform lacks the glyph.
-            if (needed)
-            {
-                original = text.style.unityTextGenerator;
-                text.style.unityTextGenerator = TextGeneratorType.Standard;
-            }
-            else
-            {
-                text.style.unityTextGenerator = original.Value;
-                original = null;
-            }
-        }
-#endif
-
         private static void SetControlCaption(Label face, string caption, string tooltip)
         {
             face.text = caption;
@@ -2949,7 +2927,8 @@
             RefreshCompletion();
             RefreshValidation();
 
-            _glyphFallback.ObserveInput(_terminalContainer, _commandInput.value);
+            RefreshSymbolFonts(CurrentFont);
+            _glyphFallback.ObserveInput(_commandInput, _commandInput.value, _commandInputHighlight?.NativeText);
             bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
@@ -3517,24 +3496,27 @@
             {
                 _watchesView.HudRoot.style.unityFontDefinition = definition;
             }
+            RefreshSymbolFonts(font);
+        }
+
+        private void RefreshSymbolFonts(Font font)
+        {
             if (_glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null))
             {
                 // A pack swap can change fallback coverage without changing the primary font.
                 ++_logPaletteVersion;
-#if UNITY_6000_0_OR_NEWER
                 // The Inspector can remove the font before LateUpdate binds the rows again.
                 VisualElement content = _logScrollView?.contentContainer;
                 if (content != null)
                 {
-                    for (int i = 0; i < content.childCount; ++i)
+                    for (int i = 0, count = content.childCount; i < count; ++i)
                     {
                         if (content[i] is TerminalLogRow row)
                         {
-                            row.UseSymbolFonts(false, false);
+                            row.UseSymbolFonts(null, null);
                         }
                     }
                 }
-#endif
             }
         }
 
@@ -6343,12 +6325,9 @@
         private void ApplyLogRichContent(TerminalLogRow row, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
             LogTextField logText = row.Field;
-#if UNITY_6000_0_OR_NEWER
-            row.UseSymbolFonts(_glyphFallback.ObserveText(_terminalContainer, logItem.message), _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace));
-#else
-            _glyphFallback.ObserveText(_terminalContainer, logItem.message);
-            _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
-#endif
+            _glyphFallback.TryGetFont(logItem.message, out UnityEngine.TextCore.Text.FontAsset messageFont);
+            _glyphFallback.TryGetFont(logItem.stackTrace, out UnityEngine.TextCore.Text.FontAsset traceFont);
+            row.UseSymbolFonts(messageFont, traceFont);
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
@@ -6425,9 +6404,7 @@
             private readonly Label _traceText;
             private readonly Button _copyLineButton;
             private readonly Button _copyTraceButton;
-#if UNITY_6000_0_OR_NEWER
-            private StyleEnum<TextGeneratorType>? _originalTraceGenerator;
-#endif
+            private TerminalGlyphFallback.Binding _traceFont;
             private long? _timestampTick;
             private TerminalLogType? _type;
             private int _repeatCount;
@@ -6490,13 +6467,11 @@
                 Add(_traceRoot);
             }
 
-#if UNITY_6000_0_OR_NEWER
-            public void UseSymbolFonts(bool message, bool trace)
+            public void UseSymbolFonts(UnityEngine.TextCore.Text.FontAsset message, UnityEngine.TextCore.Text.FontAsset trace)
             {
                 Field.UseSymbolFont(message);
-                SetSymbolGenerator(_traceText, trace, ref _originalTraceGenerator);
+                _traceFont.Apply(_traceText, trace, _traceText);
             }
-#endif
 
             public void Bind(LogItem item, int repeatCount, long? expandedSequence)
             {
@@ -6615,9 +6590,7 @@
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
-#if UNITY_6000_0_OR_NEWER
-            private StyleEnum<TextGeneratorType>? _originalGenerator;
-#endif
+            private TerminalGlyphFallback.Binding _messageFont;
             private StyleColor _logInk = StyleKeyword.Null;
             private bool _showingMatches;
             private Label _echoHighlight;
@@ -6842,6 +6815,15 @@
                 RemoveFromClassList("terminal-output-label--help-card");
             }
 
+            public void UseSymbolFont(UnityEngine.TextCore.Text.FontAsset font)
+            {
+                if (font != null)
+                {
+                    EnsureTextInputReferences();
+                }
+                _messageFont.Apply(this, font, _nativeText);
+            }
+
             /* Absolute offsets start inside the host's border; layout positions start at its outer edge. */
             private void PlaceEchoHighlight()
             {
@@ -6859,17 +6841,6 @@
                 _echoHighlight.style.width = content.width;
                 _echoHighlight.style.height = content.height;
             }
-
-#if UNITY_6000_0_OR_NEWER
-            public void UseSymbolFont(bool needed)
-            {
-                if (needed)
-                {
-                    EnsureTextInputReferences();
-                }
-                SetSymbolGenerator(_nativeText, needed, ref _originalGenerator);
-            }
-#endif
 
             private void EnsureTextInputReferences()
             {
