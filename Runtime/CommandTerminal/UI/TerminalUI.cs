@@ -907,8 +907,12 @@
             finally
             {
                 _isClosingForDisable = false;
+                CompleteDisable();
             }
+        }
 
+        private void CompleteDisable()
+        {
             TeardownUI();
 
             /*

@@ -323,6 +323,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
 #if ENABLE_INPUT_SYSTEM
         [TestCase("SendMessages", "ToggleSmall", false)]
+        [TestCase("SendMessages", "DxTerminal/ToggleSmall", false)]
+        [TestCase("InvokeCSharpEvents", "DxTerminal/ToggleFull", false)]
         [TestCase("BroadcastMessages", "ToggleSmall", false)]
         [TestCase("SendMessages", "CompleteCommand", true)]
         [TestCase("BroadcastMessages", "CompleteCommand", true)]
@@ -590,21 +592,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         [TestCase(KeyCode.Minus, EventModifiers.None, "-")]
         public void ShortcutsRoundTripThroughTheRuntimeParser(KeyCode key, EventModifiers modifiers, string expected)
         {
-            string value = TerminalShortcutField.Encode(key, modifiers);
+            Assert.That(TerminalShortcutField.TryEncode(key, modifiers, out string value), Is.True);
             Assert.That(value, Is.EqualTo(expected));
             InputHelpers.CachedKeyName parsed = InputHelpers.ResolveKeyName(value);
             Assert.That(parsed.LegacyKeyCode, Is.EqualTo(key));
-            Assert.That(parsed.CtrlRequired, Is.EqualTo((modifiers & EventModifiers.Control) != 0));
-            Assert.That(parsed.ShiftRequired, Is.EqualTo((modifiers & EventModifiers.Shift) != 0));
+            Assert.That(parsed.CtrlRequired, Is.EqualTo(expected.Contains("ctrl+", System.StringComparison.Ordinal)));
+            Assert.That(parsed.ShiftRequired, Is.EqualTo(expected.Contains("shift+", System.StringComparison.Ordinal)));
         }
 
         [TestCase(KeyCode.Escape, EventModifiers.None)]
         [TestCase(KeyCode.LeftShift, EventModifiers.None)]
         [TestCase(KeyCode.H, EventModifiers.Alt)]
+        [TestCase(KeyCode.Space, EventModifiers.Command)]
         [TestCase(KeyCode.None, EventModifiers.None)]
         public void UnsupportedShortcutsKeepThePreviousBinding(KeyCode key, EventModifiers modifiers)
         {
-            Assert.That(TerminalShortcutField.Encode(key, modifiers), Is.Null);
+            Assert.That(TerminalShortcutField.TryEncode(key, modifiers, out string shortcut), Is.False);
+            Assert.That(shortcut, Is.Empty);
         }
 
         private sealed class Host : EditorWindow

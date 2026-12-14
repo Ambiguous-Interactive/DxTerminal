@@ -26,6 +26,7 @@
     [DisallowMultipleComponent]
     public sealed class CommandPaletteUI : MonoBehaviour
     {
+        internal const string DefaultShortcut = "ctrl+space";
         private const string PaletteRootName = "PaletteRoot";
         private const string PalettePanelName = "PalettePanel";
         private const string PaletteInputContainerName = "PaletteInputContainer";
@@ -223,7 +224,11 @@
         /// <summary>Shortcut that opens or closes Quick launch. The default is <c>ctrl+space</c>.</summary>
         [Tooltip("Hotkey that opens/closes the palette (supports ctrl+ and shift+ modifiers)")]
         [SerializeField]
-        public string toggleHotkey = "ctrl+space";
+        public string toggleHotkey = DefaultShortcut;
+
+        [SerializeField]
+        [HideInInspector]
+        internal bool _useLocalShortcut;
 
         [SerializeField]
         internal UIDocument _uiDocument;
@@ -1053,20 +1058,22 @@
             }
         }
 
-        internal TerminalSettings ResolveShortcutSettings()
+        internal bool TryResolveShortcutSettings(out TerminalSettings settings)
         {
-            if (_settings == null && !string.Equals(toggleHotkey, "ctrl+space", StringComparison.Ordinal))
+            // Keep customized shortcuts from scenes saved before recording was available.
+            if (_settings == null && (_useLocalShortcut || !string.Equals(toggleHotkey, DefaultShortcut, StringComparison.Ordinal)))
             {
-                return null;
+                settings = null;
+                return false;
             }
 
-            return TerminalSettings.Resolve(_settings);
+            settings = TerminalSettings.Resolve(_settings);
+            return settings != null;
         }
 
         internal void ApplyShortcut()
         {
-            TerminalSettings settings = ResolveShortcutSettings();
-            if (settings != null)
+            if (TryResolveShortcutSettings(out TerminalSettings settings))
             {
                 toggleHotkey = settings.paletteToggleHotkey;
             }

@@ -2,6 +2,7 @@
 {
     using System.Collections;
     using System.Collections.Generic;
+    using System.Text.RegularExpressions;
     using Backend;
     using Components;
     using NUnit.Framework;
@@ -411,6 +412,27 @@
             _terminalObject = null;
 
             Assert.AreEqual(2, closed, "Destroying the open terminal must notify subscribers once");
+        }
+
+        [UnityTest]
+        public IEnumerator DisableTearsDownAfterASerializedCloseListenerThrows()
+        {
+            yield return SpawnTerminal(open: true);
+            Assert.That(_terminal._commandInput, Is.Not.Null);
+            _terminal._onClosed.AddListener(() =>
+            {
+                throw new System.InvalidOperationException("Close listener failed");
+            });
+
+            LogAssert.Expect(LogType.Exception, new Regex("Close listener failed"));
+            _terminal.enabled = false;
+            Assert.That(_terminal._commandInput, Is.Null);
+            Assert.That(_terminal.IsClosed, Is.True);
+
+            _terminal._onClosed.RemoveAllListeners();
+            _terminal.enabled = true;
+            _terminal.SetState(TerminalState.OpenSmall);
+            Assert.That(_terminal.IsClosed, Is.False);
         }
 
         [UnityTest]

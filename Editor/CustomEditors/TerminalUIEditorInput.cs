@@ -25,7 +25,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
 
             // A locked inspector can outlive the settings assignment shown beside Record.
-            TerminalSettings settings = palette.ResolveShortcutSettings();
+            palette.TryResolveShortcutSettings(out TerminalSettings settings);
             Object current = settings == null ? palette : settings;
             if (owner != current)
             {
@@ -36,6 +36,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 Save(palette, "Record Quick launch shortcut", () =>
                 {
+                    palette._useLocalShortcut = true;
                     palette.toggleHotkey = shortcut;
                 });
             }
@@ -49,6 +50,60 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return true;
         }
 
+        internal static void AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
+        {
+            Object owner = null;
+            Label source = TerminalEditorStyles.Text(string.Empty, "dx-detail");
+            TerminalShortcutField field = null;
+            Button inherit = new(() =>
+            {
+                if (palette != null && palette._settings == null && !EditorApplication.isPlayingOrWillChangePlaymode && TerminalSettings.Resolve(null) != null)
+                {
+                    Save(palette, "Use project shortcut", () =>
+                    {
+                        palette._useLocalShortcut = false;
+                        palette.toggleHotkey = CommandPaletteUI.DefaultShortcut;
+                    });
+                }
+                field.Refresh();
+            })
+            {
+                text = "Use project shortcut",
+                name = "UseProjectShortcut",
+            };
+            TerminalEditorControls.EditModeOnly(inherit);
+            field = new TerminalShortcutField(parent, label, name, Read, value =>
+            {
+                return TryRecordQuickLaunch(palette, owner, value);
+            });
+            parent.Add(source);
+            parent.Add(inherit);
+
+            string Read()
+            {
+                source.style.display = DisplayStyle.None;
+                inherit.style.display = DisplayStyle.None;
+                if (palette == null)
+                {
+                    return string.Empty;
+                }
+                if (palette.TryResolveShortcutSettings(out TerminalSettings settings))
+                {
+                    owner = settings;
+                    source.text = $"Quick launch is shared through {settings.name}.";
+                    source.style.display = DisplayStyle.Flex;
+                    return settings.paletteToggleHotkey;
+                }
+
+                owner = palette;
+                if (TerminalSettings.Resolve(null) != null)
+                {
+                    inherit.style.display = DisplayStyle.Flex;
+                }
+                return palette.toggleHotkey;
+            }
+        }
+
         private static void Save(Object owner, string label, Action change)
         {
             Undo.RecordObject(owner, label);
@@ -60,16 +115,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             EditorUtility.SetDirty(owner);
         }
 
-        private static TerminalSettings Settings(TerminalUI terminal)
-        {
-            if (terminal._settings == null && terminal.HasLegacySessionValues)
-            {
-                return null;
-            }
-            return TerminalSettings.Resolve(terminal._settings);
-        }
-
-        private static Component KeyboardSource(TerminalUI terminal)
+        private static bool TryGetKeyboardSource(TerminalUI terminal, out Component source)
         {
 #if ENABLE_INPUT_SYSTEM
             if (
@@ -83,14 +129,26 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 // Recording overrides only affect the packaged map while it is active.
                 InputActionMap map = player.actions.FindActionMap(player.defaultActionMap);
-                return map.id == TerminalPlayerInputController.PackageMapId ? controller : player;
+                source = map.id == TerminalPlayerInputController.PackageMapId ? controller : player;
+                return true;
             }
 #endif
-            return terminal.TryGetComponent(out TerminalKeyboardController keyboard) && keyboard.enabled && keyboard.terminal == terminal ? keyboard : null;
+            source = terminal.TryGetComponent(out TerminalKeyboardController keyboard) && keyboard.enabled && keyboard.terminal == terminal ? keyboard : null;
+            return source != null;
         }
 
-        private static void AddKeyboard(VisualElement parent, Component source)
+        private static void AddKeyboard(VisualElement parent, TerminalUI terminal, Component source)
         {
+            bool Record(string undoLabel, Action save)
+            {
+                if (source == null || terminal == null || !TryGetKeyboardSource(terminal, out Component active) || active != source)
+                {
+                    return false;
+                }
+                Save(source, undoLabel, save);
+                return true;
+            }
+
 #if ENABLE_INPUT_SYSTEM
             if (source is PlayerInput player)
             {
@@ -115,11 +173,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     "Toggle",
                     () =>
                     {
-                        return string.IsNullOrEmpty(controller._toggleOverride) ? "`" : controller._toggleOverride;
+                        return controller == null ? string.Empty
+                            : string.IsNullOrEmpty(controller._toggleOverride) ? "`"
+                            : controller._toggleOverride;
                     },
                     value =>
                     {
-                        Save(controller, "Record toggle shortcut", () =>
+                        return Record("Record toggle shortcut", () =>
                         {
                             controller._toggleOverride = string.Equals(value, "`", StringComparison.Ordinal) ? string.Empty : value;
                         });
@@ -131,11 +191,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     "FullToggle",
                     () =>
                     {
-                        return string.IsNullOrEmpty(controller._fullOverride) ? "shift+`" : controller._fullOverride;
+                        return controller == null ? string.Empty
+                            : string.IsNullOrEmpty(controller._fullOverride) ? "shift+`"
+                            : controller._fullOverride;
                     },
                     value =>
                     {
-                        Save(controller, "Record full toggle shortcut", () =>
+                        return Record("Record full toggle shortcut", () =>
                         {
                             controller._fullOverride = string.Equals(value, "shift+`", StringComparison.Ordinal) ? string.Empty : value;
                         });
@@ -155,11 +217,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 "Toggle",
                 () =>
                 {
-                    return keyboard.toggleHotkey;
+                    return keyboard == null ? string.Empty : keyboard.toggleHotkey;
                 },
                 value =>
                 {
-                    Save(keyboard, "Record toggle shortcut", () =>
+                    return Record("Record toggle shortcut", () =>
                     {
                         keyboard.toggleHotkey = value;
                     });
@@ -171,11 +233,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 "FullToggle",
                 () =>
                 {
-                    return keyboard.toggleFullHotkey;
+                    return keyboard == null ? string.Empty : keyboard.toggleFullHotkey;
                 },
                 value =>
                 {
-                    Save(keyboard, "Record full toggle shortcut", () =>
+                    return Record("Record full toggle shortcut", () =>
                     {
                         keyboard.toggleFullHotkey = value;
                     });
@@ -211,32 +273,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return;
             }
 
-            TerminalSettings settings = palette.ResolveShortcutSettings();
-            Object owner = settings == null ? palette : settings;
-            _ = new TerminalShortcutField(
-                parent,
-                "Quick launch",
-                "QuickLaunch",
-                () =>
-                {
-                    return owner == null ? string.Empty
-                        : settings == null ? palette.toggleHotkey
-                        : settings.paletteToggleHotkey;
-                },
-                value =>
-                {
-                    TryRecordQuickLaunch(palette, owner, value);
-                }
-            );
-            if (settings != null)
-            {
-                parent.Add(TerminalEditorStyles.Text($"Quick launch is shared through {settings.name}.", "dx-detail"));
-            }
+            AddPaletteShortcut(parent, palette, "Quick launch", "QuickLaunch");
         }
 
         private static void AddHints(VisualElement parent, TerminalUI terminal, Action rebuild)
         {
-            TerminalSettings settings = Settings(terminal);
+            bool legacy = terminal._settings == null && terminal.HasLegacySessionValues;
+            TerminalSettings settings = legacy ? null : TerminalSettings.Resolve(terminal._settings);
             HintDisplayMode mode = settings == null ? terminal.hintDisplayMode : settings.hintDisplayMode;
             int selected = mode switch
             {
@@ -246,7 +289,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             };
             DropdownField hints = new(new List<string> { "Always", "While typing", "Off" }, selected) { name = "Hints" };
             TerminalEditorControls.Field(parent, "Hints", hints);
-            bool legacy = terminal._settings == null && terminal.HasLegacySessionValues;
             string caption =
                 legacy ? "Hints use this scene's original settings."
                 : settings == null ? "Changing hints creates shared project settings."
@@ -349,13 +391,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 // A destroyed controller compares equal to null, but its old fields still need to leave.
                 bool hasPalette = terminal.TryGetComponent(out CommandPaletteUI current);
-                if (
-                    (hadKeyboard && keyboard == null)
-                    || keyboard != KeyboardSource(terminal)
-                    || hadPalette != hasPalette
-                    || palette != current
-                    || (hasPalette && assigned != current._settings)
-                )
+                bool hasKeyboard = TryGetKeyboardSource(terminal, out Component active);
+                if (hadKeyboard != hasKeyboard || keyboard != active || hadPalette != hasPalette || palette != current || (hasPalette && assigned != current._settings))
                 {
                     Rebuild();
                 }
@@ -368,9 +405,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     return;
                 }
                 keys.Clear();
-                keyboard = KeyboardSource(terminal);
-                hadKeyboard = keyboard != null;
-                AddKeyboard(keys, keyboard);
+                hadKeyboard = TryGetKeyboardSource(terminal, out keyboard);
+                AddKeyboard(keys, terminal, keyboard);
                 hadPalette = terminal.TryGetComponent(out palette);
                 assigned = hadPalette ? palette._settings : null;
                 AddQuickLaunch(keys, terminal, Rebuild);

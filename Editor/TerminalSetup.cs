@@ -121,8 +121,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 return InputRepair.DefaultActions;
             }
             string name = controller == null ? "ToggleSmall" : controller.toggleSmallActionName;
-            InputAction action = BoundAction(player.actions, player.defaultActionMap, name);
-            if (action == null)
+            if (!TryGetBoundAction(player.actions, player.defaultActionMap, name, out InputAction action))
             {
                 return InputRepair.DefaultActions;
             }
@@ -190,31 +189,42 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             return false;
         }
 
-        private static InputAction BoundAction(InputActionAsset asset, string mapName, string actionName)
+        private static bool TryGetBoundAction(InputActionAsset asset, string mapName, string actionName, out InputAction action)
         {
             // In Edit Mode the map is not enabled yet. Check the map PlayerInput will enable at startup.
             if (asset == null || string.IsNullOrWhiteSpace(mapName) || string.IsNullOrWhiteSpace(actionName))
             {
-                return null;
+                action = null;
+                return false;
             }
-            InputAction action = asset.FindActionMap(mapName)?.FindAction(actionName);
-            if (action == null)
+            InputActionMap map = asset.FindActionMap(mapName);
+            int separator = actionName.IndexOf('/');
+            if (map == null || separator == 0 || separator == actionName.Length - 1)
             {
-                return null;
+                action = null;
+                return false;
             }
-            foreach (InputBinding binding in action.bindings)
+            InputAction candidate = separator < 0 ? map.FindAction(actionName) : asset.FindAction(actionName);
+            if (candidate == null || candidate.actionMap != map)
+            {
+                action = null;
+                return false;
+            }
+            foreach (InputBinding binding in candidate.bindings)
             {
                 if (!binding.isComposite && !string.IsNullOrWhiteSpace(binding.effectivePath))
                 {
-                    return action;
+                    action = candidate;
+                    return true;
                 }
             }
-            return null;
+            action = null;
+            return false;
         }
 
         private static InputActionAsset LoadDefaultActions(string guid)
         {
-            if (!TerminalUIEditor.TryLoadDefault(guid, out InputActionAsset actions) || BoundAction(actions, "DxTerminal", "ToggleSmall") == null)
+            if (!TerminalUIEditor.TryLoadDefault(guid, out InputActionAsset actions) || !TryGetBoundAction(actions, "DxTerminal", "ToggleSmall", out _))
             {
                 throw new InvalidOperationException("DxTerminal could not load the default input actions. Reimport DxTerminal.inputactions and try again.");
             }

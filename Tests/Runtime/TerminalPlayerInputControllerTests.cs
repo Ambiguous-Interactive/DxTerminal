@@ -565,14 +565,31 @@
             PressKey(Key.Backquote);
             yield return Settle();
             Assert.That(controller.CapturedRoutes, Is.Empty);
+            foreach (string prefix in new[] { string.Empty, "DxTerminal/" })
+            {
+                controller.toggleSmallActionName = prefix + "ToggleSmall";
+                controller.toggleFullActionName = prefix + "ToggleFull";
+                ReleaseKeys();
+                yield return Settle();
+                PressKey(Key.F7);
+                yield return Settle();
+                CollectionAssert.AreEqual(new[] { "ToggleSmall" }, controller.CapturedRoutes);
+                controller.CapturedRoutes.Clear();
+                ReleaseKeys();
+                InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.F7));
+                yield return Settle();
+                CollectionAssert.AreEqual(new[] { "ToggleFull" }, controller.CapturedRoutes);
+                controller.CapturedRoutes.Clear();
+            }
+            ReleaseKeys();
+            yield return Settle();
+            controller.toggleSmallActionName = "Other/ToggleSmall";
             PressKey(Key.F7);
             yield return Settle();
-            CollectionAssert.AreEqual(new[] { "ToggleSmall" }, controller.CapturedRoutes);
-            controller.CapturedRoutes.Clear();
+            Assert.That(controller.CapturedRoutes, Is.Empty);
             ReleaseKeys();
-            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.F7));
             yield return Settle();
-            CollectionAssert.AreEqual(new[] { "ToggleFull" }, controller.CapturedRoutes);
+            controller.toggleSmallActionName = "ToggleSmall";
             Assert.That(_playerInput.actions.ToJson(), Is.EqualTo(original));
             _playerInput.DeactivateInput();
             controller.CapturedRoutes.Clear();

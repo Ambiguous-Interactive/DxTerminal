@@ -7,6 +7,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 #if UNITY_EDITOR
     using System;
     using DxCommandTerminal.Editor;
+    using DxCommandTerminal.Editor.CustomEditors;
     using UnityEditor;
     using UnityEditor.SceneManagement;
     using UnityEngine.SceneManagement;
@@ -110,15 +111,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 CommandPaletteUI palette = launcher.AddComponent<CommandPaletteUI>();
                 project.paletteToggleHotkey = "ctrl+p";
                 palette.toggleHotkey = "ctrl+t";
-                Assert.That(palette.ResolveShortcutSettings() == null, Is.True);
+                Assert.That(palette.TryResolveShortcutSettings(out _), Is.False);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+t"));
-                palette.toggleHotkey = "ctrl+space";
-                Assert.That(palette.ResolveShortcutSettings() == project, Is.True);
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "ctrl+space"), Is.True);
+                palette.ApplyShortcut();
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+space"));
+                Assert.That(project.paletteToggleHotkey, Is.EqualTo("ctrl+p"));
+                Assert.That(palette.TryResolveShortcutSettings(out _), Is.False);
+
+                palette._useLocalShortcut = false;
+                Assert.That(palette.TryResolveShortcutSettings(out TerminalSettings inherited), Is.True);
+                Assert.That(inherited == project, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+p"));
                 palette._settings = assigned;
-                Assert.That(palette.ResolveShortcutSettings() == assigned, Is.True);
+                palette._useLocalShortcut = true;
+                Assert.That(palette.TryResolveShortcutSettings(out TerminalSettings selected), Is.True);
+                Assert.That(selected == assigned, Is.True);
                 palette.ApplyShortcut();
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+space"));
             }

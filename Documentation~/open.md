@@ -26,8 +26,8 @@ as `#tab`. For chords and a gamepad, use [PlayerInput](touch-and-gamepad.md).
 
 Recording a toggle for the supplied Input System map leaves the shared actions and gamepad chord intact. For a custom action map, edit the bindings on that map.
 
-If Quick launch shows the name of a shared settings asset, recording its shortcut updates everyone using that asset. A customized local shortcut stays on the component. See
-[settings](settings.md) for override rules.
+If Quick launch shows a settings asset, recording a shortcut updates everyone using that asset. A local recording stays on the component, even if you record Ctrl+Space. Choose
+**Use project shortcut** to follow the [project default](settings.md) again.
 
 ## Inspect a busy log
 

@@ -15,10 +15,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         private readonly Label _notice;
         private readonly Button _button;
         private readonly Func<string> _read;
-        private readonly Action<string> _write;
+        private readonly Func<string, bool> _write;
         private bool _recording;
 
-        internal TerminalShortcutField(VisualElement parent, string title, string id, Func<string> read, Action<string> write)
+        internal TerminalShortcutField(VisualElement parent, string title, string id, Func<string> read, Func<string, bool> write)
         {
             _read = read;
             _write = write;
@@ -52,11 +52,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             Refresh();
         }
 
-        internal static string Encode(KeyCode key, EventModifiers modifiers)
+        internal static bool TryEncode(KeyCode key, EventModifiers modifiers, out string shortcut)
         {
-            if ((modifiers & (EventModifiers.Alt | EventModifiers.Command)) != 0)
+            if (HasModifier(modifiers, EventModifiers.Alt) || HasModifier(modifiers, EventModifiers.Command))
             {
-                return null;
+                shortcut = string.Empty;
+                return false;
             }
 
             string name = key switch
@@ -81,16 +82,23 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 KeyCode.RightArrow => "right",
                 KeyCode.UpArrow => "up",
                 KeyCode.DownArrow => "down",
-                _ => null,
+                _ => string.Empty,
             };
-            if (name == null)
+            if (name.Length == 0)
             {
-                return null;
+                shortcut = string.Empty;
+                return false;
             }
 
-            string control = (modifiers & EventModifiers.Control) == 0 ? string.Empty : "ctrl+";
-            string shift = (modifiers & EventModifiers.Shift) == 0 ? string.Empty : "shift+";
-            return $"{control}{shift}{name}";
+            string control = HasModifier(modifiers, EventModifiers.Control) ? "ctrl+" : string.Empty;
+            string shift = HasModifier(modifiers, EventModifiers.Shift) ? "shift+" : string.Empty;
+            shortcut = $"{control}{shift}{name}";
+            return true;
+        }
+
+        private static bool HasModifier(EventModifiers modifiers, EventModifiers value)
+        {
+            return (modifiers & value) != 0;
         }
 
         internal void Refresh()
@@ -152,14 +160,17 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 return;
             }
 
-            string shortcut = Encode(evt.keyCode, evt.modifiers);
-            if (shortcut == null)
+            if (!TryEncode(evt.keyCode, evt.modifiers, out string shortcut))
             {
                 _notice.text = "Try a letter, digit, punctuation, Space, Tab, arrow or F1–F12.";
                 return;
             }
             SetRecording(false);
-            _write(shortcut);
+            if (!_write(shortcut))
+            {
+                _notice.text = "The shortcut source changed. Check the settings and record again.";
+                _notice.style.display = DisplayStyle.Flex;
+            }
             Refresh();
         }
     }

@@ -810,14 +810,20 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
             string full = string.IsNullOrEmpty(_fullOverride) ? "shift+`" : _fullOverride;
             string small = string.IsNullOrEmpty(_toggleOverride) ? "`" : _toggleOverride;
-            if (InputHelpers.IsRecordedKeyPressed(full, keyboard) && map.FindAction(toggleFullActionName)?.enabled == true)
+            if (InputHelpers.IsRecordedKeyPressed(full, keyboard) && IsRecordedActionEnabled(map, toggleFullActionName))
             {
                 ToggleFull();
             }
-            else if (InputHelpers.IsRecordedKeyPressed(small, keyboard) && map.FindAction(toggleSmallActionName)?.enabled == true)
+            else if (InputHelpers.IsRecordedKeyPressed(small, keyboard) && IsRecordedActionEnabled(map, toggleSmallActionName))
             {
                 ToggleSmall();
             }
+        }
+
+        private bool IsRecordedActionEnabled(InputActionMap map, string actionName)
+        {
+            InputAction action = FindAction(actionName);
+            return action != null && action.actionMap == map && action.enabled;
         }
 
         private bool IsLive()
