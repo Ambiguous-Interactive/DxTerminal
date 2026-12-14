@@ -116,6 +116,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Parse default tokens as empty text and skip null or empty cleaning patterns ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
 - Check Quick launch hints and matches on the selected and hovered row backgrounds when repairing theme colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep Quick launch shortcuts visible in short windows and wrap suggested corrections on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep help text selected during theme changes and use the card colors for examples and signatures ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
