@@ -260,6 +260,26 @@
     background-color: var(--text-shell);
 }
 
+.dxt-legacy .terminal-touch-keys {
+    background-color: var(--terminal-bg);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button {
+    color: var(--button-text);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button .terminal-control-text {
+    border-color: var(--button-hover-bg);
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .terminal-touch-keys .terminal-button:hover .terminal-control-text,
+.dxt-legacy .terminal-touch-keys .terminal-button:active .terminal-control-text {
+    color: var(--button-hover-text);
+    border-color: var(--caret-color);
+    background-color: var(--button-hover-bg);
+}
+
 .dxt-legacy .terminal-copy-status {
     color: var(--text-warning);
     background-color: var(--terminal-bg);

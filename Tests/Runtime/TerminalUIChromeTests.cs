@@ -15,6 +15,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
+#if ENABLE_INPUT_SYSTEM
+    using UnityEngine.InputSystem;
+    using UnityEngine.InputSystem.LowLevel;
+#endif
 
     /*
         The terminal chrome that milestone C1 (#241) lays out: the 38 px
@@ -515,6 +519,143 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(button.worldBound.width, Is.GreaterThanOrEqualTo(44f), name);
             }
         }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CornerButtonOpensFromClosedAndHidesWhileOpen()
+        {
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            try
+            {
+                TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
+                settings.OpenGestures |= OpenGestures.CornerButton;
+                TerminalBuildProfile.Current = settings;
+                yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
+                yield return null;
+                yield return null;
+                Assert.That(_terminal._watchesHudDocument != null, Is.True);
+                Button button = _terminal._watchesHudDocument.rootVisualElement.Q<Button>("TerminalOpen");
+                Assert.That(button, Is.Not.Null);
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(44f));
+                using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = button;
+                    button.SendEvent(evt);
+                }
+                yield return null;
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall));
+                Assert.That(button.style.display.value, Is.EqualTo(DisplayStyle.None));
+                _terminal.enabled = false;
+                yield return null;
+                Assert.That(button.panel, Is.Null);
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardRaisesTheSheetAndShowsFourLargeKeys()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.windowAnchor = TerminalAnchor.Bottom;
+            _terminal.narrowWindowBreakpoint = 10000;
+            Rect viewport = new(0, 0, 390, 640);
+            Rect safe = new(0, 10, 390, 620);
+            _terminal.ResetWindowIdempotent(viewport, safe, viewport.size, new Rect(0, 0, 390, 240));
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Assert.That(root.style.bottom.value.value, Is.EqualTo(240f));
+            VisualElement row = root.Q("TerminalTouchKeys");
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.childCount, Is.EqualTo(4));
+            foreach (VisualElement element in row.Children())
+            {
+                Assert.That(element, Is.TypeOf<Button>());
+                Assert.That(element.style.minHeight.value.value, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(element.style.minWidth.value.value, Is.GreaterThanOrEqualTo(44f));
+            }
+            _terminal.ResetWindowIdempotent(viewport, safe, viewport.size);
+            Assert.That(root.style.bottom.value.value, Is.EqualTo(10f));
+            Assert.That(row.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        [UnityTest]
+        public IEnumerator ThreeFingerTapUsesTheActiveTouchscreenAndReleasesTheInputSubscription()
+        {
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            bool enabledBefore = UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled;
+            InputSettings input = InputSystem.settings;
+            InputSettings.BackgroundBehavior background = input.backgroundBehavior;
+            InputSettings.EditorInputBehaviorInPlayMode routing = input.editorInputBehaviorInPlayMode;
+            Touchscreen previous = Touchscreen.current;
+            Touchscreen screen = null;
+            try
+            {
+                // Input System routes pointer events to the Editor when the batch Game View lacks focus.
+                input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                screen = InputSystem.AddDevice<Touchscreen>();
+                TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
+                settings.OpenGestures |= OpenGestures.ThreeFingerTap;
+                TerminalBuildProfile.Current = settings;
+                yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
+                yield return null;
+                Assert.That(UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled, Is.True);
+                QueueTouches(UnityEngine.InputSystem.TouchPhase.Began);
+                yield return null;
+                int active = 0;
+                foreach (UnityEngine.InputSystem.EnhancedTouch.Touch contact in UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches)
+                {
+                    if (ReferenceEquals(contact.finger.screen, screen) && contact.inProgress)
+                    {
+                        ++active;
+                    }
+                }
+                Assert.That(active, Is.EqualTo(3), "All three queued contacts must reach the player before release");
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+                QueueTouches(UnityEngine.InputSystem.TouchPhase.Ended);
+                yield return null;
+                yield return null;
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall));
+                _terminal.enabled = false;
+                Assert.That(UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled, Is.EqualTo(enabledBefore));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+                if (screen != null && screen.added)
+                {
+                    InputSystem.RemoveDevice(screen);
+                }
+                if (previous != null && previous.added)
+                {
+                    previous.MakeCurrent();
+                }
+                input.editorInputBehaviorInPlayMode = routing;
+                input.backgroundBehavior = background;
+            }
+
+            void QueueTouches(UnityEngine.InputSystem.TouchPhase phase)
+            {
+                for (int id = 1; id <= 3; ++id)
+                {
+                    InputSystem.QueueStateEvent(
+                        screen,
+                        new TouchState
+                        {
+                            touchId = id,
+                            phase = phase,
+                            position = new Vector2(25f * id, 100f),
+                        }
+                    );
+                }
+            }
+        }
+#endif
+#endif
 
         [UnityTest]
         public IEnumerator HeaderBuildsTabsChipsAndControls()

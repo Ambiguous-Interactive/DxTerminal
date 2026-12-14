@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add a three-finger tap, an optional Development corner button and a narrow keyboard bar ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Add build profiles to select command tiers, terminal UI and opening gestures for each build ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Add Quick launch and pack inspectors with contrast checks and color repair for theme assets ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
