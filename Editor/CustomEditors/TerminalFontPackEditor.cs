@@ -59,20 +59,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     return true;
                 }
             );
-            SerializedProperty fallback = serializedObject.FindProperty("_emojiFallback");
-            if (fallback != null)
-            {
-                TerminalEditorControls.Field(
-                    root,
-                    "Symbols",
-                    new ObjectField
-                    {
-                        objectType = typeof(Font),
-                        allowSceneObjects = false,
-                        bindingPath = fallback.propertyPath,
-                    }
-                );
-            }
             Foldout load = TerminalEditorControls.Section(root, "Add fonts");
             EnumFlagsField include = new(default(FontType));
             TerminalEditorControls.Field(load, "Styles", include);

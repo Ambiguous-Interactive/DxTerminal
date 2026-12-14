@@ -5,6 +5,7 @@
     using System.Collections.Generic;
     using System.IO;
     using System.Text.RegularExpressions;
+    using DxCommandTerminal.Helper;
     using Themes;
     using UnityEditor;
     using PackageInfo = UnityEditor.PackageManager.PackageInfo;
@@ -38,12 +39,16 @@
 
         public static string[] GetAvailableThemes(StyleSheet styleSheetAsset)
         {
-            if (styleSheetAsset == null)
-            {
-                return Array.Empty<string>();
-            }
+            return ReadThemes(styleSheetAsset) ?? Array.Empty<string>();
+        }
 
-            string assetPath = AssetDatabase.GetAssetPath(styleSheetAsset);
+        internal static string[] ReadThemes(StyleSheet sheet)
+        {
+            return sheet == null ? Array.Empty<string>() : ReadThemeFile(AssetDatabase.GetAssetPath(sheet));
+        }
+
+        internal static string[] ReadThemeFile(string assetPath)
+        {
             if (string.IsNullOrWhiteSpace(assetPath) || !assetPath.EndsWith(".uss", StringComparison.OrdinalIgnoreCase))
             {
                 return Array.Empty<string>();
@@ -59,7 +64,8 @@
                 string ussContent = TerminalThemeAsset.TryReadText(path);
                 if (ussContent == null)
                 {
-                    return Array.Empty<string>();
+                    Debug.LogWarning(LogTextSanitizer.Sanitize($"Could not read theme sheet {assetPath}."));
+                    return null;
                 }
 
                 // Remove block comments /* ... */
@@ -136,7 +142,7 @@
             catch (Exception e)
             {
                 Debug.LogException(e);
-                return Array.Empty<string>();
+                return null;
             }
         }
     }

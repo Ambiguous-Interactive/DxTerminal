@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
     using Helper;
@@ -29,7 +29,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 },
                 sheet =>
                 {
-                    return 0 < TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet).Length;
+                    string[] entries = TerminalThemeStyleSheetHelper.ReadThemes(sheet);
+                    return entries == null ? null : 0 < entries.Length;
                 },
                 Reindex
             );
@@ -72,7 +73,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 for (int i = 0; i < labels.Length; ++i)
                 {
                     string label = labels[i];
-                    if (ratings != null && ratings.TryGetValue(pack._themeNames[i], out string verdict))
+                    if (ratings != null && pack._themeNames[i] != null && ratings.TryGetValue(pack._themeNames[i], out string verdict))
                     {
                         label = $"{label} · {verdict}";
                     }
@@ -82,11 +83,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
             bool Changed()
             {
-                if (snapshot.Count != pack._themes.Count)
+                int count = snapshot.Count;
+                if (count != pack._themes.Count)
                 {
                     return true;
                 }
-                for (int i = 0; i < snapshot.Count; ++i)
+                for (int i = 0; i < count; ++i)
                 {
                     if (snapshot[i] != pack._themes[i])
                     {
@@ -104,7 +106,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 List<string> discovered = new();
                 foreach (StyleSheet sheet in snapshot)
                 {
-                    foreach (string theme in TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet))
+                    string[] entries = TerminalThemeStyleSheetHelper.ReadThemes(sheet);
+                    if (entries == null)
+                    {
+                        return;
+                    }
+
+                    foreach (string theme in entries)
                     {
                         if (unique.Add(theme))
                         {
@@ -117,5 +125,5 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
     }
-}
 #endif
+}

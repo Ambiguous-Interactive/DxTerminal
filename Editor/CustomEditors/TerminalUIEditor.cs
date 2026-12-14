@@ -29,7 +29,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         internal static readonly string[] TextSizeLabels = { "S 13", "M 15", "L 18" };
         internal static readonly string[] MotionPresetLabels = { "None", "Subtle", "Snappy" };
-        private static readonly Dictionary<TerminalThemePack, (string[] Names, string[] Labels)> ThemeDisplayNames = new();
+        private static readonly Dictionary<TerminalThemePack, (string[] Names, StyleSheet[] Sheets, string[] Labels)> ThemeDisplayNames = new();
 
         static TerminalUIEditor()
         {
@@ -40,7 +40,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         internal static string[] FriendlyThemeNames(TerminalThemePack pack)
         {
             List<string> names = pack._themeNames;
-            if (ThemeDisplayNames.TryGetValue(pack, out (string[] Names, string[] Labels) entry) && SameThemeNames(entry.Names, names))
+            if (
+                ThemeDisplayNames.TryGetValue(pack, out (string[] Names, StyleSheet[] Sheets, string[] Labels) entry)
+                && SameItems(entry.Names, names)
+                && SameItems(entry.Sheets, pack._themes)
+            )
             {
                 return entry.Labels;
             }
@@ -48,6 +52,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             Dictionary<string, double> ratios = ClassicThemeContrast.ReadRatios(pack);
             string[] labels = CreateNames(names, name =>
             {
+                if (string.IsNullOrEmpty(name))
+                {
+                    return "Missing theme name";
+                }
                 string displayName = FriendlyThemeName(name);
                 if (ratios.TryGetValue(name, out double ratio))
                 {
@@ -56,7 +64,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
                 return displayName;
             });
-            ThemeDisplayNames[pack] = (names.ToArray(), labels);
+            ThemeDisplayNames[pack] = (names.ToArray(), pack._themes?.ToArray() ?? Array.Empty<StyleSheet>(), labels);
             return labels;
         }
 

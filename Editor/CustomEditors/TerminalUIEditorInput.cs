@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
     using Backend;
@@ -50,9 +50,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return true;
         }
 
-        internal static void AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
+        internal static Action AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
         {
             Object owner = null;
+            string displayed = null;
             Label source = TerminalEditorStyles.Text(string.Empty, "dx-detail");
             TerminalShortcutField field = null;
             Button inherit = new(() =>
@@ -78,6 +79,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             });
             parent.Add(source);
             parent.Add(inherit);
+            return RefreshShared;
+
+            void RefreshShared()
+            {
+                if (owner is TerminalSettings settings && (settings == null || !string.Equals(displayed, settings.paletteToggleHotkey, StringComparison.Ordinal)))
+                {
+                    field.Refresh();
+                }
+            }
 
             string Read()
             {
@@ -92,7 +102,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     owner = settings;
                     source.text = $"Quick launch is shared through {settings.name}.";
                     source.style.display = DisplayStyle.Flex;
-                    return settings.paletteToggleHotkey;
+                    displayed = settings.paletteToggleHotkey;
+                    return displayed;
                 }
 
                 owner = palette;
@@ -245,7 +256,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             );
         }
 
-        private static void AddQuickLaunch(VisualElement parent, TerminalUI terminal, Action rebuild)
+        private static Action AddQuickLaunch(VisualElement parent, TerminalUI terminal, Action rebuild)
         {
             if (!terminal.TryGetComponent(out CommandPaletteUI palette))
             {
@@ -270,10 +281,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 };
                 TerminalEditorControls.EditModeOnly(add);
                 parent.Add(add);
-                return;
+                return null;
             }
 
-            AddPaletteShortcut(parent, palette, "Quick launch", "QuickLaunch");
+            return AddPaletteShortcut(parent, palette, "Quick launch", "QuickLaunch");
         }
 
         private static void AddHints(VisualElement parent, TerminalUI terminal, Action rebuild)
@@ -370,6 +381,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             CommandPaletteUI palette = null;
             TerminalSettings assigned = null;
             bool hadPalette = false;
+            Action refreshShortcut = null;
             Rebuild();
             source.TrackPropertyValue(serializedObject.FindProperty(nameof(TerminalUI._settings)), current =>
             {
@@ -396,6 +408,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     Rebuild();
                 }
+                refreshShortcut?.Invoke();
             }
 
             void Rebuild()
@@ -409,7 +422,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 AddKeyboard(keys, terminal, keyboard);
                 hadPalette = terminal.TryGetComponent(out palette);
                 assigned = hadPalette ? palette._settings : null;
-                AddQuickLaunch(keys, terminal, Rebuild);
+                refreshShortcut = AddQuickLaunch(keys, terminal, Rebuild);
                 AddHints(keys, terminal, Rebuild);
                 source.Clear();
                 if (terminal._settings != null)
@@ -445,5 +458,5 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
     }
-}
 #endif
+}

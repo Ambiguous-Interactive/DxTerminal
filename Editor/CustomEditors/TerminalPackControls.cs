@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
     using Extensions;
@@ -16,14 +16,16 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     {
         private readonly SerializedObject _serialized;
         private readonly Func<List<T>> _items;
-        private readonly Predicate<T> _accept;
+
+        // A failed read returns null. Keep that entry until it can be checked.
+        private readonly Func<T, bool?> _accept;
         private readonly Action _afterEdit;
         private readonly Label _summary;
         private readonly Button _repair;
         private readonly Button _sort;
         private string _directory;
 
-        internal TerminalPackControls(VisualElement parent, SerializedObject serialized, string path, Func<List<T>> items, Predicate<T> accept, Action afterEdit = null)
+        internal TerminalPackControls(VisualElement parent, SerializedObject serialized, string path, Func<List<T>> items, Func<T, bool?> accept, Action afterEdit = null)
         {
             _serialized = serialized;
             _items = items;
@@ -36,11 +38,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 Change("Remove invalid entries", entries =>
                 {
-                    HashSet<T> visited = new();
-                    entries.RemoveAll(item =>
-                    {
-                        return item == null || !visited.Add(item) || !_accept(item);
-                    });
+                    RemoveInvalid(entries, _accept);
                 });
             })
             {
@@ -65,6 +63,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             _summary.TrackSerializedObjectValue(serialized, current =>
             {
                 Refresh();
+            });
+        }
+
+        internal static void RemoveInvalid(List<T> entries, Func<T, bool?> accept)
+        {
+            HashSet<T> visited = new();
+            entries.RemoveAll(item =>
+            {
+                return item == null || !visited.Add(item) || accept(item) == false;
             });
         }
 
@@ -111,7 +118,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 foreach (string guid in guids)
                 {
                     T item = AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guid));
-                    if (item != null && known.Add(item) && _accept(item) && (filter == null || filter(item)))
+                    if (item != null && known.Add(item) && _accept(item) == true && (filter == null || filter(item)))
                     {
                         additions.Add(item);
                     }
@@ -146,17 +153,27 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             List<T> entries = _items();
             HashSet<T> known = new();
             int invalid = 0;
+            int unreadable = 0;
             foreach (T entry in entries)
             {
-                if (entry == null || !known.Add(entry) || !_accept(entry))
+                bool? supported = entry != null && known.Add(entry) ? _accept(entry) : false;
+                if (!supported.HasValue)
+                {
+                    ++unreadable;
+                }
+                else if (!supported.Value)
                 {
                     ++invalid;
                 }
             }
             _summary.text = invalid == 0 ? $"{entries.Count} in pack" : $"{invalid} invalid or repeated out of {entries.Count}";
+            if (0 < unreadable)
+            {
+                _summary.text += $". Could not read {unreadable}.";
+            }
             _repair.style.display = invalid == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             _sort.SetEnabled(!entries.IsSorted(UnityObjectNameComparer.Instance));
         }
     }
-}
 #endif
+}

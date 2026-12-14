@@ -1,12 +1,14 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 {
+#if UNITY_EDITOR
+    using System;
     using Themes;
     using UI;
     using UnityEditor;
     using UnityEditor.UIElements;
     using UnityEngine;
     using UnityEngine.UIElements;
+    using Object = UnityEngine.Object;
 
     [CustomEditor(typeof(CommandPaletteUI))]
     internal sealed class CommandPaletteUIEditor : Editor
@@ -62,11 +64,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             );
         }
 
-        private static void Number(VisualElement parent, string label, string path)
-        {
-            TerminalEditorControls.Field(parent, label, new FloatField { bindingPath = path });
-        }
-
         public override VisualElement CreateInspectorGUI()
         {
             CommandPaletteUI palette = (CommandPaletteUI)target;
@@ -111,6 +108,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
             Foldout input = TerminalEditorControls.Section(root, "Input");
             VisualElement keys = new();
+            Action refreshShortcut = null;
             input.Add(keys);
             TerminalEditorControls.Field(input, "Backend", new EnumField(palette.inputMode) { bindingPath = nameof(CommandPaletteUI.inputMode) });
             input.Add(new PropertyField(serializedObject.FindProperty(nameof(CommandPaletteUI.keyBindings)), "Editing and navigation"));
@@ -138,7 +136,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             void Refresh(SerializedObject current)
             {
                 keys.Clear();
-                TerminalUIEditor.AddPaletteShortcut(keys, palette, "Toggle", "Toggle");
+                refreshShortcut = TerminalUIEditor.AddPaletteShortcut(keys, palette, "Toggle", "Toggle");
                 RefreshState();
             }
 
@@ -148,6 +146,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     return;
                 }
+                refreshShortcut?.Invoke();
                 bool live = Application.IsPlaying(palette.gameObject) && palette.isActiveAndEnabled;
                 if (live != playing)
                 {
@@ -188,6 +187,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
 
+        private void Number(VisualElement parent, string label, string path)
+        {
+            TerminalEditorControls.Field(parent, label, new PropertyField(serializedObject.FindProperty(path), string.Empty) { name = path });
+        }
+
         private void Choices(VisualElement parent, string label, string id, string path, string flag, string[] values, string[] labels, int fallback)
         {
             SerializedProperty property = serializedObject.FindProperty(path);
@@ -221,5 +225,5 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
     }
-}
 #endif
+}

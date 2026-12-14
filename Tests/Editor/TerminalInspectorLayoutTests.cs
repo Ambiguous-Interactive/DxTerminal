@@ -567,6 +567,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 palette.toggleHotkey = "ctrl+j";
                 shared.paletteToggleHotkey = "ctrl+n";
                 palette._settings = shared;
+                VisualElement row = new();
+                System.Action refresh = TerminalUIEditor.AddPaletteShortcut(row, palette, "Toggle", "TestToggle");
+                VisualElement keys = row.Q("TestToggle");
+                Label key = (Label)keys[1];
+                Assert.That(key.text, Is.EqualTo("N"));
+                refresh();
+                Assert.That(keys[1], Is.SameAs(key));
+                shared.paletteToggleHotkey = "ctrl+k";
+                refresh();
+                Assert.That(((Label)keys[1]).text, Is.EqualTo("K"));
                 Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f4"), Is.False);
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+j"));
                 Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f5"), Is.True);
@@ -662,6 +672,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                         if (item == palette)
                         {
                             Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                            Assert.That(contents.Q<PropertyField>("width").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.width)));
+                            Assert.That(contents.Q<PropertyField>("rowHeight").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.rowHeight)));
                             Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
                         }
                         else
@@ -747,6 +759,52 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Object.DestroyImmediate(bold);
                 Object.DestroyImmediate(italic);
                 Object.DestroyImmediate(semibold);
+            }
+        }
+
+        [Test]
+        public void RepairKeepsUnreadableSheetsAndDropsDuplicates()
+        {
+            const string missing = "Assets/MissingDxTerminalTestSheet.uss";
+            LogAssert.Expect(LogType.Warning, $"Could not read theme sheet {missing}.");
+            string[] entries = TerminalThemeStyleSheetHelper.ReadThemeFile(missing);
+            Assert.That(entries, Is.Null);
+            string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+            StyleSheet sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+            Assert.That(sheet != null, Is.True);
+            System.Collections.Generic.List<StyleSheet> sheets = new() { null, sheet, sheet };
+            TerminalPackControls<StyleSheet>.RemoveInvalid(sheets, item =>
+            {
+                return entries == null ? null : 0 < entries.Length;
+            });
+            Assert.That(sheets, Is.EqualTo(new[] { sheet }));
+            TerminalPackControls<StyleSheet>.RemoveInvalid(sheets, item =>
+            {
+                return false;
+            });
+            Assert.That(sheets, Is.Empty);
+        }
+
+        [Test]
+        public void ReplacingASheetInvalidatesLabelsWithTheSameThemeNames()
+        {
+            TerminalThemePack pack = ScriptableObject.CreateInstance<TerminalThemePack>();
+            try
+            {
+                pack._themeNames.Add("dx-dark-theme");
+                pack._themes.Add(null);
+                string[] original = TerminalUIEditor.FriendlyThemeNames(pack);
+                Assert.That(TerminalUIEditor.FriendlyThemeNames(pack), Is.SameAs(original));
+                string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+                pack._themes[0] = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+                Assert.That(pack._themes[0] != null, Is.True);
+                string[] updated = TerminalUIEditor.FriendlyThemeNames(pack);
+                Assert.That(updated, Is.Not.SameAs(original));
+                Assert.That(TerminalUIEditor.FriendlyThemeNames(pack), Is.SameAs(updated));
+            }
+            finally
+            {
+                Object.DestroyImmediate(pack);
             }
         }
 
