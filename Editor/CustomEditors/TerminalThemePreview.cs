@@ -8,7 +8,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     internal sealed class TerminalThemePreview : VisualElement
     {
         private readonly VisualElement _surface = new() { name = "PreviewSurface" };
-        private readonly Label _command = new("› spawn goblin 3") { name = "PreviewCommand" };
+        private readonly Label _prompt = new("›") { name = "PreviewPrompt" };
+        private readonly Label _command = new("spawn goblin 3") { name = "PreviewCommand" };
         private readonly Label _message = new("Spawned 3 goblins");
         private readonly Label _warning = new("▲ Path blocked");
         private readonly Label _error = new("■ Missing target") { name = "PreviewError" };
@@ -34,7 +35,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             Add(backdrop);
             _surface.AddToClassList("dx-preview-log");
             backdrop.Add(_surface);
-            _surface.Add(_command);
+            VisualElement echo = new();
+            echo.AddToClassList("dx-row");
+            echo.Add(_prompt);
+            echo.Add(_command);
+            _surface.Add(echo);
             _surface.Add(_message);
             _surface.Add(_warning);
             _surface.Add(_error);
@@ -43,7 +48,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         internal void Apply(IReadOnlyDictionary<string, Color> colors)
         {
             _surface.style.backgroundColor = colors["surface"];
-            _command.style.color = colors["accent"];
+            _prompt.style.color = colors["accent"];
+            _command.style.color = colors["accent-soft"];
             _message.style.color = colors["ink-body"];
             _warning.style.color = colors["warning"];
             _error.style.color = colors["error-text"];

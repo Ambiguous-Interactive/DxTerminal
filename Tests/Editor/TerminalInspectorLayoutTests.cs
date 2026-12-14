@@ -758,8 +758,22 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)), "The picker wrote its last value");
                             Assert.That(hex.text, Is.EqualTo("#12345678"), "The label reflects the bound value");
                             yield return null;
-                            Assert.That((Color32)contents.Q<Label>("PreviewCommand").resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
+                            Label prompt = contents.Q<Label>("PreviewPrompt");
+                            Label command = contents.Q<Label>("PreviewCommand");
+                            Assert.That((Color32)prompt.resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
+                            Assert.That((Color32)command.resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["accent-soft"]));
+                            Assert.That(prompt.worldBound.xMax, Is.LessThanOrEqualTo(command.worldBound.xMin));
                             Assert.That((Color32)contents.Q("accent-swatch").resolvedStyle.backgroundColor, Is.EqualTo(new Color32(18, 52, 86, 255)));
+
+                            Color32 echo = new(43, 92, 205, 255);
+                            contents.Q<ColorField>("accent-soft-picker").value = echo;
+                            framesLeft = 120;
+                            while (0 < framesLeft-- && !echo.Equals((Color32)command.resolvedStyle.color))
+                            {
+                                yield return null;
+                            }
+                            Assert.That((Color32)command.resolvedStyle.color, Is.EqualTo(echo));
+                            Assert.That((Color32)prompt.resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
                         }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
                         if (item == palette)

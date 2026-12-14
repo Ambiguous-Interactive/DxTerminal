@@ -502,6 +502,11 @@
     white-space: normal;
 }
 
+.dx-inspector .dx-preview-log #PreviewPrompt {
+    flex-shrink: 0;
+    padding-right: 0;
+}
+
 .dx-inspector .dx-result {
     display: none;
     width: 48px;
