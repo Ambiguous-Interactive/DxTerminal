@@ -2425,13 +2425,26 @@
             TextField field = _terminal._commandInput;
             field.value = TargetInputLine;
             field.Focus();
-            yield return SelectTextRange(field, TargetInputLine.Length, TargetInputLine.Length);
-
             _terminal.SetCursorBlinkPaused(true);
-            yield return CaptureSurface(scenario + "-terminal", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
-            AssertAcceptable(_lastOutcome);
-            TextSelectionFixture.PrepareCaret(field);
-            Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+            string terminalFrame = scenario + "-terminal";
+            RenderTexture target = AttachRenderTarget(terminalFrame, TargetCaptureWidth, TargetCaptureHeight);
+            try
+            {
+                // Unity 2022.3 can reset selection while switching the panel to the capture size.
+                yield return SettleRenders();
+                yield return SelectTextRange(field, TargetInputLine.Length, TargetInputLine.Length);
+                yield return SettleRenders();
+                _lastOutcome = FinishCapture(terminalFrame, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+                TextSelectionFixture.PrepareCaret(field);
+                Assert.That(field.value, Is.EqualTo(TargetInputLine));
+                Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+                Assert.That(field.selectIndex, Is.EqualTo(TargetInputLine.Length), "The capture has no active selection");
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
 
             SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
             yield return WaitSeconds(SimulatedClickSeconds);

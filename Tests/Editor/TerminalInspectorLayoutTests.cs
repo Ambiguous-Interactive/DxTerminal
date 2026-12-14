@@ -518,10 +518,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 VisualElement contents = TerminalSettingsEditor.Fields(serialized, projectPage);
                 List<string> bound = new();
                 contents
-                    .Query<BindableElement>()
-                    .ForEach(field =>
+                    .Query<VisualElement>()
+                    .ForEach(element =>
                     {
-                        if (!string.IsNullOrEmpty(field.bindingPath))
+                        // PropertyField implements IBindable directly for the two serialized lists.
+                        if (element is IBindable field && !string.IsNullOrEmpty(field.bindingPath))
                         {
                             bound.Add(field.bindingPath);
                         }
