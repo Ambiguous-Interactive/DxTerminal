@@ -6,6 +6,7 @@
     internal static class LegacyThemeStyles
     {
         private const string LegacyClass = "dxt-legacy";
+        private const string SolidHeader = "dxt-solid-header";
         private const string SolidResults = "dxt-solid-results";
 
         private static readonly CustomStyleProperty<Color>[] SemanticColors =
@@ -32,6 +33,8 @@
         private static readonly CustomStyleProperty<Color> HoverFill = new("--button-hover-bg");
         private static readonly CustomStyleProperty<Color> SelectedFill = new("--button-selected-bg");
 
+        private static readonly CustomStyleProperty<Color> InputFill = new("--input-field-bg");
+        private static readonly CustomStyleProperty<Color> Caret = new("--caret-color");
         private static readonly CustomStyleProperty<Color> LegacyInk = new("--input-text-color");
         private static readonly CustomStyleProperty<Color> LegacyError = new("--text-error");
         private static readonly CustomStyleProperty<Color> HoverInk = new("--button-hover-text");
@@ -40,9 +43,32 @@
         private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White, string StrongDetail)[] ControlColors =
         {
             (new("--button-text"), null, "dxt-card-black", "dxt-card-white", "dxt-strong-detail"),
-            (LegacyInk, new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white", null),
+            (LegacyInk, InputFill, "dxt-field-black", "dxt-field-white", null),
             (SelectedInk, SelectedFill, "dxt-choice-black", "dxt-choice-white", "dxt-selected-detail"),
             (HoverInk, HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
+        };
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] CompletionColors =
+        {
+            (LegacyInk, null, "dxt-completion-name-black", "dxt-completion-name-white"),
+            (Detail, null, "dxt-completion-help-black", "dxt-completion-help-white"),
+            (new("--button-text"), CardFill, "dxt-completion-button-black", "dxt-completion-button-white"),
+            (HoverInk, HoverFill, "dxt-completion-hover-black", "dxt-completion-hover-white"),
+            (SelectedInk, SelectedFill, "dxt-completion-selection-black", "dxt-completion-selection-white"),
+        };
+
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] HeaderColors =
+        {
+            (Detail, null, "dxt-header-detail-black", "dxt-header-detail-white"),
+            (new("--text-message"), null, "dxt-header-button-black", "dxt-header-button-white"),
+            (LegacyInk, null, "dxt-header-active-black", "dxt-header-active-white"),
+            (LegacyInk, InputFill, "dxt-header-search-black", "dxt-header-search-white"),
+            (Detail, InputFill, "dxt-header-hint-black", "dxt-header-hint-white"),
+            (LegacyInk, CardFill, "dxt-header-chip-black", "dxt-header-chip-white"),
+            (Detail, CardFill, "dxt-header-dot-black", "dxt-header-dot-white"),
+            (new("--text-warning"), CardFill, "dxt-header-warning-black", "dxt-header-warning-white"),
+            (LegacyError, CardFill, "dxt-header-error-black", "dxt-header-error-white"),
+            (HoverInk, HoverFill, "dxt-header-hover-black", "dxt-header-hover-white"),
         };
 
         private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] WatchColors =
@@ -59,7 +85,7 @@
         {
             TerminalFill,
             CardFill,
-            new("--input-field-bg"),
+            InputFill,
             SelectedFill,
             HoverFill,
             new("--scroll-bg"),
@@ -75,7 +101,7 @@
             Detail,
             LegacyError,
             new("--scroll-color"),
-            new("--caret-color"),
+            Caret,
         };
 
         private static bool _reportedLegacyTheme;
@@ -84,6 +110,53 @@
         {
             root.AddToClassList(LegacyClass);
             root.RegisterCallback<CustomStyleResolvedEvent>(Apply);
+        }
+
+        internal static bool TryApplyInput(VisualElement root, ICustomStyle styles, out (Color Command, Color Muted, Color Error) colors)
+        {
+            Color panel = default;
+            Color field = default;
+            Color original = default;
+            bool classic =
+                !HasSemanticColors(styles)
+                && styles.TryGetValue(TerminalFill, out panel)
+                && styles.TryGetValue(InputFill, out field)
+                && styles.TryGetValue(LegacyInk, out original);
+            Color command = ApplyColor(original, "dxt-command-black", "dxt-command-white");
+            Color muted = ApplyColor(styles.TryGetValue(Detail, out Color detail) ? detail : original, "dxt-input-hint-black", "dxt-input-hint-white");
+            if (root.ClassListContains("palette-root"))
+            {
+                ApplyColor(styles.TryGetValue(Caret, out Color prompt) ? prompt : original, "dxt-prompt-black", "dxt-prompt-white");
+            }
+            if (!classic)
+            {
+                colors = default;
+                return false;
+            }
+
+            Color error = styles.TryGetValue(LegacyError, out Color warning) ? ThemeContrast.LogInk(warning, panel, field) : command;
+            colors = (command, muted, error);
+            return true;
+
+            Color ApplyColor(Color source, string black, string white)
+            {
+                Color text = classic ? ThemeContrast.FieldText(source, panel, field) : source;
+                bool changed = !text.Equals(source);
+                root.EnableInClassList(black, changed && text.Equals(Color.black));
+                root.EnableInClassList(white, changed && text.Equals(Color.white));
+                return text;
+            }
+        }
+
+        internal static (Color Command, Color Muted, Color Error) PreviewText(ICustomStyle styles, Color ink, Color error)
+        {
+            // Inline tags override the text color inherited from the card.
+            if (styles.TryGetValue(TerminalFill, out Color terminal) && styles.TryGetValue(CardFill, out Color card))
+            {
+                Color? field = styles.TryGetValue(InputFill, out Color background) ? background : null;
+                return ThemeContrast.PreviewText(ink, error, terminal, card, field);
+            }
+            return (ink, ink, error);
         }
 
         internal static (Color Ink, Color Error) ApplyValidation(VisualElement bar, ICustomStyle styles, Color ink, Color error)
@@ -128,7 +201,13 @@
             bool semantic = HasSemanticColors(styles);
             root.EnableInClassList(LegacyClass, !semantic);
             bool palette = root.ClassListContains("palette-root");
-            if (palette || root.ClassListContains("terminal-root"))
+            bool terminal = root.ClassListContains("terminal-root");
+            if (terminal)
+            {
+                ApplyPanelContrast(root, styles, semantic, "TerminalHeader", SolidHeader, InputFill, HeaderColors);
+                ApplyPanelContrast(root, styles, semantic, "CompletionPanel", "dxt-solid-completion", SelectedFill, CompletionColors);
+            }
+            if (palette || terminal)
             {
                 ApplyControlContrast(root, styles, semantic, palette);
             }
@@ -149,6 +228,51 @@
                     Debug.LogWarning("A legacy terminal theme is in use. Convert its colors to semantic roles.");
                     return;
                 }
+            }
+        }
+
+        private static void ApplyPanelContrast(
+            VisualElement root,
+            ICustomStyle styles,
+            bool semantic,
+            string name,
+            string marker,
+            CustomStyleProperty<Color> background,
+            (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] colors
+        )
+        {
+            Color panel = default;
+            Color card = default;
+            Color hover = default;
+            Color control = default;
+            bool available =
+                !semantic
+                && styles.TryGetValue(TerminalFill, out panel)
+                && styles.TryGetValue(CardFill, out card)
+                && styles.TryGetValue(HoverFill, out hover)
+                && styles.TryGetValue(background, out control);
+            Color surface = available ? ThemeContrast.ControlSurface(panel, card, hover, control) : panel;
+            bool solid = surface.a != panel.a;
+            if (solid || root.ClassListContains(marker))
+            {
+                VisualElement target = root.Q(name);
+                if (target != null)
+                {
+                    target.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(marker, solid);
+                }
+            }
+
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in colors)
+            {
+                ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
+                if (available && styles.TryGetValue(text, out Color foreground))
+                {
+                    Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
+                    ink = ThemeContrast.ChooseInk(foreground, surface, layer);
+                }
+                root.EnableInClassList(black, ink == ThemeContrast.TextInk.Black);
+                root.EnableInClassList(white, ink == ThemeContrast.TextInk.White);
             }
         }
 

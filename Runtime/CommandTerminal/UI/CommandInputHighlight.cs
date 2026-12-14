@@ -6,6 +6,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System.Text;
     using Backend;
     using Helper;
+    using Themes;
     using UnityEngine;
     using UnityEngine.UIElements;
     using CommandSyntaxRole = Backend.CommandSyntaxClassifier.CommandSyntaxRole;
@@ -342,7 +343,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private void OnCustomStyleResolved(CustomStyleResolvedEvent evt)
         {
-            _palette.Apply(evt.customStyle);
+            // Inline tags must use the same corrected colors as native text.
+            if (LegacyThemeStyles.TryApplyInput((VisualElement)evt.currentTarget, evt.customStyle, out (Color Command, Color Muted, Color Error) classic))
+            {
+                _palette.ApplyClassic(classic);
+            }
+            else
+            {
+                _palette.Apply(evt.customStyle);
+            }
+
             _label.style.color = _palette.Ink;
             _labelDirty = true;
             _geometryChanged = true;
@@ -574,10 +584,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return ApplyColors(ink, inkBody, muted, number, text, choice, error, Read(styles, AccentProperty, number));
             }
 
-            internal void ApplyClassic((Color Command, Color Muted, Color Error) colors)
+            internal bool ApplyClassic((Color Command, Color Muted, Color Error) colors)
             {
                 Color ink = colors.Command;
-                ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error, ink);
+                return ApplyColors(ink, ink, colors.Muted, ink, ink, ink, colors.Error, ink);
             }
 
             internal void AppendHighlighted(StringBuilder builder, string line, List<CommandSyntaxSpan> spans, bool forceBold, string monoTag, int regularColumns)

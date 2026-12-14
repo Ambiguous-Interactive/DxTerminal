@@ -485,7 +485,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Submit(root.Q<Button>("ActionGroup-Preview"));
                 yield return Settle();
                 CustomStyleProperty<Color> text = new("--button-text");
-                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme", "berry-smoothie-theme" })
                 {
                     _terminal.SetTheme(theme);
                     yield return Settle();
@@ -502,6 +502,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         _ => original,
                     };
                     Assert.AreEqual((Color32)expected, (Color32)title.resolvedStyle.color, theme);
+                    Label preview = root.Q("ActionCard-probe-color").Q<Label>("ActionPreviewLine");
+                    Color fieldInk = preview.resolvedStyle.color;
+                    Color terminal = ThemeColor.Read(root, "--terminal-bg");
+                    Color card = ThemeColor.Read(root, "--button-bg");
+                    Color field = ThemeColor.Read(root, "--input-field-bg");
+                    Assert.That(preview.text, Does.Contain($"<color=#{ColorUtility.ToHtmlStringRGBA(fieldInk)}>"), theme);
+                    Assert.That(ThemeContrast.Measure(fieldInk, terminal, card, field).Ratio, Is.GreaterThanOrEqualTo(4.5), theme);
                     if (!string.Equals(theme, "dracula-theme", StringComparison.Ordinal))
                     {
                         Assert.AreNotEqual((Color32)expected, (Color32)original, "Keep the terminal's original foreground outside Actions.");
@@ -621,6 +628,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             finally
             {
                 handle.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicRunFocusStaysDistinctFromAnUnavailableCard()
+        {
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
+            CommandTier originalTier = Terminal.Shell.ActiveTier;
+            Terminal.Shell.ActiveTier = CommandTier.Player;
+            CommandRegistrationHandle allowed = default;
+            CommandRegistrationHandle blocked = default;
+            try
+            {
+                CommandBuilder play = CommandBuilder.Create("play-probe").Group("Contrast").Tier(CommandTier.Player).Handler((_, _) => { });
+                CommandBuilder test = CommandBuilder.Create("test-probe").Group("Contrast").Tier(CommandTier.Tester).Handler((_, _) => { });
+                Assert.That(Terminal.Shell.AddCommand(play, out allowed), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(test, out blocked), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 1280f;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Contrast"));
+                yield return Settle();
+
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Button active = root.Q("ActionCard-play-probe").Q<Button>("ActionRunButton");
+                    Button disabled = root.Q("ActionCard-test-probe").Q<Button>("ActionRunButton");
+                    active.Focus();
+                    yield return Settle();
+                    CheckRunFocus(active, "--button-bg", "--button-text");
+                    Assert.That(disabled.enabledInHierarchy, Is.False, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopColor.a, Is.Zero, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopWidth, Is.EqualTo(active.resolvedStyle.borderTopWidth), theme);
+                    Assert.AreEqual((Color32)active.resolvedStyle.color, (Color32)disabled.resolvedStyle.color, theme);
+                    Assert.That(disabled.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                }
+            }
+            finally
+            {
+                Terminal.Shell.ActiveTier = originalTier;
+                blocked?.Dispose();
+                allowed?.Dispose();
             }
         }
 
@@ -758,6 +810,44 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                _terminal.smallTerminalRatio = 0.1f;
+                _terminal.SetState(TerminalState.OpenSmall);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 640f;
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
+
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
+                Rect screen = new(0f, 0f, 640f, 480f);
+                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
+                Rect safe = new(0f, 0f, 640f, 100f);
+                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
+
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GamepadHintsFollowRemappedBindingsAndLeaveWithTheController()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
@@ -793,44 +883,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminalObject.GetComponent<TerminalPlayerInputController>().enabled = false;
                 yield return Settle();
                 Assert.That(root.Q("ActionPadHints"), Is.Null);
-            }
-            finally
-            {
-                if (pad.added)
-                {
-                    InputSystem.RemoveDevice(pad);
-                }
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
-        {
-            Gamepad pad = InputSystem.AddDevice<Gamepad>();
-            try
-            {
-                yield return SpawnTerminalWithPlayerInput(shipped: true);
-                _terminal.smallTerminalRatio = 0.1f;
-                _terminal.SetState(TerminalState.OpenSmall);
-                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
-                root.style.width = 640f;
-                yield return Settle();
-                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
-                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
-
-                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
-                VisualElement hints = root.Q("ActionPadHints");
-                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
-                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
-                Rect screen = new(0f, 0f, 640f, 480f);
-                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
-                Rect safe = new(0f, 0f, 640f, 100f);
-                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
-
-                InputSystem.RemoveDevice(pad);
-                yield return Settle();
-                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
             }
             finally
             {
