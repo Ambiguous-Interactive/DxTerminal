@@ -466,6 +466,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ChangingTabsKeepsPinsHiddenUntilThereIsRoom()
+        {
+            yield return SpawnTerminal(open: true);
+            VisualElement frame = new();
+            frame.style.position = Position.Absolute;
+            frame.style.width = 640;
+            frame.style.height = 360;
+            _terminal._uiDocument.rootVisualElement.Add(frame);
+            VisualElement tab = new();
+            tab.style.flexGrow = 1;
+            frame.Add(tab);
+            TerminalWatchesView view = new(tab, frame, null);
+            CommandWatchRegistry registry = new();
+            Assert.That(registry.SetPinned("fps", true), Is.True);
+            view.RefreshIfNeeded(registry, CommandTier.Developer, true, 6, TerminalHudCorner.BottomRight);
+            view.SetVisible(true);
+            yield return null;
+            yield return null;
+            Assert.That(view.HudRoot.visible, Is.True);
+            view.SetHudInsets(new Vector4(0f, 0f, 0f, 350f));
+            yield return null;
+            yield return null;
+            Assert.That(view.HudRoot.visible, Is.False);
+            view.SetVisible(false);
+            yield return null;
+            yield return null;
+            Assert.That(view.HudRoot.visible, Is.False, "Leaving Watches must keep the pin inside the available space.");
+            view.SetHudInsets(Vector4.zero);
+            yield return null;
+            yield return null;
+            Assert.That(view.HudRoot.visible, Is.True);
+            Assert.That(frame.worldBound.Contains(view.HudRoot.worldBound.center), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator PinnedValuesLeaveRoomForTheWatchesTableInEveryCorner()
         {
             yield return SpawnTerminal(open: true);
