@@ -39,7 +39,9 @@ recommended release profile keeps player commands and omits the terminal UI.
 ### Platforms and requirements
 
 The source package supports Unity 2021.3 and later. Use the built-in Input Manager for keyboard control or Unity's Input System for the supplied gamepad bindings. Test the controls
-on your target device. WebGL clipboard access depends on browser permissions.
+on your target device.
+
+DxTerminal skips clipboard writes on WebGL and tvOS. A browser can supply text during a paste gesture.
 
 - Standalone and WebGL players can use keyboard input.
 - Mobile games can use touch input and the on-screen keyboard.

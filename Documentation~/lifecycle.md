@@ -17,7 +17,7 @@ opens. In Edit Mode, check that the shell exists before using it.
 | Operation                              | Effect on commands                                                                                              |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Terminal.Reset()`                     | Clears the log, history and shell variables. Registered commands remain.                                        |
-| **Reset State On Init** on a terminal  | Can replace the shell during startup. An enabled `TerminalCommandBehaviour` registers again on the replacement. |
+| **Reset state on start** in Settings   | Can replace the shell during startup. An enabled `TerminalCommandBehaviour` registers again on the replacement. |
 | Disable or destroy a command component | The base class disposes the handles it owns. Other registrations remain.                                        |
 
 Moving a one-time registration to `Start` still depends on component order. If you override `OnEnable` or `OnDisable`, call the base implementation to keep the subscription and
