@@ -486,6 +486,7 @@
 .terminal-root--narrow .terminal-search .terminal-button,
 .terminal-root--narrow .terminal-severities .terminal-button,
 .terminal-root--narrow .input-container .terminal-button,
+.terminal-root--narrow .terminal-help-select-button,
 .terminal-root--narrow .autocomplete-popup .terminal-button {
     min-width: 44px;
     min-height: 44px;
@@ -1290,6 +1291,13 @@
     padding: 0;
 }
 
+.terminal-button {
+    margin: 4px 2px;
+    padding: 0 4px;
+    border-radius: 4px;
+    border-width: 0;
+}
+
 .terminal-help-card {
     flex-grow: 1;
     flex-shrink: 1;
@@ -1348,7 +1356,8 @@
     color: var(--dxt-ink-muted);
 }
 
-.terminal-help-select-button:hover {
+.terminal-help-select-button:hover,
+.terminal-help-select-button:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
@@ -1401,13 +1410,6 @@
     background-color: var(--dxt-surface);
     white-space: normal;
     padding: 2px 4px;
-}
-
-.terminal-button {
-    margin: 4px 2px;
-    padding: 0 4px;
-    border-radius: 4px;
-    border-width: 0;
 }
 
 .terminal-header-controls .terminal-control-text,
@@ -2021,6 +2023,7 @@
 }
 
 /* Focus is an accent ring, never the selection fill: status glyphs sit on chips (#472 rule 2). */
+.terminal-help-select-button:focus,
 .terminal-log-row__trace-actions .terminal-button:focus,
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
