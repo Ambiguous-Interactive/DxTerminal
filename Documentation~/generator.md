@@ -31,6 +31,8 @@ resolved by name. These include private methods on non-partial classes and comma
 Omitting a catalog entry does not erase a handler from a managed assembly. Other callers or preservation rules can still keep the method. Commands registered by a builder follow
 the registration code in your game.
 
+See [Build profiles](build-profiles.md) to set command tiers for each build and choose a profile in CI.
+
 ## Rules of thumb
 
 - Keep handlers needed in the player in runtime assemblies. Include `CommandExecutionContexts.Player` when specifying contexts. The obsolete `EditorOnly = true` excludes the
