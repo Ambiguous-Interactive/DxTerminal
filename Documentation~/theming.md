@@ -12,6 +12,16 @@ references. The theme picker shows the lowest text contrast for themes that keep
 
 `list-themes` and `list-fonts` print every entry in the active packs.
 
+### Check your theme colors
+
+Select one theme asset. For an older asset, use **Convert legacy theme** to create a copy with color roles. Keep the original until you have compared the two.
+
+1. In **Live preview**, turn **Bright scene** on and off to check the prompt and log against a light and a dark background.
+2. Edit a role with its color picker. The **WCAG** column shows the ratio for the weakest pair relative to its threshold. **APCA** shows lightness contrast for the same pair. Hover
+   over a result to see the details.
+3. Select **Repair failing roles** to adjust colors on this asset. Review the result in the preview and in your scene. Use **Undo** to restore the previous values.
+4. If a role still fails, check the background color and opacity. The inspector tests black, gray and white backgrounds. A game scene can have other colors.
+
 ### Keep selected font styles
 
 On a font pack, use **Add fonts** to import references from a folder. Leave **Styles** empty to include every style. To remove references, expand **Remove fonts**, choose the
