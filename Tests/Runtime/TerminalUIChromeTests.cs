@@ -710,9 +710,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Label clear = header.Q("LogSearchClear").Q<Label>("TerminalControlText");
             Terminal.Buffer.HandleLog("check", string.Empty, TerminalLogType.Message);
             header.Q<TextField>("LogSearchInput").value = "check";
-            foreach (string path in new[] { "Press_Start_2P/PressStart2P-Regular", "Fira_Mono/FiraMono-Regular" })
+            TerminalFontPack pack = LoadAsset<TerminalFontPack>("Packs/Fonts/Everything-All.asset");
+            Assert.That(pack != null, Is.True);
+            string[] paths =
             {
-                _terminal.SetFont(LoadAsset<Font>("Fonts/" + path + ".ttf"));
+                "Press_Start_2P/PressStart2P-Regular",
+                "Fira_Mono/FiraMono-Regular",
+                "Cousine/Cousine-Regular",
+                "Roboto_Condensed/static/RobotoCondensed-Medium",
+                "Roboto_Condensed/static/RobotoCondensed-Regular",
+                "Roboto_Mono/static/RobotoMono-Medium",
+                "Roboto_Mono/static/RobotoMono-Regular",
+            };
+            foreach (string path in paths)
+            {
+                Font face = LoadAsset<Font>("Fonts/" + path + ".ttf");
+                Assert.That(face != null, Is.True, path);
+                Assert.That(pack.Fonts, Does.Contain(face), path);
+                Assert.That(face.HasCharacter('A'), Is.True, path);
+                _terminal.SetFont(face);
+                Assert.That(_terminal.CurrentFont, Is.EqualTo(face), path);
                 yield return WaitForRefresh();
                 yield return WaitForRefresh();
                 Assert.That(field.value, Is.EqualTo(Draft), path);
