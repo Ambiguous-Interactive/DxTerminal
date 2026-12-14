@@ -655,6 +655,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             GameObject owner = new("Quick launch");
             owner.SetActive(false);
             CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            TerminalThemeAsset legacy = ScriptableObject.CreateInstance<TerminalThemeAsset>();
             TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
             TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
             Host host = ScriptableObject.CreateInstance<Host>();
@@ -662,7 +664,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             {
                 host.Mount();
                 Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
-                foreach (Object item in new Object[] { palette, fonts, themes })
+                foreach (Object item in new Object[] { palette, theme, legacy, fonts, themes })
                 {
                     UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(item);
                     try
@@ -676,6 +678,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             Assert.That(contents.Q<FloatField>("rowHeight").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.rowHeight)));
                             Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
                         }
+                        else if (item == theme)
+                        {
+                            Assert.That(contents.Q<Button>("RepairContrast"), Is.Not.Null);
+                            Assert.That(contents.Query<ColorField>().ToList(), Has.Count.EqualTo(21));
+                            Assert.That(contents.Q<Label>("ink-body-wcag"), Is.Not.Null);
+                            Assert.That(contents.Q<Label>("ink-body-apca"), Is.Not.Null);
+                        }
+                        else if (item == legacy)
+                        {
+                            Assert.That(contents.Q<Button>("ConvertLegacy"), Is.Not.Null);
+                        }
                         else
                         {
                             Assert.That(contents.Q<Button>("Sort"), Is.Not.Null);
@@ -684,7 +697,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
                         host.Surface.Add(contents);
                         contents.Bind(editor.serializedObject);
-                        foreach (int width in new[] { 300, 360, 480 })
+                        foreach (int width in item == theme ? new[] { 300, 360, 480, 640, 960, 300 } : new[] { 300, 360, 480 })
                         {
                             host.SetWidth(contents, width);
                             yield return null;
@@ -694,6 +707,73 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             {
                                 yield return CheckExpansion(contents, width, "Session", "Override", 6);
                             }
+                            if (item == theme)
+                            {
+                                VisualElement preview = contents.Q("RolePreview");
+                                Assert.That(preview, Is.Not.Null);
+                                VisualElement table = contents.Q("Color roles");
+                                if (640 <= width)
+                                {
+                                    Assert.That(table.worldBound.xMax, Is.LessThanOrEqualTo(preview.worldBound.xMin));
+                                }
+                                else
+                                {
+                                    Assert.That(preview.worldBound.yMax, Is.LessThanOrEqualTo(table.worldBound.yMin));
+                                }
+                                Assert.That(preview.Q<Button>("RepairContrast"), Is.Not.Null);
+                                Assert.That(contents.Q("ink-hex").worldBound.yMax, Is.LessThanOrEqualTo(contents.Q("surface-hex").worldBound.yMin));
+                                Assert.That(contents.Q<Label>("ink-body-result").text, Is.EqualTo("Pass"));
+                                Assert.That(contents.Q<Label>("ink-body-result").resolvedStyle.display, Is.EqualTo(640 <= width ? DisplayStyle.Flex : DisplayStyle.None));
+                                Assert.That((Color32)contents.Q<Label>("PreviewError").resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["error-text"]));
+                                Assert.That(contents.Query(className: "dx-role-swatch").ToList(), Has.Count.EqualTo(21));
+                                VisualElement chip = contents.Q("accent-swatch");
+                                Color accent = theme.ReadRoleColors()["accent"];
+                                Assert.That(chip.worldBound.width, Is.GreaterThanOrEqualTo(18f));
+                                Assert.That(chip.worldBound.height, Is.GreaterThanOrEqualTo(18f));
+                                Assert.That(chip.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                                Assert.That((Color32)chip.resolvedStyle.backgroundColor, Is.EqualTo((Color32)accent));
+                                Assert.That(contents.Q<Label>("accent-hex").text, Is.EqualTo("#" + ColorUtility.ToHtmlStringRGB(accent)));
+                                Color surface = theme.ReadRoleColors()["surface"];
+                                Assert.That(contents.Q<Label>("surface-hex").text, Is.EqualTo("#" + ColorUtility.ToHtmlStringRGBA(surface)));
+                                Assert.That(contents.Q<ColorField>("accent-picker").bindingPath, Does.EndWith("._accent"));
+                            }
+                        }
+                        if (item == theme)
+                        {
+                            VisualElement backdrop = contents.Q("PreviewBackdrop");
+                            Assert.That(backdrop.resolvedStyle.backgroundColor, Is.EqualTo(Color.black));
+                            contents.Q<Toggle>("PreviewBright").value = true;
+                            yield return null;
+                            Assert.That(backdrop.resolvedStyle.backgroundColor, Is.EqualTo(Color.white));
+                            ColorField picker = contents.Q<ColorField>("accent-picker");
+                            Label hex = contents.Q<Label>("accent-hex");
+                            Assert.That((Color32)picker.value, Is.EqualTo((Color32)theme.ReadRoleColors()["accent"]), "Initial binding");
+                            picker.value = new Color32(40, 50, 60, 255);
+                            picker.value = new Color32(18, 52, 86, 120);
+                            int framesLeft = 120;
+                            while (0 < framesLeft-- && !string.Equals(hex.text, "#12345678", System.StringComparison.Ordinal))
+                            {
+                                yield return null;
+                            }
+                            Assert.That((Color32)theme.ReadRoleColors()["accent"], Is.EqualTo(new Color32(18, 52, 86, 120)), "The picker wrote its last value");
+                            Assert.That(hex.text, Is.EqualTo("#12345678"), "The label reflects the bound value");
+                            yield return null;
+                            Label prompt = contents.Q<Label>("PreviewPrompt");
+                            Label command = contents.Q<Label>("PreviewCommand");
+                            Assert.That((Color32)prompt.resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
+                            Assert.That((Color32)command.resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["accent-soft"]));
+                            Assert.That(prompt.worldBound.xMax, Is.LessThanOrEqualTo(command.worldBound.xMin));
+                            Assert.That((Color32)contents.Q("accent-swatch").resolvedStyle.backgroundColor, Is.EqualTo(new Color32(18, 52, 86, 255)));
+
+                            Color32 echo = new(43, 92, 205, 255);
+                            contents.Q<ColorField>("accent-soft-picker").value = echo;
+                            framesLeft = 120;
+                            while (0 < framesLeft-- && !echo.Equals((Color32)command.resolvedStyle.color))
+                            {
+                                yield return null;
+                            }
+                            Assert.That((Color32)command.resolvedStyle.color, Is.EqualTo(echo));
+                            Assert.That((Color32)prompt.resolvedStyle.color, Is.EqualTo(new Color32(18, 52, 86, 120)));
                         }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
                         if (item == palette)
@@ -727,6 +807,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 host.Release();
                 Object.DestroyImmediate(themes);
                 Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(legacy);
+                Object.DestroyImmediate(theme);
                 Object.DestroyImmediate(owner);
             }
         }
@@ -777,6 +859,34 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Object.DestroyImmediate(bold);
                 Object.DestroyImmediate(italic);
                 Object.DestroyImmediate(semibold);
+            }
+        }
+
+        [Test]
+        public void RepairCanBeUndoneAndPreservesTheThemeSurface()
+        {
+            TerminalThemeAsset theme = TerminalThemeAsset.CreateSemantic();
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(theme);
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Color surface = theme.ReadRoleColors()["surface"];
+                SerializedProperty ink = editor.serializedObject.FindProperty(TerminalThemeAsset.RolesPropertyName).FindPropertyRelative("_inkBody");
+                ink.colorValue = surface;
+                editor.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+                string broken = theme.BuildUss();
+                Assert.That(((TerminalThemeAssetEditor)editor).RepairContrast(), Is.True);
+                Assert.That(theme.ReadRoleColors()["surface"], Is.EqualTo(surface));
+                Assert.That(theme.ReadRoleColors()["ink-body"], Is.Not.EqualTo(surface));
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(theme.BuildUss(), Is.EqualTo(broken));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(theme);
             }
         }
 
@@ -836,6 +946,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet),
                 Is.EquivalentTo(new[] { "dx-dark-theme", "dx-paper-theme", "dx-high-contrast-theme", "phosphor-theme" })
             );
+        }
+
+        [Test]
+        public void ContrastTableKeepsApcaPolarity()
+        {
+            Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));
+            Assert.That(RoleContrast.Apca(Color.white, Color.black), Is.EqualTo(-107.88).Within(0.01));
+            Assert.That(RoleContrast.Apca(Color.gray, Color.gray), Is.Zero);
         }
 
         private sealed class Host : EditorWindow
