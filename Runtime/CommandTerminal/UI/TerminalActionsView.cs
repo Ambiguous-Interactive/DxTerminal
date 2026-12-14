@@ -442,15 +442,36 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 ActionGroup group = _groups[i];
                 string groupName = group.Name;
+                int count = group.Cards.Count;
+                string total = count == 1 ? "1 action" : $"{count} actions";
                 Button button = new Button(() =>
                 {
                     SelectGroup(groupName, shell, context);
                 })
                 {
                     name = $"ActionGroup-{groupName}",
-                    text = $"{groupName} ({group.Cards.Count})",
+                    tooltip = $"{groupName} ({count})",
                 };
                 button.AddToClassList("terminal-actions-group");
+                Label title = new(groupName)
+                {
+                    name = "ActionGroupName",
+                    enableRichText = false,
+                    pickingMode = PickingMode.Ignore,
+                };
+                title.AddToClassList("terminal-actions-group-name");
+                button.Add(title);
+
+                Label badge = new(count.ToString(CultureInfo.InvariantCulture)) { name = "ActionGroupCount", pickingMode = PickingMode.Ignore };
+                badge.AddToClassList("terminal-actions-group-detail");
+                badge.AddToClassList("terminal-actions-group-count");
+                button.Add(badge);
+
+                // On narrow screens, show the action count below the group name.
+                Label summary = new(total) { name = "ActionGroupSummary", pickingMode = PickingMode.Ignore };
+                summary.AddToClassList("terminal-actions-group-detail");
+                summary.AddToClassList("terminal-actions-group-summary");
+                button.Add(summary);
                 if (string.Equals(groupName, _selectedGroup, StringComparison.OrdinalIgnoreCase))
                 {
                     button.AddToClassList("terminal-actions-group--active");
