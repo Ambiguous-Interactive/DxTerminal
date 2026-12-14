@@ -149,6 +149,10 @@
     color: var(--text-shell);
 }
 
+.dxt-legacy .terminal-search-field > .terminal-search-key {
+    border-color: var(--button-bg);
+}
+
 .dxt-legacy .terminal-search-field > #unity-text-input > .unity-text-element {
     color: var(--input-text-color);
 }
