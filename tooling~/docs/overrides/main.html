@@ -12,6 +12,7 @@
   {% if page and page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url | e }}">{% endif %}
   {% if page and page.is_homepage %}
     <link rel="preload" href="assets/fonts/Space_Grotesk/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="stylesheet" href="assets/demo-themes.css">
     <script type="module" src="assets/demo.js"></script>
   {% elif page and page.file.src_uri == "screenshots.md" %}
     <link rel="stylesheet" href="assets/captures.css">
@@ -53,11 +54,21 @@
             <button type="button" data-pane="actions" aria-controls="dx-actions" aria-pressed="false">Actions</button>
             <button type="button" data-pane="watches" aria-controls="dx-watches" aria-pressed="false">Watches</button>
           </div>
-          <span class="dx-tag">Browser demo</span>
+          <span class="dx-tag"><span>Browser </span>demo</span>
+          <label class="dx-paint" title="Preview a terminal theme" hidden>
+            {% include ".icons/material/palette-outline.svg" %}
+            <select id="dx-demo-theme" aria-label="Demo theme">
+              <option value="">Match page</option>
+              <option value="dx-dark-theme">Dx Dark</option>
+              <option value="dx-paper-theme">Dx Paper</option>
+              <option value="phosphor-theme">Phosphor</option>
+              <option value="dx-high-contrast-theme">Dx High Contrast</option>
+            </select>
+          </label>
         </div>
         <div id="dx-console">
           <div id="dx-log" role="log" tabindex="0" aria-label="Command results">
-            <div><time>12:34:56</time><span>·</span><span>Scene “Arena_02” loaded in 412 ms</span></div>
+            <div><time>12:34:56</time><span>·</span><span>Scene “Arena_02” loaded in 412&nbsp;ms</span></div>
             <div class="dx-request"><time>12:34:57</time><span>›</span><span>spawn <b>goblin</b> <em>3</em></span></div>
             <div><time>12:34:57</time><span>·</span><span>Spawned 3 × goblin</span></div>
             <div class="dx-warning"><time>12:34:58</time><span>▲</span><span>Ally health is low</span></div>
@@ -79,6 +90,7 @@
               <option>self</option><option selected>ally</option><option>enemy</option>
             </select>
           </label>
+          <output id="dx-preview" for="heal-amount heal-target" aria-label="Command preview"></output>
           <button type="submit">Run heal</button>
         </form>
         <div id="dx-watches" hidden>
@@ -129,9 +141,14 @@
     <div>
       <div class="dx-eyebrow">02 · In Unity</div>
       <h2>See what happened.</h2>
-      <p>Find a message in the log. Hide a severity, collapse repeats, or select the exact text you want to share.</p>
-      <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
+      <p>Open an error to see which line of code reported it. Copy the message or include the stack trace.</p>
+      <div class="dx-related">
+        <a href="screenshots.html">Browse Unity screenshots <span aria-hidden="true">→</span></a>
+        <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
+      </div>
     </div>
+    {% set gallery = config.extra.unity_gallery %}
+    {% set frame = "images/captures/m/S1.png" if gallery else "assets/terminal.png" %}
     <figure class="dx-viewer">
       <figcaption>
         <div class="dx-tabs" role="group" aria-label="Unity capture detail" hidden>
@@ -139,10 +156,14 @@
           <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="log" aria-label="Log detail">Log</button>
           <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="prompt">Prompt</button>
         </div>
-        <a href="assets/terminal.png">Full image <span aria-hidden="true">↗</span></a>
+        <a href="{{ frame }}">Full image <span aria-hidden="true">↗</span></a>
       </figcaption>
       <div id="dx-shot" class="dx-shot" role="region" aria-label="Unity capture">
-        <img loading="lazy" src="assets/terminal.png" width="1280" height="720" alt="Dx Dark in Unity showing a spawn command, a navigation warning and a script error">
+        {% if gallery %}
+        <img loading="lazy" src="{{ frame }}" data-log-x="130" data-log-y="248" width="1600" height="900" alt="Dx Dark in Unity with a spawn command, a navigation warning and a stack trace for a missing enemy target">
+        {% else %}
+        <img loading="lazy" src="{{ frame }}" data-log-x="98" data-log-y="138" width="1280" height="720" alt="Dx Dark in Unity showing a spawn command, a navigation warning and a script error">
+        {% endif %}
       </div>
     </figure>
   </section>

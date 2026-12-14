@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,7 @@ class DocsBuildTests(unittest.TestCase):
         )
         self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
+        self.write("Styles/Themes/DxThemes.uss", b".dx-dark-theme { --dxt-ink: rgba(230, 237, 243, 1); }")
         for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
             self.write(f"Fonts/IBM_Plex_Sans/{font}.ttf", b"plex")
         for font in ("JetBrainsMono-Regular", "JetBrainsMono-Bold"):
@@ -118,6 +120,18 @@ class DocsBuildTests(unittest.TestCase):
             for name in docs_build.REQUIRED_API_PAGES:
                 self.write(f"tooling~/docs/obj/_site/api/{name}.html", b"api")
 
+    def test_demo_uses_the_current_package_theme_colors(self) -> None:
+        source = self.root / "Styles/Themes/DxThemes.uss"
+        output = self.guides / "assets/demo-themes.css"
+        for palette in (source.read_bytes(), source.read_bytes().replace(b"230", b"200")):
+            source.write_bytes(palette)
+            docs_build.stage_guides(self.root, self.docs, guides_only=True)
+            self.assertEqual(output.read_bytes(), palette)
+        source.unlink()
+        with self.assertRaises(FileNotFoundError):
+            docs_build.stage_guides(self.root, self.docs, guides_only=True)
+        self.assertFalse(output.exists())
+
     def test_preflight_keeps_the_previous_site_on_success_and_failure(self) -> None:
         self.write("tooling~/docs/overrides/main.html", b"template")
         self.write("tooling~/docs/api_nav.py", b"# navigation hook")
@@ -196,6 +210,53 @@ class DocsBuildTests(unittest.TestCase):
                 self.assertIn(f'href="{name}"', screen)
                 self.assertEqual((self.guides / name).read_bytes(), (size + state).encode())
                 validate.assert_any_call((size + state).encode(), (1600, 900))
+
+    def test_graphics_site_joins_the_licensed_api_and_all_three_sizes_at_one_revision(self) -> None:
+        inputs = self.root / "licensed"
+        sha = "b" * 40
+        self.write("licensed/api/revision", (sha + "\r\n").encode())
+        self.write("licensed/api/xrefmap.yml", b"references: []")
+        self.write("licensed/api/ignored.js", b"not for the site")
+        for uid in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            self.write(f"licensed/api/{uid}.md", f"# {uid}".encode())
+        self.write("licensed/media/revision", sha.encode())
+        for frame in docs_build.media_frames.expected("docs"):
+            self.write("licensed/media/" + frame, frame.encode())
+        self.write("Documentation~/images/captures/m/S1.png", b"out of date")
+
+        def render(command: list[str], *, cwd: Path, check: bool) -> None:
+            self.assertEqual(command[0], "uv")
+            self.render_site(command, cwd=cwd, check=check)
+            shutil.copytree(self.guides / "images", self.obj / "_site/images")
+
+        with (
+            patch.object(docs_build.subprocess, "check_output", return_value=sha),
+            patch.object(docs_build.subprocess, "run", side_effect=render) as run,
+            patch.object(docs_build.media_frames, "pixels", side_effect=lambda content, _: content),
+        ):
+            docs_build.build(self.docs, guides_only=False, graphics=inputs)
+            self.assertEqual(run.call_count, 1)
+            site = self.obj / "_site"
+            self.assertEqual((site / "images/captures/revision").read_text().strip(), sha)
+            self.assertEqual((site / "images/captures/m/S1.png").read_bytes(), b"docs/m/S1.png")
+            self.assertEqual(len(list((site / "images/captures").rglob("*.png"))), 33)
+            self.assertEqual((self.guides / "api/Terminal.md").read_text(), "# Terminal")
+            self.assertFalse((self.guides / "api/ignored.js").exists())
+            self.assertIn("(api/CommandArg.md)", (self.guides / "guide.md").read_text())
+            for folder, message in (("api", "API revision"), ("media", "Capture revision")):
+                with self.subTest(folder=folder):
+                    self.write(f"licensed/{folder}/revision", b"bad")
+                    with self.assertRaisesRegex(ValueError, message):
+                        docs_build.build(self.docs, guides_only=False, graphics=inputs)
+                    self.write(f"licensed/{folder}/revision", sha.encode())
+            (inputs / "media/docs/l/E4.png").unlink()
+            with self.assertRaisesRegex(ValueError, "Capture missing"):
+                docs_build.build(self.docs, guides_only=False, graphics=inputs)
+            self.assertEqual(run.call_count, 1)
+
+    def test_graphics_site_cannot_fall_back_to_a_guide_preview(self) -> None:
+        with self.assertRaisesRegex(ValueError, "API"):
+            docs_build.build(self.docs, guides_only=True, graphics=self.root)
 
     def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
         self.write("tooling~/docs/obj/_site/stale.html", b"stale")
@@ -303,8 +364,16 @@ class DocsBuildTests(unittest.TestCase):
         for name in ("Stale.md", "manifest.json", "public", "Terminal.html"):
             self.assertFalse((api / name).exists(), name)
 
+    def test_home_uses_the_new_unity_frame_only_in_builds_with_a_gallery(self) -> None:
+        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [], "extra": {"other": True}}
+        api_nav.on_config(config)
+        self.assertEqual(config["extra"], {"other": True, "unity_gallery": False})
+        self.write("tooling~/docs/obj/guides/images/captures/m/S1.png", b"published")
+        api_nav.on_config(config)
+        self.assertEqual(config["extra"], {"other": True, "unity_gallery": True})
+
     def test_api_navigation_keeps_namespaces_and_nested_types_together(self) -> None:
-        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [{"API": "api/index.md"}]}
+        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [{"API": "api/index.md"}], "extra": {}}
         api_nav.on_config(config)
         self.assertEqual(config["nav"], [{"API": "api/index.md"}])
         prefix = "WallstopStudios.DxCommandTerminal."
@@ -374,6 +443,21 @@ class PublishedGuideTests(unittest.TestCase):
     root = Path(__file__).resolve().parents[3]
     guides = root / "Documentation~"
     runtime = root / "Runtime/CommandTerminal"
+
+    def test_demo_offers_each_dx_theme_and_uses_defined_roles(self) -> None:
+        styles = (self.root / "Styles/Themes/DxThemes.uss").read_text(encoding="utf-8-sig")
+        template = (self.root / "tooling~/docs/overrides/main.html").read_text(encoding="utf-8")
+        home = (self.guides / "assets/home.css").read_text(encoding="utf-8")
+        blocks = dict(re.findall(r"\.([\w-]+-theme)\s*\{([^}]+)\}", styles))
+        choices = re.findall(r'<option value="([\w-]+-theme)">', template)
+        roles = set(re.findall(r"var\((--dxt-[\w-]+)\)", home))
+        self.assertIn("--dxt-accent", roles)
+        self.assertIn("dx-dark-theme", choices)
+        self.assertCountEqual(blocks.keys(), choices)
+        for name, block in blocks.items():
+            with self.subTest(theme=name):
+                declared = set(re.findall(r"(--dxt-[\w-]+)\s*:", block))
+                self.assertFalse(roles - declared, f"Missing theme roles in {name}")
 
     def test_gallery_titles_identify_each_screenshot(self) -> None:
         catalog = self.root / "tooling~/scripts/t11/scenario-catalog.json"
