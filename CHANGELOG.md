@@ -115,6 +115,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Give narrow completion rows a 44 px touch target and keep the active argument clear of other hints ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the current log search result in view when the terminal shrinks ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Parse default tokens as empty text and skip null or empty cleaning patterns ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
 - Check Quick launch hints and matches on the selected and hovered row backgrounds when repairing theme colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
