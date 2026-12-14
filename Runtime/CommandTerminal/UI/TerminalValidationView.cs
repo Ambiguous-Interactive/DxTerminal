@@ -105,7 +105,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             string safe = LogTextSanitizer.Sanitize(text);
-            CommandInputHighlight.AppendLiteral(builder, safe, 0, safe.Length);
+            TerminalRichText.AppendLiteral(builder, safe, 0, safe.Length);
         }
 
         private static void AppendColored(StringBuilder builder, string colorTag, string text, bool bold)

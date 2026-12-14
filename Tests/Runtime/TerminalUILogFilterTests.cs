@@ -249,6 +249,42 @@
         }
 
         [UnityTest]
+        public IEnumerator EveryTextHitIsPaintedWithoutChangingTheSelectableValue()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            const string line = "Alpha <b>literal</b> ALPHA & beta";
+            Terminal.Log(line);
+            yield return WaitForDrawnCount(1, "The searchable line is visible");
+            TextField field = LogContent()[0].Q<TextField>();
+            TextField search = _terminal._uiDocument.rootVisualElement.Q<TextField>("LogSearchInput");
+            search.value = "alpha";
+            yield return Settle();
+            Label painted = field.Q<Label>("LogSyntaxHighlight");
+            Assert.That(painted, Is.Not.Null);
+            Assert.That(painted.pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(painted.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(painted.text, Does.Contain(">Alpha</color></mark>"));
+            Assert.That(painted.text, Does.Contain(">ALPHA</color></mark>"));
+            Assert.That(painted.text, Does.Not.Contain("<b>"));
+            Assert.That(field.value, Is.EqualTo(line));
+            string cached = painted.text;
+            _terminal.StepLogFilter(true, false);
+            yield return Settle();
+            Assert.That(painted.text, Is.SameAs(cached));
+            search.value = "beta";
+            yield return Settle();
+            Assert.That(painted.text, Does.Contain(">beta</color></mark>"));
+            Assert.That(painted.text, Does.Not.Contain(">ALPHA</color></mark>"));
+            Assert.That(field.value, Is.EqualTo(line));
+
+            _terminal.ClearLogFilter(false);
+            yield return Settle();
+            Assert.That(painted.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(field.value, Is.EqualTo(line));
+        }
+
+        [UnityTest]
         public IEnumerator HeaderSearchRepaintsEqualCountsWithoutWritingToTheLog()
         {
             yield return SpawnOpenTerminal();

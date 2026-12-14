@@ -110,6 +110,8 @@
             private static readonly CustomStyleProperty<Color> BadgeInk = new("--button-text");
             private static readonly CustomStyleProperty<Color> MarkerInk = new("--caret-color");
 
+            private static readonly CustomStyleProperty<Color> Surface = new("--dxt-surface");
+            private static readonly CustomStyleProperty<Color> Raised = new("--dxt-surface-raised");
             private static readonly CustomStyleProperty<Color> Selection = new("--text-selection-overlay");
 
             internal int Version { get; private set; }
@@ -118,6 +120,7 @@
                 get { return _previous.HasValue; }
             }
             internal (Color Command, Color Muted, Color Error) EchoText { get; private set; }
+            internal bool UnderlineMatches { get; private set; }
             internal StyleColor Background { get; private set; } = StyleKeyword.Null;
             internal StyleColor Message { get; private set; } = StyleKeyword.Null;
             internal StyleColor Warning { get; private set; } = StyleKeyword.Null;
@@ -132,10 +135,15 @@
             internal StyleColor ExpandedMarker { get; private set; } = StyleKeyword.Null;
             internal StyleColor Trace { get; private set; } = StyleKeyword.Null;
 
-            private (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color)? _previous;
+            private (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color)? _previous;
 
-            internal bool Apply(ICustomStyle styles)
+            internal bool Apply(ICustomStyle styles, Color matchInk, Color matchTint)
             {
+                if (!styles.TryGetValue(Selection, out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
+
                 if (
                     HasSemanticColors(styles)
                     || !styles.TryGetValue(TerminalFill, out Color terminal)
@@ -149,23 +157,37 @@
                     || !styles.TryGetValue(MarkerInk, out Color marker)
                 )
                 {
-                    if (!_previous.HasValue)
+                    bool underline =
+                        !styles.TryGetValue(Surface, out Color panel)
+                        || !styles.TryGetValue(Raised, out Color raisedPanel)
+                        || !ThemeContrast.CanTintLogMatches(matchInk, matchTint, panel, raisedPanel, selection);
+                    if (!_previous.HasValue && UnderlineMatches == underline)
                     {
                         return false;
                     }
 
                     _previous = null;
+                    UnderlineMatches = underline;
                     Background = Message = Warning = Echo = Time = Error = Badge = Marker = StyleKeyword.Null;
                     ExpandedTime = ExpandedError = ExpandedBadge = ExpandedMarker = Trace = StyleKeyword.Null;
                     ++Version;
                     return true;
                 }
 
-                if (!styles.TryGetValue(Selection, out Color selection))
-                {
-                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
-                }
-                (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color) tokens = (terminal, card, message, warning, echo, time, error, badge, marker, selection);
+                (Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color, Color) tokens = (
+                    terminal,
+                    card,
+                    message,
+                    warning,
+                    echo,
+                    time,
+                    error,
+                    badge,
+                    marker,
+                    selection,
+                    matchInk,
+                    matchTint
+                );
                 if (_previous.HasValue && _previous.Value.Equals(tokens))
                 {
                     return false;
@@ -174,6 +196,7 @@
                 _previous = tokens;
                 Color surface = ThemeContrast.ResultSurface(terminal, card, null);
                 Background = surface.a == terminal.a ? StyleKeyword.Null : new StyleColor(surface);
+                UnderlineMatches = !ThemeContrast.CanTintLogMatches(matchInk, matchTint, surface, card, selection);
                 Message = Adjust(message);
                 Warning = Adjust(warning);
                 Echo = Adjust(echo);

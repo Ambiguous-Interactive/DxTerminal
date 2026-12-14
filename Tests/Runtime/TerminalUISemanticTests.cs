@@ -1014,6 +1014,75 @@
         }
 
         [UnityTest]
+        public IEnumerator SearchKeepsHelpCardControlsAndOriginalText()
+        {
+            yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/Dx.asset", persistedTheme: "dx-dark-theme", loadBaseTheme: true);
+            Terminal.Buffer.Clear();
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawns enemies")
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Required();
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+            RunThroughInput("help spawn");
+            _terminal.RefreshUI();
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement content = root.Q<ScrollView>("LogScrollView").contentContainer;
+            root.panel.Pick(Vector2.zero);
+            yield return null;
+            string original = content[1].Q<TextField>().value;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            search.value = "SPAWN";
+            yield return SettleSearch();
+
+            TextField field = content[0].Q<TextField>();
+            VisualElement card = field.Q("CommandHelpCard");
+            Assert.That(card, Is.Not.Null);
+            Assert.That(card.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(card.Q<Label>("HelpCardSignature").text, Does.Contain("<b><u>spawn</u></b>"));
+            Assert.That(card.Q<Label>("HelpCardDescription").text, Does.Contain("<u>Spawn</u>s enemies"));
+            Assert.That(card.Q<Label>("HelpCardExample").text, Does.Contain("<u>spawn</u>"));
+            Assert.That(field.value, Is.EqualTo(original));
+
+            search.value = "count";
+            yield return SettleSearch();
+            Assert.That(card.Q<Label>("HelpCardArgName").text, Is.EqualTo("<u>count</u>"));
+            Assert.That(card.Q<Label>("HelpCardDescription").enableRichText, Is.False);
+            Button select = card.Q<Button>("HelpCardSelectButton");
+            using (NavigationSubmitEvent toggle = NavigationSubmitEvent.GetPooled())
+            {
+                toggle.target = select;
+                select.SendEvent(toggle);
+            }
+            search.value = "spawn count";
+            yield return SettleSearch();
+            Assert.That(field.Q("unity-text-input").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(field.value, Is.EqualTo(original));
+
+            _terminal.ClearLogFilter(false);
+            yield return SettleSearch();
+            TextField restored = content[1].Q<TextField>();
+            Assert.That(restored.value, Is.EqualTo(original));
+            Assert.That(restored.Q<Label>("HelpCardSignature").text, Does.Not.Contain("<u>"));
+
+            IEnumerator SettleSearch()
+            {
+                for (int frame = 0; frame < 4; ++frame)
+                {
+                    root.panel.Pick(Vector2.zero);
+                    yield return null;
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LogEchoAndHelpCardRenderSyntaxColorsAndUpdateOnThemeChange()
         {
             yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/Dx.asset", persistedTheme: "dx-dark-theme", loadBaseTheme: true);

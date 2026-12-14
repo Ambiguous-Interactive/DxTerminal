@@ -297,6 +297,58 @@
             Assert.That(failures, Is.Empty, string.Join(", ", failures));
         }
 
+        [Test]
+        public void ASelectedSearchResultMustRemainReadableOnEachRow()
+        {
+            Color tint = new(1f, 1f, 1f, 41f / 255f);
+            Color selection = new(1f, 1f, 1f, 0.10f);
+            Color gray = new(0.35f, 0.35f, 0.35f);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, Color.black, Color.black, selection), Is.True);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, gray, Color.black, selection), Is.False);
+            Assert.That(ThemeContrast.CanTintLogMatches(Color.white, tint, Color.black, gray, selection), Is.False);
+        }
+
+        [Test]
+        public void ClassicSearchUsesUnderlinesWhenTintWouldObscureTheHit()
+        {
+            int sheets = 0;
+            int underlines = 0;
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+                    ++sheets;
+                    Rgb ink = colors["input-text-color"];
+                    Color text = ink.ToColor();
+                    Color tint = new(text.r, text.g, text.b, 41f / 255f);
+                    Rgb card = colors["button-bg"];
+                    Color surface = ThemeContrast.ResultSurface(colors["terminal-bg"].ToColor(), card.ToColor(), null);
+                    Rgb panel = new(surface.r, surface.g, surface.b, surface.a);
+                    Rgb mark = new(tint.r, tint.g, tint.b, tint.a);
+                    Rgb selection = colors.TryGetValue("text-selection-overlay", out Rgb configured) ? configured : new Rgb(0x7CA7E1, 0.10);
+                    bool readable = Visible(new Rgb(0, 0)) && Visible(card);
+                    bool Visible(Rgb row)
+                    {
+                        return 4.5 <= CardContrast(mark.Over(ink), panel, row, mark, selection) && 4.5 <= CardContrast(ink, panel, row, selection, mark);
+                    }
+                    bool useTint = ThemeContrast.CanTintLogMatches(text, tint, surface, card.ToColor(), selection.ToColor());
+                    Assert.That(useTint, Is.EqualTo(readable), theme.Key);
+                    if (!useTint)
+                    {
+                        ++underlines;
+                    }
+                }
+            }
+            Assert.That(sheets, Is.EqualTo(124));
+            Assert.That(underlines, Is.GreaterThan(0).And.LessThan(sheets));
+            TestContext.WriteLine($"Underline search hits in {underlines} of {sheets} Classic sheets.");
+        }
+
         [TestCase("dx-dark-theme")]
         [TestCase("dx-paper-theme")]
         [TestCase("phosphor-theme")]

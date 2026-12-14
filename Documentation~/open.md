@@ -23,6 +23,9 @@ as `#tab`. For chords and a gamepad, use [PlayerInput](touch-and-gamepad.md).
 Type text into **Filter log** or run `find timeout`. Both update the same search. **Prev** and **Next** move the current match marker. In the filter field use Enter or Shift +
 Enter. The command draft stays intact. The search remains active when you close and reopen the terminal.
 
+Search ignores letter case and skips command echoes. A tint or underline shows each match in the message. Help cards keep their layout and underline matches. Use **Select text** on
+a help card to copy its original text. The search marks stay out of the clipboard.
+
 - Toggle **Errors**, **Warnings** or **Messages** to narrow the results. The counts describe the whole retained buffer. Errors include exceptions and assertions.
 - Erasing the search text preserves your severity choices. **Clear** or `clear-filter` restores all groups.
 - Choose **Collapse** to group consecutive repeats. The badge counts the originals.

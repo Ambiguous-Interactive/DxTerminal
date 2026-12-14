@@ -100,6 +100,18 @@
             return terminal;
         }
 
+        internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)
+        {
+            Color marked = Over(tint, ink);
+            return 1f <= ink.a && Readable(null) && Readable(card);
+
+            bool Readable(Color? row)
+            {
+                // Check the selection over the marked row and under the rich text overlay.
+                return TextMinimum <= Measure(marked, panel, row, tint, selection).Ratio && TextMinimum <= Measure(ink, panel, row, selection, tint).Ratio;
+            }
+        }
+
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;
