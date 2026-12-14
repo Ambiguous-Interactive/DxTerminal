@@ -670,7 +670,8 @@
 .terminal-root--narrow .terminal-header .terminal-search-field > #unity-text-input {
     border-width: 0;
     background-color: transparent;
-    padding: 0 8px;
+    /* The empty field draws its caret at the top of the content box. Keep it inside the 28 px face. */
+    padding: 12px 8px;
 }
 
 .terminal-root--narrow .terminal-search-field > .terminal-search-hint {
@@ -753,6 +754,7 @@
 }
 
 .completion-suggestions {
+    min-width: 0;
     align-self: stretch;
     flex-grow: 1;
     flex-shrink: 1;
@@ -765,6 +767,42 @@
     padding: 3px 5px;
 }
 
+.terminal-root--narrow .completion-body {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.terminal-root--narrow .completion-details {
+    width: 100%;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+
+.terminal-root--narrow .completion-keys,
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    min-height: 0;
+    flex-grow: 1;
+}
+
+.terminal-root--narrow .completion-row {
+    height: 44px;
+}
+
+.terminal-root--narrow .completion-argument-inactive,
+.palette-root--narrow .completion-argument-inactive {
+    display: none;
+}
+
+.completion-keys,
+.completion-signature-name,
 .completion-detail-title,
 .completion-detail-description,
 .completion-signature-part,
@@ -814,24 +852,52 @@
     color: var(--dxt-ink);
 }
 
+.terminal-root--narrow .completion-signature-name,
+.palette-root--narrow .completion-signature-name {
+    max-width: 40%;
+}
+
 .completion-signature-name {
+    min-width: 0;
+    flex-shrink: 1;
     -unity-font-style: bold;
     margin-right: 5px;
 }
 
 .completion-signature-argument {
-    margin-right: 3px;
+    min-width: 0;
+    overflow: hidden;
+    margin-right: 5px;
+    padding: 0 3px;
     border-width: 1px;
     border-color: transparent;
     border-radius: 3px;
 }
 
 .completion-signature-part {
+    min-width: 0;
+    flex-shrink: 1;
     margin: 0;
     padding: 0;
 }
 
+/* UI Toolkit can drop spaces at the edges of adjacent labels. */
+.completion-argument-name {
+    max-width: 46%;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.completion-argument-default {
+    max-width: 30%;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+/* Keep the current argument legible before allocating space to the other hints. */
 .completion-argument-active {
+    flex-shrink: 0;
+    max-width: 72%;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
 }
@@ -1138,7 +1204,9 @@
 }
 
 .terminal-validation-hint {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
     margin-left: 8px;
     color: var(--dxt-ink-muted);
     font-size: 11px;
@@ -1190,7 +1258,9 @@
 }
 
 .terminal-log-row__time {
-    flex-basis: 96px;
+    flex-basis: auto;
+    min-width: 96px;
+    margin-right: 4px;
     flex-shrink: 0;
     padding-top: 1px;
     color: var(--dxt-ink-muted);
