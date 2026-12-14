@@ -10,6 +10,8 @@ A `TerminalSettings` asset holds shared session options. The **Panel Settings** 
 
 A new terminal and Quick launch use those settings without a component assignment. If you never open the settings page, the package uses the built-in defaults.
 
+Use [Build profiles](build-profiles.md) in Project Settings to choose command tiers, opening gestures and whether the console appears in a player build.
+
 ## Share a configuration
 
 1. Choose **Assets > Create > DxTerminal > Terminal Settings**.

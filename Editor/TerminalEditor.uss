@@ -582,3 +582,26 @@
     color: var(--editor-warn-ink);
     -unity-font-style: bold;
 }
+
+/* The host scrolls the inspector. Keep the wrapped columns and their help at natural height. */
+.dx-build-profile > .dx-row,
+.dx-build-profile > .dx-detail,
+.dx-build-profile > .dx-build-kinds {
+    flex-shrink: 0;
+}
+
+.dx-inspector .dx-build-kinds {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.dx-inspector .dx-build-kinds .dx-section {
+    flex-basis: 246px;
+    flex-grow: 1;
+    margin-right: 3px;
+}
+
+.dx-inspector .dx-build-kinds .unity-toggle {
+    margin-top: 4px;
+}
