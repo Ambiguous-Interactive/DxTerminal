@@ -378,6 +378,9 @@
         [SerializeField]
         [HideInInspector]
         internal int _cursorBlinkRateMilliseconds = 666;
+        private TerminalTouchController _touchController;
+        private Button _cornerButton;
+        private VisualElement _touchKeys;
 
 #if UNITY_EDITOR
         [SerializeField]
@@ -888,6 +891,8 @@
 
         private void OnDisable()
         {
+            _touchController?.Dispose();
+            _touchController = null;
 #if UNITY_EDITOR
             EditorApplication.update -= _checkForChanges;
 #endif
@@ -994,6 +999,7 @@
         private void LateUpdate()
         {
             ReleaseNavigationEvents();
+            RefreshTouchOpen();
             /*
                 The idle check runs before the animation step: the frame where
                 HandleHeightAnimation snaps to the closed target is the frame
@@ -2722,6 +2728,8 @@
             _watchesTabCount = null;
             _lastWatchesTabCount = null;
             _watchesView = null;
+            _cornerButton = null;
+            _touchKeys = null;
             if (_watchesHudDocument != null && _watchesHudDocument.rootVisualElement != null)
             {
                 _watchesHudDocument.rootVisualElement.Clear();
@@ -3178,7 +3186,7 @@
             return _actionPadHints;
         }
 
-        internal float ResetWindowIdempotent(Rect viewport, Rect safeArea, Vector2 screenSize)
+        internal float ResetWindowIdempotent(Rect viewport, Rect safeArea, Vector2 screenSize, Rect keyboard = default)
         {
             VisualElement root = _terminalContainer?.parent;
             float width = root?.layout.width ?? 0f;
@@ -3190,7 +3198,14 @@
             {
                 safeArea = new Rect(Vector2.zero, screenSize);
             }
-            if (!IsPaletteSurfaceOpen())
+            bool palette = IsPaletteSurfaceOpen();
+            bool typing = !palette && IsOpenState(_state) && (0f < keyboard.width || 0f < keyboard.height);
+            if (typing && keyboard.yMin <= safeArea.yMin && safeArea.yMin < keyboard.yMax && keyboard.yMax < safeArea.yMax)
+            {
+                safeArea.yMin = keyboard.yMax;
+            }
+            ShowTouchKeys(typing && narrow && _activeTab == TerminalTab.Log);
+            if (!palette)
             {
                 ApplyWindowAnchor(narrow, viewport, safeArea, screenSize);
             }
@@ -3212,7 +3227,8 @@
                 + (_inputContainer?.layout.height ?? 0f)
                 + (_completionView?.Panel.layout.height ?? 0f)
                 + (_validationView?.Root.layout.height ?? 0f)
-                + (_logCopyStatus?.layout.height ?? 0f);
+                + (_logCopyStatus?.layout.height ?? 0f)
+                + (_touchKeys?.layout.height ?? 0f);
             if (narrow)
             {
                 float minimumHeight = Math.Max(0, narrowWindowMinimumHeight);
@@ -3645,6 +3661,86 @@
             _needsFocus = true;
         }
 
+        private void RefreshTouchOpen()
+        {
+            OpenGestures gestures = TerminalBuildProfile.Current.OpenGestures;
+            if (!gestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap) && !gestures.HasFlagNoAlloc(OpenGestures.CornerButton) && _touchController == null && _cornerButton == null)
+            {
+                return;
+            }
+
+            bool available = Instance == this && IsClosed && !IsPaletteSurfaceOpen();
+            if (available && gestures.HasFlagNoAlloc(OpenGestures.ThreeFingerTap))
+            {
+                if (_touchController == null)
+                {
+                    InputMode mode = TryGetComponent(out TerminalKeyboardController keyboard) ? keyboard.inputMode : InputHelpers.DefaultInputMode;
+                    _touchController = new TerminalTouchController(mode);
+                }
+                if (_touchController.Tapped())
+                {
+                    ToggleSmall();
+                    available = false;
+                }
+            }
+            else if (_touchController != null)
+            {
+                _touchController.Dispose();
+                _touchController = null;
+            }
+
+            bool show = available && gestures.HasFlagNoAlloc(OpenGestures.CornerButton);
+            if (show && _cornerButton == null && _uiDocument != null && _uiDocument.rootVisualElement != null)
+            {
+                EnsureUI();
+                if (_watchesHudDocument != null && _watchesHudDocument.rootVisualElement != null)
+                {
+                    _cornerButton = new Button(ToggleSmall)
+                    {
+                        name = "TerminalOpen",
+                        text = ">_",
+                        tooltip = "Open terminal",
+                    };
+                    _cornerButton.AddToClassList("terminal-corner-button");
+                    _watchesHudDocument.rootVisualElement.Add(_cornerButton);
+                }
+            }
+            if (_cornerButton != null)
+            {
+                _cornerButton.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
+        private void ShowTouchKeys(bool show)
+        {
+            if (show && _touchKeys == null && _terminalContainer != null)
+            {
+                _touchKeys = new VisualElement { name = "TerminalTouchKeys" };
+                _touchKeys.AddToClassList("terminal-touch-keys");
+                AddKey("Tab", "Complete command", () =>
+                {
+                    CompleteCommand();
+                });
+                AddKey("↑", "Previous command", HandlePrevious);
+                AddKey("↓", "Next command", HandleNext);
+                AddKey("Esc", "Close terminal", Close);
+                _terminalContainer.Add(_touchKeys);
+            }
+            if (_touchKeys != null)
+            {
+                _touchKeys.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+
+            void AddKey(string caption, string label, Action invoke)
+            {
+                Button key = AddToolbarButton(_touchKeys, label, caption, invoke);
+                key.tooltip = label;
+                key.focusable = false;
+                key.style.minWidth = 44;
+                key.style.minHeight = 44;
+            }
+        }
+
         private void ApplyWindowAnchor(bool narrow, Rect viewport, Rect safeArea, Vector2 screenSize)
         {
             if (_uiDocument == null)
@@ -3658,6 +3754,13 @@
             }
             float scaleX = 0f < screenSize.x && float.IsFinite(viewport.width) && 0f < viewport.width ? viewport.width / screenSize.x : 1f;
             float scaleY = 0f < screenSize.y && float.IsFinite(viewport.height) && 0f < viewport.height ? viewport.height / screenSize.y : 1f;
+            if (_cornerButton != null)
+            {
+                _cornerButton.style.left = safeArea.xMin * scaleX + 12f;
+                bool topCorner = watchesHudEnabled && watchesHudCorner == TerminalHudCorner.BottomLeft;
+                _cornerButton.style.bottom = topCorner ? new StyleLength(StyleKeyword.Auto) : new StyleLength(safeArea.yMin * scaleY + 12f);
+                _cornerButton.style.top = topCorner ? new StyleLength((screenSize.y - safeArea.yMax) * scaleY + 12f) : new StyleLength(StyleKeyword.Auto);
+            }
             bool bottom = windowAnchor == TerminalAnchor.Bottom || (windowAnchor == TerminalAnchor.Auto && narrow);
             documentRoot.style.position = Position.Absolute;
             documentRoot.style.width = StyleKeyword.Auto;
@@ -3679,7 +3782,17 @@
             Vector2 screenSize = new(Screen.width, Screen.height);
             Rect viewport =
                 _uiDocument != null ? _uiDocument.rootVisualElement?.panel?.visualTree.layout ?? new Rect(Vector2.zero, screenSize) : new Rect(Vector2.zero, screenSize);
-            ResetWindowIdempotent(viewport, Screen.safeArea, screenSize);
+            Rect keyboard = default;
+            if (IsOpenState(_state) && TouchScreenKeyboard.isSupported && TouchScreenKeyboard.visible)
+            {
+                keyboard = TouchScreenKeyboard.area;
+                // Some platforms already resize the player and give no keyboard rectangle.
+                if (keyboard.width == 0f)
+                {
+                    keyboard.width = screenSize.x;
+                }
+            }
+            ResetWindowIdempotent(viewport, Screen.safeArea, screenSize, keyboard);
         }
 
         /*
