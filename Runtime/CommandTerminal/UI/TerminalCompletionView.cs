@@ -121,6 +121,7 @@
             _list.bindItem = BindRow;
             _list.itemsSource = _rows;
             _list.AddToClassList("autocomplete-popup");
+            TerminalScrollBar.Attach(_list.Q<ScrollView>(), "TerminalCompletionThumb");
             _keys = MakeLabel("CompletionKeys", "completion-keys");
             _keys.style.height = _footerHeight;
             _keys.style.flexShrink = 0f;

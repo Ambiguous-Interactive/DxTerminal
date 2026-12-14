@@ -83,6 +83,7 @@
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalValidationView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalActionsView.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalWatchesView.cs" />
+    <Compile Remove="../../../Runtime/CommandTerminal/UI/TerminalScrollBar.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/CommandPaletteUI.cs" />
     <Compile Remove="../../../Runtime/CommandTerminal/UI/KeyEvents.cs" />
     <!-- UI/TerminalSignatureCard.cs: the pooled signature card behind both

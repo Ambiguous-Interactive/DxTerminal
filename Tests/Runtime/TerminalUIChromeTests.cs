@@ -221,7 +221,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             {
                 VisualElement control = header.Q(controlName);
                 Assert.That(control != null, $"Expected header control {controlName}");
-                if (control.resolvedStyle.display == DisplayStyle.None)
+                if (!IsDisplayed(control))
                 {
                     continue;
                 }
@@ -724,6 +724,86 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(root.Q("JumpToLatestButton").Q<Label>("TerminalControlText").text, Is.EqualTo("Jump to latest"));
             Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingCancelsDeferredActionsSearchFocus()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = 390;
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return WaitForRefresh();
+            root.Q<Button>("TerminalActionsTab").Focus();
+            yield return WaitForRefresh();
+            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+            {
+                root.SendEvent(slash);
+            }
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            _terminal.Close();
+            Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(_terminal.SearchOwnsFocus, Is.False);
+            Assert.That(_terminal.InputOwnsFocus, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ActionsKeepsWindowControlsOnTheTabRowAndSlashRevealsLogSearch()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("action A", string.Empty, TerminalLogType.Message);
+            Terminal.Buffer.HandleLog("action B", string.Empty, TerminalLogType.Message);
+            yield return WaitForRows(2);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            VisualElement panel = root.Q("TerminalRoot");
+            VisualElement header = root.Q("TerminalHeader");
+            TextField search = header.Q<TextField>("LogSearchInput");
+            foreach (int width in new[] { 300, 480, 640, 960, 1120, 1280, 1600 })
+            {
+                panel.style.width = width;
+                _terminal.SelectTab(TerminalTab.Actions);
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                string boxes = DescribeHeader(header);
+                AssertHeaderLayoutClean(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(46f), boxes);
+                Assert.That(header.Q("TerminalActionsTab").worldBound.center.y, Is.EqualTo(header.Q("TerminalCloseButton").worldBound.center.y).Within(1f), boxes);
+                DisplayStyle logTools = width < 1280 ? DisplayStyle.None : DisplayStyle.Flex;
+                Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(logTools), boxes);
+                Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(logTools), boxes);
+                search.value = "action";
+                yield return WaitForRefresh();
+                string filtered = DescribeHeader(header);
+                AssertHeaderLayoutClean(header);
+                Assert.That(header.layout.height, Is.LessThanOrEqualTo(46f), filtered);
+                Assert.That(IsDisplayed(header.Q("LogSearchNext")), Is.False, filtered);
+                Assert.That(IsDisplayed(header.Q("LogSearchClear")), Is.EqualTo(1280 <= width), filtered);
+                if (1280 <= width)
+                {
+                    Assert.That(search.Q("unity-text-input").worldBound.width, Is.GreaterThanOrEqualTo(75f), filtered);
+                }
+                header.Q<Button>("TerminalActionsTab").Focus();
+                yield return WaitForRefresh();
+                using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+                {
+                    root.SendEvent(slash);
+                }
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+                Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log), boxes);
+                Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), boxes);
+                Assert.That(_terminal.SearchOwnsFocus, Is.True, boxes);
+                Assert.That(search.value, Is.EqualTo("action"));
+                Assert.That(IsDisplayed(header.Q("LogSearchNext")), Is.True);
+                Assert.That(IsDisplayed(header.Q("LogSearchClear")), Is.True);
+                search.value = string.Empty;
+                yield return WaitForRefresh();
+            }
         }
 
         [UnityTest]
@@ -1231,7 +1311,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
-        public IEnumerator NarrowTraceActionsHaveRoomToTap()
+        public IEnumerator NarrowTraceActionsAndWatchPinsHaveRoomToTap()
         {
             yield return SpawnOpenTerminal();
             VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
@@ -1248,6 +1328,62 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyLine"), width);
                 CheckResponsiveControl(panel, log.contentViewport, log.Q<Button>("TerminalLogCopyTrace"), width);
+            }
+
+            const string watchName = "layout.score";
+            using WatchHandle handle = Terminal.Watches.Watch(
+                watchName,
+                () =>
+                {
+                    return 42;
+                },
+                source: "ScoreBoard.Score",
+                tier: CommandTier.Player
+            );
+            _terminal.SelectTab(TerminalTab.Watches);
+            _terminal.SampleWatchesNow();
+            yield return WaitForRefresh();
+            ScrollView watches = panel.Q<ScrollView>("TerminalWatchesScroll");
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                Label name = watches
+                    .Query<Label>("TerminalWatchesName")
+                    .Where(label =>
+                    {
+                        return string.Equals(label.text, watchName, System.StringComparison.Ordinal);
+                    })
+                    .First();
+                Assert.That(name, Is.Not.Null, "The registered score must be visible in the watch list");
+                Button pin = name.parent.Q<Button>("TerminalWatchesPin");
+                CheckResponsiveControl(panel, watches.contentViewport, pin, width);
+                VisualElement thumb = watches.verticalScroller.Q("TerminalPanelThumb");
+                Assert.That(thumb, Is.Not.Null);
+                Assert.That(thumb.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(thumb.resolvedStyle.display, Is.EqualTo(width < 480 ? DisplayStyle.Flex : DisplayStyle.None));
+                Assert.That(watches.verticalScroller.highButton.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Label source = name.parent.Q<Label>("TerminalWatchesSource");
+                Label value = name.parent.Q<Label>("TerminalWatchesValue");
+                Label heading = watches.Q<Label>("TerminalWatchesHeaderSource");
+                Assert.That(source.text, Is.EqualTo("ScoreBoard.Score"));
+                Assert.That(source.layout.width, Is.GreaterThanOrEqualTo(100f), $"The source needs more space than an ellipsis at {width}");
+                Assert.That(source.worldBound.xMax, Is.LessThanOrEqualTo(pin.worldBound.xMin + 1f));
+                if (width < 480)
+                {
+                    Assert.That(heading.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    Assert.That(source.worldBound.xMin, Is.EqualTo(name.worldBound.xMin).Within(1f));
+                    Assert.That(source.worldBound.yMin, Is.GreaterThanOrEqualTo(name.worldBound.yMax - 1f));
+                    Assert.That(source.worldBound.yMin, Is.GreaterThanOrEqualTo(value.worldBound.yMax - 1f));
+                    Assert.That(source.worldBound.yMax, Is.LessThanOrEqualTo(name.parent.worldBound.yMax + 1f));
+                    Assert.That(source.layout.width, Is.GreaterThanOrEqualTo(160f));
+                }
+                else
+                {
+                    Assert.That(heading.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(source.worldBound.xMin, Is.GreaterThanOrEqualTo(value.worldBound.xMax - 1f));
+                }
+                Assert.That(pin.parent.layout.height, Is.GreaterThanOrEqualTo(pin.layout.height), "Keep each touch area in its own watch row.");
             }
         }
 

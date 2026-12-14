@@ -431,6 +431,7 @@
         private bool _unityLogAttached;
         private bool _started;
         private bool _needsFocus;
+        private bool _focusSearchWhenVisible;
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
         private bool _checkTailAfterResize;
@@ -1511,6 +1512,13 @@
             Terminal.Buffer?.HandleLog(message, stackTrace, (TerminalLogType)type);
         }
 
+        private static void ApplyTextSizeClasses(VisualElement root, TerminalTextSize normalized)
+        {
+            root.EnableInClassList(TerminalTextSizeMetrics.SmallClass, normalized == TerminalTextSize.Small);
+            root.EnableInClassList(TerminalTextSizeMetrics.MediumClass, normalized == TerminalTextSize.Medium);
+            root.EnableInClassList(TerminalTextSizeMetrics.LargeClass, normalized == TerminalTextSize.Large);
+        }
+
         private static bool NamesContain(List<string> names, string candidate)
         {
             foreach (string name in names)
@@ -1645,6 +1653,7 @@
                     instead of re-running the refresh loop every frame.
                  */
                 _needsFocus = false;
+                _focusSearchWhenVisible = false;
                 if (_logCopyStatus != null)
                 {
                     _logCopyStatus.style.display = DisplayStyle.None;
@@ -1907,10 +1916,7 @@
             if (Application.isPlaying && _uiDocument != null)
             {
                 VisualElement terminalRoot = _uiDocument.rootVisualElement?.Q<VisualElement>(TerminalRootName);
-                if (terminalRoot != null)
-                {
-                    ApplyTextSize(terminalRoot, normalized, updateWindow: true);
-                }
+                ApplyTextSize(terminalRoot, normalized, updateWindow: true);
             }
 
             if (changed || persist)
@@ -2597,6 +2603,7 @@
             _logRepeats.Clear();
             _highlightedIndex = null;
             _logToolbar = null;
+            _focusSearchWhenVisible = false;
             _logSearchInput = null;
             _logSearchHint = null;
             _logSearchCount = null;
@@ -2738,6 +2745,17 @@
 
             _needsFocus |= showingLog && _inputContainer.resolvedStyle.display != commandInputStyle && commandInputStyle == DisplayStyle.Flex;
             _inputContainer.style.display = commandInputStyle;
+            if (_focusSearchWhenVisible)
+            {
+                // A tab change can leave the search row hidden until UI Toolkit resolves the new styles.
+                _needsFocus = false;
+                bool searchAvailable = showingLog && IsOpenState(_state) && !IsPaletteSurfaceOpen();
+                _focusSearchWhenVisible = searchAvailable && _logSearchInput.parent.resolvedStyle.display == DisplayStyle.None;
+                if (searchAvailable && !_focusSearchWhenVisible)
+                {
+                    _logSearchInput.Focus();
+                }
+            }
             if (_logScrollView != null)
             {
                 _logHost.style.display = showingLog ? DisplayStyle.Flex : DisplayStyle.None;
@@ -4231,6 +4249,8 @@
             }
 
             hudRoot.pickingMode = PickingMode.Ignore;
+            // Pinned watches can appear before the first open creates TerminalRoot.
+            ApplyTextSizeClasses(hudRoot, CurrentTextSize);
             _watchesView = new TerminalWatchesView(_terminalContainer, hudRoot, HandleWatchPinToggled);
             // The separate HUD document cannot inherit a font resolved before its creation.
             Font font = CurrentFont;
@@ -4483,6 +4503,8 @@
             {
                 StepLogSearch(true);
             });
+            _logSearchPrevious.AddToClassList("terminal-search-step");
+            _logSearchNext.AddToClassList("terminal-search-step");
             _logSearchClear = AddToolbarButton(search, "LogSearchClear", "Clear", () =>
             {
                 ClearLogFilter(false);
@@ -4530,10 +4552,6 @@
                 // A label change bubbles to the parent field and would replace the active query.
                 ((INotifyValueChanged<string>)_logSearchHint).SetValueWithoutNotify(narrow ? "Filter" : "Filter log");
                 Array.Clear(_lastSeverityCounts, 0, _lastSeverityCounts.Length);
-                if (narrow && _logScrollView != null)
-                {
-                    AddLogThumb();
-                }
             }
 
             // The full labels need about 60 points per tab alongside the two 44 point controls.
@@ -4547,6 +4565,7 @@
             }
             _logToolbar.EnableInClassList("terminal-toolbar--stacked", narrow && width < 5 * 44);
             _logToolbar.EnableInClassList("terminal-toolbar--compact", narrow && 300 <= width);
+            _logToolbar.EnableInClassList("terminal-toolbar--limited", !narrow && width < 1280);
         }
 
         private void RefreshLogSeverities(CommandLog buffer)
@@ -4657,7 +4676,16 @@
                 focused = focused.parent;
             }
 
-            _logSearchInput.Focus();
+            if (_activeTab == TerminalTab.Actions)
+            {
+                _activeTab = TerminalTab.Log;
+                ApplyActiveTabVisibility(moveFocus: false);
+                _focusSearchWhenVisible = true;
+            }
+            else
+            {
+                _logSearchInput.Focus();
+            }
             return true;
         }
 
@@ -5038,6 +5066,14 @@
                     unbindItem = ReleaseVirtualRow,
                 };
                 _logList.AddToClassList("terminal-log-list");
+                PanelSettings panel = _uiDocument.panelSettings;
+                if (panel != null && panel.themeStyleSheet == null)
+                {
+                    // On an unstyled panel, older editors can size the viewport from its own recycled rows.
+                    _logList.style.flexBasis = 0;
+                    _logList.style.flexGrow = 1;
+                }
+
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
                 _logScrollView.contentViewport.RegisterCallback<GeometryChangedEvent, TerminalUI>(
@@ -5057,6 +5093,7 @@
             }
 
             InitializeScrollView(_logScrollView);
+            TerminalScrollBar.Attach(_logScrollView, "TerminalLogThumb");
             _logScrollView.name = "LogScrollView";
             _logScrollView.AddToClassList("log-scroll-view");
             _logScrollView.RegisterCallback<WheelEvent, TerminalUI>(
@@ -5088,26 +5125,9 @@
                 this,
                 TrickleDown.TrickleDown
             );
-            if (_narrowHeader)
-            {
-                AddLogThumb();
-            }
 
             _logHost.style.display = display;
             _terminalContainer.Insert(position, _logHost);
-        }
-
-        private void AddLogThumb()
-        {
-            // Keep the 44 point hit box while painting a slim thumb on the outside edge.
-            VisualElement dragger = _logScrollView.verticalScroller.Q(className: "unity-base-slider__dragger");
-            if (dragger != null && !dragger.ClassListContains("terminal-log-thumb-target"))
-            {
-                VisualElement thumb = new() { name = "TerminalLogThumb", pickingMode = PickingMode.Ignore };
-                thumb.AddToClassList("terminal-log-thumb");
-                dragger.AddToClassList("terminal-log-thumb-target");
-                dragger.Add(thumb);
-            }
         }
 
         private VisualElement MakeLogRow()
@@ -6028,9 +6048,21 @@
         private void ApplyTextSize(VisualElement root, TerminalTextSize size, bool updateWindow)
         {
             TerminalTextSize normalized = TerminalTextSizeMetrics.Normalize(size);
-            root.EnableInClassList(TerminalTextSizeMetrics.SmallClass, normalized == TerminalTextSize.Small);
-            root.EnableInClassList(TerminalTextSizeMetrics.MediumClass, normalized == TerminalTextSize.Medium);
-            root.EnableInClassList(TerminalTextSizeMetrics.LargeClass, normalized == TerminalTextSize.Large);
+            if (_watchesHudDocument != null)
+            {
+                VisualElement hudRoot = _watchesHudDocument.rootVisualElement;
+                if (hudRoot != null)
+                {
+                    ApplyTextSizeClasses(hudRoot, normalized);
+                }
+            }
+
+            if (root == null)
+            {
+                return;
+            }
+
+            ApplyTextSizeClasses(root, normalized);
             _completionView?.SetTextSize(normalized);
             if (_logList != null)
             {
