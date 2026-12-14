@@ -306,6 +306,107 @@
             Assert.AreSame(inputBefore, _terminal._commandInput, "The pack swap must not rebuild the visual tree");
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator ReplacingOnePanelRestoresItsInlineFontAndKeepsTheOtherAtlasAlive()
+        {
+            Font selected = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset").Fonts[0];
+            Font custom = LoadAsset<TerminalFontPack>("Packs/Fonts/IBM Plex Sans.asset").Fonts[0];
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            TerminalGlyphFallback palette = new();
+            VisualElement first = new();
+            VisualElement second = new();
+            first.style.unityFontDefinition = new StyleFontDefinition(custom);
+            Assert.That(log.SetFonts(selected, symbols), Is.True);
+            Assert.That(palette.SetFonts(selected, symbols), Is.True);
+            Assert.That(log.ObserveText(first, "⚡"), Is.False, "JetBrains Mono includes the lightning symbol.");
+            Assert.That(first.style.unityFontDefinition.value.font == custom, Is.True, "A primary glyph needs no fallback atlas.");
+            Assert.That(log.ObserveText(first, "☀"), Is.True, $"B612 supplies the sun. Font.HasCharacter on {selected.name} returned {selected.HasCharacter('☀')}.");
+            palette.ObserveInput(second, "☁");
+            UnityEngine.TextCore.Text.FontAsset shared = first.style.unityFontDefinition.value.fontAsset;
+            Assert.That(shared != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            VisualElement replacement = new();
+            Assert.That(log.ObserveText(replacement, "☀"), Is.True);
+            Assert.That(first.style.unityFontDefinition.value.font == custom, Is.True);
+            replacement.style.unityFontDefinition = new StyleFontDefinition(custom);
+            log.Clear();
+            Assert.That(replacement.style.unityFontDefinition.value.font == custom, Is.True, "Preserve a newer style");
+            yield return null;
+            Assert.That(shared != null && shared.material != null, Is.True);
+            Assert.That(second.style.unityFontDefinition.value.fontAsset, Is.SameAs(shared));
+            palette.Clear();
+            Assert.That(second.style.unityFontDefinition.value.fontAsset == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator OptionalSymbolFontWarmsOnlyOnDemandAndLeavesLogTextSelectable()
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(primary);
+            try
+            {
+                Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+                Assert.That(symbols != null, Is.True);
+                custom._emojiFallback = symbols;
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("The log must be visible");
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement container = root.Q("TerminalContainer");
+                Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "Plain text uses the original face");
+
+                const string sample = "Sky ☀ ☁";
+                Terminal.Buffer.Clear();
+                Terminal.Log(sample);
+                int frames = FrameBudget;
+                while (0 < frames-- && container.style.unityFontDefinition.value.fontAsset == null)
+                {
+                    yield return null;
+                }
+                UnityEngine.TextCore.Text.FontAsset face = container.style.unityFontDefinition.value.fontAsset;
+                Assert.That(face != null, Is.True);
+                Assert.That(face.sourceFontFile == primary.Fonts[0], Is.True);
+                Assert.That(_terminal.CurrentFont == primary.Fonts[0], Is.True);
+                UnityEngine.TextCore.Text.FontAsset spare = face.fallbackFontAssetTable[0];
+                Assert.That(spare.sourceFontFile == symbols, Is.True);
+                Assert.That(spare.HasCharacter(0x2600), Is.True);
+                Assert.That(spare.HasCharacter(0x2601), Is.True);
+                TextField field = root.Q<ScrollView>("LogScrollView").contentContainer.Q<TextField>();
+                Assert.That(field.value, Is.EqualTo(sample));
+                field.Q("unity-text-input").Focus();
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                field.SelectRange(4, 7);
+                Assert.That(field.value.Substring(field.cursorIndex, field.selectIndex - field.cursorIndex), Is.EqualTo("☀ ☁"));
+#if UNITY_6000_0_OR_NEWER
+                TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
+                Assert.That(text.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
+#endif
+
+                SwapFontPackInInspector(primary);
+                frames = FrameBudget;
+                while (0 < frames-- && container.style.unityFontDefinition.value.fontAsset != null)
+                {
+                    yield return null;
+                }
+                Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "A pack without a fallback restores platform behavior");
+                Assert.That(field.value, Is.EqualTo(sample));
+#if UNITY_6000_0_OR_NEWER
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "Restore the original generator with the font");
+                yield return null;
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null), "The next binding must leave the original generator in place");
+#endif
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator JetBrainsMonoPackAppliesBothFaces()
         {

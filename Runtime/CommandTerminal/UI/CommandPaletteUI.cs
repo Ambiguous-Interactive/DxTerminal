@@ -294,10 +294,13 @@
 
         [SerializeField]
         private Font _font;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private VisualElement _panel;
         private VisualElement _inputContainer;
         private Label _prompt;
         private Label _recentHeader;
+        private readonly CommandPaletteFooter _footerKeys = new();
+        private string _footerHint;
         private readonly List<Label> _rowNameLabels = new();
         private readonly List<Label> _rowHelpLabels = new();
         private readonly List<Label> _rowHintLabels = new();
@@ -1195,6 +1198,7 @@
             _validationView?.Dispose();
             _validationView = null;
             _inputHighlight = null;
+            _glyphFallback.Clear();
             _paletteRoot = null;
             _panel = null;
             _inputContainer = null;
@@ -1209,6 +1213,7 @@
             _feedback = null;
             _feedbackMessage = null;
             _footer = null;
+            _footerHint = null;
             _rows.Clear();
             _rowNameLabels.Clear();
             _rowHelpLabels.Clear();
@@ -1273,10 +1278,11 @@
                         _lastObservedCaret = caret;
                         RefreshSignature(line, caret);
                         RefreshGhost(line, caret);
-                        UpdateFooter();
                     }
                 }
 
+                UpdateFooter();
+                _glyphFallback.ObserveInput(_panel, line);
                 RefreshValidation(line);
                 RefreshHighlight(line);
             }
@@ -1325,15 +1331,18 @@
             ApplyThemePack();
             ApplyFont();
 
+            /*
+                The preferred top gap gives way before the results scroll.
+                Absolute positioning would push the shortcuts off the bottom
+                of a short window as matches appear.
+             */
+            VisualElement gap = new() { pickingMode = PickingMode.Ignore };
+            gap.style.height = Length.Percent(Mathf.Clamp01(verticalPosition) * 100f);
+            gap.style.flexShrink = 1f;
+            _paletteRoot.Add(gap);
+
             _panel = new VisualElement { name = PalettePanelName };
             _panel.AddToClassList("palette-panel");
-            /*
-                Geometry stays inline because width and position follow
-                serialized fields; every other value lives in BaseStyles.uss
-                so theme tokens drive the look.
-             */
-            _panel.style.position = Position.Absolute;
-            _panel.style.top = Length.Percent(Mathf.Clamp(verticalPosition, 0f, 1f) * 100f);
             _panel.style.width = width;
             _panel.style.maxWidth = Length.Percent(100f);
             _paletteRoot.Add(_panel);
@@ -1422,8 +1431,9 @@
             _feedback.Add(_feedbackMessage);
             _panel.Add(_feedback);
 
-            _footer = new Label(CommandPaletteSearch.EmptyFooterText) { name = PaletteFooterName };
+            _footer = new Label(CommandPaletteSearch.EmptyFooterText) { name = PaletteFooterName, enableRichText = false };
             _footer.AddToClassList("palette-footer");
+            _footer.RegisterCallback<GeometryChangedEvent>(OnFooterGeometryChanged);
             _panel.Add(_footer);
 
             _paletteRoot.RegisterCallback<KeyDownEvent>(HandleKeyDown, TrickleDown.TrickleDown);
@@ -1497,6 +1507,11 @@
             }
 
             _paletteRoot.style.unityFontDefinition = new StyleFontDefinition(font);
+            TerminalUI active = TerminalUI.Instance;
+            if (_glyphFallback.SetFonts(font, active != null && active._fontPack != null ? active._fontPack._emojiFallback : null))
+            {
+                _glyphFallback.ObserveInput(_panel, _input?.value);
+            }
         }
 
         private void ApplyTextSize()
@@ -2348,7 +2363,82 @@
                 return;
             }
 
-            _footer.text = CommandPaletteSearch.FormatFooterHint(_matchNames.Count, !string.IsNullOrEmpty(_ghost), _failedRun);
+            string hint = _footerKeys.Format(KeyBindings, _matchNames.Count, !string.IsNullOrEmpty(_ghost), _failedRun);
+            if (!string.Equals(hint, _footerHint, StringComparison.Ordinal))
+            {
+                _footerHint = hint;
+                _footer.style.display = string.IsNullOrEmpty(hint) ? DisplayStyle.None : DisplayStyle.Flex;
+                FitFooter();
+            }
+        }
+
+        private void OnFooterGeometryChanged(GeometryChangedEvent evt)
+        {
+            if (_footer != null && _footerHint != null)
+            {
+                FitFooter();
+            }
+        }
+
+        private void FitFooter()
+        {
+            // Measure only on a layout or hint change. Keep a key and its action on the same line.
+            float available = _footer.contentRect.width;
+            if (!(0f < available) || FitsFooterLine(_footerHint, available))
+            {
+                _footer.text = _footerHint;
+                return;
+            }
+
+            const string Run = CommandPaletteSearch.EmptyFooterText;
+            const string WordAndRun = "→ accept word · " + Run;
+            _footer.text = _footerHint switch
+            {
+                CommandPaletteSearch.SingleRowFooterText => "Tab accept\n" + Run,
+                CommandPaletteSearch.SingleRowGhostFooterText => "Tab accept · → accept word\n" + Run,
+                CommandPaletteSearch.MultiRowFooterText => "↑↓ select · Tab accept\n" + Run,
+                CommandPaletteSearch.MultiRowGhostFooterText => FitsFooterLine(WordAndRun, available)
+                    ? "↑↓ select · Tab accept\n" + WordAndRun
+                    : "↑↓ select · Tab accept\n→ accept word\n" + Run,
+                _ => WrapFooter(available),
+            };
+        }
+
+        private string WrapFooter(float available)
+        {
+            // A custom chord may be wider than the default. Break only between actions.
+            const string separator = " · ";
+            string result = string.Empty;
+            string line = string.Empty;
+            int start = 0;
+            while (start < _footerHint.Length)
+            {
+                int end = _footerHint.IndexOf(separator, start, StringComparison.Ordinal);
+                string part = end < 0 ? _footerHint[start..] : _footerHint[start..end];
+                string candidate = line.Length == 0 ? part : line + separator + part;
+                if (0 < line.Length && !FitsFooterLine(candidate, available))
+                {
+                    result += line + "\n";
+                    line = part;
+                }
+                else
+                {
+                    line = candidate;
+                }
+
+                if (end < 0)
+                {
+                    break;
+                }
+                start = end + separator.Length;
+            }
+            return result + line;
+        }
+
+        private bool FitsFooterLine(string text, float width)
+        {
+            Vector2 size = _footer.MeasureTextSize(text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+            return size.x <= width;
         }
 
         private bool TryAcceptGhostWord()

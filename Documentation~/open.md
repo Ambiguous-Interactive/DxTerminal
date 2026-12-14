@@ -31,8 +31,12 @@ If Quick launch shows a settings asset, recording a shortcut updates everyone us
 
 ## Inspect a busy log
 
-Type text into **Filter log** or run `find timeout`. Both update the same search. **Prev** and **Next** move the current match marker. In the filter field use Enter or Shift +
-Enter. The command draft stays intact. The search remains active when you close and reopen the terminal.
+Type in **Filter log** or run `find timeout`. Both update the same search. Press `/` on a log row or a tab button to focus the filter. From **Actions** or **Watches**, the shortcut
+opens **Log** and keeps your query. In the command line, `/` types a slash. Change `keyBindings.focusSearch` to rebind the shortcut. The tooltip shows the first assigned key. A
+wide, empty field also shows short bindings at its right edge.
+
+When the search finds a match, use **Prev** and **Next** or press Shift + Enter and Enter in the filter. The command draft stays intact. The search remains active when you close
+and reopen the terminal.
 
 Search ignores letter case and skips command echoes. A tint or underline shows each match in the message. Help cards keep their layout and underline matches. Use **Select text** on
 a help card to copy its original text. The search marks stay out of the clipboard.
@@ -97,8 +101,8 @@ value. If the old value already matched, the terminal cannot tell whether a new 
 
 ## Change a shortcut
 
-In **Key Bindings**, add shortcuts to a route or empty the list to disable it. These bindings cover selection, clipboard operations, undo, log scrolling, search and palette
-actions. The input controller owns the terminal toggles. Use separate bindings for the terminal and Quick launch.
+In **Input > Editing and navigation**, add shortcuts to a route or empty the list to disable it. These bindings cover selection, clipboard operations, undo, log scrolling, search
+and palette actions. The input controller owns the terminal toggles. Use separate bindings for the terminal and Quick launch.
 
 ```csharp
 terminal.keyBindings.copy = new[]
