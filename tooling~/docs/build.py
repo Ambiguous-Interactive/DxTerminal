@@ -16,6 +16,9 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 DOCS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(DOCS_DIR.parent / "scripts"))
+from unity import media_frames
+
 REQUIRED_API_PAGES = {
     "WallstopStudios.DxCommandTerminal.Backend.Terminal":
         "Access the current session and write messages to its log.",
@@ -292,7 +295,72 @@ GALLERY_GROUPS = {
 }
 
 
-def generate_screenshots(t11: Path, store: Path, guides: Path) -> tuple[int, int]:
+GAME_VIEWS = {
+    "S1": ("Command log", "Read the expanded error and check the next argument as you type."),
+    "Search": ("Log search", "Follow the matching words and the marker on the current result."),
+    "S2": ("Actions", "Set an amount and a target, then review the command before you run it."),
+    "S3": ("Watches", "Track values while the game runs."),
+    "S4": ("Quick launch", "Find a command without opening the full log."),
+    "S5": ("Touch controls", "See how the terminal fits on a narrow screen."),
+    "S6": ("Gamepad", "Follow the focus ring and button hints in Actions."),
+}
+EDITOR_VIEWS = {
+    "E1": ("Terminal Inspector", "Check the terminal on a GameObject."),
+    "E2": ("Setup", "Review the setup options for a new scene."),
+    "E3": ("Build profile", "Choose which commands a player build includes."),
+    "E4": ("Theme", "Inspect the colors of a theme asset."),
+}
+
+
+def stage_publication(source: Path, images: Path) -> tuple[list[str], int]:
+    """Keep game and Editor captures separate from the historic renderer baselines."""
+    if not source.exists():
+        return [], 0
+    expected = {Path(name).relative_to("docs"): size for name, size in media_frames.expected("docs").items()}
+    if {path.stem for path in expected} != set(GAME_VIEWS) | set(EDITOR_VIEWS):
+        raise ValueError("Update the screenshot gallery for the new capture list")
+    missing = sorted(str(name) for name in expected if not (source / name).is_file())
+    if missing:
+        raise ValueError(f"Missing Unity captures: {', '.join(missing)}")
+    for name, dimensions in expected.items():
+        data = (source / name).read_bytes()
+        media_frames.pixels(data, dimensions)
+        dest = images / "captures" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+
+    lines = [
+        "Open a Unity screenshot to inspect the details. Choose Small, Medium or Large to compare text sizes.",
+        "",
+        "[In game](#in-game) · [In the Unity Editor](#in-the-unity-editor) · [Reference images](#reference-images)",
+        "",
+    ]
+    for title, views in (("In game", GAME_VIEWS), ("In the Unity Editor", EDITOR_VIEWS)):
+        lines.extend((f"## {title}", "", '<div class="dx-scenes">'))
+        for state, (label, caption) in views.items():
+            files = {size: f"images/captures/{size}/{state}.png" for size in media_frames.SIZES}
+            label, caption = html.escape(label), html.escape(caption)
+            links = " ".join(
+                f'<a href="{files[size]}" data-size="{size}" aria-label="{label}, {name}">{name}</a>'
+                for size, name in (("s", "Small"), ("m", "Medium"), ("l", "Large"))
+            )
+            lines.extend((
+                '<section class="dx-scene">',
+                f'<a class="dx-scene-preview" href="{files["m"]}" data-size="m">',
+                f'<img loading="lazy" src="{files["m"]}" width="1600" height="900" alt="">',
+                f'<strong>{label}</strong></a>',
+                f'<p>{caption}</p>',
+                f'<div class="dx-scene-sizes">{links}</div>',
+                '</section>',
+            ))
+        lines.extend(('</div>', ''))
+    lines.extend(("## Reference images", ""))
+    return lines, len(expected)
+
+
+def generate_screenshots(
+    t11: Path, store: Path, guides: Path, *, publication: Path | None = None
+) -> tuple[int, int]:
     catalog: dict[str, dict[str, CatalogEntry]] = json.loads(
         (t11 / "scenario-catalog.json").read_text(encoding="utf-8")
     )
@@ -312,7 +380,7 @@ def generate_screenshots(t11: Path, store: Path, guides: Path) -> tuple[int, int
     images.mkdir()
     grouped: dict[str, list[str]] = {}
     negatives = []
-    copied = 0
+    published, copied = stage_publication(publication, images) if publication is not None else ([], 0)
     for name, entry in catalog["scenarios"].items():
         if entry.get("baselined") is False:
             negatives.append(f"- **{name}** - {entry['summary']}")
@@ -367,6 +435,7 @@ def generate_screenshots(t11: Path, store: Path, guides: Path) -> tuple[int, int
     lines = [
         "# Screenshots",
         "",
+        *published,
         "Explore the reference images from earlier Unity runs. The current interface may differ. "
         "Select an image to open the full-size PNG.",
         "",
@@ -421,6 +490,7 @@ def build(docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None) -
         repo_root / "tooling~/scripts/t11",
         repo_root / "Tests/Runtime/Capture/Baselines~",
         docs_dir / "obj/guides",
+        publication=repo_root / "Documentation~/images/captures",
     )
     site = docs_dir / "obj/_site"
     remove_tree(site)

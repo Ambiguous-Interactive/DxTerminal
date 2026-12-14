@@ -237,19 +237,11 @@
         }
 
         /*
-            Arranges a selection on a detached field. 2022.1 made the caret
-            settable (the same verified constant TextFieldPaste itself
-            guards); 2021.3 exposes the getters only and the engine owns
-            placement, so no public path builds an arbitrary selection on a
-            field that is not in a panel there. A fixture that needs an
-            arranged selection therefore ignores itself on 2021.3 with that
-            reason and runs unchanged everywhere the setter exists.
-
-            The read-back is part of the arrange, the same two-way rule the
-            clipboard write follows: a caret write the field does not report
-            back means the fixture's selection cannot be built here, which
-            is the environment (#250's degraded host clamps detached-field
-            caret writes to 0), not a product verdict. Ignoring names it.
+            Unity 2021 uses SelectRange. Later Editors expose both setters.
+            Check what the field kept before testing the clipboard. Unity
+            2021 advances a caret inside a surrogate pair to the end of the
+            character. A detached field can also clamp both ends to zero
+            before the first layout (#250).
          */
         private TextField FieldWithArrangedSelection(string value, int selectIndex, int cursorIndex)
         {
@@ -257,6 +249,9 @@
 #if UNITY_2022_1_OR_NEWER
             field.selectIndex = selectIndex;
             field.cursorIndex = cursorIndex;
+#else
+            field.SelectRange(cursorIndex, selectIndex);
+#endif
             if (field.selectIndex != selectIndex || field.cursorIndex != cursorIndex)
             {
                 Assert.Ignore(
@@ -265,9 +260,6 @@
                         + "whose detached fields hold caret writes (#250)"
                 );
             }
-#else
-            Assert.Ignore("2021.3 exposes the caret getters only; the engine owns placement, " + "so this fixture's arranged selection cannot be built here");
-#endif
             return field;
         }
 

@@ -251,6 +251,31 @@
     color: var(--dxt-ink-muted);
 }
 
+/* An absolute key hint leaves the hit target and caret owned by the field. */
+.terminal-search-field > .terminal-search-key {
+    display: none;
+    right: 7px;
+    top: 4px;
+    bottom: 4px;
+    min-width: 20px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 4px;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+}
+
+.terminal-search-field--roomy > .terminal-search-key--available {
+    display: flex;
+}
+
+.terminal-search-field--focused > .terminal-search-key,
+.terminal-root--narrow .terminal-search-key,
+.terminal-search .terminal-button:disabled {
+    display: none;
+}
+
 .terminal-search-field > #unity-text-input > .unity-text-element {
     color: var(--dxt-ink);
 }
@@ -286,7 +311,6 @@
 .terminal-root--narrow .terminal-header-spacer,
 .terminal-root--narrow .terminal-header-tab-count,
 .terminal-root--narrow .terminal-header-divider,
-.terminal-root--narrow .terminal-search .terminal-button:disabled,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-search,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-severities {
     display: none;
@@ -670,7 +694,8 @@
 .terminal-root--narrow .terminal-header .terminal-search-field > #unity-text-input {
     border-width: 0;
     background-color: transparent;
-    padding: 0 8px;
+    /* The empty field draws its caret at the top of the content box. Keep it inside the 28 px face. */
+    padding: 12px 8px;
 }
 
 .terminal-root--narrow .terminal-search-field > .terminal-search-hint {
@@ -753,6 +778,7 @@
 }
 
 .completion-suggestions {
+    min-width: 0;
     align-self: stretch;
     flex-grow: 1;
     flex-shrink: 1;
@@ -765,6 +791,42 @@
     padding: 3px 5px;
 }
 
+.terminal-root--narrow .completion-body {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.terminal-root--narrow .completion-details {
+    width: 100%;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+
+.terminal-root--narrow .completion-keys,
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    min-height: 0;
+    flex-grow: 1;
+}
+
+.terminal-root--narrow .completion-row {
+    height: 44px;
+}
+
+.terminal-root--narrow .completion-argument-inactive,
+.palette-root--narrow .completion-argument-inactive {
+    display: none;
+}
+
+.completion-keys,
+.completion-signature-name,
 .completion-detail-title,
 .completion-detail-description,
 .completion-signature-part,
@@ -814,24 +876,52 @@
     color: var(--dxt-ink);
 }
 
+.terminal-root--narrow .completion-signature-name,
+.palette-root--narrow .completion-signature-name {
+    max-width: 40%;
+}
+
 .completion-signature-name {
+    min-width: 0;
+    flex-shrink: 1;
     -unity-font-style: bold;
     margin-right: 5px;
 }
 
 .completion-signature-argument {
-    margin-right: 3px;
+    min-width: 0;
+    overflow: hidden;
+    margin-right: 5px;
+    padding: 0 3px;
     border-width: 1px;
     border-color: transparent;
     border-radius: 3px;
 }
 
 .completion-signature-part {
+    min-width: 0;
+    flex-shrink: 1;
     margin: 0;
     padding: 0;
 }
 
+/* UI Toolkit can drop spaces at the edges of adjacent labels. */
+.completion-argument-name {
+    max-width: 46%;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.completion-argument-default {
+    max-width: 30%;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+/* Keep the current argument legible before allocating space to the other hints. */
 .completion-argument-active {
+    flex-shrink: 0;
+    max-width: 72%;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
 }
@@ -1138,7 +1228,9 @@
 }
 
 .terminal-validation-hint {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
     margin-left: 8px;
     color: var(--dxt-ink-muted);
     font-size: 11px;
@@ -1149,9 +1241,8 @@
     The trace block below the text line is the expanded error (#241).
  */
 .terminal-log-row {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
     flex-shrink: 0;
     min-width: 0;
     min-height: 22px;
@@ -1160,6 +1251,14 @@
     padding: 0;
     border-left-width: 3px;
     border-left-color: transparent;
+}
+
+/* A wrapped TextField can take the height of the entire expanded row on Unity 2022. */
+.terminal-log-row__line {
+    flex-direction: row;
+    align-items: flex-start;
+    flex-shrink: 0;
+    min-width: 0;
 }
 
 .terminal-log-row--current-match {
@@ -1190,7 +1289,9 @@
 }
 
 .terminal-log-row__time {
-    flex-basis: 96px;
+    flex-basis: auto;
+    min-width: 96px;
+    margin-right: 4px;
     flex-shrink: 0;
     padding-top: 1px;
     color: var(--dxt-ink-muted);
@@ -1231,7 +1332,6 @@
 }
 
 .terminal-log-row__trace {
-    flex-basis: 100%;
     flex-direction: column;
     flex-shrink: 0;
     padding: 2px 16px 10px 124px;
@@ -2085,6 +2185,7 @@
 }
 
 .terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
@@ -2098,6 +2199,7 @@
 }
 
 .terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
@@ -2111,6 +2213,7 @@
 }
 
 .terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
@@ -2136,6 +2239,10 @@
 }
 
 .terminal-actions-group {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
     min-height: 28px;
     margin: 2px 0;
     padding: 4px 10px;
@@ -2145,6 +2252,32 @@
     background-color: transparent;
     color: var(--dxt-ink-body);
     -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-name,
+.terminal-actions-group-detail {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-count {
+    flex-shrink: 0;
+    min-width: 20px;
+    min-height: 20px;
+    margin-left: 4px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 6px;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.terminal-actions-group-summary {
+    display: none;
 }
 
 /* Keep the theme while a keyboard or gamepad submit holds the button down. */
@@ -2476,6 +2609,20 @@
     padding: 4px 0;
 }
 
+.terminal-root--narrow .terminal-actions-group {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.terminal-root--narrow .terminal-actions-group-count {
+    display: none;
+}
+
+.terminal-root--narrow .terminal-actions-group-summary {
+    display: flex;
+}
+
 .terminal-root--narrow .terminal-actions-card {
     margin: 0 0 8px 0;
     padding: 8px 6px;
@@ -2544,6 +2691,63 @@
 
 .terminal-root--narrow.terminal-root--gamepad .terminal-actions-card--pad {
     padding: 7px 5px;
+}
+
+/* Wrapped hints share the viewport with the form. Save space between rows without
+   changing type sizes or shrinking the controls on short screens. */
+.terminal-root--gamepad .terminal-actions-grid--short .terminal-actions-fields {
+    margin: 0 0 4px 0;
+}
+
+/* The LTS panels wrap the medium gamepad hints on a 640 x 360 display. */
+.terminal-root--gamepad.terminal-text-size--medium .terminal-actions-grid--short .terminal-actions-card {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.terminal-root--gamepad.terminal-text-size--medium .terminal-actions-grid--short .terminal-actions-card--pad {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card--pad {
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card-header {
+    margin-bottom: 2px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-fields {
+    margin: 0;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-field {
+    margin-bottom: 2px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-field-heading {
+    margin-bottom: 1px;
+}
+
+/* Let the rows set the vertical gaps. LTS controls add their own outer margins. */
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-slider,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-number,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-segment,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-run {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card-footer {
+    margin-top: 0;
+    padding-top: 3px;
 }
 
 .terminal-pad-hints {
@@ -2661,7 +2865,6 @@
 /* Keep the window controls next to the tabs when a short Actions sheet needs the space. */
 .terminal-watches-sampling-rate,
 .terminal-toolbar--actions .terminal-search-step,
-.terminal-toolbar--actions .terminal-search .terminal-button:disabled,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-search,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-severities,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-header-title,

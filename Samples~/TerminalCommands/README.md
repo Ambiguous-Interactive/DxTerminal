@@ -50,5 +50,5 @@ parse and completion request, without caching. They search loaded objects, exclu
 are excluded unless `includeInactive: true` is passed to the adapter constructor. Unity sorts each query; large scenes can make per-keystroke completion expensive. No parsers or
 commands are registered globally by the adapter.
 
-The components inherit `TerminalCommandBehaviour`. They register on enable and register again if **Reset State On Init** replaces the shell during startup. Disable the component to
+The components inherit `TerminalCommandBehaviour`. They register on enable. If **Reset state on start** replaces the shell, the components register again. Disable a component to
 remove its commands. `LifecycleCommands` shows how to manage the handle yourself. Toggle it and run `ping` to check the result.

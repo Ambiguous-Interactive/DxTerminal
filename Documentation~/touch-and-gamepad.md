@@ -60,11 +60,12 @@ Enabled, bound actions take over the corresponding UI Toolkit events in this ter
 
 ## Narrow screens
 
-With **Window Anchor** set to **Auto**, the terminal sits at the bottom when the viewport is narrower than **Narrow Window Breakpoint** (480 points by default). Leave **Respect
-Safe Area** enabled to allow space for display cutouts. Test portrait, landscape and an open on-screen keyboard on the target device.
+In **Layout**, set **Anchor** to **Auto**. Open **Narrow screens** to check **Breakpoint** and **Safe area**. The terminal moves to the bottom below the breakpoint (480 points by
+default). Keep **Safe area** on to allow space for display cutouts. Test portrait and landscape with the on-screen keyboard open.
 
-For a touch opener, connect a button in your game's UI to a method that calls `terminal.SetState(TerminalState.OpenSmall)`. Use `TerminalState.Closed` to dismiss it. Keep the
-button reachable while the terminal is closed. See [Open the terminal](open.md) for a complete script.
+In a [build profile](build-profiles.md#open-the-terminal-on-a-touch-screen), enable **Three-finger tap** or **Corner button** for a development build. For a custom button, call
+`terminal.SetState(TerminalState.OpenSmall)`. Use `TerminalState.Closed` to close the terminal. Keep the button in reach while the terminal is closed. See
+[Open the terminal](open.md) for a complete script.
 
 ## Avoid double input
 

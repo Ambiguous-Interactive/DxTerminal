@@ -408,6 +408,97 @@
         }
 
         [UnityTest]
+        public IEnumerator NarrowCompletionKeepsAFullTouchRowAndTheActiveArgumentWhenResized()
+        {
+            yield return SpawnOpenTerminal(loadBaseTheme: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawns enemies at a point")
+                        .Arg<string>("prefab", spec =>
+                        {
+                            return spec.Required().Choices("goblin", "ghoul", "golem").Describe("Enemy prefab");
+                        })
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Range(1, 50).Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            ListView list = _terminal.CompletionList;
+            root.style.width = 390;
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return SetInputText("spawn go");
+            yield return SetInputCaret(8);
+            yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
+            Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
+
+            root.style.height = 489;
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Medium, TerminalTextSize.Large, TerminalTextSize.Small })
+            {
+                _terminal.SetTextSize(size);
+                TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(size);
+                yield return null;
+                yield return null;
+                foreach (int width in new[] { 390, 300, 640, 480, 390 })
+                {
+                    root.style.width = width;
+                    bool narrow = width < 480;
+                    int remaining = FrameBudget;
+                    while (0 < remaining-- && (0.5f < Mathf.Abs(root.layout.width - width) || root.ClassListContains("terminal-root--narrow") != narrow))
+                    {
+                        yield return null;
+                    }
+                    Assert.That(root.layout.width, Is.EqualTo(width).Within(0.5f));
+                    Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(narrow));
+                    yield return WaitForSelectedHint(list, "golem", $"Resizing preserves selection at {width} px and {size}", requireVisible: true);
+                    Assert.That(list.fixedItemHeight, Is.EqualTo(narrow ? 44f : metrics.CompletionRowHeight));
+                    Rect viewport = list.Q<ScrollView>().contentViewport.worldBound;
+                    Rect selection = list.Q(className: "autocomplete-item-selected").worldBound;
+                    Assert.That(selection.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), $"Top of golem at {width} px and {size}");
+                    Assert.That(selection.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), $"Bottom of golem at {width} px and {size}");
+                    List<VisualElement> arguments = root.Q("CommandSignature").Query(className: "completion-signature-argument").ToList();
+                    Assert.That(arguments, Has.Count.EqualTo(2));
+                    Assert.That(arguments[1].resolvedStyle.display, Is.EqualTo(narrow ? DisplayStyle.None : DisplayStyle.Flex));
+                    VisualElement group = arguments[0];
+                    Assert.That(group.ClassListContains("completion-argument-active"), Is.True);
+                    Assert.That(group[1].worldBound.width, Is.GreaterThan(0f));
+                    Assert.That(group[1].worldBound.xMax, Is.LessThanOrEqualTo(group.worldBound.xMax + 0.5f), $"Choices at {width} px and {size}");
+                    VisualElement validation = root.Q("CommandValidationMessage");
+                    Assert.That(validation.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 0.5f), $"Validation at {width} px and {size}");
+                    if (!narrow)
+                    {
+                        continue;
+                    }
+
+                    VisualElement row = list.Q(className: "autocomplete-item-selected");
+                    Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(44f));
+                    VisualElement details = root.Q(className: "completion-details");
+                    Label keys = root.Q<Label>("CompletionKeys");
+                    Assert.That(keys.text, Does.Contain("Tab"));
+                    Assert.That(keys.worldBound.height, Is.EqualTo(metrics.CompletionFooterHeight).Within(1f));
+                    Assert.That(details.worldBound.height, Is.EqualTo(metrics.CompletionDetailsHeight).Within(1f));
+                    Assert.That(details.worldBound.yMax, Is.LessThanOrEqualTo(root.Q("CommandSignature").worldBound.yMin + 0.5f));
+                    Assert.That(keys.worldBound.yMax, Is.LessThanOrEqualTo(details.worldBound.yMin + 0.5f));
+                    Assert.That(list.worldBound.yMax, Is.LessThanOrEqualTo(keys.worldBound.yMin + 0.5f));
+                    VisualElement active = root.Q(className: "completion-argument-active");
+                    Assert.That(ActiveSignature(root), Does.StartWith("prefab"));
+                    Assert.That(active.worldBound.width, Is.GreaterThan(0f));
+                    Assert.That(active.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 0.5f));
+                    Assert.That(arguments[0], Is.SameAs(active));
+                }
+            }
+
+            Assert.That(_terminal.TryCompletionKey(KeyCode.Tab), Is.True);
+            yield return WaitForInputText("spawn golem", "Tab accepts the selected argument after resizing");
+        }
+
+        [UnityTest]
         public IEnumerator SpawnCompletionShowsCommandChoicesGhostAndActiveArgument()
         {
             yield return SpawnOpenTerminal();
@@ -1840,7 +1931,11 @@
             Assert.That(SelectedName(), Is.EqualTo(expectedText), $"{message}. List bounds: {hints.worldBound}");
             if (requireVisible)
             {
-                Assert.That(IsVisibleInList(Selected(), hints), Is.True, $"{message}. Row bounds: {Selected()?.worldBound}");
+                Assert.That(
+                    IsVisibleInList(Selected(), hints),
+                    Is.True,
+                    $"{message}. Row {Selected()?.worldBound}, viewport {hints.Q<ScrollView>().contentViewport.worldBound}, offset {hints.Q<ScrollView>().scrollOffset}"
+                );
             }
         }
 

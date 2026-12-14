@@ -32,7 +32,9 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Show action counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243))
 - Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
+- Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
@@ -40,6 +42,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the copy controls below the focused message when expanding a trace. Fix a stack overflow when opening a 10,000-line log in Unity 2021 and 2022 ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
@@ -116,10 +119,18 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Remove the focus outline from unavailable Run buttons in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Update the Quick launch footer when a shortcut changes or an action is disabled ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Show the assigned search shortcut in the log header and hide unavailable search controls ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Give narrow completion rows a 44 px touch target and keep the active argument clear of other hints ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Keep the focused error in view when resizing the log ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
+- Keep the current log search result in view when the terminal shrinks ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
+- Parse default tokens as empty text and skip null or empty cleaning patterns ([#229](https://github.com/Ambiguous-Interactive/DxTerminal/issues/229)).
 - Check Quick launch hints and matches on the selected and hovered row backgrounds when repairing theme colors ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep Quick launch shortcuts visible in short windows and wrap suggested corrections on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep help text selected during theme changes and use the card colors for examples and signatures ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
-- Keep Quick launch results, validation messages and Watches readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep command text visible when syntax highlighting pauses on Unity 6 ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the header, command input, suggestions, Quick launch, validation messages and Watches readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Skip excluded commands before generating player handler references ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Finish closing the window when you disable the terminal, even if a Closed listener throws ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
@@ -129,7 +140,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Scale watch readings and pins with the text size and show sources below narrow rows ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Keep disabled Actions controls readable and preserve the selection and focus ring during a press ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Apply the text size and theme to Actions controls, including range sliders ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
-- Keep Actions readable in Classic themes and show why a command is unavailable at full contrast ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Keep command previews and the reasons that commands are unavailable readable in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep Actions controls at least 44 px wide and tall on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Move through Actions fields in order with the gamepad and scroll the focused control into view ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Show runnable parent commands such as `game` and `inventory` in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
