@@ -627,12 +627,11 @@ namespace WallstopStudios.DxCommandTerminal.Input
             PrepareNavigation();
             if (_padHints == null)
             {
-                VisualElement actions = _navigationRoot?.Q("TerminalActionsView");
-                if (actions == null || actions.parent == null)
+                if (_navigationRoot == null || terminal.CreateActionPadHints() is not VisualElement row)
                 {
                     return;
                 }
-                _padHints = new TerminalGamepadHints(_navigationRoot, actions);
+                _padHints = new TerminalGamepadHints(_navigationRoot, row);
             }
             _padHints.Show(
                 pad,
