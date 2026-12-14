@@ -408,6 +408,97 @@
         }
 
         [UnityTest]
+        public IEnumerator NarrowCompletionKeepsAFullTouchRowAndTheActiveArgumentWhenResized()
+        {
+            yield return SpawnOpenTerminal(loadBaseTheme: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawns enemies at a point")
+                        .Arg<string>("prefab", spec =>
+                        {
+                            return spec.Required().Choices("goblin", "ghoul", "golem").Describe("Enemy prefab");
+                        })
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Range(1, 50).Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            ListView list = _terminal.CompletionList;
+            root.style.width = 390;
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return SetInputText("spawn go");
+            yield return SetInputCaret(8);
+            yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
+            Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
+
+            root.style.height = 489;
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Medium, TerminalTextSize.Large, TerminalTextSize.Small })
+            {
+                _terminal.SetTextSize(size);
+                TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(size);
+                yield return null;
+                yield return null;
+                foreach (int width in new[] { 390, 300, 640, 480, 390 })
+                {
+                    root.style.width = width;
+                    bool narrow = width < 480;
+                    int remaining = FrameBudget;
+                    while (0 < remaining-- && (0.5f < Mathf.Abs(root.layout.width - width) || root.ClassListContains("terminal-root--narrow") != narrow))
+                    {
+                        yield return null;
+                    }
+                    Assert.That(root.layout.width, Is.EqualTo(width).Within(0.5f));
+                    Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(narrow));
+                    yield return WaitForSelectedHint(list, "golem", $"Resizing preserves selection at {width} px and {size}", requireVisible: true);
+                    Assert.That(list.fixedItemHeight, Is.EqualTo(narrow ? 44f : metrics.CompletionRowHeight));
+                    Rect viewport = list.Q<ScrollView>().contentViewport.worldBound;
+                    Rect selection = list.Q(className: "autocomplete-item-selected").worldBound;
+                    Assert.That(selection.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), $"Top of golem at {width} px and {size}");
+                    Assert.That(selection.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), $"Bottom of golem at {width} px and {size}");
+                    List<VisualElement> arguments = root.Q("CommandSignature").Query(className: "completion-signature-argument").ToList();
+                    Assert.That(arguments, Has.Count.EqualTo(2));
+                    Assert.That(arguments[1].resolvedStyle.display, Is.EqualTo(narrow ? DisplayStyle.None : DisplayStyle.Flex));
+                    VisualElement group = arguments[0];
+                    Assert.That(group.ClassListContains("completion-argument-active"), Is.True);
+                    Assert.That(group[1].worldBound.width, Is.GreaterThan(0f));
+                    Assert.That(group[1].worldBound.xMax, Is.LessThanOrEqualTo(group.worldBound.xMax + 0.5f), $"Choices at {width} px and {size}");
+                    VisualElement validation = root.Q("CommandValidationMessage");
+                    Assert.That(validation.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 0.5f), $"Validation at {width} px and {size}");
+                    if (!narrow)
+                    {
+                        continue;
+                    }
+
+                    VisualElement row = list.Q(className: "autocomplete-item-selected");
+                    Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(44f));
+                    VisualElement details = root.Q(className: "completion-details");
+                    Label keys = root.Q<Label>("CompletionKeys");
+                    Assert.That(keys.text, Does.Contain("Tab"));
+                    Assert.That(keys.worldBound.height, Is.EqualTo(metrics.CompletionFooterHeight).Within(1f));
+                    Assert.That(details.worldBound.height, Is.EqualTo(metrics.CompletionDetailsHeight).Within(1f));
+                    Assert.That(details.worldBound.yMax, Is.LessThanOrEqualTo(root.Q("CommandSignature").worldBound.yMin + 0.5f));
+                    Assert.That(keys.worldBound.yMax, Is.LessThanOrEqualTo(details.worldBound.yMin + 0.5f));
+                    Assert.That(list.worldBound.yMax, Is.LessThanOrEqualTo(keys.worldBound.yMin + 0.5f));
+                    VisualElement active = root.Q(className: "completion-argument-active");
+                    Assert.That(ActiveSignature(root), Does.StartWith("prefab"));
+                    Assert.That(active.worldBound.width, Is.GreaterThan(0f));
+                    Assert.That(active.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 0.5f));
+                    Assert.That(arguments[0], Is.SameAs(active));
+                }
+            }
+
+            Assert.That(_terminal.TryCompletionKey(KeyCode.Tab), Is.True);
+            yield return WaitForInputText("spawn golem", "Tab accepts the selected argument after resizing");
+        }
+
+        [UnityTest]
         public IEnumerator SpawnCompletionShowsCommandChoicesGhostAndActiveArgument()
         {
             yield return SpawnOpenTerminal();
@@ -478,6 +569,48 @@
             Assert.That(root.Q(className: "completion-suggestions").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             RunThroughInput("spawn goblin 1");
             Assert.That(spawnPosition, Is.EqualTo(player));
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicValidationMatchesRichTextToTheErrorGlyphAfterThemeSwitch()
+        {
+            yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/ClassicThemes.asset", persistedTheme: "berry-smoothie-theme", loadBaseTheme: true);
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            yield return SetInputText("spwan goblin");
+            yield return SetInputCaret(12);
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement bar = root.Q("CommandValidation");
+            Label message = bar.Q<Label>("CommandValidationMessage");
+            Label glyph = bar.Q<Label>("CommandValidationGlyph");
+            Button suggestion = bar.Q<Button>("CommandValidationSuggestion");
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme", "dark-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return null;
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                root.panel.Pick(Vector2.zero);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Assert.That(bar.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(suggestion.text, Is.EqualTo("spawn"));
+                Assert.That(RenderedName(message), Is.EqualTo("No command spwan. Did you mean"));
+                Color expected = string.Equals(theme, "berry-smoothie-theme", StringComparison.Ordinal) ? Color.black : Color.white;
+                Assert.AreEqual((Color32)expected, (Color32)glyph.resolvedStyle.color, theme);
+                Assert.That(message.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(expected) + ">"), theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-bg"), out Color card), Is.True);
+                Assert.AreEqual((Color32)card, (Color32)bar.resolvedStyle.backgroundColor, theme);
+                Assert.That(suggestion.panel, Is.SameAs(root.panel), theme);
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-bg"), out Color selected), Is.True, theme);
+                Assert.AreEqual((Color32)selected, (Color32)suggestion.resolvedStyle.backgroundColor, theme);
+                Color32 expectedFix = theme switch
+                {
+                    "berry-smoothie-theme" => new Color32(230, 220, 240, 255),
+                    "slime-theme" => Color.black,
+                    _ => Color.white,
+                };
+                Assert.AreEqual(expectedFix, (Color32)suggestion.resolvedStyle.color, theme);
+            }
         }
 
         [UnityTest]
@@ -1091,6 +1224,78 @@
         }
 
         [UnityTest]
+        public IEnumerator ClassicEchoAndHelpUseTheInkForTheirOwnBackground()
+        {
+            yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/ClassicThemes.asset", persistedTheme: "berry-smoothie-theme", loadBaseTheme: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawn enemies")
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+            Terminal.Buffer.Clear();
+            Terminal.Log(TerminalLogType.Input, "spawn 3");
+            Terminal.Log(TerminalLogType.Input, "unregistered");
+            RunThroughInput("help spawn");
+            _terminal.RefreshUI();
+            yield return null;
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement rows = root.Q<ScrollView>("LogScrollView").contentContainer;
+            Label echo = rows[0].Q<Label>("LogSyntaxHighlight");
+            Label unknown = rows[1].Q<Label>("LogSyntaxHighlight");
+            VisualElement card = rows.Q("CommandHelpCard");
+            Label signature = card.Q<Label>("HelpCardSignature");
+            Label example = card.Q<Label>("HelpCardExample");
+            Label description = card.Q<Label>("HelpCardDescription");
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                _terminal.RefreshUI();
+                yield return null;
+                root.panel.Pick(Vector2.zero);
+                Assert.That(root.ClassListContains(theme), Is.True, theme);
+                Color panel = Read("--terminal-bg");
+                Color raised = Read("--button-bg");
+                if (!root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--text-selection-overlay"), out Color selection))
+                {
+                    selection = new Color(124f / 255f, 167f / 255f, 225f / 255f, 0.10f);
+                }
+                Color log = ThemeContrast.ResultSurface(panel, raised, null);
+                Color command = ThemeContrast.LogInk(Read("--text-input-echo"), log, selection: selection);
+                Color missing = ThemeContrast.LogInk(Read("--text-error"), log, selection: selection);
+                Color title = ThemeContrast.LogInk(Read("--text-message"), log, raised, selection: selection);
+                Assert.That(echo.text, Does.Contain(Tag(command)), theme);
+                Assert.That(unknown.text, Does.Contain(Tag(missing)), theme);
+                Assert.That(RenderedName(echo), Is.EqualTo(rows[0].Q<TextField>().value), theme);
+                Assert.That(RenderedName(unknown), Is.EqualTo("unregistered"), theme);
+                Assert.That(signature.text, Does.Contain(Tag(title)), theme);
+                Assert.That(example.text, Does.Contain(Tag(title)), theme);
+                Assert.AreEqual((Color32)raised, (Color32)card.resolvedStyle.backgroundColor, theme);
+                Assert.AreEqual(ThemeColor.Read(description, "--button-text"), (Color32)description.resolvedStyle.color, theme);
+            }
+
+            Color Read(string name)
+            {
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(name), out Color result), Is.True, name);
+                return result;
+            }
+
+            static string Tag(Color color)
+            {
+                return "<color=#" + ColorUtility.ToHtmlStringRGBA(color) + ">";
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LogEchoAndHelpCardRenderSyntaxColorsAndUpdateOnThemeChange()
         {
             yield return SpawnOpenTerminal(themePackPath: "Packs/Themes/Dx.asset", persistedTheme: "dx-dark-theme", loadBaseTheme: true);
@@ -1177,16 +1382,8 @@
             helpRow.SelectRange(0, 5);
             Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
             Assert.That(helpRow.selectIndex, Is.EqualTo(5));
-            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
-            {
-                toggleBack.target = selectButton;
-                selectButton.SendEvent(toggleBack);
-            }
 
-            root.panel.Pick(Vector2.zero);
-            yield return null;
-            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-
+            string selectedText = helpRow.value;
             string darkEcho = echoHighlight.text;
             string darkExample = example.text;
             _terminal.SetTheme("dx-paper-theme");
@@ -1197,6 +1394,23 @@
 
             Assert.That(echoHighlight.text, Is.Not.EqualTo(darkEcho), "Theme switch must update syntax-colored echo spans");
             Assert.That(example.text, Is.Not.EqualTo(darkExample), "Theme switch must update syntax-colored help card spans");
+
+            root.panel.Pick(Vector2.zero);
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Changing theme keeps the selected text visible");
+            Assert.That(selectButton.text, Is.EqualTo("Card view"));
+            Assert.That(helpRow.value, Is.EqualTo(selectedText));
+            Assert.That(helpRow.cursorIndex, Is.EqualTo(0));
+            Assert.That(helpRow.selectIndex, Is.EqualTo(5));
+
+            using (NavigationSubmitEvent toggleBack = NavigationSubmitEvent.GetPooled())
+            {
+                toggleBack.target = selectButton;
+                selectButton.SendEvent(toggleBack);
+            }
+
+            root.panel.Pick(Vector2.zero);
+            yield return null;
+            Assert.That(nativeHelpInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
 
             Terminal.Buffer.Clear();
             Terminal.Log(TerminalLogType.Input, "spawn <b>");
@@ -1679,7 +1893,11 @@
             Assert.That(SelectedName(), Is.EqualTo(expectedText), $"{message}. List bounds: {hints.worldBound}");
             if (requireVisible)
             {
-                Assert.That(IsVisibleInList(Selected(), hints), Is.True, $"{message}. Row bounds: {Selected()?.worldBound}");
+                Assert.That(
+                    IsVisibleInList(Selected(), hints),
+                    Is.True,
+                    $"{message}. Row {Selected()?.worldBound}, viewport {hints.Q<ScrollView>().contentViewport.worldBound}, offset {hints.Q<ScrollView>().scrollOffset}"
+                );
             }
         }
 

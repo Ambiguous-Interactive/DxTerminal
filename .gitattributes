@@ -3,6 +3,7 @@
 # scripts intact on CRLF-configured checkouts (autocrlf=true).
 .llm/** text eol=lf
 tooling~/** text eol=lf
+tooling~/store-bands/*.png binary
 AGENTS.md text eol=lf
 CLAUDE.md text eol=lf
 .cursorrules text eol=lf

@@ -64,9 +64,30 @@
             return false;
         }
 
+        internal static Shortcut FirstAssigned(Shortcut[] shortcuts)
+        {
+            if (shortcuts != null)
+            {
+                foreach (Shortcut binding in shortcuts)
+                {
+                    if (binding.key != KeyCode.None)
+                    {
+                        return binding;
+                    }
+                }
+            }
+
+            return default;
+        }
+
         private static bool HasFlagNoAlloc(EventModifiers value, EventModifiers flag)
         {
             return (value & flag) == flag;
+        }
+
+        internal Shortcut PrimarySearchShortcut()
+        {
+            return FirstAssigned(focusSearch);
         }
 
         [Serializable]
@@ -108,6 +129,50 @@
             public override int GetHashCode()
             {
                 return HashCode.Combine(key, modifiers, controlOrCommand);
+            }
+
+            // Match explicit Control and Command requirements on portable bindings.
+            internal string DisplayName()
+            {
+                if (key == KeyCode.None)
+                {
+                    return string.Empty;
+                }
+
+                bool control = HasFlagNoAlloc(modifiers, EventModifiers.Control);
+                bool command = HasFlagNoAlloc(modifiers, EventModifiers.Command);
+                string prefix = controlOrCommand && !control && !command ? "Ctrl/Cmd+" : string.Empty;
+                if (control)
+                {
+                    prefix += "Ctrl+";
+                }
+                if (command)
+                {
+                    prefix += "Cmd+";
+                }
+                if (HasFlagNoAlloc(modifiers, EventModifiers.Alt))
+                {
+                    prefix += "Alt+";
+                }
+                if (HasFlagNoAlloc(modifiers, EventModifiers.Shift))
+                {
+                    prefix += "Shift+";
+                }
+
+                // The printable KeyCode values use ASCII, including Slash and Alpha0.
+                string name = key switch
+                {
+                    KeyCode.Return => "Enter",
+                    KeyCode.KeypadEnter => "Num Enter",
+                    KeyCode.Escape => "Esc",
+                    KeyCode.UpArrow => "↑",
+                    KeyCode.DownArrow => "↓",
+                    KeyCode.LeftArrow => "←",
+                    KeyCode.RightArrow => "→",
+                    >= KeyCode.Exclaim and <= KeyCode.Z => char.ToUpperInvariant((char)key).ToString(),
+                    _ => key.ToString(),
+                };
+                return prefix + name;
             }
         }
     }
