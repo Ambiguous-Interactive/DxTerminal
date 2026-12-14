@@ -278,6 +278,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return color;
         }
 
+        private static Color32 HeaderText(VisualElement root, string token, Color? fill = null)
+        {
+            Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(token), out Color color), Is.True, token);
+            Color panel = root.Q("TerminalHeader").resolvedStyle.backgroundColor;
+            return ThemeContrast.ChooseInk(color, panel, fill) switch
+            {
+                ThemeContrast.TextInk.Black => Color.black,
+                ThemeContrast.TextInk.White => Color.white,
+                _ => color,
+            };
+        }
+
+        private static void AssertHeaderText(VisualElement root, Label label, string token, Color? fill = null)
+        {
+            Color panel = root.Q("TerminalHeader").resolvedStyle.backgroundColor;
+            Color text = label.resolvedStyle.color;
+            Assert.AreEqual(HeaderText(root, token, fill), (Color32)text, label.name + " " + token);
+            Assert.That(ThemeContrast.Measure(text, panel, fill).Ratio, Is.GreaterThanOrEqualTo(4.5), label.name + " " + token);
+        }
+
         private static void ResolveStyles(VisualElement element)
         {
             /* Pick validates styles in batch mode; the legacy class toggles in a style callback, so validate twice. */
@@ -1040,10 +1060,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(terminalRoot.Q("TerminalMark").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), theme);
                 Assert.That(terminalRoot.Q<Label>(className: "terminal-header-title").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), theme);
                 Assert.AreEqual(ReadThemeColor(terminalRoot, "--button-bg"), (Color32)errors.resolvedStyle.backgroundColor, $"{theme}: an on chip is raised, not selected");
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-error"), (Color32)errors.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-warning"), (Color32)warnings.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--text-shell"), (Color32)messages.Q<Label>("TerminalChipGlyph").resolvedStyle.color, theme);
-                Assert.AreEqual(ReadThemeColor(terminalRoot, "--input-text-color"), (Color32)errors.Q<Label>("TerminalChipText").resolvedStyle.color, theme);
+                AssertHeaderText(terminalRoot, errors.Q<Label>("TerminalChipGlyph"), "--text-error", errors.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, warnings.Q<Label>("TerminalChipGlyph"), "--text-warning", warnings.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, messages.Q<Label>("TerminalChipGlyph"), "--text-shell", messages.resolvedStyle.backgroundColor);
+                AssertHeaderText(terminalRoot, errors.Q<Label>("TerminalChipText"), "--input-text-color", errors.resolvedStyle.backgroundColor);
             }
 
             CommandPaletteUI palette = _terminalObject.AddComponent<CommandPaletteUI>();
@@ -1153,6 +1173,40 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
             yield return AssertHeaderChrome("dx-dark-theme", DxRoles);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicHeaderFollowsEachControlThroughThemeAndFilterChanges()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            Button messages = root.Q<Button>("LogMessages");
+            foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme", "dark-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Assert.That(root.ClassListContains("terminal-root--narrow"), Is.False, theme);
+                AssertHeaderText(root, root.Q<Label>(className: "terminal-header-title"), "--text-shell");
+                AssertHeaderText(root, root.Q<Label>("TerminalActionsTabText"), "--text-shell");
+                AssertHeaderText(root, root.Q<Label>("TerminalLogTabText"), "--input-text-color");
+                Color field = root.Q<TextField>("LogSearchInput").Q("unity-text-input").resolvedStyle.backgroundColor;
+                AssertHeaderText(root, root.Q<Label>("LogSearchHint"), "--text-shell", field);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipGlyph"), "--text-shell", messages.resolvedStyle.backgroundColor);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipText"), "--input-text-color", messages.resolvedStyle.backgroundColor);
+                Submit(messages);
+                yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(messages.ClassListContains("terminal-type-chip--excluded"), Is.True, theme);
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipText"), "--text-shell");
+                AssertHeaderText(root, messages.Q<Label>("TerminalChipGlyph"), "--text-shell");
+                Submit(messages);
+                yield return new WaitForSecondsRealtime(SimulatedClickSeconds);
+                yield return WaitForRefresh();
+            }
         }
 
         [UnityTest]
@@ -1809,7 +1863,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
             Color32 inkBody = ReadThemeColor(terminalRoot, roles.InkBody);
-            Color32 inkMuted = ReadThemeColor(terminalRoot, roles.InkMuted);
+            Color32 inkMuted = terminalRoot.ClassListContains("dxt-legacy") ? HeaderText(terminalRoot, roles.InkMuted) : ReadThemeColor(terminalRoot, roles.InkMuted);
             Color32 raised = ReadThemeColor(terminalRoot, roles.Raised);
             Color32 line = ReadThemeColor(terminalRoot, roles.Line);
             Color32 accent = ReadThemeColor(terminalRoot, roles.Accent);
