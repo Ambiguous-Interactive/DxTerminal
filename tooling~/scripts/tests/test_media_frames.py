@@ -52,7 +52,7 @@ class FrameTests(unittest.TestCase):
         data = sample(2, 2)
         self.assertEqual(media.pixels(data, (2, 2)), (b"\x00\x00\x01\x02\x03\x04\x05" * 2))
         for broken in (b"", data[:-1], data + b"x", data[:-9] + b"\xff" + data[-8:],
-                       sample(2, 2, color=6), sample(2, 2, color=3), sample(1, 2)):
+                       data[:33] + chunk(b"tRNS", bytes(6)) + data[33:], sample(2, 2, color=6), sample(2, 2, color=3), sample(1, 2)):
             with self.subTest(length=len(broken)), self.assertRaises(ValueError):
                 media.pixels(broken, (2, 2))
 

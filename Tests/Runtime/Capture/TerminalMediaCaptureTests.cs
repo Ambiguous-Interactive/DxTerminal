@@ -1,11 +1,10 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
+#if UNITY_EDITOR
     using System;
     using System.Collections;
     using System.Collections.Generic;
     using System.IO;
-    using System.Reflection;
     using System.Text;
     using Backend;
     using Input;
@@ -28,10 +27,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         private const string Package = "Packages/com.wallstop-studios.dxcommandterminal/";
         private const string Samples = ", WallstopStudios.DxCommandTerminal.Samples.TerminalCommands";
-        private const string EditorAssembly = ", WallstopStudios.DxCommandTerminal.Editor";
         private const int Seed = 236;
         private static readonly DateTime Start = new(2000, 1, 1, 12, 4, 29, 2, DateTimeKind.Utc);
 
+        private static Action<TerminalMediaCaptureTests> _openSetup;
+        private bool _configured;
         private string _selection;
         private string _output;
         private string _pins;
@@ -56,6 +56,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private ScriptableObject _asset;
         private VisualElement _content;
         private readonly List<WatchHandle> _handles = new();
+
+        public static void RegisterSetupWindow<T>(Action<T> populate)
+            where T : EditorWindow
+        {
+            _openSetup = capture =>
+            {
+                T window = ScriptableObject.CreateInstance<T>();
+                capture._window = window;
+                populate(window);
+            };
+        }
 
         private static T Load<T>(string path)
             where T : ScriptableObject
@@ -182,11 +193,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _pins = SessionState.GetString(TerminalUI.WatchesPinsSessionKey, string.Empty);
             SessionState.SetString(TerminalUI.WatchesPinsSessionKey, string.Empty);
             _draft = DefaultTerminalInput.Instance.CommandText;
+            _configured = TerminalSession.Current.HasComponentConfiguration;
             _log = Terminal.Buffer;
             _history = Terminal.History;
             _shell = Terminal.Shell;
             _complete = Terminal.AutoComplete;
             _watches = Terminal.Watches;
+            DefaultTerminalInput.Instance.CommandText = string.Empty;
             _panel = ScriptableObject.CreateInstance<PanelSettings>();
             _panel.themeStyleSheet = Load<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
             _panel.scaleMode = PanelScaleMode.ConstantPixelSize;
@@ -317,6 +330,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Terminal.Shell = _shell;
             Terminal.AutoComplete = _complete;
             Terminal.Watches = _watches;
+            TerminalSession.Current.HasComponentConfiguration = _configured;
             DefaultTerminalInput.Instance.CommandText = _draft;
             yield return null;
         }
@@ -626,10 +640,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             if (string.Equals(state, "E2", StringComparison.Ordinal))
             {
-                Type type = Type.GetType("WallstopStudios.DxCommandTerminal.Editor.TerminalSetupWindow" + EditorAssembly, true);
-                _window = (EditorWindow)ScriptableObject.CreateInstance(type);
-                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                type.GetMethod("CreateGUI", flags).Invoke(_window, Array.Empty<object>());
+                Assert.That(_openSetup, Is.Not.Null, "Load the editor test assembly to capture setup.");
+                _openSetup(this);
                 _windowHost = new GameObject("Setup preview");
                 _windowHost.SetActive(false);
                 UIDocument document = _windowHost.AddComponent<UIDocument>();
@@ -679,6 +691,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             finally
             {
                 Object.Destroy(combined);
+            }
+        }
+
+        private void CheckTouchKeys()
+        {
+            VisualElement keys = _content.Q("TerminalTouchKeys");
+            Assert.That(keys, Is.Not.Null);
+            Assert.That(keys.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(keys.childCount, Is.EqualTo(4));
+            foreach (VisualElement key in keys.Children())
+            {
+                Assert.That(key.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), key.name);
+                Assert.That(key.worldBound.width, Is.Positive, key.name);
+                Assert.That(key.worldBound.height, Is.Positive, key.name);
             }
         }
 
@@ -741,7 +767,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     Vector2 screen = new(Screen.width, Screen.height);
                     _terminal.ResetWindowIdempotent(_content.panel.visualTree.layout, Screen.safeArea, screen, new Rect(0, 0, Screen.width, 0));
-                    Assert.That(_content.Q("TerminalTouchKeys"), Is.Not.Null);
                 }
                 if (editor)
                 {
@@ -752,7 +777,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(_content.Q(className: "autocomplete-popup").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                 }
                 using TerminalSurfaceCapture.CursorFreezeScope freeze = _palette != null ? TerminalSurfaceCapture.FreezeCursor(_palette._input) : default;
-                CapturePixelMetrics metrics = TerminalSurfaceCapture.CaptureToPng(target, _content, Path.Combine(_output, name + ".png"));
+                CapturePixelMetrics metrics = TerminalSurfaceCapture
+                    .CaptureFrame(target, _content, Path.Combine(_output, name + ".png"), null, false, narrow ? CheckTouchKeys : null)
+                    .Metrics;
                 Assert.That(metrics.DistinctColors, Is.GreaterThan(12), name);
                 if (combined != null)
                 {
@@ -776,5 +803,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
     }
-}
 #endif
+}
