@@ -567,6 +567,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 palette.toggleHotkey = "ctrl+j";
                 shared.paletteToggleHotkey = "ctrl+n";
                 palette._settings = shared;
+                VisualElement row = new();
+                System.Action refresh = TerminalUIEditor.AddPaletteShortcut(row, palette, "Toggle", "TestToggle");
+                VisualElement keys = row.Q("TestToggle");
+                Label key = (Label)keys[1];
+                Assert.That(key.text, Is.EqualTo("N"));
+                refresh();
+                Assert.That(keys[1], Is.SameAs(key));
+                shared.paletteToggleHotkey = "ctrl+k";
+                refresh();
+                Assert.That(((Label)keys[1]).text, Is.EqualTo("K"));
                 Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f4"), Is.False);
                 Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+j"));
                 Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f5"), Is.True);
@@ -609,6 +619,205 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         {
             Assert.That(TerminalShortcutField.TryEncode(key, modifiers, out string shortcut), Is.False);
             Assert.That(shortcut, Is.Empty);
+        }
+
+        [Test]
+        public void QuickLaunchRepairRequiresPanelSettingsBeforeChangingTheScene()
+        {
+            GameObject owner = new("Quick launch repair");
+            owner.SetActive(false);
+            CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            PanelSettings defaults = ScriptableObject.CreateInstance<PanelSettings>();
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                Assert.That(CommandPaletteUIEditor.TryRepairDocument(palette, null), Is.False);
+                Assert.That(owner.GetComponent<UIDocument>() == null, Is.True);
+                Assert.That(palette._uiDocument == null, Is.True);
+                Assert.That(CommandPaletteUIEditor.TryRepairDocument(palette, defaults), Is.True);
+                Assert.That(palette._uiDocument.panelSettings, Is.SameAs(defaults));
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                Assert.That(owner.GetComponent<UIDocument>() == null, Is.True);
+                Assert.That(palette._uiDocument == null, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(defaults);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PaletteAndAssetInspectorsFitAllSupportedWidths()
+        {
+            GameObject owner = new("Quick launch");
+            owner.SetActive(false);
+            CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                host.Mount();
+                Assert.That(Application.isBatchMode && host.hasFocus, Is.False, "Batch tests do not take desktop focus.");
+                foreach (Object item in new Object[] { palette, fonts, themes })
+                {
+                    UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(item);
+                    try
+                    {
+                        VisualElement contents = editor.CreateInspectorGUI();
+                        Assert.That(contents, Is.Not.Null, item.GetType().Name);
+                        if (item == palette)
+                        {
+                            Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                            Assert.That(contents.Q<PropertyField>("width").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.width)));
+                            Assert.That(contents.Q<PropertyField>("rowHeight").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.rowHeight)));
+                            Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
+                        }
+                        else
+                        {
+                            Assert.That(contents.Q<Button>("Sort"), Is.Not.Null);
+                            Assert.That(contents.Q<Button>("AddFolder"), Is.Not.Null);
+                        }
+
+                        host.Surface.Add(contents);
+                        contents.Bind(editor.serializedObject);
+                        foreach (int width in new[] { 300, 360, 480 })
+                        {
+                            host.SetWidth(contents, width);
+                            yield return null;
+                            yield return null;
+                            AssertFits(contents, width, 6);
+                            if (item == palette)
+                            {
+                                yield return CheckExpansion(contents, width, "Session", "Override", 6);
+                            }
+                        }
+                        Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
+                    }
+                    finally
+                    {
+                        host.Surface.Clear();
+                        Object.DestroyImmediate(editor);
+                    }
+                }
+            }
+            finally
+            {
+                host.Release();
+                Object.DestroyImmediate(themes);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void PackInspectorsOpenWithMissingLists()
+        {
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            UnityEditor.Editor themeEditor = UnityEditor.Editor.CreateEditor(themes);
+            UnityEditor.Editor fontEditor = UnityEditor.Editor.CreateEditor(fonts);
+            try
+            {
+                themes._themes = null;
+                themes._themeNames = null;
+                fonts._fonts = null;
+                Assert.That(themeEditor.CreateInspectorGUI(), Is.Not.Null);
+                Assert.That(fontEditor.CreateInspectorGUI(), Is.Not.Null);
+                Assert.That(themes._themes, Is.Empty);
+                Assert.That(themes._themeNames, Is.Empty);
+                Assert.That(fonts._fonts, Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fontEditor);
+                Object.DestroyImmediate(themeEditor);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(themes);
+            }
+        }
+
+        [Test]
+        public void RemovingBoldPreservesSemiboldAndItalicVariants()
+        {
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            Font bold = new() { name = "Source-Bold" };
+            Font italic = new() { name = "Source-BoldItalic" };
+            Font semibold = new() { name = "Source-SemiBold" };
+            try
+            {
+                fonts._fonts.AddRange(new[] { bold, italic, semibold });
+                TerminalFontPackEditor.Remove(fonts._fonts, TerminalFontPackEditor.FontType.Bold);
+                Assert.That(fonts.Fonts, Is.EqualTo(new[] { italic, semibold }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(bold);
+                Object.DestroyImmediate(italic);
+                Object.DestroyImmediate(semibold);
+            }
+        }
+
+        [Test]
+        public void RepairKeepsUnreadableSheetsAndDropsDuplicates()
+        {
+            const string missing = "Assets/MissingDxTerminalTestSheet.uss";
+            LogAssert.Expect(LogType.Warning, $"Could not read theme sheet {missing}.");
+            string[] entries = TerminalThemeStyleSheetHelper.ReadThemeFile(missing);
+            Assert.That(entries, Is.Null);
+            string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+            StyleSheet sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+            Assert.That(sheet != null, Is.True);
+            System.Collections.Generic.List<StyleSheet> sheets = new() { null, sheet, sheet };
+            TerminalPackControls<StyleSheet>.RemoveInvalid(sheets, item =>
+            {
+                return entries == null ? null : 0 < entries.Length;
+            });
+            Assert.That(sheets, Is.EqualTo(new[] { sheet }));
+            TerminalPackControls<StyleSheet>.RemoveInvalid(sheets, item =>
+            {
+                return false;
+            });
+            Assert.That(sheets, Is.Empty);
+        }
+
+        [Test]
+        public void ReplacingASheetInvalidatesLabelsWithTheSameThemeNames()
+        {
+            TerminalThemePack pack = ScriptableObject.CreateInstance<TerminalThemePack>();
+            try
+            {
+                pack._themeNames.Add("dx-dark-theme");
+                pack._themes.Add(null);
+                string[] original = TerminalUIEditor.FriendlyThemeNames(pack);
+                Assert.That(TerminalUIEditor.FriendlyThemeNames(pack), Is.SameAs(original));
+                string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+                pack._themes[0] = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+                Assert.That(pack._themes[0] != null, Is.True);
+                string[] updated = TerminalUIEditor.FriendlyThemeNames(pack);
+                Assert.That(updated, Is.Not.SameAs(original));
+                Assert.That(TerminalUIEditor.FriendlyThemeNames(pack), Is.SameAs(updated));
+            }
+            finally
+            {
+                Object.DestroyImmediate(pack);
+            }
+        }
+
+        [Test]
+        public void InstalledDxSheetHasAllFourThemes()
+        {
+            string path = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+            StyleSheet sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
+            Assert.That(sheet != null, Is.True);
+            Assert.That(
+                TerminalThemeStyleSheetHelper.GetAvailableThemes(sheet),
+                Is.EquivalentTo(new[] { "dx-dark-theme", "dx-paper-theme", "dx-high-contrast-theme", "phosphor-theme" })
+            );
         }
 
         private sealed class Host : EditorWindow

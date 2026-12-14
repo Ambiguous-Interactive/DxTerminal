@@ -3,158 +3,126 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 #if UNITY_EDITOR
     using System;
     using System.Collections.Generic;
-    using DxCommandTerminal.Helper;
-    using Extensions;
     using Helper;
     using Themes;
     using UnityEditor;
-    using UnityEngine;
+    using UnityEditor.UIElements;
     using UnityEngine.UIElements;
-    using Object = UnityEngine.Object;
 
     [CustomEditor(typeof(TerminalThemePack))]
     public sealed class TerminalThemePackEditor : Editor
     {
-        private readonly HashSet<StyleSheet> _styleCache = new();
-        private readonly HashSet<StyleSheet> _invalidStyles = new();
-        private string _lastSelectedDirectory;
-        private GUIStyle _impactButtonStyle;
-
-        public override void OnInspectorGUI()
+        public override VisualElement CreateInspectorGUI()
         {
-            if (_impactButtonStyle == null)
-            {
-                _impactButtonStyle = new GUIStyle(GUI.skin.button) { normal = { textColor = Color.yellow }, fontStyle = FontStyle.Bold };
-            }
-
-            serializedObject.Update();
-            TerminalThemePack themePack = target as TerminalThemePack;
-            DrawPropertiesExcluding(serializedObject, "m_Script", nameof(TerminalThemePack._themeNames));
-
-            if (themePack == null)
-            {
-                return;
-            }
-
-            bool anyChanged = false;
-            if (themePack._themes == null)
-            {
-                anyChanged = true;
-                themePack._themes = new List<StyleSheet>();
-            }
-
-            _styleCache.Clear();
-            _invalidStyles.Clear();
-            bool anyInvalidTheme = false;
-            foreach (StyleSheet theme in themePack._themes)
-            {
-                if (theme == null)
+            TerminalThemePack pack = (TerminalThemePack)target;
+            pack._themes ??= new();
+            pack._themeNames ??= new();
+            VisualElement root = TerminalEditorControls.Inspector("Theme pack", "Terminal style sheets");
+            List<StyleSheet> snapshot = new(pack._themes);
+            TerminalPackControls<StyleSheet> controls = new(
+                root,
+                serializedObject,
+                nameof(TerminalThemePack._themes),
+                () =>
                 {
-                    anyInvalidTheme = true;
-                    continue;
+                    return pack._themes;
+                },
+                sheet =>
+                {
+                    string[] entries = TerminalThemeStyleSheetHelper.ReadThemes(sheet);
+                    return entries == null ? null : 0 < entries.Length;
+                },
+                Reindex
+            );
+            controls.AddFolders(TerminalEditorControls.Section(root, "Add themes"));
+            Foldout preview = TerminalEditorControls.Section(root, "Themes");
+            VisualElement names = new();
+            preview.Add(
+                new Button(() =>
+                {
+                    Undo.RecordObject(pack, "Update theme names");
+                    Reindex();
+                    serializedObject.Update();
+                    ShowNames();
+                })
+                {
+                    text = "Update names",
                 }
-                _styleCache.Add(theme);
-                if (TerminalThemeStyleSheetHelper.GetAvailableThemes(theme).Length == 0)
-                {
-                    _invalidStyles.Add(theme);
-                }
-            }
-
-            EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("Data Manipulation", EditorStyles.boldLabel);
-
-            if (anyInvalidTheme || _styleCache.Count != themePack._themes.Count || 0 < _invalidStyles.Count)
+            );
+            preview.Add(names);
+            ShowNames();
+            names.TrackSerializedObjectValue(serializedObject, current =>
             {
-                if (GUILayout.Button("Fix Invalid Themes", _impactButtonStyle))
+                if (Changed())
                 {
-                    anyChanged = true;
-                    _styleCache.Clear();
-                    themePack._themes.RemoveAll(theme =>
+                    Reindex();
+                }
+                ShowNames();
+            });
+            return root;
+
+            void ShowNames()
+            {
+                names.Clear();
+                string dxPath = AssetDatabase.GUIDToAssetPath("f91b1cb8eed046f798ba3f03fcc82e80");
+                Dictionary<string, string> ratings =
+                    pack._themes.Count == 1 && !string.IsNullOrEmpty(dxPath) && string.Equals(AssetDatabase.GetAssetPath(pack._themes[0]), dxPath, StringComparison.Ordinal)
+                        ? ClassicThemeContrast.ReadDxVerdicts()
+                        : null;
+                string[] labels = TerminalUIEditor.FriendlyThemeNames(pack);
+                for (int i = 0; i < labels.Length; ++i)
+                {
+                    string label = labels[i];
+                    if (ratings != null && pack._themeNames[i] != null && ratings.TryGetValue(pack._themeNames[i], out string verdict))
                     {
-                        return theme == null || !_styleCache.Add(theme);
-                    });
-                }
-            }
-
-            Object activeObject = Selection.activeObject;
-            if (activeObject == null)
-            {
-                activeObject = themePack;
-            }
-
-            string assetPath = DirectoryHelper.GetAssetFolder(activeObject);
-
-            GUIContent loadFromCurrentDirectoryContent = new("Load From Current Directory", $"Loads all themes from '{LogTextSanitizer.Sanitize(assetPath)}'");
-
-            if (GUILayout.Button(loadFromCurrentDirectoryContent))
-            {
-                UpdateFromDirectory(assetPath);
-            }
-            else if (GUILayout.Button("Load From Directory (Select)"))
-            {
-                _lastSelectedDirectory = EditorUtility.OpenFolderPanel(
-                    "Select Directory",
-                    string.IsNullOrWhiteSpace(_lastSelectedDirectory) ? Application.dataPath : _lastSelectedDirectory,
-                    string.Empty
-                );
-                UpdateFromDirectory(_lastSelectedDirectory);
-            }
-
-            if (
-                anyChanged
-                || (!themePack._themes.IsSorted(UnityObjectNameComparer.Instance) && GUILayout.Button("Sort Themes"))
-                || (themePack._themes.Count != themePack._themeNames.Count)
-            )
-            {
-                SortThemes();
-                EditorUtility.SetDirty(themePack);
-                serializedObject.ApplyModifiedProperties();
-            }
-
-            return;
-
-            void SortThemes()
-            {
-                themePack._themes.SortByName();
-                themePack._themeNames ??= new List<string>();
-                themePack._themeNames.Clear();
-                foreach (StyleSheet theme in themePack._themes)
-                {
-                    themePack._themeNames.AddRange(TerminalThemeStyleSheetHelper.GetAvailableThemes(theme));
-                }
-            }
-
-            void UpdateFromDirectory(string directory)
-            {
-                if (!DirectoryHelper.TryGetAssetFolder(directory, out string folder))
-                {
-                    return;
-                }
-
-                string[] fontGuids = AssetDatabase.FindAssets("t:StyleSheet", new[] { folder });
-                foreach (string guid in fontGuids)
-                {
-                    string styleAssetPath = AssetDatabase.GUIDToAssetPath(guid);
-
-                    if (string.IsNullOrWhiteSpace(styleAssetPath))
-                    {
-                        continue;
+                        label = $"{label} · {verdict}";
                     }
+                    names.Add(TerminalEditorStyles.Text(label, "dx-message"));
+                }
+            }
 
-                    StyleSheet styleSheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(styleAssetPath);
-                    if (styleSheet != null && 0 < TerminalThemeStyleSheetHelper.GetAvailableThemes(styleSheet).Length && _styleCache.Add(styleSheet))
+            bool Changed()
+            {
+                int count = snapshot.Count;
+                if (count != pack._themes.Count)
+                {
+                    return true;
+                }
+                for (int i = 0; i < count; ++i)
+                {
+                    if (snapshot[i] != pack._themes[i])
                     {
-                        anyChanged = true;
-                        themePack._themes.Add(styleSheet);
+                        return true;
                     }
                 }
+                return false;
             }
-        }
 
-        private void OnEnable()
-        {
-            _styleCache.Clear();
-            _invalidStyles.Clear();
+            void Reindex()
+            {
+                snapshot.Clear();
+                snapshot.AddRange(pack._themes);
+                HashSet<string> unique = new(StringComparer.OrdinalIgnoreCase);
+                List<string> discovered = new();
+                foreach (StyleSheet sheet in snapshot)
+                {
+                    string[] entries = TerminalThemeStyleSheetHelper.ReadThemes(sheet);
+                    if (entries == null)
+                    {
+                        return;
+                    }
+
+                    foreach (string theme in entries)
+                    {
+                        if (unique.Add(theme))
+                        {
+                            discovered.Add(theme);
+                        }
+                    }
+                }
+                pack._themeNames = discovered;
+                EditorUtility.SetDirty(pack);
+            }
         }
     }
 #endif

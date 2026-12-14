@@ -12,6 +12,11 @@ references. The theme picker shows the lowest text contrast for themes that keep
 
 `list-themes` and `list-fonts` print every entry in the active packs.
 
+### Keep selected font styles
+
+On a font pack, use **Add fonts** to import references from a folder. Leave **Styles** empty to include every style. To remove references, expand **Remove fonts**, choose the
+styles and select **Remove selected styles**. Removing Bold alone keeps SemiBold and BoldItalic. This only changes the pack.
+
 ## High Contrast, text size and motion
 
 The Dx pack includes **Dx Dark**, **Dx Paper**, **Phosphor** and **Dx High Contrast**. To increase separation between text and its background, run `set-theme dx-high-contrast`.

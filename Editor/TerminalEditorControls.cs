@@ -9,6 +9,15 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 
     internal static class TerminalEditorControls
     {
+        internal static VisualElement Inspector(string title, string description)
+        {
+            VisualElement root = new();
+            TerminalEditorStyles.Apply(root);
+            root.AddToClassList("dx-inspector");
+            root.Add(TerminalEditorStyles.Header(title, description));
+            return root;
+        }
+
         internal static Foldout Section(VisualElement parent, string title, bool expanded = true)
         {
             Foldout section = new()
