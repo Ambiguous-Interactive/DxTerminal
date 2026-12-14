@@ -170,6 +170,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     argument.Spec = spec;
                     argument.Name.text = spec.IsRequired ? spec.Name + ": " : "[" + spec.Name + ": ";
                     argument.Type.text = LogTextSanitizer.Sanitize(spec.SignatureType);
+                    argument.Suffix.EnableInClassList("completion-argument-default", !spec.IsRequired && !spec.IsRemaining);
                     string typeClass = "completion-type-" + (spec.HasChoices ? CommandSyntaxClassifier.CommandSyntaxRole.Choice : spec.SyntaxRole);
                     if (!string.Equals(argument.TypeClass, typeClass, StringComparison.Ordinal))
                     {
@@ -230,6 +231,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 Root = new VisualElement();
                 Root.AddToClassList("completion-signature-argument");
                 Name = CreateLabel(null, "completion-signature-part");
+                Name.AddToClassList("completion-argument-name");
                 Type = CreateLabel(null, "completion-signature-part");
                 Suffix = CreateLabel(null, "completion-signature-part");
                 Root.Add(Name);

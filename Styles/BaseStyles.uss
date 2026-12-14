@@ -850,7 +850,8 @@
 .completion-signature-argument {
     min-width: 0;
     overflow: hidden;
-    margin-right: 3px;
+    margin-right: 5px;
+    padding: 0 3px;
     border-width: 1px;
     border-color: transparent;
     border-radius: 3px;
@@ -860,6 +861,15 @@
     min-width: 0;
     margin: 0;
     padding: 0;
+}
+
+/* UI Toolkit can drop spaces at the edges of adjacent labels. */
+.completion-argument-name {
+    margin-right: 6px;
+}
+
+.completion-argument-default {
+    margin-left: 6px;
 }
 
 .completion-argument-active {

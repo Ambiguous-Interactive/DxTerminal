@@ -2162,6 +2162,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<Label> active = arguments[1].Query<Label>(className: "completion-signature-part").ToList();
             Assert.AreEqual(3, typed.Count, $"{theme}: an argument draws its name, type and suffix");
             Assert.AreEqual(3, active.Count, $"{theme}: an argument draws its name, type and suffix");
+            Assert.That(active[1].worldBound.xMin - active[0].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the type");
+            Assert.That(active[2].worldBound.xMin - active[1].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the default");
+            Assert.That(typed[2].resolvedStyle.marginLeft, Is.Zero, $"{theme}: no default on a required argument");
 
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
             Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);
