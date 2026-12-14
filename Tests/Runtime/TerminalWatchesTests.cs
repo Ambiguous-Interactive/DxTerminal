@@ -762,6 +762,65 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicGridAndPinnedOverlayFollowTheSelectedTheme()
+        {
+            yield return SpawnTerminal(open: true, themes: "Packs/Themes/ClassicThemes.asset");
+            Terminal.Watches.Watch(
+                "hud.ink",
+                () =>
+                {
+                    return "ready";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
+            _terminal.SelectTab(TerminalTab.Watches);
+            _terminal.SampleWatchesNow();
+            Assert.That(Terminal.Watches.SetPinned("hud.ink", true), Is.True);
+            _terminal.SampleWatchesNow();
+
+            foreach (string theme in new[] { "berry-smoothie-theme", "slime-theme", "dark-theme" })
+            {
+                _terminal.SetTheme(theme);
+                yield return WaitSeconds(0.1f);
+                _terminal.SampleWatchesNow();
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+                foreach (VisualElement document in new[] { root, overlay })
+                {
+                    document.panel.Pick(Vector2.zero);
+                    document.panel.Pick(Vector2.zero);
+                    Assert.That(document.ClassListContains(theme), Is.True, theme);
+                    Assert.That(document.ClassListContains("dxt-legacy"), Is.True, theme);
+                }
+                Button pin = FindRowPin("hud.ink");
+                Assert.That(pin, Is.Not.Null);
+                Label name = pin.parent.Q<Label>("TerminalWatchesName");
+                Label source = pin.parent.Q<Label>("TerminalWatchesSource");
+                Label hudName = overlay.Q<Label>("TerminalWatchesHudName");
+                Assert.That(hudName, Is.Not.Null);
+                Color32 expectedName = theme switch
+                {
+                    "berry-smoothie-theme" => Color.black,
+                    "slime-theme" => new Color32(240, 240, 240, 255),
+                    _ => new Color32(242, 242, 247, 255),
+                };
+                Color32 expectedDetail = theme switch
+                {
+                    "berry-smoothie-theme" => Color.black,
+                    "slime-theme" => new Color32(180, 210, 230, 255),
+                    _ => Color.white,
+                };
+                Assert.AreEqual(expectedName, (Color32)name.resolvedStyle.color, theme);
+                Assert.AreEqual(expectedDetail, (Color32)source.resolvedStyle.color, theme);
+                Assert.AreEqual(expectedDetail, (Color32)hudName.resolvedStyle.color, theme);
+                string fill = string.Equals(theme, "slime-theme", StringComparison.Ordinal) ? "--button-bg" : "--terminal-bg";
+                Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(fill), out Color original), Is.True);
+                Assert.AreEqual((Color32)original, (Color32)overlay.Q("TerminalWatchesHud").resolvedStyle.backgroundColor, theme);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HudRootCarriesThemeSheetsAndClass()
         {
             yield return SpawnTerminal(open: true);
@@ -898,7 +957,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AllocationAssertions.AssertZeroAllocations("idle watch frame gate (HUD with 4 pinned watches)", _terminal.UpdateWatchesSampling);
         }
 
-        private IEnumerator SpawnTerminal(bool open)
+        private IEnumerator SpawnTerminal(bool open, string themes = "Packs/Themes/Medium.asset")
         {
 #if UNITY_EDITOR
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -912,7 +971,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal.resetStateOnInit = true;
             _terminal.easeOutTime = 0f;
             _terminal.easeInTime = 0f;
-            _terminal._themePack = LoadAsset<TerminalThemePack>("Packs/Themes/Medium.asset");
+            _terminal._themePack = LoadAsset<TerminalThemePack>(themes);
             _terminal._fontPack = LoadAsset<TerminalFontPack>("Packs/Fonts/Medium.asset");
             _terminalObject.SetActive(true);
             yield return WaitSeconds(0.1f);
