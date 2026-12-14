@@ -1,6 +1,6 @@
-#if ENABLE_INPUT_SYSTEM
 namespace WallstopStudios.DxCommandTerminal.Input
 {
+#if ENABLE_INPUT_SYSTEM
     using System;
     using UnityEngine.InputSystem;
     using UnityEngine.InputSystem.Controls;
@@ -22,10 +22,10 @@ namespace WallstopStudios.DxCommandTerminal.Input
         private InputAction _toggle;
         private bool _bindingsChanged;
 
-        internal TerminalGamepadHints(VisualElement terminal, VisualElement actions)
+        internal TerminalGamepadHints(VisualElement terminal, VisualElement row)
         {
             _terminal = terminal;
-            _row = new VisualElement { name = "ActionPadHints", pickingMode = PickingMode.Ignore };
+            _row = row;
             _row.AddToClassList("terminal-pad-hints");
             _submit = new Hint(_row, "PadSubmit", "Select");
             _cancel = new Hint(_row, "PadCancel", "Close");
@@ -35,7 +35,6 @@ namespace WallstopStudios.DxCommandTerminal.Input
             _chord = new Label("Hold View + Menu 1 s to close") { name = "PadChord", pickingMode = PickingMode.Ignore };
             _chord.AddToClassList("terminal-pad-chord");
             _row.Add(_chord);
-            actions.parent.Insert(actions.parent.IndexOf(actions) + 1, _row);
             _terminal.RegisterCallback<FocusInEvent>(OnFocus);
             _terminal.RegisterCallback<KeyDownEvent>(HideForOtherInput, TrickleDown.TrickleDown);
             _terminal.RegisterCallback<PointerDownEvent>(HideForOtherInput, TrickleDown.TrickleDown);
@@ -120,10 +119,12 @@ namespace WallstopStudios.DxCommandTerminal.Input
             bool next = _next.Refresh(_pad);
             _previous.Action.text = next ? string.Empty : "Previous tab";
             _next.Action.text = previous ? "Tabs" : "Next tab";
-            _chord.style.display = UsesDefaultChord(_toggle, _pad) ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : new StyleEnum<DisplayStyle>(DisplayStyle.None);
-            bool hasKeys = visible || previous || next;
+            bool chordVisible = UsesDefaultChord(_toggle, _pad);
+            _chord.style.display = chordVisible ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : new StyleEnum<DisplayStyle>(DisplayStyle.None);
+            bool hasKeys = visible || previous || next || chordVisible;
             _row.style.display = hasKeys ? DisplayStyle.Flex : DisplayStyle.None;
-            _terminal.EnableInClassList("terminal-root--gamepad", hasKeys);
+            // Navigate can still move focus when every button prompt is unbound.
+            _terminal.AddToClassList("terminal-root--gamepad");
         }
 
         private void OnActionChange(object source, InputActionChange change)
@@ -252,5 +253,5 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
         }
     }
-}
 #endif
+}
