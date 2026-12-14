@@ -5335,6 +5335,14 @@
                     unbindItem = ReleaseVirtualRow,
                 };
                 _logList.AddToClassList("terminal-log-list");
+                PanelSettings panel = _uiDocument.panelSettings;
+                if (panel != null && panel.themeStyleSheet == null)
+                {
+                    // On an unstyled panel, older editors can size the viewport from its own recycled rows.
+                    _logList.style.flexBasis = 0;
+                    _logList.style.flexGrow = 1;
+                }
+
                 _logHost = _logList;
                 _logScrollView = _logList.Q<ScrollView>();
             }

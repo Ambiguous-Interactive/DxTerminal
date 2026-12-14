@@ -279,7 +279,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
 
 
 def request_media(package: Path, version: str, graphics: bool, revision: str) -> Path | None:
-    if not graphics or not version.startswith("6000."):
+    if not graphics or not version.startswith(("2022.3.", "6000.")):
         return None
     folder = package / ".artifacts/media"
     folder.mkdir(parents=True)
@@ -828,7 +828,7 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
-            if args.graphics:
+            if args.graphics and args.version.startswith("6000."):
                 for control in (compare_budget, compare_groups, compare_editors, compare_card_controls):
                     try:
                         control(unity, raw, out, args.version, project)
