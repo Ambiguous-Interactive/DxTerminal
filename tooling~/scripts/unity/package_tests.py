@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -396,6 +397,86 @@ def github_actions_args() -> list[str]:
     return args
 
 
+EDITOR_CONTROLS = {
+    "assets": ("a27638383b42bb4439da2d4ad1eaace7f00297ed", "settings.immediate"),
+    "session": ("a00686975e8e075edf775e69bafe412ca5acf667", "settings"),
+    "original": ("1c2ded04c1d3f308f232cb8dbe5770a7e6d6c678", "terminal.immediate"),
+    "placement": ("886ca7a9bea14e8fa0877980841d3718eb0d496f", "terminal,shortcuts"),
+    "bindings": ("fd0c1c5d2661f8b69dbfd9cc065345561008c52f", "shortcuts,theme.immediate"),
+    "appearance": ("fcf3313ef921f10737008fe402f683757690fb02", "theme"),
+    "tiers": ("8663337177a6684ad2602a5069091b5716f65425", "profiles.immediate"),
+    "profiles": ("7f7bd8db5d45b5d25efddd512bedb6c06d65ad53", "profiles"),
+}
+
+
+def stage_editor(work: Path, version: str, revision: str, states: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    code = Path(__file__).with_name("review_editors.cs.txt").read_text(encoding="utf-8")
+    code = code.replace("/* states */", ", ".join(json.dumps(name) for name in states.split(",")))
+    if "profiles" in states:
+        code = code.replace("/* samples */", '"profiles" => ScriptableObject.CreateInstance<TerminalBuildProfile>(),')
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    if text.count(marker) != 1:
+        raise ValueError("The Editor control fixture changed")
+    baseline = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    guard = "            if (_renderTexturesBefore.HasValue)"
+    if text.count(baseline) != 1 or text.count(guard) != 1:
+        raise ValueError("Unexpected render target accounting")
+    text = text.replace(baseline, "            yield return PrepareInspectorHost();\n" + baseline)
+    text = text.replace(guard, "            VerifyInspectorHost();\n" + guard)
+    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
+    return package
+
+
+def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    results: dict[str, dict[str, str]] = {}
+    for label, (revision, states) in EDITOR_CONTROLS.items():
+        work = raw / "i" / label
+        evidence = out / "inspectors" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            stage_editor(work, version, revision, states, project / "ProjectSettings")
+            assembly = ASSEMBLIES["PlayMode"]
+            test = assembly + ".TerminalSurfaceCaptureTests.CompareInspector"
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
+                                "-testResults", str(xml), "-logFile", str(log)], 240, console)
+            cases = ET.parse(xml).findall(".//test-case")
+            if code or len(cases) != 1 or cases[0].get("fullname") != test or cases[0].get("result") != "Passed":
+                raise ValueError(f"Inspector control failed at {revision} (exit {code})")
+            results[label] = {"commit": revision}
+            for state in states.split(","):
+                for width in (300, 320, 480):
+                    name = f"{state.split('.')[0]}-{width}.png"
+                    data = (work / "p/EditorReview" / name).read_bytes()
+                    rows = media_frames.pixels(data, (width, 1152))
+                    results[label][name] = hashlib.sha256(rows).hexdigest()
+        except (OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as exc:
+            failures.append(f"{label}: {exc}")
+        finally:
+            for file in (xml, log, console):
+                if file.is_file():
+                    copy_text(file, evidence / file.name)
+            for file in (work / "p/EditorReview").glob("*.png"):
+                shutil.copyfile(file, evidence / file.name)
+    (out / "inspectors/control.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    for before, after in (("assets", "session"), ("original", "placement"), ("placement", "bindings"),
+                          ("bindings", "appearance"), ("tiers", "profiles")):
+        if before in results and after in results:
+            names = (results[before].keys() & results[after].keys()) - {"commit"}
+            if len(names) != 3 or any(results[before][name] == results[after][name] for name in names):
+                failures.append(f"Missing change for {before} and {after}")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -450,6 +531,11 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics:
+                try:
+                    compare_editors(unity, raw, out, args.version, project)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Inspector controls: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
