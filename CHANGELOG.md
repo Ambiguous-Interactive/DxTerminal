@@ -116,6 +116,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep each terminal's theme and font when several terminals save together or start with an empty settings file ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
+- Save theme and font changes at the configured interval while the game is paused ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Remove the focus outline from unavailable Run buttons in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Update the Quick launch footer when a shortcut changes or an action is disabled ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Show the assigned search shortcut in the log header and hide unavailable search controls ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).

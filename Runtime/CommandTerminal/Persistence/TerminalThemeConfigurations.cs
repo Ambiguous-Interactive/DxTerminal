@@ -12,7 +12,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
         public bool TryGetConfiguration(TerminalUI terminal, out TerminalThemeConfiguration configuration)
         {
             int existingIndex = -1;
-            if (terminal != null)
+            if (terminal != null && configurations != null)
             {
                 int configurationCount = configurations.Count;
                 for (int i = 0; i < configurationCount; ++i)
@@ -31,13 +31,11 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
             return exists;
         }
 
-        /// <summary>
-        ///
-        /// </summary>
-        /// <param name="configuration"></param>
-        /// <returns>True if a mutation happened, false if it was a no-op</returns>
+        /// <summary>Stores the font and theme for one terminal.</summary>
+        /// <returns>True when the saved choices changed.</returns>
         public bool AddOrUpdate(TerminalThemeConfiguration configuration)
         {
+            configurations ??= new List<TerminalThemeConfiguration>();
             int existingIndex = -1;
             int configurationCount = configurations.Count;
             for (int i = 0; i < configurationCount; ++i)

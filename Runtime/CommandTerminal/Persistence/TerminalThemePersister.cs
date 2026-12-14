@@ -12,6 +12,14 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
     [DisallowMultipleComponent]
     public class TerminalThemePersister : MonoBehaviour
     {
+        /*
+            Terminals share a file. Only the main thread starts file operations.
+            Track the task instead of a coroutine owner. Unity can stop a coroutine
+            when its GameObject goes away, even while the file is still open.
+         */
+        private static Task _fileAccess;
+        private static int _writeVersion;
+
         protected virtual string ThemeFile
         {
             get { return Path.Join(Application.persistentDataPath, "DxCommandTerminal", "TerminalTheme.json"); }
@@ -83,7 +91,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 return;
             }
 
-            if (Time.time <= _nextUpdateTime)
+            if (Time.unscaledTime <= _nextUpdateTime)
             {
                 return;
             }
@@ -95,7 +103,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
             if (_lastSeenFont == terminal.CurrentFont && string.Equals(_lastSeenTheme, terminal.CurrentTheme, StringComparison.OrdinalIgnoreCase))
             {
-                _nextUpdateTime = Time.time + savePeriod;
+                _nextUpdateTime = Time.unscaledTime + savePeriod;
                 return;
             }
 
@@ -114,8 +122,6 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
         protected virtual IEnumerator CheckAndPersistAnyChanges(bool hydrate)
         {
-            _lastSeenFont = terminal.CurrentFont;
-            _lastSeenTheme = terminal.CurrentTheme;
             _persisting = true;
             try
             {
@@ -124,6 +130,8 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     yield break;
                 }
 
+                _lastSeenFont = terminal.CurrentFont;
+                _lastSeenTheme = terminal.CurrentTheme;
                 string themeFile = ThemeFile;
                 string directoryPath = Path.GetDirectoryName(themeFile);
                 if (!string.IsNullOrWhiteSpace(directoryPath))
@@ -132,10 +140,29 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 }
 
                 TerminalThemeConfigurations configurations;
-                if (File.Exists(themeFile))
+                while (true)
                 {
+                    while (_fileAccess != null && !_fileAccess.IsCompleted)
+                    {
+                        yield return null;
+                    }
+                    if (terminal == null)
+                    {
+                        yield break;
+                    }
+                    if (!File.Exists(themeFile))
+                    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        Debug.Log(LogTextSanitizer.Sanitize($"Creating new theme file {themeFile} for terminal {terminal.id} ..."), this);
+#endif
+                        configurations = new TerminalThemeConfigurations();
+                        break;
+                    }
+
+                    int readVersion = _writeVersion;
                     Task<string> readerTask = File.ReadAllTextAsync(themeFile);
-                    while (!readerTask.IsCompleted)
+                    _fileAccess = readerTask;
+                    while (_fileAccess != null && !_fileAccess.IsCompleted)
                     {
                         yield return null;
                     }
@@ -149,6 +176,19 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     }
 
                     /*
+                        Another terminal can finish a write before this coroutine resumes.
+                        Merge into that newer file so its settings survive our update.
+                     */
+                    if (readVersion != _writeVersion)
+                    {
+                        continue;
+                    }
+                    if (terminal == null)
+                    {
+                        yield break;
+                    }
+
+                    /*
                         Guarded by the pump above: .Result on a completed task returns
                         synchronously and never blocks; removing the pump is what would
                         deadlock. The allow marker below is the linter's one exemption.
@@ -157,20 +197,14 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     string inputJson = readerTask.Result;
                     try
                     {
-                        configurations = JsonUtility.FromJson<TerminalThemeConfigurations>(inputJson);
+                        configurations = JsonUtility.FromJson<TerminalThemeConfigurations>(inputJson) ?? new TerminalThemeConfigurations();
                     }
                     catch (Exception e)
                     {
                         Debug.LogError(LogTextSanitizer.Sanitize($"Failed to parse theme file {themeFile}, defaulting to empty theme file: {e}"), this);
                         configurations = new TerminalThemeConfigurations();
                     }
-                }
-                else
-                {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    Debug.Log(LogTextSanitizer.Sanitize($"Creating new theme file {themeFile} for terminal {terminal.id} ..."), this);
-#endif
-                    configurations = new TerminalThemeConfigurations();
+                    break;
                 }
 
                 if (hydrate)
@@ -247,6 +281,8 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
                 string outputJson = JsonUtility.ToJson(configurations, prettyPrint: true);
                 Task writerTask = File.WriteAllTextAsync(themeFile, outputJson);
+                ++_writeVersion;
+                _fileAccess = writerTask;
                 while (!writerTask.IsCompleted)
                 {
                     yield return null;
@@ -267,7 +303,11 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
             }
             finally
             {
-                _nextUpdateTime = Time.time + savePeriod;
+                if (_fileAccess != null && _fileAccess.IsCompleted)
+                {
+                    _fileAccess = null;
+                }
+                _nextUpdateTime = Time.unscaledTime + savePeriod;
                 _persisting = false;
                 _persistence = null;
             }

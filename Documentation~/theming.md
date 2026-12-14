@@ -59,6 +59,15 @@ terminal.SetMotionPreset(TerminalMotionPreset.Off);
 
 Watch names and values use the log font size. Sources and pinned readings use 12, 14 and 16 px at Small, Medium and Large. On narrow screens, Large uses 15 px for sources.
 
+### Check the controls in your game
+
+1. Set the text size to **Large**. Open [Quick launch](palette.md), enter a command prefix and check the selected result.
+2. In a narrow window, check a long [log entry](open.md#inspect-a-busy-log) and its actions. Verify that the prompt and the [touch keys](touch-and-gamepad.md#narrow-screens) stay
+   above the keyboard.
+3. Open [Actions](actions.md) with a gamepad. Follow the focus outline from the group to an argument and then to **Run**. Keep a text label for each important color or symbol.
+
+DxTerminal does not register a screen reader hierarchy. High Contrast and text size change the display. Test spoken controls separately if your game uses TalkBack or VoiceOver.
+
 ## Choose a font for your game
 
 New **Terminal UI** components use **JetBrains Mono**. Existing components keep their assigned font packs. For proportional text, choose **IBM Plex Sans**. Both packs ship in
@@ -96,7 +105,8 @@ Use a text label alongside any symbol that conveys important information.
 
 ## Switching at runtime
 
-`TerminalUI` exposes both switches. `persist: true` stores the choice for next session:
+Call these methods on a `TerminalUI` instance. Set `persist: true` to update the component's stored choice. To save between game sessions, use a
+[`TerminalThemePersister`](#persisting-across-sessions).
 
 ```csharp
 terminal.SetTheme("dx-paper", persist: true);
@@ -111,13 +121,13 @@ Theme names are matched with `ThemeNameHelper`, so case does not matter.
 
 ## Persisting across sessions
 
-Check for a `TerminalThemePersister` next to `TerminalUI`. Add one if it is missing.
+The [setup menu](install.md) adds `TerminalThemePersister` to the terminal. If you set up a terminal by hand, add this component to the same GameObject.
 
-- It saves the terminal's font and theme to `Application.persistentDataPath/DxCommandTerminal/TerminalTheme.json`.
-- On start it hydrates the terminal from that file.
-- With `Save Periodically` on, it writes within `Save Period` seconds of any change.
+At startup, the component loads the saved theme and font from `Application.persistentDataPath/DxCommandTerminal/TerminalTheme.json`. It matches the names against the assigned
+packs. An empty file starts with the terminal's current settings. Terminals with different IDs keep separate choices in the same file.
 
-Each terminal persists by its `id`, so several terminals keep separate choices.
+With **Save Periodically** on, the component checks for changes every **Save Period** seconds, even when the game is paused. It saves only the theme and font. To restore text size
+and motion between sessions, save them in your game's preferences and call `SetTextSize` and `SetMotionPreset` when you load them.
 
 ## Where next
 
