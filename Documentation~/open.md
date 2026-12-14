@@ -100,8 +100,8 @@ value. If the old value already matched, the terminal cannot tell whether a new 
 
 ## Change a shortcut
 
-In **Key Bindings**, add shortcuts to a route or empty the list to disable it. These bindings cover selection, clipboard operations, undo, log scrolling, search and palette
-actions. The input controller owns the terminal toggles. Use separate bindings for the terminal and Quick launch.
+In **Input > Editing and navigation**, add shortcuts to a route or empty the list to disable it. These bindings cover selection, clipboard operations, undo, log scrolling, search
+and palette actions. The input controller owns the terminal toggles. Use separate bindings for the terminal and Quick launch.
 
 ```csharp
 terminal.keyBindings.copy = new[]
