@@ -670,7 +670,8 @@
 .terminal-root--narrow .terminal-header .terminal-search-field > #unity-text-input {
     border-width: 0;
     background-color: transparent;
-    padding: 0 8px;
+    /* The empty field draws its caret at the top of the content box. Keep it inside the 28 px face. */
+    padding: 12px 8px;
 }
 
 .terminal-root--narrow .terminal-search-field > .terminal-search-hint {
