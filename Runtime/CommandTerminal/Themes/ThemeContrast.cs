@@ -127,10 +127,10 @@
             return terminal;
         }
 
-        internal static Color HeaderSurface(Color terminal, Color card, Color hover, Color field)
+        internal static Color ControlSurface(Color terminal, Color card, Color hover, Color control)
         {
             Color surface = ResultSurface(terminal, card, hover);
-            return ResultSurface(surface, field, null);
+            return ResultSurface(surface, control, null);
         }
 
         internal static bool UseWatchCard(Color terminal, Color card, Color selected)

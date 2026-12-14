@@ -288,6 +288,26 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             return ThemeContrast.FieldText(ThemeValue(root, token), ThemeValue(root, "--terminal-bg"), ThemeValue(root, "--input-field-bg"));
         }
 
+        private static Color32 CompletionText(VisualElement root, string role, string background = null)
+        {
+            Color original = ThemeValue(root, role);
+            if (!root.ClassListContains("dxt-legacy"))
+            {
+                return original;
+            }
+            Color drawn = root.Q("CompletionPanel").resolvedStyle.backgroundColor;
+            Color panel = drawn.a == 1f ? drawn : ThemeValue(root, "--terminal-bg");
+            Color? fill = background == null ? null : ThemeValue(root, background);
+            Color expected = ThemeContrast.ChooseInk(original, panel, fill) switch
+            {
+                ThemeContrast.TextInk.Black => Color.black,
+                ThemeContrast.TextInk.White => Color.white,
+                _ => original,
+            };
+            Assert.That(ThemeContrast.Measure(expected, panel, fill).Ratio, Is.GreaterThanOrEqualTo(4.5), role);
+            return expected;
+        }
+
         private static Color32 HeaderText(VisualElement root, string token, Color? fill = null)
         {
             Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>(token), out Color color), Is.True, token);
@@ -1259,6 +1279,60 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
             RegisterSpawnCommand();
             yield return AssertSignatureLine("dx-dark-theme", DxSignatureRoles);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicCompletionRowsFollowTheSelectionAndTheme()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            RegisterSpawnCommand();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            TextField field = _terminal._commandInput;
+            const string prefix = "spawn g";
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "dracula-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                field.value = string.Empty;
+                yield return null;
+                field.value = prefix;
+                yield return null;
+                TextSelectionFixture.PrepareCaret(field);
+                ListView suggestions = _terminal.CompletionList;
+                int budget = FrameBudget;
+                while (
+                    0 < budget--
+                    && (
+                        field.cursorIndex != prefix.Length
+                        || suggestions.Q(className: "autocomplete-item") == null
+                        || suggestions.Q(className: "autocomplete-item-selected") == null
+                    )
+                )
+                {
+                    field.SelectRange(prefix.Length, prefix.Length);
+                    yield return null;
+                }
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Assert.That(field.cursorIndex, Is.EqualTo(prefix.Length));
+                AssertRow("autocomplete-item", "--button-text", "--button-bg");
+                AssertRow("autocomplete-item-selected", "--button-selected-text", "--button-selected-bg");
+                Assert.AreEqual(CompletionText(root, "--text-shell"), (Color32)root.Q<Label>("CompletionKeys").resolvedStyle.color, theme);
+                Assert.AreEqual(CompletionText(root, "--button-text", "--button-bg"), (Color32)root.Q<Label>("CompletionArgument").resolvedStyle.color, theme);
+
+                void AssertRow(string state, string text, string fill)
+                {
+                    VisualElement row = suggestions.Q(className: state);
+                    Assert.That(row, Is.Not.Null, theme + " " + state);
+                    Assert.AreEqual(ReadThemeColor(root, fill), (Color32)row.resolvedStyle.backgroundColor, theme);
+                    Color32 expected = CompletionText(root, text, fill);
+                    foreach (string name in new[] { "CompletionKind", "CompletionName", "CompletionDescription", "CompletionHint" })
+                    {
+                        Assert.AreEqual(expected, (Color32)row.Q<Label>(name).resolvedStyle.color, theme + " " + state + " " + name);
+                    }
+                }
+            }
         }
 
         [UnityTest]
@@ -2302,17 +2376,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(typed[2].resolvedStyle.marginLeft, Is.Zero, $"{theme}: no default on a required argument");
             Assert.That(active[2].worldBound.xMax, Is.LessThanOrEqualTo(arguments[1].worldBound.xMax + 0.5f), $"{theme}: default inside the argument");
 
-            Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
-            Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);
+            Color32 ink = CompletionText(terminalRoot, roles.Ink);
+            Color32 onFill = CompletionText(terminalRoot, roles.OnFill, roles.Fill);
             Assert.AreEqual(ink, (Color32)signature.Q<Label>("SignatureCommand").resolvedStyle.color, $"{theme}: the command name is ink");
             Assert.AreEqual(ink, (Color32)typed[0].resolvedStyle.color, $"{theme}: an argument name is ink");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Choice), (Color32)typed[1].resolvedStyle.color, $"{theme}: the choice type");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.Choice), (Color32)typed[1].resolvedStyle.color, $"{theme}: the choice type");
             Assert.AreEqual(ink, (Color32)typed[2].resolvedStyle.color, $"{theme}: an argument suffix is ink");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Muted), (Color32)signature.Q<Label>("SignatureDescription").resolvedStyle.color, $"{theme}: the help is muted");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.Muted), (Color32)signature.Q<Label>("SignatureDescription").resolvedStyle.color, $"{theme}: the help is muted");
             Assert.AreEqual(ReadThemeColor(terminalRoot, roles.Fill), (Color32)arguments[1].resolvedStyle.backgroundColor, $"{theme}: the active argument has the selection fill");
             AssertUniformBorder(arguments[1], 1f, ReadThemeColor(terminalRoot, roles.Line), $"{theme}: the active argument has the selection outline");
             Assert.AreEqual(onFill, (Color32)active[0].resolvedStyle.color, $"{theme}: the active argument name reads on the fill");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, roles.OnFillNumber), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
+            Assert.AreEqual(CompletionText(terminalRoot, roles.OnFillNumber, roles.Fill), (Color32)active[1].resolvedStyle.color, $"{theme}: the active number type");
             Assert.AreEqual(onFill, (Color32)active[2].resolvedStyle.color, $"{theme}: the active argument suffix reads on the fill");
         }
 

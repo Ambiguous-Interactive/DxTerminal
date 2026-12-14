@@ -48,6 +48,15 @@
             (HoverInk, HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
         };
 
+        private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] CompletionColors =
+        {
+            (LegacyInk, null, "dxt-completion-name-black", "dxt-completion-name-white"),
+            (Detail, null, "dxt-completion-help-black", "dxt-completion-help-white"),
+            (new("--button-text"), CardFill, "dxt-completion-button-black", "dxt-completion-button-white"),
+            (HoverInk, HoverFill, "dxt-completion-hover-black", "dxt-completion-hover-white"),
+            (SelectedInk, SelectedFill, "dxt-completion-selection-black", "dxt-completion-selection-white"),
+        };
+
         private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] HeaderColors =
         {
             (Detail, null, "dxt-header-detail-black", "dxt-header-detail-white"),
@@ -195,7 +204,8 @@
             bool terminal = root.ClassListContains("terminal-root");
             if (terminal)
             {
-                ApplyHeaderContrast(root, styles, semantic);
+                ApplyPanelContrast(root, styles, semantic, "TerminalHeader", SolidHeader, InputFill, HeaderColors);
+                ApplyPanelContrast(root, styles, semantic, "CompletionPanel", "dxt-solid-completion", SelectedFill, CompletionColors);
             }
             if (palette || terminal)
             {
@@ -221,31 +231,39 @@
             }
         }
 
-        private static void ApplyHeaderContrast(VisualElement root, ICustomStyle styles, bool semantic)
+        private static void ApplyPanelContrast(
+            VisualElement root,
+            ICustomStyle styles,
+            bool semantic,
+            string name,
+            string marker,
+            CustomStyleProperty<Color> background,
+            (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White)[] colors
+        )
         {
             Color panel = default;
             Color card = default;
             Color hover = default;
-            Color field = default;
+            Color control = default;
             bool available =
                 !semantic
                 && styles.TryGetValue(TerminalFill, out panel)
                 && styles.TryGetValue(CardFill, out card)
                 && styles.TryGetValue(HoverFill, out hover)
-                && styles.TryGetValue(InputFill, out field);
-            Color surface = available ? ThemeContrast.HeaderSurface(panel, card, hover, field) : panel;
+                && styles.TryGetValue(background, out control);
+            Color surface = available ? ThemeContrast.ControlSurface(panel, card, hover, control) : panel;
             bool solid = surface.a != panel.a;
-            if (solid || root.ClassListContains(SolidHeader))
+            if (solid || root.ClassListContains(marker))
             {
-                VisualElement header = root.Q("TerminalHeader");
-                if (header != null)
+                VisualElement target = root.Q(name);
+                if (target != null)
                 {
-                    header.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
-                    root.EnableInClassList(SolidHeader, solid);
+                    target.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(marker, solid);
                 }
             }
 
-            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in HeaderColors)
+            foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in colors)
             {
                 ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
                 if (available && styles.TryGetValue(text, out Color foreground))

@@ -492,6 +492,69 @@
     background-color: var(--scroll-active-bg);
 }
 
+.dxt-legacy.dxt-completion-name-black .completion-panel {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-name-white .completion-panel {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-help-black .completion-panel {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-help-white .completion-panel {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-button-black .completion-panel {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-button-white .completion-panel {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-black .completion-panel {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-white .completion-panel {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-black .completion-panel {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-white .completion-panel {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .autocomplete-popup {
+    background-color: transparent;
+}
+
+.dxt-legacy .completion-details {
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .completion-detail-title,
+.dxt-legacy .completion-detail-description,
+.dxt-legacy .autocomplete-item > .unity-label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .autocomplete-item-selected > .unity-label {
+    color: var(--button-selected-text);
+}
+
+.dxt-legacy .autocomplete-item:hover > .unity-label,
+.dxt-legacy .autocomplete-item-selected:hover > .unity-label {
+    color: var(--button-hover-text);
+}
+
 .dxt-legacy .autocomplete-item {
     background-color: var(--button-bg);
     color: var(--button-text);
