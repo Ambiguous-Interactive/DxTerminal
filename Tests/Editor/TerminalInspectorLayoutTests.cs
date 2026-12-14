@@ -672,8 +672,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                         if (item == palette)
                         {
                             Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
-                            Assert.That(contents.Q<PropertyField>("width").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.width)));
-                            Assert.That(contents.Q<PropertyField>("rowHeight").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.rowHeight)));
+                            Assert.That(contents.Q<FloatField>("width").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.width)));
+                            Assert.That(contents.Q<FloatField>("rowHeight").bindingPath, Is.EqualTo(nameof(CommandPaletteUI.rowHeight)));
                             Assert.That(contents.Q<Button>("MotionSubtle"), Is.Not.Null);
                         }
                         else
@@ -696,6 +696,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                             }
                         }
                         Assert.That(editor.serializedObject.hasModifiedProperties, Is.False, item.GetType().Name);
+                        if (item == palette)
+                        {
+                            FloatField panelWidth = contents.Q<FloatField>("width");
+                            FloatField height = contents.Q<FloatField>("rowHeight");
+                            Assert.That(panelWidth.isDelayed && height.isDelayed, Is.True);
+                            Assert.That(panelWidth.value, Is.EqualTo(palette.width));
+                            Assert.That(height.value, Is.EqualTo(palette.rowHeight));
+                            panelWidth.value = 180f;
+                            height.value = -1f;
+                            yield return null;
+                            Assert.That(palette.width, Is.EqualTo(320f));
+                            Assert.That(palette.rowHeight, Is.EqualTo(16f));
+                            panelWidth.value = 560f;
+                            height.value = 32f;
+                            yield return null;
+                            Assert.That(palette.width, Is.EqualTo(560f));
+                            Assert.That(palette.rowHeight, Is.EqualTo(32f));
+                        }
                     }
                     finally
                     {

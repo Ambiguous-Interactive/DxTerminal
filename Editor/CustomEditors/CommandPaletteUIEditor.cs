@@ -91,10 +91,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             );
 
             Foldout layout = TerminalEditorControls.Section(root, "Layout");
-            Number(layout, "Width", nameof(CommandPaletteUI.width));
+            Number(layout, "Width", nameof(CommandPaletteUI.width), CommandPaletteUI.MinimumWidth);
             TerminalEditorControls.Height(layout, serializedObject.FindProperty(nameof(CommandPaletteUI.verticalPosition)), "Position", "Top offset", " of screen");
             TerminalEditorControls.Field(layout, "Visible rows", new SliderInt(1, 32) { bindingPath = nameof(CommandPaletteUI.maxVisibleRows), showInputField = true });
-            Number(layout, "Row height", nameof(CommandPaletteUI.rowHeight));
+            Number(layout, "Row height", nameof(CommandPaletteUI.rowHeight), CommandPaletteUI.MinimumRowHeight);
             Choices(
                 layout,
                 "Motion",
@@ -187,9 +187,19 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
 
-        private void Number(VisualElement parent, string label, string path)
+        private void Number(VisualElement parent, string label, string path, float minimum)
         {
-            TerminalEditorControls.Field(parent, label, new PropertyField(serializedObject.FindProperty(path), string.Empty) { name = path });
+            SerializedProperty property = serializedObject.FindProperty(path);
+            TerminalEditorControls.Field(
+                parent,
+                label,
+                new MinimumFloatField(minimum)
+                {
+                    name = path,
+                    bindingPath = path,
+                    tooltip = property.tooltip,
+                }
+            );
         }
 
         private void Choices(VisualElement parent, string label, string id, string path, string flag, string[] values, string[] labels, int fallback)
@@ -222,6 +232,27 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             void Refresh(SerializedObject current)
             {
                 inherit.SetEnabled(custom.boolValue || property.intValue != fallback);
+            }
+        }
+
+        /*
+            Unity 2021 draws [Min] with IMGUI, which requires an Editor OnGUI context.
+            Clamp committed edits only so a binding refresh never rewrites an existing asset.
+         */
+        private sealed class MinimumFloatField : FloatField
+        {
+            public override float value
+            {
+                get { return base.value; }
+                set { base.value = _minimum <= value && !float.IsInfinity(value) ? value : _minimum; }
+            }
+
+            private readonly float _minimum;
+
+            public MinimumFloatField(float minimum)
+            {
+                _minimum = minimum;
+                isDelayed = true;
             }
         }
     }

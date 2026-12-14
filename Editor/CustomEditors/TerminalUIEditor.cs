@@ -498,6 +498,9 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             BuildLayout(TerminalEditorControls.Section(root, "Layout"), terminal);
             Action refreshInput = AddRemainingSettings(root, terminal);
             Foldout live = null;
+#if !UNITY_2022_2_OR_NEWER
+            bool previousVisibility = serializedObject.forceChildVisibility;
+#endif
             TerminalState? lastState = null;
             CommandTier? lastTier = null;
             int lastCount = -1;
@@ -519,6 +522,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     if (live == null)
                     {
+#if !UNITY_2022_2_OR_NEWER
+                        // The 2021 ListView binder uses NextVisible to find Array.size, even on explicitly bound hidden overrides.
+                        serializedObject.forceChildVisibility = true;
+#endif
                         live = TerminalEditorControls.Section(root, "Play Mode overrides", false);
                         live.Add(TerminalEditorStyles.Text(TerminalSettingsEditor.LiveSessionNote, "dx-detail"));
                         foreach (string name in TerminalSettingsEditor.LiveSessionFields)
@@ -535,6 +542,9 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     live.Unbind();
                     live.RemoveFromHierarchy();
+#if !UNITY_2022_2_OR_NEWER
+                    serializedObject.forceChildVisibility = previousVisibility;
+#endif
                     live = null;
                 }
 
