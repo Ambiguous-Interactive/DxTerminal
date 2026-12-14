@@ -208,20 +208,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
             short of an end that is still growing - the last press of a
             catch-up sweep is exactly the press that did it.
 
-            No pin is written. The flag is the whole signal, and a pin here
-            would outlive the extent it described without anything reading it:
-            the branch that compares against it can only set a flag this
-            method has already set.
+            At the end, clear the old pin too. It can describe a taller log
+            than the developer just reached. A resize before the next pass
+            would otherwise treat that old position as a scroll back up.
          */
         public void Detach(float value, float highValue)
         {
-            _rowPasses = 0;
-            _restorePasses = 0;
             if (highValue - EndTolerance <= value)
             {
+                Attach();
                 return;
             }
 
+            _rowPasses = 0;
+            _restorePasses = 0;
             Detached = true;
         }
     }

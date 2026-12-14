@@ -974,19 +974,6 @@
     background-color: var(--button-bg);
 }
 
-.dxt-legacy .terminal-actions-group-count {
-    border-color: var(--button-text);
-}
-
-.dxt-legacy .terminal-actions-group:hover .terminal-actions-group-count,
-.dxt-legacy .terminal-actions-group:active .terminal-actions-group-count {
-    border-color: var(--button-hover-text);
-}
-
-.dxt-legacy .terminal-actions-group--active .terminal-actions-group-count {
-    border-color: var(--button-selected-text);
-}
-
 .dxt-legacy .terminal-actions-group,
 .dxt-legacy .terminal-actions-group-title,
 .dxt-legacy .terminal-actions-field-type,
