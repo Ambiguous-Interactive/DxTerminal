@@ -22,12 +22,10 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private Font _primary;
         private Font _fallback;
         private FontAsset _composite;
-        private VisualElement _scope;
-        private StyleFontDefinition _original;
+        private Binding _input;
         private string _lastInput;
         private bool _attempted;
         private bool _enabled;
-        private bool _attached;
         private uint _lastSymbol;
         private bool _needsFallback;
 #if !UNITY_2022_2_OR_NEWER
@@ -40,19 +38,19 @@ namespace WallstopStudios.DxCommandTerminal.UI
             Faces.Clear();
         }
 
-        private static FontAsset Create(Font font, int size, int padding, int atlasSize)
+        private static bool TryCreate(Font font, int size, int padding, int atlasSize, out FontAsset asset)
         {
-            FontAsset asset = FontAsset.CreateFontAsset(font, size, padding, GlyphRenderMode.SDFAA, atlasSize, atlasSize, AtlasPopulationMode.Dynamic, true);
+            asset = FontAsset.CreateFontAsset(font, size, padding, GlyphRenderMode.SDFAA, atlasSize, atlasSize, AtlasPopulationMode.Dynamic, true);
             if (asset != null)
             {
                 asset.hideFlags = Temporary;
                 asset.atlasTextures[0].hideFlags = Temporary;
                 asset.material.hideFlags = Temporary;
             }
-            return asset;
+            return asset != null;
         }
 
-        private static FontAsset Resolve(Font primary, Font fallback)
+        private static bool TryResolve(Font primary, Font fallback, out FontAsset composite)
         {
             FontAsset symbols = null;
             for (int i = Faces.Count - 1; 0 <= i; --i)
@@ -70,31 +68,29 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     symbols = candidate;
                     if (face.sourceFontFile == primary)
                     {
-                        return face;
+                        composite = face;
+                        return true;
                     }
                 }
             }
 
-            if (symbols == null)
+            if (symbols == null && !TryCreate(fallback, 48, 5, 512, out symbols))
             {
-                symbols = Create(fallback, 48, 5, 512);
-                if (symbols == null)
-                {
-                    return null;
-                }
+                composite = null;
+                return false;
+            }
+            if (!TryCreate(primary, 90, 9, 1024, out composite))
+            {
+                return false;
             }
 
-            FontAsset composite = Create(primary, 90, 9, 1024);
-            if (composite != null)
+            composite.fallbackFontAssetTable = new List<FontAsset> { symbols };
+            if (Faces.Count == MaxFaces)
             {
-                composite.fallbackFontAssetTable = new List<FontAsset> { symbols };
-                if (Faces.Count == MaxFaces)
-                {
-                    Faces.RemoveAt(0);
-                }
-                Faces.Add(composite);
+                Faces.RemoveAt(0);
             }
-            return composite;
+            Faces.Add(composite);
+            return true;
         }
 
         private static bool HasGlyph(Font font, uint symbol)
@@ -119,54 +115,46 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 return false;
             }
 
-            bool wasEnabled = _enabled;
             Clear();
             _primary = primary;
             _fallback = fallback;
             _enabled = primary != null && fallback != null && fallback != primary;
-            return wasEnabled || _enabled;
+            return true;
         }
 
-        internal void ObserveInput(VisualElement scope, string value)
+        internal bool ObserveInput(VisualElement scope, string value, VisualElement text = null)
         {
-            if (!_enabled || ReferenceEquals(scope, _scope) && string.Equals(value, _lastInput, StringComparison.Ordinal))
-            {
-                return;
-            }
-            ObserveText(scope, value);
-            _lastInput = value;
-        }
-
-        internal bool ObserveText(VisualElement scope, string value)
-        {
-            if (!_enabled || scope == null)
+            if (!_enabled)
             {
                 return false;
             }
-
-            if (!ReferenceEquals(scope, _scope))
+            if (!ReferenceEquals(scope, _input.Element) || !string.Equals(value, _lastInput, StringComparison.Ordinal))
             {
-                Detach();
-                _scope = scope;
-                _lastInput = null;
+                _input.Apply(scope, scope != null && TryGetFont(value, out FontAsset font) ? font : null, text);
+                _lastInput = value;
             }
-            if (string.IsNullOrEmpty(value))
+            return _input.Active;
+        }
+
+        internal bool TryGetFont(string value, out FontAsset font)
+        {
+            if (!_enabled || string.IsNullOrEmpty(value))
             {
+                font = null;
                 return false;
             }
 
             bool found = false;
             for (int i = 0; i < value.Length; ++i)
             {
-                char ch = value[i];
-                bool pair = char.IsSurrogatePair(value, i);
-                if (!pair && !char.IsSymbol(ch))
+                if (!char.IsSymbol(value, i))
                 {
                     continue;
                 }
-                uint codePoint = pair ? (uint)char.ConvertToUtf32(value, i) : ch;
-                if (pair)
+                uint codePoint = value[i];
+                if (char.IsSurrogatePair(value, i))
                 {
+                    codePoint = (uint)char.ConvertToUtf32(value, i);
                     ++i;
                 }
                 if (!NeedsFallback(codePoint))
@@ -176,10 +164,15 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 if (!_attempted)
                 {
                     _attempted = true;
-                    _composite = Resolve(_primary, _fallback);
+                    if (!TryResolve(_primary, _fallback, out _composite))
+                    {
+                        font = null;
+                        return false;
+                    }
                 }
                 if (_composite == null)
                 {
+                    font = null;
                     return false;
                 }
 
@@ -198,19 +191,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
 #endif
             }
 
-            // Leave the panel's own fallback chain in place until a glyph is ready.
-            if (found && !_attached)
-            {
-                _original = scope.style.unityFontDefinition;
-                scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
-                _attached = true;
-            }
+            font = found ? _composite : null;
             return found;
         }
 
         internal void Clear()
         {
-            Detach();
+            _input.Apply(null, null);
             _primary = null;
             _fallback = null;
             _composite = null;
@@ -232,15 +219,60 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return _needsFallback;
         }
 
-        private void Detach()
+        // Keep the prompt, each recycled message and its trace independent.
+        internal struct Binding
         {
-            if (_attached && _scope != null && _scope.style.unityFontDefinition.value.fontAsset == _composite)
+            internal VisualElement Element { get; private set; }
+
+            internal bool Active
             {
-                _scope.style.unityFontDefinition = _original;
+                get { return _font != null; }
             }
-            _scope = null;
-            _original = default;
-            _attached = false;
+
+            private FontAsset _font;
+            private StyleFontDefinition _original;
+#if UNITY_6000_0_OR_NEWER
+            private VisualElement _text;
+            private StyleEnum<TextGeneratorType> _generator;
+#endif
+
+            internal void Apply(VisualElement element, FontAsset font, VisualElement text = null)
+            {
+                if (ReferenceEquals(Element, element) && _font == font)
+                {
+                    return;
+                }
+
+                if (_font != null && Element.style.unityFontDefinition.value.fontAsset == _font)
+                {
+                    Element.style.unityFontDefinition = _original;
+                }
+
+#if UNITY_6000_0_OR_NEWER
+                if (_text != null)
+                {
+                    _text.style.unityTextGenerator = _generator;
+                    _text = null;
+                }
+#endif
+                Element = element;
+                _font = font;
+                _original = default;
+                if (font != null)
+                {
+                    _original = element.style.unityFontDefinition;
+                    element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(font));
+#if UNITY_6000_0_OR_NEWER
+                    // Advanced text skips the private face when the platform lacks this glyph.
+                    if (text != null)
+                    {
+                        _text = text;
+                        _generator = text.style.unityTextGenerator;
+                        text.style.unityTextGenerator = TextGeneratorType.Standard;
+                    }
+#endif
+                }
+            }
         }
     }
 }
