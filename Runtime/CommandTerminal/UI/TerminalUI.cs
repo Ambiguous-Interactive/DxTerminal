@@ -1340,6 +1340,17 @@
             return false;
         }
 
+        /*
+            The only states that count as open; everything else (closed, and
+            any unknown/invalid value a serialized asset might hold) is
+            treated as closed. Whitelisting keeps future enum additions from
+            silently behaving as open.
+         */
+        internal static bool IsOpenState(TerminalState state)
+        {
+            return state is TerminalState.OpenSmall or TerminalState.OpenFull;
+        }
+
         private static void AddChipFace(Button button)
         {
             // The touch target stays large while the background hugs its label.
@@ -1618,17 +1629,6 @@
             }
 
             return false;
-        }
-
-        /*
-            The only states that count as open; everything else (closed, and
-            any unknown/invalid value a serialized asset might hold) is
-            treated as closed. Whitelisting keeps future enum additions from
-            silently behaving as open.
-         */
-        private static bool IsOpenState(TerminalState state)
-        {
-            return state is TerminalState.OpenSmall or TerminalState.OpenFull;
         }
 
         private static string FindName(List<string> names, string marker)
