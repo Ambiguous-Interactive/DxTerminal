@@ -27,8 +27,9 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private string _lastInput;
         private bool _attempted;
         private bool _enabled;
-        private char _lastSymbol;
-        private bool _primaryHasSymbol;
+        private bool _attached;
+        private uint _lastSymbol;
+        private bool _needsFallback;
 #if !UNITY_2022_2_OR_NEWER
         private uint[] _scalar;
 #endif
@@ -96,6 +97,21 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return composite;
         }
 
+        private static bool HasGlyph(Font font, uint symbol)
+        {
+            if (font == null)
+            {
+                return false;
+            }
+
+            // Font.HasCharacter can include a system fallback and only takes a UTF-16 code unit.
+            if (!font.dynamic)
+            {
+                return symbol <= char.MaxValue && font.HasCharacter((char)symbol);
+            }
+            return FontEngine.LoadFontFace(font) == FontEngineError.Success && FontEngine.TryGetGlyphIndex(symbol, out uint index) && 0 < index;
+        }
+
         internal bool SetFonts(Font primary, Font fallback)
         {
             if (_primary == primary && _fallback == fallback)
@@ -113,17 +129,28 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         internal void ObserveInput(VisualElement scope, string value)
         {
-            if (!_enabled || (ReferenceEquals(scope, _scope) || !_attempted) && string.Equals(value, _lastInput, StringComparison.Ordinal))
+            if (!_enabled || ReferenceEquals(scope, _scope) && string.Equals(value, _lastInput, StringComparison.Ordinal))
             {
                 return;
             }
-            _lastInput = value;
             ObserveText(scope, value);
+            _lastInput = value;
         }
 
         internal bool ObserveText(VisualElement scope, string value)
         {
-            if (!_enabled || scope == null || string.IsNullOrEmpty(value))
+            if (!_enabled || scope == null)
+            {
+                return false;
+            }
+
+            if (!ReferenceEquals(scope, _scope))
+            {
+                Detach();
+                _scope = scope;
+                _lastInput = null;
+            }
+            if (string.IsNullOrEmpty(value))
             {
                 return false;
             }
@@ -133,25 +160,29 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 char ch = value[i];
                 bool pair = char.IsSurrogatePair(value, i);
-                if (!pair && (!char.IsSymbol(ch) || PrimaryHasSymbol(ch)))
+                if (!pair && !char.IsSymbol(ch))
                 {
                     continue;
                 }
-
-                if (!_attempted || (_composite != null && !ReferenceEquals(_scope, scope)))
+                uint codePoint = pair ? (uint)char.ConvertToUtf32(value, i) : ch;
+                if (pair)
                 {
-                    Attach(scope);
+                    ++i;
+                }
+                if (!NeedsFallback(codePoint))
+                {
+                    continue;
+                }
+                if (!_attempted)
+                {
+                    _attempted = true;
+                    _composite = Resolve(_primary, _fallback);
                 }
                 if (_composite == null)
                 {
                     return false;
                 }
 
-                uint codePoint = pair ? (uint)char.ConvertToUtf32(value, i) : ch;
-                if (pair)
-                {
-                    ++i;
-                }
                 // Warm the complete Unicode scalar before UI Toolkit schedules the text job.
                 FontAsset symbols = _composite.fallbackFontAssetTable[0];
 #if UNITY_2022_2_OR_NEWER
@@ -166,6 +197,14 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 found |= symbols.HasCharacter((int)codePoint);
 #endif
             }
+
+            // Leave the panel's own fallback chain in place until a glyph is ready.
+            if (found && !_attached)
+            {
+                _original = scope.style.unityFontDefinition;
+                scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
+                _attached = true;
+            }
             return found;
         }
 
@@ -177,62 +216,31 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _composite = null;
             _lastInput = null;
             _lastSymbol = default;
-            _primaryHasSymbol = false;
+            _needsFallback = false;
             _attempted = false;
             _enabled = false;
         }
 
-        private bool PrimaryHasSymbol(char symbol)
+        private bool NeedsFallback(uint symbol)
         {
-            if (symbol == _lastSymbol)
+            if (symbol != _lastSymbol)
             {
-                return _primaryHasSymbol;
+                _lastSymbol = symbol;
+                _needsFallback = !HasGlyph(_primary, symbol) && HasGlyph(_fallback, symbol);
             }
 
-            _lastSymbol = symbol;
-            _primaryHasSymbol = false;
-            if (_primary != null && _primary.HasCharacter(symbol))
-            {
-                /*
-                    Font.HasCharacter can include a system fallback. Only skip
-                    the assigned face if the selected font owns the glyph.
-                 */
-                _primaryHasSymbol =
-                    !_primary.dynamic || (FontEngine.LoadFontFace(_primary) == FontEngineError.Success && FontEngine.TryGetGlyphIndex(symbol, out uint index) && 0 < index);
-            }
-
-            return _primaryHasSymbol;
+            return _needsFallback;
         }
 
         private void Detach()
         {
-            if (_scope != null && _scope.style.unityFontDefinition.value.fontAsset == _composite)
+            if (_attached && _scope != null && _scope.style.unityFontDefinition.value.fontAsset == _composite)
             {
                 _scope.style.unityFontDefinition = _original;
             }
             _scope = null;
             _original = default;
-        }
-
-        private void Attach(VisualElement scope)
-        {
-            if (scope == null || _primary == null || _fallback == null || _fallback == _primary)
-            {
-                return;
-            }
-
-            _attempted = true;
-            if (_composite == null)
-            {
-                _composite = Resolve(_primary, _fallback);
-            }
-            if (_composite != null)
-            {
-                Detach();
-                _original = scope.style.unityFontDefinition;
-                scope.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_composite));
-                _scope = scope;
-            }
+            _attached = false;
         }
     }
 }
