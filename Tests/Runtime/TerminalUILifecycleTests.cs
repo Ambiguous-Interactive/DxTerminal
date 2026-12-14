@@ -341,6 +341,30 @@
         }
 
         [UnityTest]
+        public IEnumerator AssignedFontFillsAllFourSymbolCategories()
+        {
+            Font primary = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/Silkscreen/Silkscreen-Regular.ttf");
+            Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+            TerminalGlyphFallback log = new();
+            VisualElement scope = new();
+            Assert.That(log.SetFonts(primary, symbols), Is.True);
+            try
+            {
+                Assert.That(log.ObserveText(scope, "A + B = $5"), Is.False);
+                Assert.That(scope.style.unityFontDefinition.value.fontAsset == null, Is.True);
+                Assert.That(log.ObserveText(scope, "₹"), Is.True, "Currency symbol");
+                Assert.That(log.ObserveText(scope, "←"), Is.True, "Math symbol");
+                Assert.That(log.ObserveText(scope, "˘"), Is.True, "Modifier symbol");
+                Assert.That(log.ObserveText(scope, "☁"), Is.True, "Other symbol");
+            }
+            finally
+            {
+                log.Clear();
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator OptionalSymbolFontWarmsOnlyOnDemandAndLeavesLogTextSelectable()
         {
             yield return VerifySelectableSymbols("B612_Mono/B612Mono-Regular.ttf", "Sky ", "☀ ☁", 0x2600, 0x2601);
