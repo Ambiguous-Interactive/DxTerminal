@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -11,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, TypedDict
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -237,7 +238,7 @@ def run_process(command: list[str], timeout: int, console: Path) -> int:
                     process.wait(timeout=30)
 
 
-def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
+def prepare_profile(unity: Path, project: Path, raw: Path, out: Path, *, input_profile: int = 2) -> Path:
     # Let each supported Editor serialize its own PlayerSettings schema.
     for suffix in ("", "-retry"):
         log = raw / f"create-project{suffix}.log"
@@ -261,7 +262,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
         project = project.with_name(project.name + "-retry")
     settings = project / "ProjectSettings/ProjectSettings.asset"
     yaml = settings.read_text(encoding="utf-8-sig")
-    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", r"\g<1>2\2", yaml)
+    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", rf"\g<1>{input_profile}\2", yaml)
     if count != 1:
         raise ValueError("The generated PlayerSettings must contain one supported activeInputHandler field")
     settings.write_text(replacement, encoding="utf-8")
@@ -396,6 +397,545 @@ def github_actions_args() -> list[str]:
     return args
 
 
+def find_browser() -> Path:
+    for root in ("ProgramFiles", "ProgramFiles(x86)"):
+        for path in ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"):
+            folder = os.environ.get(root)
+            if folder and (Path(folder) / path).is_file():
+                return Path(folder) / path
+    raise ValueError("No browser installed in the standard program directories")
+
+
+def verify_methods(project: Path, dest: Path, output: Path) -> None:
+    expected = {
+        "ProfileTrialPrivateKept": True,
+        "ProfileTrialPlayerKept": True,
+        "ProfileTrialDeveloperRemoved": False,
+        "ProfileTrialTesterRemoved": False,
+        "ProfileTrialEditorRemoved": False,
+        "ProfileTrialUnusedRemoved": False,
+    }
+    stripped = list((project / "Library/Bee").glob("artifacts/**/ManagedStripped/Assembly-CSharp.dll"))
+    if dest.name == "WebGL":
+        payloads = list((dest / "Player/Build").glob("*.data"))
+    else:
+        payloads = list((dest / "Player").rglob("global-metadata.dat"))
+    results: list[dict[str, Any]] = []
+    for path in stripped + payloads:
+        source = path.read_bytes()
+        found = {name: name.encode("ascii") in source for name in expected}
+        results.append({"file": path.name, "sha256": hashlib.sha256(source).hexdigest(), "methods": found})
+    (output / "methods.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    if not stripped or not payloads:
+        raise ValueError("Both the stripped project assembly and the shipped player metadata must be present")
+    if not all(item["methods"] == expected for item in results):
+        raise ValueError("Release assembly lacks the two retained methods or has an unexpected root. See methods.json")
+
+
+def check_release_report(report: object, version: str, platform: str) -> None:
+    if not isinstance(report, dict) or report.get("error"):
+        raise ValueError("Missing release report or player exception. See player-report.json")
+    expected = {"Win64": "WindowsPlayer", "WebGL": "WebGLPlayer"}
+    if platform not in expected or report.get("platform") != expected[platform] or report.get("version") != version:
+        raise ValueError(f"Expected a {platform} release report from Unity {version}")
+    for field in ("aot", "symbols", "catalog", "calls", "filtered", "playerTier", "passed"):
+        if report.get(field) is not True:
+            raise ValueError(f"Release player did not confirm {field}")
+    if platform == "WebGL":
+        browser = report.get("browserUserAgent")
+        if not isinstance(browser, str) or not browser.strip():
+            raise ValueError("WebGL release report missing browserUserAgent")
+        clipboard = report.get("clipboard")
+        if not isinstance(clipboard, str) or "did not keep" not in clipboard:
+            raise ValueError("Browser without a gesture did not report a clipboard refusal")
+
+
+def verify_release(unity: Path, source: Path, raw: Path, out: Path, platform: str, version: str) -> None:
+    trial = ROOT / "tooling~/compat/profile-trial"
+    dest = raw / platform
+    project = dest / "p"
+    output = out / ("profile-" + platform)
+    output.mkdir()
+    # Use a fresh Library so stripped assemblies cannot come from another invocation.
+    for folder in ("Assets", "ProjectSettings", "Packages"):
+        shutil.copytree(source / folder, project / folder)
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "Runtime.cs", project / "Assets/ProfileHandlers.cs")
+    shutil.copyfile(trial / "Editor.cs", editor / "ProfileBuild.cs")
+    if platform == "WebGL":
+        plugins = project / "Assets/Plugins/WebGL"
+        plugins.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(trial.parent / "player-smoke/Report.jslib.txt", plugins / "Report.jslib")
+
+    log = dest / "build.log"
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", platform, "-executeMethod", "DxTerminalProfileCheck.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(log)], 1100, dest / "build-console.log")
+        if code or not (dest / "build.txt").exists():
+            raise ValueError(f"Release job exited {code}. See {output.name}/build.log")
+        result = dest / "player-report.json"
+        reasons: list[str] = []
+        try:
+            verify_methods(project, dest, output)
+        except ValueError as exc:
+            reasons.append(str(exc))
+        if platform == "WebGL":
+            sys.path.insert(0, str(SCRIPTS / "t13"))
+            from player_smoke import owned_process, run_browser
+
+            run_browser(find_browser(), dest, 150, owned_process)
+        else:
+            code = run_process([str(dest / "Player/Trial.exe"), "-batchmode", "-nographics",
+                                "-dxReport", str(result), "-logFile", str(dest / "player.log")], 90, dest / "native.log")
+            if code:
+                reasons.append(f"Standalone release exited {code}")
+        try:
+            check_release_report(json.loads(result.read_text(encoding="utf-8-sig")), version, platform)
+        except (OSError, ValueError) as exc:
+            reasons.append(str(exc))
+        if reasons:
+            raise ValueError(". ".join(reasons))
+    finally:
+        for file in (log, dest / "build-console.log", dest / "build.txt", dest / "player.log", dest / "player-report.json",
+                     dest / "native.log", dest / "browser.log",
+                     project / "Library/scene-check.txt", project / "Temp/DxCommandTerminalCompatibilityBake.link.xml"):
+            copy_text(file, output / file.name)
+
+
+def install_archive(directory: Path, revision: str, version: str, *, with_tests: bool = False) -> dict[str, str]:
+    archive = directory / "local.zip"
+    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    if with_tests:
+        roots += ("Tests",)
+    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                   cwd=ROOT, check=True, timeout=90)
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(directory / "local")
+    return {
+        PACKAGE: "file:../../local",
+        **fixture_dependencies(version),
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.modules.physics": "1.0.0",
+    }
+
+
+def stage_setup(assets: Path, *, historical: bool = False) -> None:
+    source = ROOT / "tooling~/compat/setup-trial"
+    if historical:
+        # Exercise the Add Component instructions from the pre-menu package.
+        shutil.copyfile(source / "component.cs.txt", assets / "FirstRunProbe.cs")
+    else:
+        for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+            shutil.copyfile(source / name, assets / name)
+    install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+    snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
+    (assets / "HelloGameCommand.cs").write_text(snippet, encoding="utf-8")
+
+
+def setup_steps(path: Path, expected: list[str]) -> list[int]:
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if len(lines) != len(expected) or any(
+        not re.fullmatch(r"[0-9]+ " + stage, line)
+        for stage, line in zip(expected, lines)
+    ):
+        raise ValueError(f"Incomplete setup or first command: {lines!r}")
+    stamps = [int(line.split()[0]) for line in lines]
+    if stamps != sorted(stamps):
+        raise ValueError("The first command steps must be chronological")
+    return stamps
+
+
+def verify_upgrade_steps(path: Path) -> None:
+    setup_steps(path, ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"])
+
+
+def menu_timings(path: Path, started: int, creation: str = "menu") -> dict[str, int]:
+    stages = ["imported", creation, "configured", "playing", "submitted", "visible"]
+    elapsed = [stamp - started for stamp in setup_steps(path, stages)]
+    if elapsed[0] < 0 or 300_000 < elapsed[-1]:
+        raise ValueError(f"Expected all first-run steps in five minutes, got {elapsed} ms")
+    return dict(zip(stages, elapsed))
+
+
+STUDY_CONTROL = "f3d775f08f9d516891e8a33e1892166e32c3d034"
+
+
+def observed_component_failure(evidence: Path, started: int) -> dict[str, int] | None:
+    # A failed historical run has no completion time. Only count the recorded panel lookup defect.
+    source = (evidence / "editor.log").read_text(encoding="utf-8-sig", errors="replace")
+    markers = ("ArgumentException: Asset path cannot be null or empty.", "TerminalUIEditor.LoadAll",
+               "UnityEditor.ObjectFactory", "InvalidOperationException: The terminal needs a themed document.")
+    if any(marker not in source for marker in markers):
+        return None
+    if (evidence / "result.png").exists() or (evidence / "FirstRun.unity").exists():
+        return None
+    steps = evidence / "steps.txt"
+    stages = ["imported"]
+    if len(steps.read_text(encoding="utf-8-sig").splitlines()) == 2:
+        stages.append("component")
+    times = [stamp - started for stamp in setup_steps(steps, stages)]
+    if times[0] < 0 or times[-1] > 300_000:
+        return None
+    return dict(zip(stages, times))
+
+
+def verify_menu(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    """Measure unattended setup in clean local UPM projects. This does not measure participant time or SUS."""
+    results: list[dict[str, Any]] = []
+    historical = revision == STUDY_CONTROL
+    prefix = "component" if historical else "first-run"
+    profiles = (2,) * 5 if historical else (2, 2, 2, 2, 2, 0, 1, 0)
+    for attempt, profile in enumerate(profiles, start=1):
+        label = f"{prefix}-{attempt}"
+        directory = raw / label
+        evidence = out / label
+        directory.mkdir()
+        evidence.mkdir()
+        print(f"Checking Quick start in {label}, input {profile}", flush=True)
+        receipt: dict[str, Any] = {"commit": revision, "attempt": attempt, "profile": profile, "passed": False}
+        results.append(receipt)
+        try:
+            project = prepare_profile(unity, directory / "p", directory, evidence, input_profile=profile)
+            legacy_only = attempt == 8
+            dependencies = install_archive(directory, revision, version, with_tests=legacy_only)
+            options: dict[str, Any] = {"dependencies": dependencies}
+            extra = []
+            if legacy_only:
+                # Keep the original seven controls and exercise a project without the optional package.
+                dependencies.pop("com.unity.inputsystem")
+                options["testables"] = [PACKAGE]
+                extra.append("-dxNoInputPackage")
+            receipt["inputPackage"] = not legacy_only
+            manifest = project / "Packages/manifest.json"
+            if PACKAGE in manifest.read_text(encoding="utf-8"):
+                raise ValueError("The new project already has DxTerminal")
+            log = directory / "editor.log"
+            console = directory / "console.log"
+            started = time.time_ns() // 1_000_000
+            manifest.write_text(json.dumps(options) + "\n", encoding="utf-8")
+            stage_setup(project / "Assets", historical=historical)
+            try:
+                code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart", *extra,
+                                    "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)], 300, console)
+                receipt["exit"] = code
+            finally:
+                for file in (log, console, manifest, project / "steps.txt", project / "failure.txt",
+                             project / "Packages/packages-lock.json", project / "Assets/FirstRun.unity", project / "input-profile.txt",
+                             project / "editor-tests.txt"):
+                    copy_text(file, evidence / file.name)
+                if (project / "result.png").is_file():
+                    shutil.copyfile(project / "result.png", evidence / "result.png")
+            if (evidence / "input-profile.txt").read_text(encoding="utf-8-sig") != str(profile):
+                raise ValueError(f"The compiled input symbols did not match profile {profile}")
+            lock = json.loads((evidence / "packages-lock.json").read_text(encoding="utf-8-sig"))["dependencies"]
+            if ("com.unity.inputsystem" in lock) != receipt["inputPackage"]:
+                raise ValueError("Unexpected Input System dependency")
+            if legacy_only and (evidence / "editor-tests.txt").read_text(encoding="utf-8-sig") != "Tests.Editor":
+                raise ValueError("Editor tests missing from the legacy-only package")
+            if historical and code in (1, 7):
+                steps = observed_component_failure(evidence, started)
+                if steps is not None:
+                    receipt["baselineFailure"] = "missing panel after Add Component"
+                    receipt["observedMs"] = steps
+                    continue
+            if code or (project / "failure.txt").exists() or not (project / "Assets/FirstRun.unity").is_file():
+                raise ValueError(f"The menu trial failed, exit {code}")
+            receipt["elapsedMs"] = menu_timings(project / "steps.txt", started, "component" if historical else "menu")
+            media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
+            receipt["passed"] = True
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            receipt["error"] = redact(str(exc))
+        finally:
+            (out / f"{prefix}.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    if failures := [entry["attempt"] for entry in results if not entry["passed"] and not (historical and entry.get("baselineFailure"))]:
+        raise ValueError(f"Quick start failed in new projects {failures}. See {prefix}.json")
+
+
+def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
+    source = ROOT / "tooling~/compat/setup-trial"
+    directory = raw / "upgrade"
+    evidence = out / "upgrade"
+    directory.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, directory / "p", directory, evidence)
+    legacy = source / "rc25.zip"
+    if hashlib.sha256(legacy.read_bytes()).hexdigest() != "ebdcf59fe514d3907c05464d45493ef0c81ea5adcb76c7ac781595e21d074a1e":
+        raise ValueError("Unexpected rc25 archive")
+    with zipfile.ZipFile(legacy) as package:
+        package.extractall(directory / "old")
+    dependencies = install_archive(directory, revision, version)
+    manifest = project / "Packages/manifest.json"
+    assets = project / "Assets"
+    for label in ("legacy", "upgrade"):
+        log = directory / f"{label}.log"
+        console = directory / f"{label}-console.log"
+        if label == "legacy":
+            dependencies[PACKAGE] = "file:../../old"
+            shutil.copyfile(source / "Legacy.cs", assets / "Legacy.cs")
+            flags = ["-quit", "-executeMethod", "SetupTrial.Legacy.Save"]
+        else:
+            dependencies[PACKAGE] = "file:../../local"
+            (assets / "Legacy.cs").unlink()
+            stage_setup(assets)
+            flags = ["-executeMethod", "FirstRun.FirstRunProbe.Setup"]
+        manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(project), *flags, "-logFile", str(log)], 240, console)
+        for file in (log, console, manifest, assets / "FromRc25.unity", project / "Packages/packages-lock.json",
+                     project / "steps.txt", project / "failure.txt", project / "migrated.json"):
+            copy_text(file, evidence / f"{label}-{file.name}")
+        if (project / "result.png").exists():
+            shutil.copyfile(project / "result.png", evidence / "result.png")
+        if code != 0 or not (assets / "FromRc25.unity").is_file():
+            raise ValueError(f"{label} editor failed while testing the saved rc25 project, exit {code}")
+    if not (project / "result.png").exists() or not (project / "migrated.json").exists():
+        raise ValueError("No first-command result or upgrade evidence")
+    verify_upgrade_steps(project / "steps.txt")
+    media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
+
+
+EDITOR_CONTROLS = {
+    "appearance": ("dd6ded44f54c9f3f23388611a20b6491d13e0272", "theme"),
+    "old": ("9e9bb84a3e40aa100c0f5b0b1d6908148349fa98", "project,settings,profiles.immediate"),
+    "new": ("c19ff404921384573fe3cc8a75971f2ba4cef3c1", "project,settings,profiles"),
+}
+
+
+def stage_editor(work: Path, version: str, revision: str, states: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    code = Path(__file__).with_name("review_editors.cs.txt").read_text(encoding="utf-8")
+    code = code.replace("/* states */", ", ".join(json.dumps(name) for name in states.split(",")))
+    if "profiles" in states:
+        code = code.replace("/* profile */", '"profiles" => ScriptableObject.CreateInstance<TerminalBuildProfile>(),')
+    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+    if text.count(marker) != 1:
+        raise ValueError("The Editor control fixture changed")
+    baseline = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
+    guard = "            if (_renderTexturesBefore.HasValue)"
+    if text.count(baseline) != 1 or text.count(guard) != 1:
+        raise ValueError("Unexpected render target accounting")
+    text = text.replace(baseline, "            yield return PrepareInspectorHost();\n" + baseline)
+    text = text.replace(guard, "            VerifyInspectorHost();\n" + guard)
+    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
+    return package
+
+
+def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    results: dict[str, dict[str, str]] = {}
+    for label, (revision, states) in EDITOR_CONTROLS.items():
+        work = raw / "i" / label
+        evidence = out / "inspectors" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            stage_editor(work, version, revision, states, project / "ProjectSettings")
+            assembly = ASSEMBLIES["PlayMode"]
+            test = assembly + ".TerminalSurfaceCaptureTests.CompareInspector"
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
+                                "-testResults", str(xml), "-logFile", str(log)], 240, console)
+            cases = ET.parse(xml).findall(".//test-case")
+            if code or len(cases) != 1 or cases[0].get("fullname") != test or cases[0].get("result") != "Passed":
+                raise ValueError(f"Inspector control failed at {revision} (exit {code})")
+            results[label] = {"commit": revision}
+            for state in states.split(","):
+                for width in (300, 320, 360, 480):
+                    name = f"{state.split('.')[0]}-{width}.png"
+                    data = (work / "p/EditorReview" / name).read_bytes()
+                    rows = media_frames.pixels(data, (width, 1152))
+                    results[label][name] = hashlib.sha256(rows).hexdigest()
+        except (OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as exc:
+            failures.append(f"{label}: {exc}")
+        finally:
+            for file in (xml, log, console):
+                if file.is_file():
+                    copy_text(file, evidence / file.name)
+            for file in (work / "p/EditorReview").glob("*.png"):
+                shutil.copyfile(file, evidence / file.name)
+    (out / "inspectors/control.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    for before, after, count in (("old", "new", 12),):
+        if before in results and after in results:
+            names = (results[before].keys() & results[after].keys()) - {"commit"}
+            if len(names) != count or any(results[before][name] == results[after][name] for name in names):
+                failures.append(f"Missing change for {before} and {after}")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
+CARD_CONTROLS = {
+    "first": "c19ff404921384573fe3cc8a75971f2ba4cef3c1",
+    "mobile": "c32e0a165ac16f054d1cb3cf7cc1e509a1351a3f",
+    "symbols": "0c1d71bd881e1643de2801590c06937dabfd8e6a",
+    "colors": "121cc7424be5d13008b2265c4eece835cfc0196c",
+    "quick": "e4fd831405a194c16a05278a4f86460f634b4e73",
+    "compose": "c785d6e29c98ca90ee11013bd96f802901af0f57",
+    "keep": "4988f2edc5c75b1272d8052ca59fc9444f3ee281",
+    "notices": "fe8a3eea092e31a3043f784ca3861afbfaa6ec9c",
+    "cards": "aaad4a6a4f4e8f82c3a86aa08575ca86684fbe3b",
+    "command": "74598f162315c9bffdbdef66ca25a1b786b5fe01",
+    "search": "b307c39f4a385045cae7a10debba7e993d661833"
+}
+
+VIEWS = {
+    "first": {
+        "keys": "ReviewKeyboard"
+    },
+    "mobile": {
+        "keys": "ReviewKeyboard",
+        "symbols": "ReviewSymbols"
+    },
+    "symbols": {
+        "symbols": "ReviewSymbols",
+        "watches": "ReviewClassicWatches",
+        "classic": "ReviewClassicValidation",
+        "launch": "ReviewClassicLaunch"
+    },
+    "colors": {
+        "watches": "ReviewClassicWatches",
+        "classic": "ReviewClassicValidation",
+        "launch": "ReviewClassicLaunch",
+        "correction": "ReviewValidation",
+        "palette": "ReviewShortPalette"
+    },
+    "quick": {
+        "correction": "ReviewValidation",
+        "palette": "ReviewShortPalette"
+    },
+    "compose": {
+        "resize": "ReviewResize",
+        "suggestions": "CompletionReview"
+    },
+    "keep": {
+        "resize": "ReviewResize",
+        "suggestions": "CompletionReview"
+    },
+    "notices": {
+        "form-classic": "S2ReviewClassic"
+    },
+    "cards": {
+        "form-classic": "S2ReviewClassic",
+        "command-classic": "CommandClassic",
+        "launch-classic": "LaunchClassic"
+    },
+    "command": {
+        "command-classic": "CommandClassic",
+        "launch-classic": "LaunchClassic",
+        "command-dark": "CommandDark",
+        "rebound-dark": "ReboundDark",
+        "form-classic": "S2ReviewClassic",
+        "gamepad": "S6Gamepad"
+    },
+    "search": {
+        "command-classic": "CommandClassic",
+        "command-dark": "CommandDark",
+        "rebound-dark": "ReboundDark",
+        "form-classic": "S2ReviewClassic",
+        "gamepad": "S6Gamepad"
+    }
+}
+
+PAIR_VIEWS: list[tuple[str, str, list[str]]] = [
+    ("first", "mobile", ["keys"]),
+    ("mobile", "symbols", ["symbols"]),
+    ("symbols", "colors", ["classic", "watches", "launch"]),
+    ("colors", "quick", ["correction", "palette"]),
+    ("compose", "keep", ["resize", "suggestions"]),
+    ("notices", "cards", ["form-classic"]),
+    ("cards", "command", ["command-classic", "launch-classic"]),
+    ("command", "search", ["command-classic", "command-dark", "rebound-dark", "form-classic", "gamepad"]),
+]
+
+
+def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    source = Path(__file__).with_name("compare_views.cs.txt")
+    body = source.read_text(encoding="utf-8")
+    extra = "" if label == "first" else ", new Rect(0, 0, width, 240)"
+    (package / scene).write_text(body.replace("/* keyboard */", extra), encoding="utf-8")
+    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision / "review").mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in VIEWS[label].values()]
+    return media / revision, names, list(VIEWS[label])
+
+
+class CardResult(TypedDict):
+    revision: str
+    tests: list[str]
+    sha256: dict[str, str]
+
+
+def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    record: dict[str, CardResult] = {}
+    pixels: dict[str, dict[str, str]] = {}
+    for label, revision in CARD_CONTROLS.items():
+        work = raw / "forms" / label
+        evidence = out / "forms" / label
+        evidence.mkdir(parents=True)
+        results = work / "PlayMode.xml"
+        log = work / "PlayMode.log"
+        console = work / "console.log"
+        try:
+            media, names, layouts = stage_cards(work, version, revision, project / "ProjectSettings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            tests = list(ET.parse(results).iter("test-case"))
+            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
+                raise ValueError(f"Failed input controls at {revision} (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Source revision mismatch")
+            hashes = {}
+            pixels[label] = {}
+            for theme in layouts:
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    data = (media / "review" / name).read_bytes()
+                    if theme in ("palette", "gamepad"):
+                        size = (640, 360) if layout == "wide" else (397, 489)
+                    pixels[label][name] = hashlib.sha256(media_frames.pixels(data, size)).hexdigest()
+                    hashes[name] = hashlib.sha256(data).hexdigest()
+            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
+            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, results, console):
+                copy_text(file, evidence / file.name)
+            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
+                shutil.copyfile(frame, evidence / frame.name)
+    if len(record) == len(CARD_CONTROLS):
+        for first, second, views in PAIR_VIEWS:
+            before, after = pixels[first], pixels[second]
+            for view in views:
+                if all(before[f"{view}-{width}.png"] == after[f"{view}-{width}.png"]
+                       for width in ("wide", "touch")):
+                    failures.append(f"No change in {first} to {second} for {view}")
+    report = {"forms": record, "errors": failures}
+    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -450,6 +990,22 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if args.graphics and args.version == "6000.5.2f1":
+                for compare in (compare_editors, compare_card_controls):
+                    try:
+                        compare(unity, raw, out, args.version, project)
+                    except Exception as exc:
+                        report["errors"].append(f"{compare.__name__}: {exc}")
+                for name, drill in (
+                    ("Win64", lambda: verify_release(unity, project, raw, out, "Win64", args.version)),
+                    ("WebGL", lambda: verify_release(unity, project, raw, out, "WebGL", args.version)),
+                    ("Quick start", lambda: verify_menu(unity, raw, out, args.version, revision)),
+                    ("Upgrade", lambda: verify_upgrade(unity, raw, out, args.version, revision)),
+                ):
+                    try:
+                        drill()
+                    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
+                        report["errors"].append(f"{name}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
