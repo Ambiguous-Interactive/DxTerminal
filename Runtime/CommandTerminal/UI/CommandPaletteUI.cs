@@ -548,7 +548,7 @@
         /// <summary>Opens Quick launch to search for a command.</summary>
         public void Open()
         {
-            if (_isOpen)
+            if (_isOpen || !TerminalBuildProfile.Current.IncludeTerminalUI)
             {
                 return;
             }
@@ -1120,11 +1120,23 @@
 
         private void Awake()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             ApplyShortcut();
         }
 
         private void OnEnable()
         {
+            if (!TerminalBuildProfile.Current.IncludeTerminalUI)
+            {
+                enabled = false;
+                return;
+            }
+
             EnsureBackendSession();
 
             /*
@@ -1239,7 +1251,7 @@
          */
         private bool IsToggleHotkeyLive()
         {
-            return InputHelpers.IsKeyPressed(toggleHotkey, inputMode);
+            return (_isOpen || TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(OpenGestures.Keys)) && InputHelpers.IsKeyPressed(toggleHotkey, inputMode);
         }
 
         private void LateUpdate()

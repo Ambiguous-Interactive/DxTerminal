@@ -1,5 +1,6 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+    using Backend;
     using NUnit.Framework;
     using UI;
     using UnityEngine;
@@ -147,6 +148,42 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 PlayerSettings.SetPreloadedAssets(previous);
                 Object.DestroyImmediate(assigned);
                 AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [Test]
+        public void SessionReadsTheEditorProfileBeforeItCreatesTheShell()
+        {
+            Object[] previous = PlayerSettings.GetPreloadedAssets();
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            string path = $"Assets/DxTerminal-Test-{Guid.NewGuid():N}.asset";
+            TerminalBuildProfile profile = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                PlayerSettings.SetPreloadedAssets(Array.Empty<Object>());
+                TerminalSettings project = TerminalSettingsProvider.GetOrCreate(path);
+                profile.Editor.EnabledTiers = CommandTiers.Player;
+                project.buildProfile = profile;
+                TerminalBuildProfile.Current = TerminalBuildOptions.Unrestricted;
+
+                TerminalSession session = new();
+                session.BeginPlaySession();
+                session.Shell.ActiveTier = CommandTier.Developer;
+                Assert.That(session.Shell.ActiveTier, Is.EqualTo(CommandTier.Player));
+                Assert.That(session.Shell.AllowsTier(CommandTier.Tester), Is.False);
+                Assert.That(session.HasComponentConfiguration, Is.False);
+
+                project.buildProfile = null;
+                session.BeginPlaySession();
+                Assert.That(session.Shell.AllowsTier(CommandTier.Developer), Is.True);
+                Assert.That(session.Shell.ActiveTier, Is.EqualTo(CommandTier.Developer));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+                PlayerSettings.SetPreloadedAssets(previous);
+                AssetDatabase.DeleteAsset(path);
+                Object.DestroyImmediate(profile);
             }
         }
 
