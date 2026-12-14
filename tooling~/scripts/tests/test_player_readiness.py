@@ -50,6 +50,115 @@ class ReadinessTests(unittest.TestCase):
             report["token"] = str(index)
         return reports
 
+    def test_command_measures_all_profiles_with_the_selected_backend(self) -> None:
+        for flags, backend in (([], "Mono"), (["--backend", "IL2CPP"], "IL2CPP")):
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+                root = Path(temporary)
+                matrix = root / "imports.json"
+                previous = root / "previous.json"
+                legs = [dict(inputProfile=profile, editor="unity-2021", requestedFamily="2021.3",
+                             editorVersion="2021.3.45f1", domainReloadEnabled=True) for profile in smoke.PROFILES]
+                matrix.write_text(json.dumps({"legs": legs}), encoding="utf-8")
+                previous.write_text(json.dumps({"legs": []}), encoding="utf-8")
+                output = root / "out"
+                args = ["player_readiness.py", "--matrix-report", str(matrix), "--previous-player-report", str(previous),
+                        "--out", str(output), *flags]
+                stack.enter_context(patch.object(sys, "argv", args))
+                stack.enter_context(patch.object(readiness, "os")).name = "nt"
+                run = stack.enter_context(patch.object(readiness, "run_leg", return_value={"passed": True}))
+                self.assertEqual(readiness.main(), 0)
+                self.assertEqual(run.call_count, 3)
+                for call, leg in zip(run.call_args_list, legs, strict=True):
+                    self.assertEqual(call.args, (leg, output / str(leg["inputProfile"]), None, 1200, 1000))
+                    self.assertEqual(call.kwargs["backend"], backend)
+                result = json.loads((output / "matrix-manifest.json").read_bytes())
+                self.assertEqual(result["backend"], backend)
+                self.assertIn(backend, result["scope"])
+
+    def test_only_the_requested_backend_can_supply_the_player_report(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "report.json"
+            for backend in ("Mono", "IL2CPP", "unknown"):
+                for mono, il2cpp in ((True, False), (False, True), (True, True), (False, False)):
+                    with self.subTest(backend=backend, mono=mono, il2cpp=il2cpp):
+                        report = dict(self.report(), monoBackend=mono, il2cppBackend=il2cpp)
+                        path.write_text(json.dumps(report), encoding="utf-8")
+                        args = (path, "legacy", "2021.3.45f1", "owner", 42, 1000)
+                        if (backend, mono, il2cpp) in (("Mono", True, False), ("IL2CPP", False, True)):
+                            self.assertEqual(readiness.checked_report(*args, backend=backend), report)
+                        else:
+                            with self.assertRaises(ValueError):
+                                readiness.checked_report(*args, backend=backend)
+
+    def test_timing_series_must_use_one_backend_and_input_profile(self) -> None:
+        for flags in (dict(monoBackend=False, il2cppBackend=True), dict(inputSystem=True), dict(legacyInput=False)):
+            with self.subTest(flags=flags):
+                reports = self.series()
+                reports[-1].update(flags)
+                with self.assertRaisesRegex(ValueError, "environments differ"):
+                    readiness.summarize(reports)
+
+    def test_native_build_and_reports_must_match_before_scoring(self) -> None:
+        for case in ("complete", "missing-library", "wrong-settings", "wrong-player", "changed-library"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+                root = Path(temporary)
+                output = root / "out"
+                library = output / "Player/GameAssembly.dll"
+                artifact = root / "test.unitypackage"
+                artifact.write_bytes(b"package")
+                revision = "b" * 40
+                leg = dict(inputProfile="legacy", project=str(root / "project"), unity=str(root / "Unity.exe"),
+                           artifact=str(artifact), editorVersion="2021.3.45f1", artifactSha256=smoke.sha256(artifact),
+                           failed=False, complete=True, artifactHashMatches=True, git=dict(dirty=False, revision=revision))
+                processes: list[Mock] = []
+
+                def launch(command: list[str], env: dict[str, str]) -> Mock:
+                    child = Mock(pid=42 + len(processes), wait=Mock(return_value=0), poll=Mock(return_value=0))
+                    if not processes:
+                        self.assertIn("-buildTarget", command)
+                        self.assertEqual(env["DX_T13_BACKEND"], "IL2CPP")
+                        self.assertEqual(env["DX_T13_STRIPPING"], "Low")
+                        settings = "Mono/Low" if case == "wrong-settings" else "IL2CPP/Low"
+                        (output / "build-settings.txt").write_text(settings, encoding="utf-8")
+                        (output / "build-target.txt").write_text("StandaloneWindows64", encoding="utf-8")
+                        (output / "build-result.txt").write_text("Succeeded errors=0 warnings=0 duration=1", encoding="utf-8")
+                        (output / "build.log").write_text("Built", encoding="utf-8")
+                        library.parent.mkdir()
+                        (library.parent / "Smoke.exe").write_bytes(b"player")
+                        if case != "missing-library":
+                            library.write_bytes(b"native")
+                    else:
+                        path = Path(env["DX_T13_PLAYER_REPORT"])
+                        report = self.report(int(env["DX_T13_WARM_SAMPLES"]))
+                        report.update(token=env["DX_T13_RUN_TOKEN"], pid=child.pid)
+                        if case != "wrong-player":
+                            report.update(monoBackend=False, il2cppBackend=True)
+                        path.write_text(json.dumps(report), encoding="utf-8")
+                        (path.parent / "player.log").write_text("Complete", encoding="utf-8")
+                        if case == "changed-library":
+                            library.write_bytes(b"changed")
+                    processes.append(child)
+                    return child
+
+                stack.enter_context(patch.object(subprocess, "Popen", side_effect=launch))
+                stack.enter_context(patch.object(subprocess, "check_output", side_effect=[revision, "2021.3.45f1"]))
+                stack.enter_context(patch.object(smoke, "validate_profile"))
+                stack.enter_context(patch.object(smoke, "install_fixtures", return_value={}))
+                stack.enter_context(patch.object(readiness, "verified_payload", return_value=(revision, {})))
+                result = readiness.run_leg(leg, output, None, 1200, backend="IL2CPP")
+                self.assertEqual(result["backend"], "IL2CPP")
+                self.assertEqual(result["passed"], case == "complete", result.get("failure"))
+                if case == "complete":
+                    self.assertEqual(len(processes), 31)
+                    self.assertEqual(result["measurements"]["cold"]["n"], 30)
+                    self.assertEqual(result["measurements"]["warm"]["n"], 1000)
+                    self.assertEqual(result["playerBinaryHashes"][str(library.relative_to(output))], smoke.sha256(library))
+                else:
+                    reason = {"missing-library": "GameAssembly.dll", "wrong-settings": "Actual build settings differ",
+                              "wrong-player": "monoBackend", "changed-library": "Player bytes changed"}[case]
+                    self.assertIn(reason, result["failure"])
+                    self.assertEqual(len(processes), {"wrong-player": 2, "changed-library": 31}.get(case, 1))
+
     def test_empty_control_never_approves_the_readiness_gate(self) -> None:
         reports = self.series()
         for report in reports:
