@@ -104,6 +104,21 @@ class Desktop:
         if action == "focus":
             self.focus()
         self.demand_focus()
+        if order == 78:
+            require(action == "mouse" and self.events[-1]["action"] == "commit" and not data["down"], "Expected post-IME move")
+            variant = os.environ["DX_VARIANT"]
+            keys = {"baseline": [], "ctrl": ["Control_L"], "shift": ["Shift_L"], "both": ["Control_L", "Shift_L"], "pause": []}
+            states = [self.root.query_pointer().mask]
+            for key in keys[variant]:
+                self.key(key, True)
+                states.append(self.root.query_pointer().mask)
+                self.key(key, False)
+                states.append(self.root.query_pointer().mask)
+            if variant == "pause":
+                time.sleep(0.3)
+            probe = {"variant": variant, "extraKeys": keys[variant], "masks": states, "request": order}
+            (self.directory / "state.json").write_text(json.dumps(probe), encoding="utf-8")
+            print(probe, flush=True)
         if action == "mouse":
             self.pointer(data)
         elif action in ("copy", "select", "cut", "paste"):
@@ -233,7 +248,7 @@ def main() -> None:
     job = Path(os.environ["RUNNER_TEMP"])
     out = job / "visual-input"
     out.mkdir()
-    player = extract_player(job / "screen-game", job / "game", os.environ["GITHUB_SHA"])
+    player = extract_player(job / "screen-game", job / "game", '2d5459d9bac7436911d93affe8313f795445a924')
     token = secrets.token_hex(16)
     home = Path(os.environ["HOME"])
     require(home.is_relative_to(job) and home.name == "unit-home", "Use a private home")
