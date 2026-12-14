@@ -397,6 +397,40 @@ def github_actions_args() -> list[str]:
     return args
 
 
+def stage_signature(package: Path) -> None:
+    fixture = package / "Tests/Runtime/Capture/TerminalMediaCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    marker = "        [UnityTest]\n        public IEnumerator S1Triage()"
+    review = Path(__file__).with_name("review_signature.cs.txt").read_text(encoding="utf-8")
+    draw = "                using TerminalSurfaceCapture.CursorFreezeScope freeze"
+    before = """                if (name.StartsWith("choices-", StringComparison.Ordinal) || name.StartsWith("count-", StringComparison.Ordinal))
+                {
+                    ReportSignature(name);
+                }
+"""
+    if text.count(draw) != 1 or text.count(marker) != 1:
+        raise ValueError("Unexpected signature fixture")
+    fixture.write_text(text.replace(marker, review + "\n" + marker).replace(draw, before + draw), encoding="utf-8")
+
+
+def save_signature(source: Path, target: Path) -> None:
+    if source.is_dir():
+        shutil.copytree(source, target)
+    for stem in ("choices", "count"):
+        for size in ("Small", "Medium", "Large"):
+            for width, height in ((300, 640), (390, 844), (480, 640), (1280, 720)):
+                name = f"{stem}-{size}-{width}"
+                media_frames.pixels((target / (name + ".png")).read_bytes(), (width, height))
+                report = (target / (name + ".txt")).read_text(encoding="utf-8-sig")
+                row = dict(line.split("=", 1) for line in report.splitlines())
+                if float(row["nameGap"]) < 5 or (stem == "count" and float(row["defaultGap"]) < 5):
+                    raise ValueError(f"No word space at {name}")
+                if width < 480 and (row["touch"] != "True" or row["other"] != "None"):
+                    raise ValueError(f"Inactive argument on narrow layout at {name}")
+                if min(float(row[k]) for k in ("activeWidth", "nameWidth", "typeWidth")) <= 0 or float(row["remaining"]) < -0.5:
+                    raise ValueError(f"Active argument outside the panel at {name}")
+
+
 EDITOR_CONTROLS = {
     "assets": ("a27638383b42bb4439da2d4ad1eaace7f00297ed", "settings.immediate"),
     "session": ("a00686975e8e075edf775e69bafe412ca5acf667", "settings"),
@@ -516,6 +550,8 @@ def main() -> int:
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
             media = request_media(package, args.version, args.graphics, revision)
+            if media:
+                stage_signature(package)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
             if media:
@@ -523,6 +559,10 @@ def main() -> int:
                     report["mediaFrames"] = retain_media(media, out / "media", revision)
                 except (OSError, ValueError) as exc:
                     report["errors"].append(f"Publication frames: {exc}")
+                try:
+                    save_signature(media.with_name("signature"), out / "signature")
+                except (OSError, ValueError, KeyError) as exc:
+                    report["errors"].append(f"Signature controls: {exc}")
             if args.graphics:
                 try:
                     retain_captures(package / ".artifacts/t4", out, args.version)

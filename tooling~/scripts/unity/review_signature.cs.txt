@@ -1,0 +1,60 @@
+
+        [UnityTest]
+        public IEnumerator CheckSignatureLayout()
+        {
+            _output = Path.Combine(Path.GetDirectoryName(_output), "signature");
+            Directory.CreateDirectory(_output);
+            _terminal.SetState(TerminalState.OpenFull);
+            _terminal.SetTheme("dx-dark");
+            _terminal.SetCursorBlinkPaused(true);
+            yield return Settle();
+            foreach (string draft in new[] { "spawn go", "spawn goblin " })
+            {
+                bool first = draft == "spawn go";
+                string state = first ? "Completion" : "Count";
+                TextField input = _terminal._commandInput;
+                input.Focus();
+                input.value = draft;
+                TextSelectionFixture.PrepareCaret(input);
+                input.SelectRange(draft.Length, draft.Length);
+                yield return Settle();
+                foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+                {
+                    _terminal.SetTextSize(size);
+                    yield return Settle();
+                    string key = (first ? "choices-" : "count-") + size + "-";
+                    yield return Draw(state, key + "1280", 1280, 720, 1f);
+                    yield return Draw(state, key + "390", 390, 844, 1f);
+                    yield return Draw(state, key + "300", 300, 640, 1f);
+                    yield return Draw(state, key + "480", 480, 640, 1f);
+                }
+            }
+        }
+
+        private void ReportSignature(string name)
+        {
+            VisualElement root = _content.Q("TerminalRoot");
+            VisualElement active = root.Q(className: "completion-argument-active");
+            List<VisualElement> args = root.Query(className: "completion-signature-argument").ToList();
+            List<Label> labels = active.Query<Label>(className: "completion-signature-part").ToList();
+            int current = name.StartsWith("choices-", StringComparison.Ordinal) ? 0 : 1;
+            Assert.That(active, Is.SameAs(args[current]));
+            Assert.That(labels.Count, Is.EqualTo(3));
+            string[] data =
+            {
+                FormattableString.Invariant($"width={root.worldBound.width}"),
+                FormattableString.Invariant($"touch={root.ClassListContains("terminal-root--narrow")}"),
+                FormattableString.Invariant($"other={args[1 - current].resolvedStyle.display}"),
+                FormattableString.Invariant($"activeWidth={active.worldBound.width}"),
+                FormattableString.Invariant($"remaining={root.worldBound.xMax - active.worldBound.xMax}"),
+                FormattableString.Invariant($"top={active.worldBound.yMin}"),
+                FormattableString.Invariant($"bottom={active.worldBound.yMax}"),
+                FormattableString.Invariant($"nameGap={labels[1].worldBound.xMin - labels[0].worldBound.xMax}"),
+                FormattableString.Invariant($"defaultGap={labels[2].worldBound.xMin - labels[1].worldBound.xMax}"),
+                FormattableString.Invariant($"nameWidth={labels[0].worldBound.width}"),
+                FormattableString.Invariant($"typeWidth={labels[1].worldBound.width}"),
+                FormattableString.Invariant($"defaultWidth={labels[2].worldBound.width}"),
+                FormattableString.Invariant($"endGap={active.worldBound.xMax - labels[current + 1].worldBound.xMax}"),
+            };
+            File.WriteAllLines(Path.Combine(_output, name + ".txt"), data);
+        }
