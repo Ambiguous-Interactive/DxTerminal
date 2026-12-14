@@ -64,6 +64,12 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             );
         }
 
+        private static bool ParseLength(string input, out int parsed)
+        {
+            parsed = input.Length;
+            return true;
+        }
+
         [SetUp]
         [TearDown]
         public void CleanUp()
@@ -2911,6 +2917,47 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(input ?? string.Empty, argument.contents);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DefaultArgumentCleansToEmptyWithOrWithoutPatterns(bool patterns)
+        {
+            CommandArg argument = default;
+            if (!patterns)
+            {
+                CommandArg.SetIgnoredValuesForCleanedTypes();
+            }
+
+            Assert.That(argument.CleanedContents, Is.EqualTo(string.Empty));
+            Assert.That(argument.TryGet(out int _), Is.False);
+            Assert.That(argument.TryGet(typeof(int), out object _), Is.False);
+            Assert.That(argument.TryGet(out int length, ParseLength), Is.True);
+            Assert.That(length, Is.Zero);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DefaultArgumentParsesAsAnEmptyString(bool typed)
+        {
+            CommandArg argument = default;
+            if (typed)
+            {
+                Assert.That(argument.TryGet(out string text), Is.True);
+                Assert.That(text, Is.EqualTo(string.Empty));
+            }
+            else
+            {
+                Assert.That(argument.TryGet(typeof(string), out object text), Is.True);
+                Assert.That(text, Is.EqualTo(string.Empty));
+            }
+        }
+
+        [Test]
+        public void DefaultArgumentDisplaysLikeAnEmptyToken()
+        {
+            CommandArg argument = default;
+            Assert.That(argument.ToString(), Is.EqualTo(string.Empty));
+        }
+
         [Test]
         public void RawParserNormalizesDefaultArgumentToEmpty()
         {
@@ -2964,6 +3011,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(123, value);
         }
 
+        [TestCase(null, true)]
+        [TestCase(null, false)]
+        [TestCase("", true)]
+        [TestCase("", false)]
+        public void EmptyCleaningPatternsLeaveUsablePatternsIntact(string pattern, bool useSetter)
+        {
+            if (useSetter)
+            {
+                CommandArg.SetIgnoredValuesForCleanedTypes(pattern, "DROP", " ");
+            }
+            else
+            {
+                CommandArg.IgnoredValuesForCleanedTypes.Add(pattern);
+                CommandArg.IgnoredValuesForCleanedTypes.Add("DROP");
+                CommandArg.IgnoredValuesForCleanedTypes.Add(" ");
+            }
+
+            CommandArg argument = new("1drop 2");
+            Assert.AreEqual("12", argument.CleanedContents);
+            Assert.IsTrue(argument.TryGet(out int parsed));
+            Assert.AreEqual(12, parsed);
+            Assert.IsTrue(argument.TryGetRaw(out int length, ParseLength));
+            Assert.AreEqual(argument.contents.Length, length);
+        }
+
         [Test]
         public void RawParserIgnoresCleaningControlSets()
         {
@@ -2983,12 +3055,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     CommandArg.IgnoredValuesForCleanedTypes.Remove(ignored);
                 }
-            }
-
-            static bool ParseLength(string input, out int parsed)
-            {
-                parsed = input.Length;
-                return true;
             }
         }
 
