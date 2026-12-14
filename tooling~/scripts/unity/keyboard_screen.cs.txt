@@ -1,0 +1,40 @@
+internal static class KeyboardCaptureScreen
+{
+    internal static Rect View;
+    internal static Rect area;
+    internal static bool isSupported
+    {
+        get
+        {
+            return true;
+        }
+    }
+    internal static bool visible
+    {
+        get
+        {
+            return area.height > 0;
+        }
+    }
+    internal static int width
+    {
+        get
+        {
+            return View.width > 0 ? (int)View.width : UnityEngine.Screen.width;
+        }
+    }
+    internal static int height
+    {
+        get
+        {
+            return View.height > 0 ? (int)View.height : UnityEngine.Screen.height;
+        }
+    }
+    internal static Rect safeArea
+    {
+        get
+        {
+            return View.width > 0 ? View : UnityEngine.Screen.safeArea;
+        }
+    }
+}
