@@ -307,6 +307,33 @@ class ReleaseWorkflow(unittest.TestCase):
 class PagesWorkflow(unittest.TestCase):
     file = workflow("docs-build.yml")
 
+    def test_manual_gallery_uses_the_outputs_of_one_licensed_matrix(self) -> None:
+        unity = workflow("unity-tests.yml")
+        licensed = job(unity, "unity-tests")
+        gallery = job(unity, "docs-gallery")
+        self.assertIn("max-parallel: ${{ inputs.capture_graphics && 1 || 3 }}", licensed)
+        self.assertIn("needs: unity-ci-success", gallery)
+        self.assertEqual(condition(gallery), "${{ github.event_name == 'workflow_dispatch' && inputs.capture_graphics }}")
+        self.assertIn("runs-on: ubuntu-latest", gallery)
+        self.assertNotIn("secrets.", gallery)
+        self.assertNotIn("permissions:", gallery)
+        self.assertIn("name: docs-site", gallery)
+        self.assertIn("path: tooling~/docs/obj/_site", gallery)
+        self.assertIn("--from-graphics", command(gallery, "Build the site with the current Unity captures"))
+        api = step(licensed, "Upload the rendered API documentation")
+        self.assertIn("inputs.capture_graphics && 'docs-api' || 'docs-site'", api)
+        self.assertIn("tooling~/docs/obj/guides/api", api)
+        stamp = step(licensed, "Record the API revision")
+        self.assertIn("2021.3.45f1", condition(stamp, 8))
+        self.assertIn("GITHUB_SHA", stamp)
+        frames = step(licensed, "Upload the verified gallery input")
+        self.assertIn("6000.5.2f1", condition(frames, 8))
+        self.assertIn("inputs.capture_graphics", condition(frames, 8))
+        self.assertIn("name: docs-media", frames)
+        for source in ("api", "media"):
+            self.assertIn(f"name: docs-{source}", gallery)
+            self.assertIn(f"/gallery/{source}", gallery)
+
     def test_deployment_permissions_and_triggers(self) -> None:
         build, deploy = job(self.file, "docs-build"), job(self.file, "deploy")
         self.assertRegex(self.file, r"(?m)^  workflow_dispatch:$")

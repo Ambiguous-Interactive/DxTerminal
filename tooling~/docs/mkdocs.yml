@@ -1,6 +1,16 @@
 site_name: DxTerminal
 site_description: An in-game console for Unity. Run typed commands, build forms from C# methods, and watch live values in your game.
-copyright: DxTerminal · Wallstop Studios · MIT
+copyright: >-
+  <span class="dx-credits">
+    <span>Built by Wallstop Studios</span>
+    <span>Published by Ambiguous Interactive</span>
+    <a href="https://github.com/Ambiguous-Interactive/DxTerminal/blob/master/LICENSE">MIT</a>
+  </span>
+  <nav class="dx-projects" aria-label="Related Unity packages">
+    <a href="https://github.com/Ambiguous-Interactive/DxAudio">DxAudio</a>
+    <a href="https://github.com/Ambiguous-Interactive/DxMessaging">DxMessaging</a>
+    <a href="https://github.com/Ambiguous-Interactive/DxVisualizer">DxVisualizer</a>
+  </nav>
 site_url: https://ambiguous-interactive.github.io/DxTerminal/
 repo_url: https://github.com/Ambiguous-Interactive/DxTerminal
 repo_name: Ambiguous-Interactive/DxTerminal

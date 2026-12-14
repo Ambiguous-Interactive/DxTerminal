@@ -29,32 +29,6 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Add `[assembly: EnumHelpersFor(typeof(MyEnum))]` to generate helpers for enums in source or referenced assemblies ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Add an `[EnumHelpers]` source generator that emits a static helper class per attributed enum - compile-time slot counts, literal `Values`/`Names` tables, dense `ToIndex`/`FromIndex` conversion, cached `GetName`/`GetDisplayName`, literal `TryParseName`, `IsDefined`, allocation-free `HasFlagNoAlloc`, and span `TryFormatName` - for any declared value set, gaps included ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Add a generated watch catalog and player stripping protection for static `[Watch]` members ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
-
-### Changed
-
-- Show action counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243))
-- Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
-- Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
-- Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
-- Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
-- Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
-- Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
-- Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
-- Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
-- Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
-- Keep the copy controls below the focused message when expanding a trace. Fix a stack overflow when opening a 10,000-line log in Unity 2021 and 2022 ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
-- Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
-- Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
-- Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
-- Keep 1.0.2 command delegates and flag checks available alongside the typed handlers ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
-- Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
-- Compact the tabs, window buttons, search and command row on narrow screens to leave more typing space while keeping full touch targets ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
-- Change the narrow terminal to share a row between tabs and window controls. Search navigation appears when available, leaving more space for output ([#515](https://github.com/Ambiguous-Interactive/DxTerminal/issues/515), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
-- Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
-- Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
-- Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
-- Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers, and source the keyboard controller's control list and the font pack editor's font-type loop from generated literal tables ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
-- Change the typed enum argument parse to a cached name scan (`EnumCache<T>`) instead of the per-execution `Enum.IsDefined` + boxed `Enum.TryParse` pair, cache the Actions tab's per-type enum choice names across rebuilds, and answer watch enum samples from a cached boxed name table instead of the per-sample boxed `ToString` ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Add the Watches tab with a name/value/source grid, per-row pin toggles, and a corner HUD that keeps pinned values on screen while the terminal is closed ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 - Add `Terminal.Watches`, `Terminal.Watch` with a disposable `WatchHandle`, the `[Watch]` attribute for static members, and built-in `fps` and `frame` watches ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
 - Add `watch <name>`, `unwatch <name>`, and `watches` commands, with watch pins persisting per project across Play Mode sessions in the Editor ([#244](https://github.com/Ambiguous-Interactive/DxTerminal/issues/244)).
@@ -95,6 +69,29 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Show action counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243))
+- Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
+- Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
+- Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
+- Change the Terminal UI inspector to show theme cards, layout controls, live status and setup repairs ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
+- Move terminal assets to **Assets > Create > DxTerminal** ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
+- Show Actions cards side by side when space permits and display argument types and ranges ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the copy controls below the focused message when expanding a trace. Fix a stack overflow when opening a 10,000-line log in Unity 2021 and 2022 ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
+- Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
+- Keep 1.0.2 command delegates and flag checks available alongside the typed handlers ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
+- Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
+- Compact the tabs, window buttons, search and command row on narrow screens to leave more typing space while keeping full touch targets ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).
+- Change the narrow terminal to share a row between tabs and window controls. Search navigation appears when available, leaving more space for output ([#515](https://github.com/Ambiguous-Interactive/DxTerminal/issues/515), [#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
+- Change package and installation links to [Ambiguous-Interactive/DxTerminal](https://github.com/Ambiguous-Interactive/DxTerminal). Existing Git installs keep working ([#233](https://github.com/Ambiguous-Interactive/DxTerminal/issues/233)).
+- Speed up log searches when all severities are visible ([#363](https://github.com/Ambiguous-Interactive/DxTerminal/issues/363)).
+- Change `[GenerateTableSizes]` to `[EnumHelpers]`; the generated `<Enum>TableSizes` classes become `<Enum>Helpers` classes carrying the same `Slots`/`FlagSpan` constants plus the full enum helper surface ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+- Change the runtime's hand-written enum glue - `CommandSyntaxRoleExtensions`, `CommandExecutionContextsExtensions`, and the per-view flag-check helpers - to the generated helpers, and source the keyboard controller's control list and the font pack editor's font-type loop from generated literal tables ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
+- Change the typed enum argument parse to a cached name scan (`EnumCache<T>`) instead of the per-execution `Enum.IsDefined` + boxed `Enum.TryParse` pair, cache the Actions tab's per-type enum choice names across rebuilds, and answer watch enum samples from a cached boxed name table instead of the per-sample boxed `ToString` ([#480](https://github.com/Ambiguous-Interactive/DxTerminal/issues/480)).
 - Change the built-in commands to declare typed arguments, so help cards, the Actions tab, and usage hints show each command's signature ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Change `get-theme`, `get-font`, and `no-op` to reject extra arguments instead of ignoring them ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).
 - Change the `Contexts` default on `[RegisterCommand]` and on legacy `CommandInfo`/`AddCommand` registrations from every environment to gameplay (Editor Play Mode and players); Edit Mode execution needs explicit `Contexts` opt-in ([#237](https://github.com/Ambiguous-Interactive/DxTerminal/issues/237)).

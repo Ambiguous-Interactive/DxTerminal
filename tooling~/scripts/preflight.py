@@ -92,6 +92,10 @@ def run_one(
                     child.wait(timeout=2)
                 diagnostic = ("\n[preflight] cancelled" if cancelled is not None and cancelled.is_set()
                               else f"\n[preflight] check exceeded {timeout:g}s; killed")
+            elif code < 0 and os.name != "nt":
+                diagnostic = f"\n[preflight] check terminated by signal {-code}"
+            elif code != 0:
+                diagnostic = f"\n[preflight] check exited with status {code}"
             stream.seek(0)
             output = stream.read(os.fstat(stream.fileno()).st_size)
     except (OSError, subprocess.SubprocessError) as error:

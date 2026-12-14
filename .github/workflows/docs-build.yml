@@ -15,6 +15,7 @@ on:
       - "Fonts/IBM_Plex_Sans/**"
       - "Fonts/JetBrains_Mono/**"
       - "Samples~/**"
+      - "Styles/Themes/DxThemes.uss"
       - "Runtime/**"
       - "Tests/Runtime/Capture/Baselines~/**"
       - "tooling~/docs/**"
@@ -56,6 +57,7 @@ jobs:
         Fonts/IBM_Plex_Sans/**
         Fonts/JetBrains_Mono/**
         Samples~/**
+        Styles/Themes/DxThemes.uss
         Runtime/**
         Tests/Runtime/Capture/Baselines~/**
         tooling~/docs/**

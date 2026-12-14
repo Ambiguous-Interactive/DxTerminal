@@ -134,10 +134,25 @@ class Gates(unittest.TestCase):
         failing = run_one(Check("fail", command("import sys; print('diagnostic'); sys.exit(7)")))
         self.assertFalse(failing.ok)
         self.assertIn("diagnostic", failing.tail)
+        self.assertIn("exited with status 7", failing.tail)
+        silent = run_one(Check("silent", command("raise SystemExit(19)")))
+        self.assertFalse(silent.ok)
+        self.assertEqual(silent.tail, "[preflight] check exited with status 19")
+        success = run_one(Check("success", command("pass")))
+        self.assertTrue(success.ok)
+        self.assertEqual(success.tail, "")
         timed = run_one(Check("timeout", command("import time; time.sleep(60)")), timeout=0.3)
         self.assertFalse(timed.ok)
         self.assertIn("check exceeded 0.3s; killed", timed.tail)
+        self.assertNotIn("exit", timed.tail)
         self.assertEqual(output_tail("a\nb\n\nc\n", 2), "... (1 earlier lines trimmed)\nb\nc")
+
+    @unittest.skipIf(os.name == "nt", "requires POSIX process signals")
+    def test_reports_signal_when_the_worker_dies_without_output(self) -> None:
+        source = "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"
+        result = run_one(Check("worker", "exec " + command(source)))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.tail, f"[preflight] check terminated by signal {signal.SIGTERM.value}")
 
     @unittest.skipIf(os.name == "nt", "requires POSIX detached subprocesses")
     def test_timeout_does_not_wait_for_an_escaped_stdout_writer(self) -> None:
