@@ -57,6 +57,17 @@ component.
 
 For a gamepad, [try the package controls](touch-and-gamepad.md). To add arguments, validation and completion, [register a typed command](first-command.md).
 
+## Choose a theme and placement
+
+To customize a new terminal before you add it, open **Tools > DxTerminal > Setup...**. Use this window in place of the GameObject menu for that scene.
+
+1. Choose **Top**, **Bottom** or **Auto**. Auto opens a bottom sheet on narrow screens.
+2. Preview a theme. Leave **Also add Quick launch** on if you want the compact command bar.
+3. To try the example commands, select **Import sample commands** when available. The window leaves existing samples alone.
+4. Select **Create terminal**, then save the scene. The window uses [the project settings asset](settings.md#set-project-defaults) and creates one if needed.
+
+Use **Undo** to remove the new scene object. Project settings and imported files remain in the project.
+
 ## Configure an existing object
 
 Add **Terminal UI** to an active GameObject. Check the **UI Document** and **Panel Settings**. If an existing setup is missing references, assign `Styles/TerminalSettings.asset` on
