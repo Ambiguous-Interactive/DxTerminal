@@ -1239,6 +1239,54 @@
         }
 
         [UnityTest]
+        public IEnumerator ResizingKeepsTheCurrentHitInViewUntilTheUserScrolls()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            for (int i = 0; i < 6; ++i)
+            {
+                Terminal.Log("hit " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            yield return WaitForDrawnCount(6, "The short log uses inline rows");
+            ScrollView view = LogView();
+            view.style.minHeight = 240f;
+            yield return Settle();
+            _terminal.SetLogFilter("hit", false);
+            _terminal.RefreshUI();
+            yield return Settle();
+            Assert.That(view.verticalScroller.highValue, Is.LessThanOrEqualTo(Tolerance), "All matches fit before the resize");
+
+            view.style.minHeight = 0f;
+            view.style.maxHeight = 54f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            VisualElement first = LogContent()[0];
+            Assert.That(first.ClassListContains("terminal-log-row--current-match"), Is.True);
+            Assert.That(LogViewportProbe.VisibleField(view, first), Is.Not.Null, "Shrinking the viewport must not scroll past the match");
+            Assert.That(view.verticalScroller.value, Is.EqualTo(0f).Within(Tolerance));
+
+            _terminal.StepLogFilter(true, false);
+            _terminal.RefreshUI();
+            yield return Settle();
+            VisualElement second = LogContent()[1];
+            Assert.That(second.ClassListContains("terminal-log-row--current-match"), Is.True);
+            Assert.That(LogViewportProbe.VisibleField(view, second), Is.Not.Null);
+            using (KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.End, EventModifiers.Control))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(key);
+            }
+
+            yield return Settle();
+            Assert.That(view.verticalScroller.value, Is.EqualTo(view.verticalScroller.highValue).Within(Tolerance));
+            view.style.maxHeight = 42f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            Assert.That(view.verticalScroller.value, Is.EqualTo(view.verticalScroller.highValue).Within(Tolerance), "Ctrl+End wins over the old search");
+            Assert.That(LogViewportProbe.VisibleField(view, second), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator ASearchScrollsToItsFirstMatch()
         {
             yield return SpawnOpenTerminal();
