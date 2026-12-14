@@ -1,0 +1,54 @@
+        [UnityTest]
+        public IEnumerator CheckChoiceLayout()
+        {
+            _terminal.SetState(TerminalState.OpenFull);
+            _terminal.SetTheme("dx-dark");
+            _terminal.SetCursorBlinkPaused(true);
+            yield return Settle();
+            _terminal._commandInput.value = "spawn go";
+            _terminal._commandInput.Focus();
+            _terminal._commandInput.SelectRange(8, 8);
+            yield return Settle();
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _terminal.SetTextSize(size);
+                yield return Settle();
+                yield return Draw("Completion", "choices-" + size + "-1280", 1280, 720, 1f);
+                yield return Draw("Completion", "choices-" + size + "-390", 390, 844, 1f);
+                yield return Draw("Completion", "choices-" + size + "-300", 300, 640, 1f);
+                yield return Draw("Completion", "choices-" + size + "-480", 480, 640, 1f);
+            }
+        }
+
+        private void ReviewBounds(string name)
+        {
+            VisualElement root = _content.Q("TerminalRoot");
+            VisualElement active = root.Q(className: "completion-argument-active");
+            VisualElement selected = root.Q(className: "autocomplete-item-selected");
+            VisualElement detail = root.Q(className: "completion-details");
+            VisualElement key = root.Q("CompletionKeys");
+            VisualElement validation = root.Q("CommandValidationMessage");
+            VisualElement command = root.Q("CommandInput");
+            List<VisualElement> arguments = root.Query(className: "completion-signature-argument").ToList();
+            Assert.That(arguments, Has.Count.EqualTo(2));
+            Assert.That(active, Is.SameAs(arguments[0]));
+            Assert.That(selected, Is.Not.Null);
+            Assert.That(_terminal._commandInput.value, Is.EqualTo("spawn go"));
+            string[] data =
+            {
+                FormattableString.Invariant($"width={root.worldBound.width}"),
+                FormattableString.Invariant($"height={root.worldBound.height}"),
+                FormattableString.Invariant($"touch={root.ClassListContains("terminal-root--narrow")}"),
+                FormattableString.Invariant($"row={selected.layout.height}"),
+                FormattableString.Invariant($"target={_terminal.CompletionList.fixedItemHeight}"),
+                FormattableString.Invariant($"second={arguments[1].resolvedStyle.display}"),
+                FormattableString.Invariant($"activeWidth={active.worldBound.width}"),
+                FormattableString.Invariant($"remaining={root.worldBound.xMax - active.worldBound.xMax}"),
+                FormattableString.Invariant($"gap={detail.worldBound.yMin - key.worldBound.yMax}"),
+                FormattableString.Invariant($"inputBottom={root.worldBound.yMax - command.worldBound.yMax}"),
+                FormattableString.Invariant($"messageWidth={validation.worldBound.width}"),
+                FormattableString.Invariant($"messageHeight={validation.worldBound.height}"),
+                FormattableString.Invariant($"validationBottom={root.worldBound.yMax - validation.worldBound.yMax}"),
+            };
+            File.WriteAllLines(Path.Combine(_output, name + ".txt"), data);
+        }

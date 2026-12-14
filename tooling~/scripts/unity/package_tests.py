@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -396,6 +398,148 @@ def github_actions_args() -> list[str]:
     return args
 
 
+CHOICE_SOURCES = {
+    "before": "4733fc17f19e4f40b720ca01b715b83f1dc3918d",
+    "after": "a8bc286d7e6e1d008345c36bc6f946f29dcbf58a",
+}
+
+
+def stage_choices(version: str, work: Path, settings: Path, revision: str) -> tuple[Path, Path]:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalMediaCaptureTests.cs"
+    source = fixture.read_text(encoding="utf-8")
+    marker = "        [UnityTest]\n        public IEnumerator S1Triage()"
+    drill = Path(__file__).with_name("review_choices.cs.txt").read_text(encoding="utf-8")
+    check = '                    Assert.That(_content.Q(className: "autocomplete-popup").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));'
+    if source.count(marker) != 1 or source.count(check) != 1:
+        raise ValueError("Unexpected capture fixture")
+    fixture.write_text(source.replace(marker, drill + "\n" + marker).replace(check, check + "\n                    ReviewBounds(name);"), encoding="utf-8")
+    media = request_media(package, version, True, revision)
+    if media is None:
+        raise ValueError("Missing capture directory")
+    return project, media
+
+
+def compare_choices(unity: Path, raw: Path, out: Path, version: str, settings: Path) -> None:
+    failures = []
+    results: dict[str, dict[str, str]] = {}
+    for label, revision in CHOICE_SOURCES.items():
+        evidence = out / "choices" / label
+        evidence.mkdir(parents=True)
+        work = raw / "choice" / label
+        xml, log, console = (work / name for name in ("PlayMode.xml", "PlayMode.log", "console.log"))
+        try:
+            project, media = stage_choices(version, work, settings, revision)
+            assembly = ASSEMBLIES["PlayMode"]
+            case = assembly + ".TerminalMediaCaptureTests.CheckChoiceLayout"
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", case,
+                                "-testResults", str(xml), "-logFile", str(log)], 360, console)
+            actual = [(item.get("fullname"), item.get("result")) for item in ET.parse(xml).iter("test-case")]
+            if code or actual != [(case, "Passed")] or (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError(f"Rendered choices failed at {revision} (exit {code})")
+            hashes = {}
+            for size in ("Small", "Medium", "Large"):
+                for width, height in ((1280, 720), (390, 844), (300, 640), (480, 640)):
+                    stem = f"choices-{size}-{width}"
+                    path = media / (stem + ".png")
+                    data = path.read_bytes()
+                    media_frames.pixels(data, (width, height))
+                    hashes[path.name] = hashlib.sha256(data).hexdigest()
+                    shutil.copyfile(path, evidence / path.name)
+                    stats = (media / (stem + ".txt")).read_text(encoding="utf-8-sig")
+                    (evidence / (stem + ".txt")).write_text(stats, encoding="utf-8")
+                    facts = dict(row.split("=", 1) for row in stats.splitlines())
+                    if abs(float(facts["width"]) - width) > .5 or (facts["touch"] == "True") != (width < 480):
+                        failures.append(f"Unexpected panel width or breakpoint at {stem} {label}")
+                    if width < 480:
+                        if label == "before":
+                            if float(facts["target"]) >= 44:
+                                failures.append(f"No small-row control at {stem}")
+                        elif (float(facts["target"]) != 44 or float(facts["row"]) < 43.99
+                                or facts["second"] != "None" or float(facts["activeWidth"]) <= 0
+                                or min(float(facts[key]) for key in ("gap", "remaining", "inputBottom", "validationBottom")) < -.5):
+                            failures.append(f"Choices overlap or escape the panel at {stem}")
+            results[label] = hashes
+            (evidence / "result.json").write_text(json.dumps({"revision": revision, "test": case, "sha256": hashes}, indent=2))
+        except (OSError, RuntimeError, ValueError, ET.ParseError, subprocess.SubprocessError) as exc:
+            failures.append(f"{label} {exc}")
+        finally:
+            for file in (xml, log, console):
+                copy_text(file, evidence / file.name)
+    if not failures and any(results["before"][key] == results["after"][key] for key in results["after"] if key.endswith(("-390.png", "-300.png"))):
+        failures.append("A narrow completion control was unchanged")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        payload: dict[str, str] = {}
+        target = stage / "linux.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    dest = raw / "screen"
+    dest.mkdir()
+    evidence = out / "screen"
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-game")
+        save_screen_build(dest / "Player", bundle, version, revision)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -450,6 +594,15 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if media and report["sampleAssembly"]:
+                try:
+                    compare_choices(unity, raw, out, args.version, project / "ProjectSettings")
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Choice comparison: {exc}")
+                try:
+                    verify_screen(unity, project, raw, out, args.version, revision)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Desktop build: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
