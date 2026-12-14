@@ -10,6 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
+- Add Quick launch and pack inspectors ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add **Tools > DxTerminal > Setup...** to preview a theme and choose where the terminal opens ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
@@ -110,6 +111,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Match the scrollbars for Actions, Watches and suggestions to the active theme. Keep full touch targets behind narrow indicators ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the window controls beside Actions and show the Log tab when you search ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
