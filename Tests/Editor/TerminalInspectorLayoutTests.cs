@@ -121,6 +121,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     Button fix = contents.Q<Button>("FixAppearance");
                     VisualElement appearance = contents.Q("Appearance");
                     Assert.That(fix, Is.Not.Null);
+                    Assert.That(fix.enabledInHierarchy, Is.True, "An Edit Mode repair is available immediately");
                     Assert.That(fix.worldBound.height, Is.Positive);
                     Assert.That(fix.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair button at {width} px");
                     Assert.That(fix.parent.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair notice at {width} px");

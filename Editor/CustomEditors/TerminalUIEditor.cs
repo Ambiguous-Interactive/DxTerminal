@@ -482,7 +482,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     TerminalSetup.RepairInput(terminal);
                 });
             }
-            parent.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
         }
 
         public override VisualElement CreateInspectorGUI()

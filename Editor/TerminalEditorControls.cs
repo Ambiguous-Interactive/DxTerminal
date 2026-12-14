@@ -117,8 +117,30 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             VisualElement warning = new();
             warning.AddToClassList("dx-warning");
             warning.Add(TerminalEditorStyles.Text(message, "dx-message"));
-            warning.Add(new Button(fix) { text = label, name = name });
+            Button repair = new(() =>
+            {
+                if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    fix();
+                }
+            })
+            {
+                text = label,
+                name = name,
+            };
+            warning.Add(repair);
             parent.Add(warning);
+            RefreshAvailability();
+            repair.schedule.Execute(RefreshAvailability).Every(250);
+
+            void RefreshAvailability()
+            {
+                bool canRepair = !EditorApplication.isPlayingOrWillChangePlaymode;
+                if (repair.enabledSelf != canRepair)
+                {
+                    repair.SetEnabled(canRepair);
+                }
+            }
         }
     }
 }
