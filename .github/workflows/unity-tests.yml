@@ -94,8 +94,8 @@ jobs:
           - 2022.3.45f1
           - 6000.5.2f1
         exclude:
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2021.3.45f1' || '' }}
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2022.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics)) && '2021.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics)) && '2022.3.45f1' || '' }}
     steps:
       - name: Require current PR head before setup
         timeout-minutes: 2
@@ -122,6 +122,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 4
 
       - name: Set up portable Python
         timeout-minutes: 5
@@ -214,7 +215,9 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
+          DX_PLAYER_TIMING: ${{ github.event_name == 'workflow_dispatch' && matrix.unity-version == '6000.5.2f1' && !inputs.capture_graphics }}
+          DX_READER_TRIAL: ${{ github.event_name == 'workflow_dispatch' && matrix.unity-version == '6000.5.2f1' && !inputs.capture_graphics }}
+          CAPTURE_GRAPHICS: ${{ github.event_name == 'workflow_dispatch' && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
       - name: Upload package test evidence
@@ -339,6 +342,68 @@ jobs:
           reservation-state: ${{ steps.release_unity_lock.outputs.reservation-state }}
           reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
           incident-id: ${{ steps.release_unity_lock.outputs.incident-id }}
+
+      - name: Transfer only the temporary input test player after returning the seat
+        if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/dxterminal-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.unity-version }}-game
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  native-view:
+    name: Check actual mouse and keyboard input on the game screen
+    needs: unity-tests
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/screen-game
+      - name: Prepare a private X11 display and software rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xclip dbus-daemon ibus python3-xlib libgl1-mesa-dri libglu1-mesa libxrandr2 libxi6
+      - name: Run the Linux player and verify input and the clipboard under Xvfb
+        run: |
+          xvfb-run -a -s '-screen 0 1280x1024x24 -nolisten tcp' dbus-run-session -- bash -eu -s <<'DESKTOP'
+          export DX_TERMINAL_XVFB="$DISPLAY"
+          export HOME="$RUNNER_TEMP/unit-home"
+          export XDG_CONFIG_HOME="$HOME/.config" XDG_RUNTIME_DIR="$HOME/run" LC_ALL=C.UTF-8
+          mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+          export GSETTINGS_BACKEND=memory IBUS_ENABLE_CTRL_SHIFT_U=1 IBUS_ENABLE_CONTROL_SHIFT_U=1
+          export SDL_IM_MODULE=ibus XMODIFIERS=@im=ibus SDL_IME_INTERNAL_EDITING=0 SDL_IME_SUPPORT_EXTENDED_TEXT=0
+          ibus-daemon --single --cache=none --emoji-extension=disable > "$HOME/ibus.log" 2>&1 &
+          ibus_pid=$!
+          trap 'kill "$ibus_pid" 2>/dev/null || true' EXIT
+          for retry in {1..60}; do
+            if ibus engine xkb:us::eng 2>/dev/null; then break; fi
+            sleep 0.2
+          done
+          test "$(ibus engine)" = xkb:us::eng
+          address=$(find "$XDG_CONFIG_HOME/ibus/bus" -type f -print -quit)
+          test -s "$address"
+          IBUS_ADDRESS="$address" /usr/bin/python3 tooling~/compat/screen-trial/desktop.py
+          DESKTOP
+      - name: Save the fourteen game frames and native event records
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-input-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-input
+          if-no-files-found: error
+          retention-days: 14
 
   unity-ci-success:
     name: Unity CI Success

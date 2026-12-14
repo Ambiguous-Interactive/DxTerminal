@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import tempfile
 from collections import Counter
 import json
 import os
@@ -11,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, TypedDict
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -124,6 +126,36 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
     return {"total": total, "passed": counts["Passed"], "skipped": counts["Skipped"]}
 
 
+def needs_reader_trial(version: str, graphics: bool) -> bool:
+    return graphics and version == "6000.5.2f1" and os.environ.get("DX_READER_TRIAL") == "true"
+
+
+def verify_reader(xml: Path, path: Path) -> None:
+    name = ASSEMBLIES["PlayMode"] + ".TerminalActionsTests.ScreenReaderTrialMapsVisibleControls"
+    try:
+        records = ET.parse(xml).iter("test-case")
+        fields = json.loads(path.read_bytes())
+    except (OSError, ET.ParseError, ValueError) as exc:
+        raise ValueError("No readable accessibility evidence") from exc
+    if [e.get("result") for e in records if e.get("fullname") == name] != ["Passed"]:
+        raise ValueError("Expected one passing reader test")
+    if not isinstance(fields, dict) or fields.get("version") != "6000.5.2f1":
+        raise ValueError("Wrong reader version")
+    for key in ("width", "height", "frequency"):
+        if type(fields.get(key)) is not int or fields[key] <= 0:
+            raise ValueError(f"Invalid reader field {key}")
+    ticks = fields.get("ticks")
+    if (not isinstance(ticks, list) or len(ticks) != 1000 or not any(ticks)
+            or any(type(t) is not int or t < 0 for t in ticks)):
+        raise ValueError("Invalid reader samples")
+    total = fields.get("allocationBytes")
+    control = fields.get("allocationControl")
+    if (type(fields.get("allocationSamples")) is not int or fields["allocationSamples"] != 1000
+            or type(total) is not int or type(control) is not int
+            or not ((total == -1 and control == -1) or (total >= 0 and control >= 2048))):
+        raise ValueError("Invalid reader allocation control")
+
+
 def needs_panel_clipboard(version: str, graphics: bool) -> bool:
     return graphics and version.startswith("6000.")
 
@@ -194,8 +226,9 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     assembly = json.loads(definition.read_text(encoding="utf-8"))
     assembly["references"].append("Unity.InputSystem.TestFramework")
     definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
-    for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
-        shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
+    if revision != T5_BASELINE:
+        for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
+            shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -207,6 +240,10 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
         "com.unity.modules.imgui": "1.0.0",
         "com.unity.modules.physics": "1.0.0",
     }
+    if needs_reader_trial(version, graphics):
+        dependencies["com.unity.modules.accessibility"] = "1.0.0"
+        for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs"):
+            shutil.copyfile(SCRIPTS.parent / "compat/accessibility-trial" / name, runtime / name)
     (project / "Packages/manifest.json").write_text(
         json.dumps({"dependencies": dependencies, "testables": [PACKAGE, "com.unity.inputsystem"]}, indent=2) + "\n", encoding="utf-8")
     return package
@@ -332,6 +369,9 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
             phase.update(read_results(xml, assembly))
             if mode == "PlayMode" and needs_panel_clipboard(report.get("editorVersion", ""), graphics):
                 phase["panelClipboardCases"] = verify_panel_clipboard(raw / "EditMode.xml", xml)
+            if mode == "PlayMode" and needs_reader_trial(report.get("editorVersion", ""), graphics):
+                verify_reader(xml, project / "Library/reader.json")
+                phase["readerTrial"] = True
             if code != 0:
                 raise ValueError(f"{mode} Editor exited {code}")
             if not log.is_file() or not log.stat().st_size:
@@ -344,6 +384,35 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
             copy_text(raw / (mode + "-console.log"), out / (mode + "-console.log"))
             copy_text(log, out / log.name)
             copy_text(xml, out / xml.name)
+            if mode == "PlayMode" and needs_reader_trial(report.get("editorVersion", ""), graphics):
+                copy_text(project / "Library/reader.json", out / "reader.json")
+
+
+def retain_timing(source: Path, target: Path) -> None:
+    for name in ("manifest.json", "progress.json", "build.log", "build-settings.txt", "build-target.txt", "build-result.txt"):
+        copy_text(source / name, target / name)
+    for i in range(30):
+        for name in ("report.json", "owner.json", "player.log"):
+            case = f"run-{i:02d}"
+            copy_text(source / case / name, target / case / name)
+
+
+def check_timing(unity: Path, manifest: Path, artifact: Path, raw: Path, out: Path, errors: list[str]) -> None:
+    console = raw / "timing.log"
+    evidence = out / "timing"
+    trial = raw / "timed"
+    try:
+        status = run_process([sys.executable, str(SCRIPTS / "t13/ci_readiness.py"), str(manifest),
+                              str(unity), str(artifact), str(trial)], 5000, console)
+        if status == 3:
+            errors.append("T13 first-command readiness missed the 5 ms budget")
+        elif status:
+            errors.append(f"T13 first-command measurement failed with exit {status}")
+        elif not (trial / "manifest.json").is_file():
+            errors.append("Missing readiness manifest")
+    finally:
+        copy_text(console, evidence / "console.log")
+        retain_timing(trial, evidence)
 
 
 def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str]) -> None:
@@ -357,10 +426,12 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
     for leg in legs:
         print(f"Running T13 compatibility fixture {leg}", flush=True)
         workspace = raw / ("t13-" + leg)
+        measure = leg == "unity-6" and os.environ.get("DX_PLAYER_TIMING") == "true"
         try:
             code = run_process([sys.executable, str(SCRIPTS / "t13/compatibility_fixtures.py"),
                                 "--unity", str(unity), "--artifact", str(artifact), "--only", leg,
-                                "--out", str(workspace), "--timeout-minutes", "12"], 3000, raw / (leg + ".log"))
+                                "--out", str(workspace), "--timeout-minutes", "12",
+                                *(["--keep"] if measure else [])], 3000, raw / (leg + ".log"))
             if code:
                 errors.append(f"T13 {leg} exited {code}")
             else:
@@ -370,6 +441,8 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                         or not all((workspace / leg / file).is_file() for file in
                                    ("manifest.json", "results.xml", "playmode-results.xml"))):
                     errors.append(f"T13 {leg} produced an incomplete matrix report")
+                elif measure:
+                    check_timing(unity, workspace / leg / "manifest.json", artifact, raw, out, errors)
         finally:
             target = out / leg
             copy_text(raw / (leg + ".log"), target / "runner.log")
@@ -394,6 +467,297 @@ def github_actions_args() -> list[str]:
     if os.getenv("CAPTURE_GRAPHICS", "").casefold() == "true":
         args.append("--graphics")
     return args
+
+
+T5_BASELINE = "84ffdbc4d43cde823dde6a2a50854a15f23e959e"
+T5_TEST = ASSEMBLIES["PlayMode"] + ".TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget"
+
+
+def stage_budget(work: Path, version: str, revision: str, settings: Path) -> Path:
+    project = work / "p"
+    (project / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, project / "ProjectSettings")
+    package = create_project(project, version, revision)
+    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+    text = fixture.read_text(encoding="utf-8-sig")
+    # Legacy runtime panels draw during Repaint(Event). Use exactly the same
+    # adapter as the candidate. Neither measured body nor runtime source changes.
+    if revision == T5_BASELINE and version in ("2021.3.45f1", "2022.3.45f1"):
+        path = Path("Tests/Runtime/Capture/TerminalSurfaceCapture.cs")
+        old = (package / path).read_text(encoding="utf-8-sig")
+        now = (ROOT / path).read_text(encoding="utf-8-sig")
+        first = "        internal static void ForcePanelRender(VisualElement contentRoot, int passes)"
+        last = "#if UNITY_EDITOR" + chr(10) + "        /*" + chr(10) + "            Pins the game view zoom"
+        if any(t.count(marker) != 1 for t in (old, now) for marker in (first, last)):
+            raise ValueError("Unexpected capture adapter")
+        staged = old[:old.index(first)] + now[now.index(first):now.index(last)] + old[old.index(last):]
+        (package / path).write_text(staged, encoding="utf-8-sig")
+    if revision != T5_BASELINE:
+        key = "    using Object = UnityEngine.Object;"
+        marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
+        if text.count(key) != 1 or text.count(marker) != 1 or "MeasuresT5RenderedLogBudget" in text:
+            raise ValueError("The T5 host fixture changed")
+        extra = Path(__file__).with_name("measure_t5.cs.txt").read_text(encoding="utf-8")
+        text = text.replace(key, key + "\n    using Stopwatch = System.Diagnostics.Stopwatch;")
+        text = text.replace(marker, extra + "\n" + marker)
+    # Keep both timed methods and the shared leak check intact. Start the renderer before counting its textures.
+    additions = {
+        "        [UnitySetUp]": Path(__file__).with_name("start_display.cs.txt").read_text(encoding="utf-8"),
+        "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();": "            yield return StartDisplay();\n",
+        "                Assert.AreEqual(_renderTexturesBefore.Value,": '                ReportRenderTextures("after");\n',
+    }
+    for marker, prefix in additions.items():
+        if text.count(marker) != 1:
+            raise ValueError(f"Unexpected T5 fixture at {marker}")
+        text = text.replace(marker, prefix + marker)
+    destroy = "            Object.DestroyImmediate(target);"
+    if text.count(destroy) != 1:
+        raise ValueError("The render target cleanup changed")
+    text = text.replace(destroy, destroy + '\n            Assert.IsTrue(target == null, "The capture texture survived disposal");')
+    fixture.write_text(text, encoding="utf-8")
+    if text.count("public IEnumerator MeasuresT5RenderedLogBudget()") != 1:
+        raise ValueError("Missing T5 control")
+    return package
+
+
+def budget_counts(xml: Path, virtual: bool) -> dict[str, list[int]]:
+    cases = list(ET.parse(xml).iter("test-case"))
+    if len(cases) != 1 or cases[0].get("fullname") != T5_TEST or cases[0].get("result") != "Passed":
+        raise ValueError("T5 did not pass exactly once")
+    text = cases[0].findtext("output") or ""
+    data: dict[str, list[int]] = {}
+
+    def numbers(label: str, count: int) -> list[int]:
+        lines = re.findall("^T5 " + re.escape(label) + " ([-0-9,]+)$", text.replace("\r", ""), re.M)
+        if len(lines) != 1:
+            raise ValueError(f"Missing or duplicate {label}")
+        result = [int(n) for n in lines[0].split(",")]
+        if len(result) != count:
+            raise ValueError(f"Invalid sample count for {label}")
+        data[label] = result
+        return result
+
+    for phase in ("rebuild-empty", "reopen-10000"):
+        if numbers(phase + " frequency", 1)[0] <= 0:
+            raise ValueError("Invalid timer")
+        open_ticks = numbers(phase + " open", 30)
+        frames = numbers(phase + " frame", 30)
+        if any(start <= 0 or end < start for start, end in zip(open_ticks, frames)):
+            raise ValueError("Invalid open or rendered frame timing")
+        if min(numbers(phase + " elements", 30)) <= 0:
+            raise ValueError("Missing visual tree")
+    if data["rebuild-empty frequency"] != data["reopen-10000 frequency"]:
+        raise ValueError("Mismatched clocks")
+    rows = numbers("reopen-10000 rows", 1)[0]
+    if (virtual and not 1 <= rows <= 256) or (not virtual and rows != 10000):
+        raise ValueError(f"Wrong pool size: {rows}")
+    if min(numbers("idle ticks", 1000)) < 0:
+        raise ValueError("Invalid steady measurement")
+    if set(numbers("idle verified event-free, thread bytes (-1 means unavailable)", 1000)) not in ({-1}, {0}):
+        raise ValueError("Missing or nonzero thread samples")
+    if virtual:
+        previous = -1
+        for name in ("idle", "filtered"):
+            frames = numbers(name + " refresh frames", 30)
+            for frame in frames:
+                if frame <= previous:
+                    raise ValueError("Frame replay")
+                previous = frame
+            for unit in ("bytes", "events"):
+                row = numbers(name + " profiler " + unit, 32)
+                if min(row[0], row[-1]) <= 0 or any(row[1:-1]):
+                    raise ValueError("Invalid allocation controls or nonzero idle samples")
+    return data
+
+
+def compare_budget(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
+    failures = []
+    for label, source in (("retained", T5_BASELINE), ("virtual", revision)):
+        work = raw / "b" / label
+        evidence = out / "budget" / label
+        evidence.mkdir(parents=True)
+        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
+        try:
+            package = stage_budget(work, version, source, project / "ProjectSettings")
+            fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
+            normalized = fixture.read_text(encoding="utf-8-sig").encode("utf-8")
+            provenance = {"revision": source, "editorVersion": version, "fixture": hashlib.sha256(fixture.read_bytes()).hexdigest(),
+                          "normalized": hashlib.sha256(normalized).hexdigest()}
+            adapter = package / "Tests/Runtime/Capture/TerminalSurfaceCapture.cs"
+            provenance["panelAdapter"] = hashlib.sha256(adapter.read_text(encoding="utf-8-sig").encode("utf-8")).hexdigest()
+            for folder in ("Runtime", "Styles", "Fonts", "Packs"):
+                provenance[folder] = subprocess.check_output(["git", "rev-parse", source + ":" + folder],
+                                                             cwd=ROOT, text=True, timeout=20).strip()
+            (evidence / "source.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", T5_TEST,
+                                "-testResults", str(xml), "-logFile", str(log)], 540, console)
+            if code or not log.is_file() or not log.stat().st_size:
+                raise ValueError(f"T5 editor exit {code} or missing editor log")
+            values = budget_counts(xml, label == "virtual")
+            (evidence / "raw.json").write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, xml, console):
+                copy_text(file, evidence / file.name)
+            copy_text(work / "p/Packages/packages-lock.json", evidence / "packages-lock.json")
+            copy_text(work / "p/Packages/manifest.json", evidence / "manifest.json")
+    if failures:
+        raise ValueError(". ".join(failures))
+
+
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        payload: dict[str, str] = {}
+        target = stage / "linux.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    dest = raw / "screen"
+    dest.mkdir()
+    evidence = out / "screen"
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-game")
+        save_screen_build(dest / "Player", bundle, version, revision)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+
+
+CARD_CONTROLS = {
+    "original": "3b2cf6f275b4e0eb51688c74591c39a15f053c7e",
+    "before": "7c40b91d98268fd0d8f3da99ec7c2b72a06afe17",
+    "after": "ef57afe81242c1a75d2d817a42468f49e111f1b5",
+}
+VIEWS = {
+    "original": {"clipboard": "ReviewClipboard"},
+    "before": {"clipboard": "ReviewClipboard", "command-classic": "CommandClassic", "command-dark": "CommandDark"},
+    "after": {"command-classic": "CommandClassic", "command-dark": "CommandDark"},
+}
+PAIR_VIEWS = [("before", "after", ["command-classic", "command-dark"])]
+
+
+def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
+    archive = work / "p"
+    (archive / "Assets").mkdir(parents=True)
+    shutil.copytree(settings, archive / "ProjectSettings")
+    package = create_project(archive, version, revision)
+    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
+    source = Path(__file__).with_name("compare_views.cs.txt")
+    body = source.read_text(encoding="utf-8")
+    extra = ", new Rect(0, 0, width, 240)"
+    (package / scene).write_text(body.replace("/* keyboard */", extra), encoding="utf-8")
+    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
+    media = package / ".artifacts/media"
+    (media / revision / "review").mkdir(parents=True)
+    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
+    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in VIEWS[label].values()]
+    return media / revision, names, list(VIEWS[label])
+
+
+class CardResult(TypedDict):
+    revision: str
+    tests: list[str]
+    sha256: dict[str, str]
+
+
+def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
+    failures = []
+    record: dict[str, CardResult] = {}
+    pixels: dict[str, dict[str, str]] = {}
+    for label, revision in CARD_CONTROLS.items():
+        work = raw / "forms" / label
+        evidence = out / "forms" / label
+        evidence.mkdir(parents=True)
+        results = work / "PlayMode.xml"
+        log = work / "PlayMode.log"
+        console = work / "console.log"
+        try:
+            media, names, layouts = stage_cards(work, version, revision, project / "ProjectSettings", label)
+            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
+                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
+                                "-testResults", str(results), "-logFile", str(log)], 600, console)
+            tests = list(ET.parse(results).iter("test-case"))
+            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
+                    or any(t.get("result") != "Passed" for t in tests)):
+                raise ValueError(f"Failed input controls at {revision} (exit {code})")
+            if (media / "revision").read_text(encoding="ascii") != revision:
+                raise ValueError("Source revision mismatch")
+            hashes = {}
+            pixels[label] = {}
+            for theme in layouts:
+                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
+                    name = f"{theme}-{layout}.png"
+                    data = (media / "review" / name).read_bytes()
+                    pixels[label][name] = hashlib.sha256(media_frames.pixels(data, size)).hexdigest()
+                    hashes[name] = hashlib.sha256(data).hexdigest()
+            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
+            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+            failures.append(f"{label}: {error}")
+        finally:
+            for file in (log, results, console):
+                copy_text(file, evidence / file.name)
+            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
+                shutil.copyfile(frame, evidence / frame.name)
+    if len(record) == len(CARD_CONTROLS):
+        for first, second, views in PAIR_VIEWS:
+            before, after = pixels[first], pixels[second]
+            for view in views:
+                if before[f"{view}-touch.png"] == after[f"{view}-touch.png"]:
+                    failures.append(f"No change in {first} to {second} for {view}")
+    report = {"forms": record, "errors": failures}
+    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise ValueError(". ".join(failures))
 
 
 def main() -> int:
@@ -450,6 +814,28 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if needs_reader_trial(args.version, args.graphics):
+                for name in ("TerminalReaderTrial.cs", "ReaderHierarchyTests.cs"):
+                    (package / "Tests/Runtime" / name).unlink()
+                staged = project / "Packages/manifest.json"
+                content = json.loads(staged.read_bytes())
+                if content["dependencies"].pop("com.unity.modules.accessibility") != "1.0.0":
+                    raise ValueError("Unexpected reader dependency")
+                staged.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
+                if args.graphics:
+                    try:
+                        compare_budget(unity, raw, out, args.version, project)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"compare_budget: {exc}")
+                    try:
+                        compare_card_controls(unity, raw, out, args.version, project)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"compare_card_controls: {exc}")
+                if media and report["sampleAssembly"] and args.version.startswith("6000."):
+                    try:
+                        verify_screen(unity, project, raw, out, args.version, revision)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"Desktop build: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
