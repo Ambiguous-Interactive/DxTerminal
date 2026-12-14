@@ -1,29 +1,14 @@
         private bool _traceWithTheme;
+        private bool _traceWithUnity;
         /* diagnostics */
 
         private IEnumerator TraceSteadyLayout(string variant)
         {
             _traceWithTheme = variant == "Theme";
+            _traceWithUnity = variant == "Unity";
             yield return SpawnTerminal(HintDisplayMode.Always);
             PrepareTier(1000);
             VisualElement root = _terminal._uiDocument.rootVisualElement;
-            if (variant == "Absolute" || variant == "Remove")
-            {
-                List<VisualElement> thumbs = root.Query<VisualElement>(className: "terminal-scroll-thumb").ToList();
-                Assert.That(thumbs.Count, Is.GreaterThanOrEqualTo(2));
-                foreach (VisualElement thumb in thumbs)
-                {
-                    if (variant == "Remove")
-                    {
-                        thumb.RemoveFromHierarchy();
-                    }
-                    else
-                    {
-                        thumb.style.position = Position.Absolute;
-                    }
-                }
-            }
-
             var trace = new System.Text.StringBuilder();
             var changes = new Dictionary<string, int>();
             int frame = 0;
@@ -53,12 +38,64 @@
                     Observe(current.hierarchy[index], path + "[" + index + "]");
                 }
             }
+            trace.AppendLine(variant);
+            _terminal.TraceInline = variant == "Inline";
+            _terminal.ProbeLogLayout = list =>
+            {
+                trace.AppendLine("Created LogList");
+                if (variant == "Grow" || variant == "Flex" || variant == "Basis")
+                {
+                    list.style.flexGrow = 1;
+                }
+                if (variant == "Basis" || variant == "NoBar")
+                {
+                    list.style.flexBasis = 0;
+                }
+                if (variant == "Flex" || variant == "Width")
+                {
+                    list.style.width = Length.Percent(100);
+                }
+                if (variant == "Cap")
+                {
+                    list.style.height = 160;
+                }
+                if (variant == "Fixed")
+                {
+                    list.virtualizationMethod = CollectionVirtualizationMethod.FixedHeight;
+                }
+                if (variant == "Hidden" || variant == "NoBar")
+                {
+                    list.Q<ScrollView>().verticalScrollerVisibility = ScrollerVisibility.Hidden;
+                }
+                if (variant == "ShortPool")
+                {
+                    list.fixedItemHeight = 12f;
+                }
+                if (variant == "Row" || variant == "RowMin")
+                {
+                    var factory = list.makeItem;
+                    list.makeItem = () =>
+                    {
+                        VisualElement item = factory();
+                        item.style.minHeight = 22;
+                        if (variant == "Row")
+                        {
+                            item.style.flexDirection = FlexDirection.Row;
+                            item.style.flexWrap = Wrap.Wrap;
+                            item.style.flexShrink = 0;
+                        }
+                        Observe(item, "pool");
+                        return item;
+                    };
+                }
+                Observe(list, "log");
+            };
             Observe(root, string.Empty);
             try
             {
                 if (variant != "NoLogs")
                 {
-                    for (int i = 0; i < SteadyStateLogCount; ++i)
+                    for (int i = 0; i < (variant == "Short" ? 16 : SteadyStateLogCount); ++i)
                     {
                         Terminal.Buffer.HandleLog($"bench log {i}", string.Empty, TerminalLogType.Message);
                     }
@@ -67,16 +104,18 @@
                 {
                     _terminal._commandInput.value = SelectiveToken;
                 }
-                if (variant == "NoMinimum")
+                Observe(root, string.Empty);
+                yield return null;
+                ++frame;
+                Observe(root, string.Empty);
+                yield return null;
+                ++frame;
+                var log = root.Q<ListView>("LogList");
+                if (log != null)
                 {
-                    root.Q<VisualElement>(className: "completion-suggestions").style.minHeight = StyleKeyword.Null;
+                    var scroll = log.Q<ScrollView>();
+                    trace.AppendLine("VIEW " + log.layout + " viewport " + scroll.contentViewport.layout + " content " + scroll.contentContainer.layout + " rows " + scroll.contentContainer.childCount);
                 }
-                Observe(root, string.Empty);
-                yield return null;
-                ++frame;
-                Observe(root, string.Empty);
-                yield return null;
-                ++frame;
                 _terminal.RefreshUI();
                 yield return null;
             }

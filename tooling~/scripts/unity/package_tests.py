@@ -388,7 +388,8 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
-LAYOUT_LABELS = ("Bare", "Theme", "Absolute", "Remove", "NoMinimum", "NoLogs", "NoHints")
+LAYOUT_LABELS = ("Bare", "Theme", "Unity", "Inline", "Short", "NoLogs", "NoHints", "Grow",
+                 "Flex", "Basis", "Width", "Row", "RowMin", "Cap", "Fixed", "Hidden", "ShortPool", "NoBar")
 FIXTURE = "TerminalUIStandardOperationsBenchmarkTests"
 LAYOUT_CONTROLS = {"before": "b1c31a3e39ed1324f7bbf1f1462beb41aa348a98", "review": "5f2cd1bc23ceb5983fa662923210d658ae36c152"}
 
@@ -407,6 +408,20 @@ def stage_layout(work: Path, version: str, revision: str, settings: Path, labels
         raise ValueError("The layout control changed")
     theme = 'LoadAsset<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss")'
     text = text.replace(panel, panel + "\n            if (_traceWithTheme) _panelSettings.themeStyleSheet = " + theme + ";")
+    text = text.replace(panel, panel + "\n            if (_traceWithUnity) _panelSettings.themeStyleSheet = " +
+                        'LoadAsset<ThemeStyleSheet>("Styles/UnityDefaultRuntimeTheme.tss");')
+    runtime = package / "Runtime/CommandTerminal/UI/TerminalUI.cs"
+    source = runtime.read_text(encoding="utf-8-sig")
+    field = "        private ListView _logList;"
+    assign = '                _logList.AddToClassList("terminal-log-list");'
+    switch = "bool virtualize = InlineLogLimit < logCount;"
+    if any(source.count(k) != 1 for k in (field, assign, switch)):
+        raise ValueError("The virtual log setup changed")
+    source = source.replace(field, field + "\n        internal System.Action<ListView> ProbeLogLayout { get; set; }"
+                                          "\n        internal bool TraceInline { get; set; }")
+    source = source.replace(assign, assign + "\n                ProbeLogLayout?.Invoke(_logList);")
+    source = source.replace(switch, switch.replace("InlineLogLimit", "!TraceInline && InlineLogLimit"))
+    runtime.write_text(source, encoding="utf-8")
     methods = [f'[UnityTest] public IEnumerator Trace{label}() {{ return TraceSteadyLayout("{label}"); }}' for label in labels]
     code = code.replace("/* diagnostics */", "\n        ".join(methods))
     fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
@@ -445,7 +460,7 @@ def trace_layout(unity: Path, raw: Path, out: Path, project: Path, report: dict[
         evidence = out / "layout" / name
         evidence.mkdir(parents=True)
         work = raw / "l" / name
-        labels = LAYOUT_LABELS if name == "candidate" else LAYOUT_LABELS[:2]
+        labels = LAYOUT_LABELS
         log, result, console = (work / f for f in ("PlayMode.log", "PlayMode.xml", "console.log"))
         try:
             methods = stage_layout(work, report["editorVersion"], revision, project / "ProjectSettings", labels)
