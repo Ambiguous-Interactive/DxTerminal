@@ -18,6 +18,17 @@ Enter. Press the same key again to close it.
 Plain Home and End move the caret. While typing, printable keys go to the focused field. The toggle keys keep working. Configure a shifted keyboard shortcut with a `#` prefix, such
 as `#tab`. For chords and a gamepad, use [PlayerInput](touch-and-gamepad.md).
 
+### Record a shortcut
+
+1. Select the terminal in your scene and expand **Input** in the **Terminal UI** inspector.
+2. Choose **Record** beside the shortcut you want to change. Press a key, optionally with Ctrl, Shift or both. Press Escape to cancel.
+3. Save the scene. Enter Play Mode and try the new shortcut.
+
+Recording a toggle for the supplied Input System map leaves the shared actions and gamepad chord intact. For a custom action map, edit the bindings on that map.
+
+If Quick launch shows the name of a shared settings asset, recording its shortcut updates everyone using that asset. A customized local shortcut stays on the component. See
+[settings](settings.md) for override rules.
+
 ## Inspect a busy log
 
 Type text into **Filter log** or run `find timeout`. Both update the same search. **Prev** and **Next** move the current match marker. In the filter field use Enter or Shift +

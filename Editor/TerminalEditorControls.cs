@@ -130,15 +130,20 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             };
             warning.Add(repair);
             parent.Add(warning);
+            EditModeOnly(repair);
+        }
+
+        internal static void EditModeOnly(VisualElement control)
+        {
             RefreshAvailability();
-            repair.schedule.Execute(RefreshAvailability).Every(250);
+            control.schedule.Execute(RefreshAvailability).Every(250);
 
             void RefreshAvailability()
             {
-                bool canRepair = !EditorApplication.isPlayingOrWillChangePlaymode;
-                if (repair.enabledSelf != canRepair)
+                bool canEdit = !EditorApplication.isPlayingOrWillChangePlaymode;
+                if (control.enabledSelf != canEdit)
                 {
-                    repair.SetEnabled(canRepair);
+                    control.SetEnabled(canEdit);
                 }
             }
         }

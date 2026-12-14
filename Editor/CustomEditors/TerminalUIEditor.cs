@@ -361,37 +361,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return LogTextSanitizer.Sanitize(themeName);
         }
 
-        private static void RenderSessionSettings(TerminalUI terminal)
-        {
-            if (terminal._settings != null)
-            {
-                if (GUILayout.Button("Edit session settings"))
-                {
-                    Selection.activeObject = terminal._settings;
-                }
-                return;
-            }
-            if (!EditorApplication.isPlayingOrWillChangePlaymode && terminal.HasLegacySessionValues)
-            {
-                if (EditorUtility.IsPersistent(terminal))
-                {
-                    EditorGUILayout.HelpBox("Open the prefab in Prefab Mode, select this terminal, then choose Move settings to asset and save the prefab.", MessageType.Info);
-                    return;
-                }
-
-                EditorGUILayout.HelpBox("This terminal has local session settings. Move them into an asset to keep editing them.", MessageType.Info);
-                if (GUILayout.Button("Move settings to asset"))
-                {
-                    TerminalSessionUpgrade.Upgrade(terminal);
-                }
-                return;
-            }
-            if (GUILayout.Button("Open Project Settings > DxTerminal"))
-            {
-                SettingsService.OpenProjectSettings("Project/DxTerminal");
-            }
-        }
-
         private static RepairProblem Problems(TerminalUI terminal)
         {
             RepairProblem result = terminal._uiDocument == null || terminal._uiDocument.panelSettings == null ? RepairProblem.MissingDocument : default;
@@ -519,7 +488,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             root.Add(validation);
             BuildAppearance(TerminalEditorControls.Section(root, "Appearance"), terminal);
             BuildLayout(TerminalEditorControls.Section(root, "Layout"), terminal);
-            AddRemainingSettings(root, terminal);
+            Action refreshInput = AddRemainingSettings(root, terminal);
             Foldout live = null;
             TerminalState? lastState = null;
             CommandTier? lastTier = null;
@@ -561,6 +530,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     live = null;
                 }
 
+                refreshInput();
                 RepairProblem problems = Problems(terminal);
                 if (lastProblems != problems)
                 {
@@ -640,44 +610,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     _ => "Subtle · 120 ms ease-out. Replaces 2 curves and 3 times.",
                 };
             }
-        }
-
-        private void AddRemainingSettings(VisualElement root, TerminalUI terminal)
-        {
-            Foldout input = TerminalEditorControls.Section(root, "Input", false);
-            input.Add(
-                new Toggle
-                {
-                    text = "Track Changes In Editor",
-                    name = "TrackChangesInEditor",
-                    bindingPath = "_trackChangesInEditor",
-                }
-            );
-            input.Add(
-                new IMGUIContainer(() =>
-                {
-                    if (terminal == null)
-                    {
-                        return;
-                    }
-                    serializedObject.Update();
-                    EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(TerminalUI.keyBindings)), true);
-                    serializedObject.ApplyModifiedProperties();
-                })
-            );
-            Foldout session = TerminalEditorControls.Section(root, "Session", false);
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._settings)), "Override"));
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI.id)), "Terminal ID"));
-            session.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._uiDocument)), "UI Document"));
-            session.Add(
-                new IMGUIContainer(() =>
-                {
-                    if (terminal != null)
-                    {
-                        RenderSessionSettings(terminal);
-                    }
-                })
-            );
         }
 
         private void Change(TerminalUI terminal, string label, Action action)

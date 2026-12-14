@@ -1053,14 +1053,19 @@
             }
         }
 
-        internal void ApplyShortcut()
+        internal TerminalSettings ResolveShortcutSettings()
         {
             if (_settings == null && !string.Equals(toggleHotkey, "ctrl+space", StringComparison.Ordinal))
             {
-                return;
+                return null;
             }
 
-            TerminalSettings settings = TerminalSettings.Resolve(_settings);
+            return TerminalSettings.Resolve(_settings);
+        }
+
+        internal void ApplyShortcut()
+        {
+            TerminalSettings settings = ResolveShortcutSettings();
             if (settings != null)
             {
                 toggleHotkey = settings.paletteToggleHotkey;
