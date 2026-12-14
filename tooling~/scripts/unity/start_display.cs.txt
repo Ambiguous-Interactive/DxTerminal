@@ -1,0 +1,53 @@
+        private static void ReportRenderTextures(string phase)
+        {
+            RenderTexture[] live = Resources.FindObjectsOfTypeAll<RenderTexture>();
+            TestContext.Out.WriteLine($"Display {phase} count {live.Length}");
+            foreach (RenderTexture item in live)
+            {
+                TestContext.Out.WriteLine($"Display {phase} item {item.GetHashCode()} {item.name} {item.width}x{item.height} {item.hideFlags} {item.IsCreated()}");
+            }
+        }
+
+        private static IEnumerator StartDisplay()
+        {
+            ReportRenderTextures("entry");
+            for (int frame = 0; frame < 6; ++frame)
+            {
+                yield return null;
+            }
+            ReportRenderTextures("empty");
+
+            // Exercise the first UI Toolkit render without constructing the terminal or its runtime state.
+            GameObject owner = new GameObject("Display control");
+            PanelSettings settings = ScriptableObject.CreateInstance<PanelSettings>();
+            try
+            {
+                owner.SetActive(false);
+#if UNITY_EDITOR
+                settings.themeStyleSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>($"{PackageRoot}/Styles/TerminalThemeSettings-Base.tss");
+#endif
+                UIDocument document = owner.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                owner.SetActive(true);
+                document.rootVisualElement.Add(new Label("Display control"));
+                for (int frame = 0; frame < 5; ++frame)
+                {
+                    yield return null;
+                }
+                ReportRenderTextures("control");
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(settings);
+            }
+
+            for (int frame = 0; frame < 5; ++frame)
+            {
+                yield return null;
+            }
+            ReportRenderTextures("before");
+            int settled = TerminalSurfaceCapture.CountRenderTextures();
+            yield return null;
+            Assert.AreEqual(settled, TerminalSurfaceCapture.CountRenderTextures(), "The render surface must settle before the terminal starts");
+        }
