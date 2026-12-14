@@ -13,5 +13,9 @@ namespace WallstopStudios.DxCommandTerminal.Themes
 
         [SerializeField]
         protected internal List<Font> _fonts = new();
+
+        [SerializeField]
+        [Tooltip("Adds missing symbols after the selected face. Leave empty to use only the panel's fallbacks.")]
+        internal Font _emojiFallback;
     }
 }

@@ -200,9 +200,13 @@
             Assert.That(root.ClassListContains("terminal-root--narrow"), Is.True);
             Assert.That(container.style.height.value.value, Is.EqualTo(Mathf.Min(Screen.height, 288)));
 
+            VisualElement toolbar = container.Q("LogToolbar");
+            Assert.That(toolbar.ClassListContains("terminal-toolbar--compact"), Is.True);
             SetResponsiveWindowSettings(0, 0);
             yield return null;
             Assert.That(root.ClassListContains("terminal-root--narrow"), Is.False);
+            Assert.That(toolbar.ClassListContains("terminal-toolbar--compact"), Is.False, "A new breakpoint applies even at the same width");
+            Assert.That(toolbar.ClassListContains("terminal-toolbar--limited"), Is.True);
             Assert.That(container.style.height.value.value, Is.Zero);
         }
 

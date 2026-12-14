@@ -105,6 +105,17 @@
         }
 
 #if UNITY_EDITOR
+        private static void AssertSelectedInk(VisualElement root, Color32 name, Color32 detail)
+        {
+            root.panel.Pick(Vector2.zero);
+            root.panel.Pick(Vector2.zero);
+            VisualElement row = root.Q(className: "palette-row-selected");
+            Assert.That(row, Is.Not.Null);
+            Assert.AreEqual(name, (Color32)row.Q<Label>(className: "palette-row-name").resolvedStyle.color, "Selected command");
+            Assert.AreEqual(detail, (Color32)row.Q<Label>(className: "palette-row-help").resolvedStyle.color, "Selected help");
+            Assert.AreEqual(detail, (Color32)row.Q<Label>(className: "palette-row-hint").resolvedStyle.color, "Selected hint");
+        }
+
         private static void AssertSelectionColor(VisualElement root, VisualElement selected, Color32 expected)
         {
             IPanel panel = selected.panel;
@@ -263,6 +274,125 @@
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator QuickLaunchContrastFollowsSelectionAndThemeChanges()
+        {
+            yield return SpawnPalette(theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            RegisterPair();
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            foreach (
+                string sheet in new[] { "Styles/Themes/DarkTheme.uss", "Styles/Themes/SlimeTheme.uss", "Styles/Themes/DxThemes.uss", "Tests/Runtime/PaletteColorOverrides.uss" }
+            )
+            {
+                StyleSheet colors = LoadPack<StyleSheet>(sheet);
+                Assert.That(colors != null, sheet);
+                root.styleSheets.Add(colors);
+            }
+            root.AddToClassList("dark-theme");
+            _palette.SetQuery("paletteping");
+            VisualElement results = root.Q(className: "palette-results");
+            AssertSelectedInk(root, Color.white, Color.white);
+            Assert.That(_palette.MoveSelection(1), Is.True);
+            AssertSelectedInk(root, Color.white, Color.white);
+            Assert.That(_palette._rows[1].ClassListContains("palette-row-selected"), Is.True);
+
+            root.RemoveFromClassList("dark-theme");
+            root.AddToClassList("slime-theme");
+            AssertSelectedInk(root, Color.black, Color.black);
+            Assert.AreEqual(new Color32(0, 116, 188, 255), (Color32)results.resolvedStyle.backgroundColor);
+            Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--button-selected-text"), out Color original), Is.True);
+            Assert.AreEqual(new Color32(0, 116, 188, 255), (Color32)original, "The original theme stays intact outside the results.");
+
+            root.AddToClassList("dx-dark-theme");
+            AssertSelectedInk(root, new Color32(230, 237, 243, 255), new Color32(154, 163, 175, 255));
+            Assert.That(results.style.backgroundColor.keyword, Is.EqualTo(StyleKeyword.Null));
+            root.RemoveFromClassList("dx-dark-theme");
+            AssertSelectedInk(root, Color.black, Color.black);
+        }
+
+        [UnityTest]
+        public IEnumerator QuickLaunchKeepsTheEditorAndShortcutsVisibleWhenResultsOverflow()
+        {
+            yield return SpawnPalette(withFont: true, theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            for (int index = 0; index < 10; ++index)
+            {
+                Assert.That(Terminal.Shell.AddCommand("paletteitem" + index, _ => { }), Is.True);
+            }
+
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            VisualElement panel = root.Q("PalettePanel");
+            Label footer = _palette._footer;
+            _palette._input.value = "paletteite";
+            _palette.SetQuery(_palette._input.value);
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _palette.SetTextSize(size);
+                foreach ((int width, int height) in new[] { (300, 360), (397, 489), (640, 360), (1024, 900) })
+                {
+                    root.style.width = width;
+                    root.style.height = height;
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    string scenario = $"{width} x {height}, {size}";
+                    Assert.That(footer.text, Does.Contain("Esc close"), scenario);
+                    Assert.That(footer.text, Does.Contain("Tab accept"), scenario);
+                    Assert.That(footer.text, Does.Contain("↑↓ select"), scenario);
+                    Assert.That(footer.resolvedStyle.whiteSpace, Is.EqualTo(WhiteSpace.Normal), scenario);
+                    foreach (string line in footer.text.Split('\n'))
+                    {
+                        Vector2 natural = footer.MeasureTextSize(line, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+                        Assert.That(natural.x, Is.LessThanOrEqualTo(footer.contentRect.width + 1f), $"{scenario} did not fit {line}");
+                    }
+                    Vector2 wrapped = footer.MeasureTextSize(footer.text, footer.contentRect.width, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined);
+                    Assert.That(wrapped.y, Is.LessThanOrEqualTo(footer.contentRect.height + 1f), scenario);
+                    Assert.That(footer.worldBound.xMax, Is.LessThanOrEqualTo(panel.worldBound.xMax + 1f), scenario);
+                    Assert.That(footer.worldBound.yMax, Is.LessThanOrEqualTo(panel.worldBound.yMax + 1f), scenario);
+                    Assert.That(panel.worldBound.yMax, Is.LessThanOrEqualTo(root.worldBound.yMax + 1f), scenario);
+                    Assert.That(_palette._results.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f), scenario);
+                    Assert.That(_palette._input.worldBound.yMin, Is.GreaterThanOrEqualTo(root.worldBound.yMin - 1f), scenario);
+                    if (height == 900)
+                    {
+                        Assert.That(panel.layout.y, Is.EqualTo(height * _palette.verticalPosition).Within(1f), scenario);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NarrowQuickLaunchSuggestionStaysInsideTheValidationBar()
+        {
+            yield return SpawnPalette(withFont: true, theme: LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss"));
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            _palette.Open();
+            VisualElement root = _palette._paletteRoot;
+            _palette._input.value = "spwan goblin";
+            _palette.SetQuery(_palette._input.value);
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                root.style.width = width;
+                yield return null;
+                yield return null;
+                bool narrow = width < 480;
+                Assert.That(root.ClassListContains("palette-root--narrow"), Is.EqualTo(narrow));
+                Button fix = root.Q<Button>("CommandValidationSuggestion");
+                Assert.That(fix.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(fix.worldBound.xMax, Is.LessThanOrEqualTo(fix.parent.worldBound.xMax + 1f));
+                if (narrow)
+                {
+                    Assert.That(fix.layout.width, Is.GreaterThanOrEqualTo(44f));
+                    Assert.That(fix.layout.height, Is.GreaterThanOrEqualTo(44f));
+                    Assert.That(_palette._input.layout.height, Is.GreaterThanOrEqualTo(44f));
+                }
+                else
+                {
+                    Assert.That(fix.layout.height, Is.LessThan(44f));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PartialLegacyPaletteColorsYieldToSemanticRoles()
         {
             ThemeStyleSheet panelTheme = LoadPack<ThemeStyleSheet>("Styles/TerminalThemeSettings-Base.tss");
@@ -416,7 +546,12 @@
             terminal.easeOutTime = 0f;
             terminal.easeInTime = 0f;
             terminal._themePack = LoadPack<TerminalThemePack>("Packs/Themes/Medium.asset");
-            terminal._fontPack = LoadPack<TerminalFontPack>("Packs/Fonts/Medium.asset");
+            TerminalFontPack pack = UnityEngine.Object.Instantiate(LoadPack<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset"));
+            _spawnedAssets.Add(pack);
+            Font symbols = LoadPack<Font>("Fonts/B612_Mono/B612Mono-Regular.ttf");
+            Assert.That(symbols != null, Is.True);
+            pack._emojiFallback = symbols;
+            terminal._fontPack = pack;
             _terminalObject.SetActive(true);
             terminal.SetState(TerminalState.OpenFull);
 
@@ -435,6 +570,17 @@
 
             Font appliedFont = _palette._paletteRoot.style.unityFontDefinition.value.font;
             Assert.AreEqual(terminal.CurrentFont, appliedFont, "A palette opened after the terminal's first build renders the pack font");
+
+            const string draft = "launch 🚀 ☀";
+            _palette._input.value = draft;
+            yield return null;
+            VisualElement panel = _palette._paletteRoot.Q("PalettePanel");
+            UnityEngine.TextCore.Text.FontAsset composite = panel.style.unityFontDefinition.value.fontAsset;
+            Assert.That(composite != null, Is.True, "Quick launch can display a symbol before any log contains it");
+            UnityEngine.TextCore.Text.FontAsset fallback = composite.fallbackFontAssetTable[0];
+            Assert.That(fallback.sourceFontFile == symbols, Is.True);
+            Assert.That(fallback.HasCharacter(0x2600), Is.True, "B612 provides the sun symbol");
+            Assert.That(_palette._input.value, Is.EqualTo(draft));
         }
 
         /*
@@ -702,6 +848,11 @@
             _palette.SetQuery("palettecustomkeys");
             Assert.That(_palette._matchNames, Is.EqualTo(new[] { "palettecustomkeys1", "palettecustomkeys2" }));
 
+            Label footer = _palette._paletteRoot.Q<Label>("PaletteFooter");
+            Assert.That(footer.text, Does.Contain("F7 previous").And.Contain("F6 next").And.Not.Contain("F11"));
+            Assert.That(footer.text, Does.Contain("F8 run").And.Contain("F9 close").And.Contain("F10 accept"));
+            Assert.That(footer.text, Does.Not.Contain("Esc close").And.Not.Contain("Enter run"));
+
             KeyCode[] previousKeys = { KeyCode.DownArrow, KeyCode.UpArrow, KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Escape, KeyCode.Tab };
             foreach (KeyCode key in previousKeys)
             {
@@ -733,11 +884,16 @@
 
             _palette.Open();
             _palette.keyBindings.paletteClose = Array.Empty<ConsoleKeyBindings.Shortcut>();
-            string footerText = _palette._paletteRoot.Q<Label>("PaletteFooter").text;
-            Assert.That(footerText, Does.Contain("Esc close"));
+            yield return null;
+            Assert.That(footer.text, Does.Not.Contain("close").And.Contain("F8 run"));
+            _palette.keyBindings.paletteSubmit[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F12);
+            yield return null;
+            Assert.That(footer.text, Does.Contain("F12 run").And.Not.Contain("F8 run"));
             Dispatch(KeyCode.F9, handled: false);
             Assert.That(_palette.IsOpen, Is.True, "An empty shortcut list disables its action");
             _palette.keyBindings.paletteClose = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F9) };
+            yield return null;
+            Assert.That(footer.text, Does.Contain("F9 close"));
             Dispatch(KeyCode.F9, handled: true);
             Assert.That(_palette.IsOpen, Is.False);
 
