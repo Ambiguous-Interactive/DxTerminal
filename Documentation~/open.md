@@ -31,8 +31,9 @@ If Quick launch shows the name of a shared settings asset, recording its shortcu
 
 ## Inspect a busy log
 
-Type in **Filter log** or run `find timeout`. Both update the same search. When a log row has focus, press `/` to move to the filter. In the command line, `/` types a slash. Change
-`keyBindings.focusSearch` to rebind the shortcut. The tooltip shows the first assigned key. A wide, empty field also shows short bindings at its right edge.
+Type in **Filter log** or run `find timeout`. Both update the same search. Press `/` on a log row or a tab button to focus the filter. From **Actions** or **Watches**, the shortcut
+opens **Log** and keeps your query. In the command line, `/` types a slash. Change `keyBindings.focusSearch` to rebind the shortcut. The tooltip shows the first assigned key. A
+wide, empty field also shows short bindings at its right edge.
 
 When the search finds a match, use **Prev** and **Next** or press Shift + Enter and Enter in the filter. The command draft stays intact. The search remains active when you close
 and reopen the terminal.

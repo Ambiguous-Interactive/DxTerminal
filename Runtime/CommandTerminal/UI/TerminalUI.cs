@@ -502,6 +502,7 @@
         private bool _needsScrollToEnd;
         private LogTailFollower _logTail;
         private bool _checkTailAfterResize;
+        private bool _keepTraceOnResize;
         private (int Index, long Sequence, int Cursor, int Anchor, bool PlainText)? _pendingLogSelection;
         private int _logSelectionPasses;
         private CommandLog _lastSeenBuffer;
@@ -3384,6 +3385,7 @@
             }
 
             _expandedSequence = expanded;
+            _keepTraceOnResize = expanded.HasValue;
             VisualElement content = _logScrollView?.contentContainer;
             if (content == null)
             {
@@ -4922,7 +4924,7 @@
          */
         private bool TryFocusLogSearch(KeyDownEvent evt)
         {
-            if (!IsOpenState(_state) || _activeTab == TerminalTab.Watches || _logSearchInput == null || !ConsoleKeyBindings.Matches(evt, KeyBindings.focusSearch))
+            if (!IsOpenState(_state) || _logSearchInput == null || !ConsoleKeyBindings.Matches(evt, KeyBindings.focusSearch))
             {
                 return false;
             }
@@ -4943,7 +4945,7 @@
                 focused = focused.parent;
             }
 
-            if (_activeTab == TerminalTab.Actions)
+            if (_activeTab != TerminalTab.Log)
             {
                 _activeTab = TerminalTab.Log;
                 ApplyActiveTabVisibility(moveFocus: false);
@@ -5360,7 +5362,7 @@
                     }
 
                     // Resizing the pool can remove the last row while the bar still reads as pinned.
-                    context._checkTailAfterResize |= context._logList != null;
+                    context._checkTailAfterResize |= context._logList != null || context._keepTraceOnResize;
 
                     /*
                         When all hits fit, the bar is also at the end. Shrinking the view would follow
@@ -5697,6 +5699,7 @@
             bool newLogs = !ReferenceEquals(_lastSeenBuffer, buffer) || _lastSeenBufferVersion != bufferVersion;
             if (newLogs && !_logTail.Detached)
             {
+                _keepTraceOnResize = false;
                 _findResizeAnchor = null;
             }
 
@@ -5818,6 +5821,7 @@
             }
 
             _logTail.CancelRowRequest();
+            _keepTraceOnResize = false;
             _findResizeAnchor = null;
             _pendingFindScroll = match;
             _findScrollPasses = FindScrollFrameBudget;
@@ -5832,6 +5836,7 @@
          */
         private void DropFindScroll()
         {
+            _keepTraceOnResize = false;
             _findResizeAnchor = null;
             _pendingFindScroll = null;
             _findScrollPasses = 0;
@@ -5937,6 +5942,31 @@
             return aligned;
         }
 
+        private bool TryKeepTraceInView()
+        {
+            TerminalLogRow row = _focusedLogField?.GetFirstAncestorOfType<TerminalLogRow>();
+            if (row == null || !row.IsExpanded || row.Sequence != _expandedSequence || !_logScrollView.Contains(row))
+            {
+                return false;
+            }
+
+            float height = _logScrollView.contentViewport.layout.height;
+            if (!(0f < height) || !(0f < row.layout.height))
+            {
+                return false;
+            }
+
+            // Move only as far as needed. A trace taller than the viewport starts at its message.
+            Scroller bar = _logScrollView.verticalScroller;
+            float top = row.layout.yMin;
+            float bottom = Math.Min(top, row.layout.yMax - height);
+            float offset = Mathf.Clamp(bar.value, bottom, top);
+            bar.value = Mathf.Clamp(offset, 0f, bar.highValue);
+            _logTail.Detach(bar.value, bar.highValue);
+            _needsScrollToEnd = false;
+            return true;
+        }
+
         /*
             New output scrolls into view only while the log view is at its own
             end. A developer who scrolls up reads at their own pace, and
@@ -5970,6 +6000,11 @@
 
             bool resized = _checkTailAfterResize;
             _checkTailAfterResize = false;
+            if (resized && _keepTraceOnResize && TryKeepTraceInView())
+            {
+                return false;
+            }
+
             bool ready = (!resized && !_logTail.AwaitingRow) || IsTailRowReady();
             return _logTail.Observe(scroller.value, scroller.highValue, newLogs || (resized && !ready), ready);
         }

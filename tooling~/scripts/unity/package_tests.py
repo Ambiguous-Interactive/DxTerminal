@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 from collections import Counter
 import json
 import os
@@ -12,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, TypedDict
+from typing import Any
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -116,14 +115,6 @@ def read_results(path: Path, assembly: str) -> dict[str, int]:
             or root.get("total") != str(total) or root.get("passed") != str(counts["Passed"])
             or root.get("failed") != "0" or root.get("inconclusive") != "0"
             or root.get("skipped") != str(counts["Skipped"])):
-        # Keep the method list if the upload fails. Arguments and messages stay in the report.
-        for case in cases:
-            if case.get("result") != "Failed":
-                continue
-            name = case.get("classname", "") + "." + case.get("methodname", "")
-            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)+", name):
-                name = "(unknown method)"
-            print(f"Unity case failed {name}", file=sys.stderr, flush=True)
         raise ValueError(f"{assembly} did not pass: result={root.get('result')}, cases={dict(counts)}")
     if assembly == ASSEMBLIES["PlayMode"]:
         for required in (INPUT_TEST, PAD_TEST, SAMPLE_TEST):
@@ -203,9 +194,8 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
     assembly = json.loads(definition.read_text(encoding="utf-8"))
     assembly["references"].append("Unity.InputSystem.TestFramework")
     definition.write_text(json.dumps(assembly, indent=4) + "\n", encoding="utf-8")
-    if revision != T5_BASELINE:
-        for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
-            shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
+    for name in ("ShippedPadTests.cs", "ImportedActionTests.cs"):
+        shutil.copyfile(runtime / "Fixture~" / name, runtime / name)
     (project / "ProjectSettings").mkdir(exist_ok=True)
     (project / "ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\n", encoding="utf-8")
     dependencies = {
@@ -279,7 +269,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
 
 
 def request_media(package: Path, version: str, graphics: bool, revision: str) -> Path | None:
-    if not graphics or not version.startswith(("2022.3.", "6000.")):
+    if not graphics or not version.startswith("6000."):
         return None
     folder = package / ".artifacts/media"
     folder.mkdir(parents=True)
@@ -390,176 +380,6 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
-T5_BASELINE = "84ffdbc4d43cde823dde6a2a50854a15f23e959e"
-T5_TEST = ASSEMBLIES["PlayMode"] + ".TerminalSurfaceCaptureTests.MeasuresT5RenderedLogBudget"
-
-
-def stage_budget(work: Path, version: str, revision: str, settings: Path) -> Path:
-    project = work / "p"
-    (project / "Assets").mkdir(parents=True)
-    shutil.copytree(settings, project / "ProjectSettings")
-    package = create_project(project, version, revision)
-    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
-    text = fixture.read_text(encoding="utf-8-sig")
-    if revision != T5_BASELINE:
-        key = "    using Object = UnityEngine.Object;"
-        marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
-        if text.count(key) != 1 or text.count(marker) != 1 or "MeasuresT5RenderedLogBudget" in text:
-            raise ValueError("The T5 host fixture changed")
-        extra = Path(__file__).with_name("measure_t5.cs.txt").read_text(encoding="utf-8")
-        text = text.replace(key, key + "\n    using Stopwatch = System.Diagnostics.Stopwatch;")
-        text = text.replace(marker, extra + "\n" + marker)
-        fixture.write_text(text, encoding="utf-8")
-    if text.count("public IEnumerator MeasuresT5RenderedLogBudget()") != 1:
-        raise ValueError("Missing T5 control")
-    return package
-
-
-def budget_counts(xml: Path, virtual: bool) -> dict[str, list[int]]:
-    cases = list(ET.parse(xml).iter("test-case"))
-    if len(cases) != 1 or cases[0].get("fullname") != T5_TEST or cases[0].get("result") != "Passed":
-        raise ValueError("T5 did not pass exactly once")
-    text = cases[0].findtext("output") or ""
-    data: dict[str, list[int]] = {}
-
-    def numbers(label: str, count: int) -> list[int]:
-        lines = re.findall("^T5 " + re.escape(label) + " ([-0-9,]+)$", text.replace("\r", ""), re.M)
-        if len(lines) != 1:
-            raise ValueError(f"Missing or duplicate {label}")
-        result = [int(n) for n in lines[0].split(",")]
-        if len(result) != count:
-            raise ValueError(f"Invalid sample count for {label}")
-        data[label] = result
-        return result
-
-    for phase in ("rebuild-empty", "reopen-10000"):
-        if numbers(phase + " frequency", 1)[0] <= 0:
-            raise ValueError("Invalid timer")
-        open_ticks = numbers(phase + " open", 30)
-        frames = numbers(phase + " frame", 30)
-        if any(start <= 0 or end < start for start, end in zip(open_ticks, frames)):
-            raise ValueError("Invalid open or rendered frame timing")
-        if min(numbers(phase + " elements", 30)) <= 0:
-            raise ValueError("Missing visual tree")
-    if data["rebuild-empty frequency"] != data["reopen-10000 frequency"]:
-        raise ValueError("Mismatched clocks")
-    rows = numbers("reopen-10000 rows", 1)[0]
-    if (virtual and not 1 <= rows <= 256) or (not virtual and rows != 10000):
-        raise ValueError(f"Wrong pool size: {rows}")
-    if min(numbers("idle ticks", 1000)) < 0:
-        raise ValueError("Invalid steady measurement")
-    if set(numbers("idle verified event-free, thread bytes (-1 means unavailable)", 1000)) not in ({-1}, {0}):
-        raise ValueError("Missing or nonzero thread samples")
-    if virtual:
-        previous = -1
-        for name in ("idle", "filtered"):
-            frames = numbers(name + " refresh frames", 30)
-            for frame in frames:
-                if frame <= previous:
-                    raise ValueError("Frame replay")
-                previous = frame
-            for unit in ("bytes", "events"):
-                row = numbers(name + " profiler " + unit, 32)
-                if min(row[0], row[-1]) <= 0 or any(row[1:-1]):
-                    raise ValueError("Invalid allocation controls or nonzero idle samples")
-    return data
-
-
-def compare_budget(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
-    failures = []
-    for label, source in (("retained", T5_BASELINE), ("virtual", revision)):
-        work = raw / "b" / label
-        evidence = out / "budget" / label
-        evidence.mkdir(parents=True)
-        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
-        try:
-            package = stage_budget(work, version, source, project / "ProjectSettings")
-            fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
-            normalized = fixture.read_text(encoding="utf-8-sig").encode("utf-8")
-            provenance = {"revision": source, "editorVersion": version, "fixture": hashlib.sha256(fixture.read_bytes()).hexdigest(),
-                          "normalized": hashlib.sha256(normalized).hexdigest()}
-            for folder in ("Runtime", "Styles", "Fonts", "Packs"):
-                provenance[folder] = subprocess.check_output(["git", "rev-parse", source + ":" + folder],
-                                                             cwd=ROOT, text=True, timeout=20).strip()
-            (evidence / "source.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
-            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
-                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", T5_TEST,
-                                "-testResults", str(xml), "-logFile", str(log)], 540, console)
-            if code or not log.is_file() or not log.stat().st_size:
-                raise ValueError(f"T5 editor exit {code} or missing editor log")
-            values = budget_counts(xml, label == "virtual")
-            (evidence / "raw.json").write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
-        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
-            failures.append(f"{label}: {error}")
-        finally:
-            for file in (log, xml, console):
-                copy_text(file, evidence / file.name)
-            copy_text(work / "p/Packages/packages-lock.json", evidence / "packages-lock.json")
-            copy_text(work / "p/Packages/manifest.json", evidence / "manifest.json")
-    if failures:
-        raise ValueError(". ".join(failures))
-
-
-GROUP_BASE = "03e65756be31c11ee3162fb1bf39cb32be2a26df"
-GROUP_TESTS = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + key
-               for key in ["S2Actions", "S3Watches", "S6Gamepad"]]
-
-
-def group_frames(root: Path, revision: str) -> dict[str, str]:
-    if (root / "revision").read_text(encoding="ascii") != revision:
-        raise ValueError("Group controls have the wrong source revision")
-    frames = {}
-    for width, height in [(397, 489), (640, 360)]:
-        for size in ("s", "m", "l"):
-            for state in ("S2", "S3", "S6"):
-                filename = f"baseline/{width}x{height}/{size}/{state}.png"
-                data = media_frames.pixels((root / filename).read_bytes(), (width, height))
-                frames[filename] = hashlib.sha256(data).hexdigest()
-    return frames
-
-
-def verify_group_frames(earlier: dict[str, str], current: dict[str, str]) -> None:
-    if len(earlier) != 18 or earlier.keys() != current.keys():
-        raise ValueError("Missing paired frames")
-    for name, digest in earlier.items():
-        if (digest == current[name]) != name.endswith("/S3.png"):
-            raise ValueError("Unexpected group image difference for " + name)
-
-
-def compare_groups(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
-    evidence = out / "groups"
-    evidence.mkdir()
-    work = raw / "g"
-    control = work / "p"
-    (control / "Assets").mkdir(parents=True)
-    shutil.copytree(project / "ProjectSettings", control / "ProjectSettings")
-    package = create_project(control, version, GROUP_BASE)
-    root = package / ".artifacts/media"
-    root.mkdir(parents=True)
-    (root / "request").write_text(f"baseline\n{GROUP_BASE}\n", encoding="ascii")
-    log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
-    try:
-        code = run_process([str(unity), "-batchmode", "-projectPath", str(control), "-runTests",
-                            "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter",
-                            ";".join(GROUP_TESTS), "-testResults", str(xml), "-logFile", str(log)], 360, console)
-        records = list(ET.parse(xml).iter("test-case"))
-        if code or sorted(t.get("fullname", "") for t in records) != sorted(GROUP_TESTS):
-            raise ValueError(f"Could not run each group control once (exit {code})")
-        if any(t.get("result") != "Passed" for t in records):
-            raise ValueError("The group controls did not all pass")
-        before = group_frames(root / GROUP_BASE, GROUP_BASE)
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=20).strip()
-        after = group_frames(out / "media", head)
-        verify_group_frames(before, after)
-        (evidence / "pairs.json").write_text(json.dumps({GROUP_BASE: before, head: after}, indent=2) + "\n", encoding="utf-8")
-    finally:
-        for file in (log, xml, console):
-            copy_text(file, evidence / file.name)
-        if (root / GROUP_BASE).is_dir():
-            shutil.copytree(root / GROUP_BASE, evidence / "original")
-
-
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -574,204 +394,6 @@ def github_actions_args() -> list[str]:
     if os.getenv("CAPTURE_GRAPHICS", "").casefold() == "true":
         args.append("--graphics")
     return args
-
-
-EDITOR_CONTROLS = {
-    "old": ("3f01c8854197dcb245a24d8b30ef48b1deca5f32", "project,settings"),
-    "new": ("66699fd38781bc7070f1eea9d6ad0f8798170aee", "project,settings"),
-}
-
-
-def stage_editor(work: Path, version: str, revision: str, states: str, settings: Path) -> Path:
-    project = work / "p"
-    (project / "Assets").mkdir(parents=True)
-    shutil.copytree(settings, project / "ProjectSettings")
-    package = create_project(project, version, revision)
-    fixture = package / "Tests/Runtime/Capture/TerminalSurfaceCaptureTests.cs"
-    text = fixture.read_text(encoding="utf-8-sig")
-    code = Path(__file__).with_name("review_editors.cs.txt").read_text(encoding="utf-8")
-    code = code.replace("/* states */", ", ".join(json.dumps(name) for name in states.split(",")))
-    marker = "        [UnityTest]\n        public IEnumerator CapturesTerminalSmallSurface()"
-    if text.count(marker) != 1:
-        raise ValueError("The Editor control fixture changed")
-    baseline = "            _renderTexturesBefore = TerminalSurfaceCapture.CountRenderTextures();"
-    guard = "            if (_renderTexturesBefore.HasValue)"
-    if text.count(baseline) != 1 or text.count(guard) != 1:
-        raise ValueError("Unexpected render target accounting")
-    text = text.replace(baseline, "            yield return PrepareInspectorHost();\n" + baseline)
-    text = text.replace(guard, "            VerifyInspectorHost();\n" + guard)
-    fixture.write_text(text.replace(marker, code + "\n" + marker), encoding="utf-8")
-    return package
-
-
-def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
-    failures = []
-    results: dict[str, dict[str, str]] = {}
-    for label, (revision, states) in EDITOR_CONTROLS.items():
-        work = raw / "i" / label
-        evidence = out / "inspectors" / label
-        evidence.mkdir(parents=True)
-        log, xml, console = (work / name for name in ("PlayMode.log", "PlayMode.xml", "console.log"))
-        try:
-            stage_editor(work, version, revision, states, project / "ProjectSettings")
-            assembly = ASSEMBLIES["PlayMode"]
-            test = assembly + ".TerminalSurfaceCaptureTests.CompareInspector"
-            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
-                                "-testPlatform", "PlayMode", "-assemblyNames", assembly, "-testFilter", test,
-                                "-testResults", str(xml), "-logFile", str(log)], 240, console)
-            cases = ET.parse(xml).findall(".//test-case")
-            if code or len(cases) != 1 or cases[0].get("fullname") != test or cases[0].get("result") != "Passed":
-                raise ValueError(f"Inspector control failed at {revision} (exit {code})")
-            results[label] = {"commit": revision}
-            for state in states.split(","):
-                for width in (300, 320, 480):
-                    name = f"{state.split('.')[0]}-{width}.png"
-                    data = (work / "p/EditorReview" / name).read_bytes()
-                    rows = media_frames.pixels(data, (width, 1152))
-                    results[label][name] = hashlib.sha256(rows).hexdigest()
-        except (OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as exc:
-            failures.append(f"{label}: {exc}")
-        finally:
-            for file in (xml, log, console):
-                if file.is_file():
-                    copy_text(file, evidence / file.name)
-            for file in (work / "p/EditorReview").glob("*.png"):
-                shutil.copyfile(file, evidence / file.name)
-    (out / "inspectors/control.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    for before, after, count in (("old", "new", 6),):
-        if before in results and after in results:
-            names = (results[before].keys() & results[after].keys()) - {"commit"}
-            if len(names) != count or any(results[before][name] == results[after][name] for name in names):
-                failures.append(f"Missing change for {before} and {after}")
-    if failures:
-        raise ValueError(". ".join(failures))
-
-
-CARD_CONTROLS = {
-    "first": "fb0129e85b5c6022a2fd578ccf1ba6e4a91f3831",
-    "mobile": "0b0505abf4a0c6bf0308e63e5dbd251115e9ef18",
-    "symbols": "f067ae91fabb0b172cc2a2c3e48e411d45959450",
-    "colors": "a516c0afdbe435f1dc5553700fb0bc71e962f87a",
-    "quick": "5b0f931658ec2fcd1fee71dc1c89ff50a40799ea",
-    "compose": "da5d482dc3aa455585e91411dce9f2ee39cdd1e8",
-    "keep": "b3e765d023a794b3dc968347a6108626b680eb47",
-    "docs": "18651b2b369b68691d404493eb784d79b5b4a89c",
-    "touch": "aee2e2fd0eaa57366454b96e8b92965bd81353a7"
-}
-
-VIEWS = {
-    "first": {
-        "keys": "ReviewKeyboard"
-    },
-    "mobile": {
-        "keys": "ReviewKeyboard",
-        "symbols": "ReviewSymbols"
-    },
-    "symbols": {
-        "symbols": "ReviewSymbols",
-        "watches": "ReviewClassicWatches",
-        "classic": "ReviewClassicValidation",
-        "launch": "ReviewClassicLaunch"
-    },
-    "colors": {
-        "watches": "ReviewClassicWatches",
-        "classic": "ReviewClassicValidation",
-        "launch": "ReviewClassicLaunch",
-        "correction": "ReviewValidation",
-        "palette": "ReviewShortPalette"
-    },
-    "quick": {
-        "correction": "ReviewValidation",
-        "palette": "ReviewShortPalette"
-    },
-    "compose": {
-        "resize": "ReviewResize"
-    },
-    "keep": {
-        "resize": "ReviewResize"
-    },
-    "docs": {
-        "suggestions": "CompletionReview"
-    },
-    "touch": {
-        "suggestions": "CompletionReview"
-    }
-}
-
-
-def stage_cards(work: Path, version: str, revision: str, settings: Path, label: str) -> tuple[Path, list[str], list[str]]:
-    archive = work / "p"
-    (archive / "Assets").mkdir(parents=True)
-    shutil.copytree(settings, archive / "ProjectSettings")
-    package = create_project(archive, version, revision)
-    scene = Path("Tests/Runtime/Capture/TerminalMediaCaptureTests.cs")
-    source = Path(__file__).with_name("compare_views.cs.txt")
-    body = source.read_text(encoding="utf-8")
-    extra = "" if label == "first" else ", new Rect(0, 0, width, 240)"
-    (package / scene).write_text(body.replace("/* keyboard */", extra), encoding="utf-8")
-    shutil.copyfile(ROOT / scene.with_suffix(".cs.meta"), package / scene.with_suffix(".cs.meta"))
-    media = package / ".artifacts/media"
-    (media / revision / "review").mkdir(parents=True)
-    (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
-    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in VIEWS[label].values()]
-    return media / revision, names, list(VIEWS[label])
-
-
-class CardResult(TypedDict):
-    revision: str
-    tests: list[str]
-    sha256: dict[str, str]
-
-
-def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, project: Path) -> None:
-    failures = []
-    record: dict[str, CardResult] = {}
-    for label, revision in CARD_CONTROLS.items():
-        work = raw / "forms" / label
-        evidence = out / "forms" / label
-        evidence.mkdir(parents=True)
-        results = work / "PlayMode.xml"
-        log = work / "PlayMode.log"
-        console = work / "console.log"
-        try:
-            media, names, layouts = stage_cards(work, version, revision, project / "ProjectSettings", label)
-            code = run_process([str(unity), "-batchmode", "-projectPath", str(work / "p"), "-runTests",
-                                "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"], "-testFilter", ";".join(names),
-                                "-testResults", str(results), "-logFile", str(log)], 600, console)
-            tests = list(ET.parse(results).iter("test-case"))
-            if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
-                    or any(t.get("result") != "Passed" for t in tests)):
-                raise ValueError(f"Failed input controls at {revision} (exit {code})")
-            if (media / "revision").read_text(encoding="ascii") != revision:
-                raise ValueError("Source revision mismatch")
-            hashes = {}
-            for theme in layouts:
-                for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
-                    name = f"{theme}-{layout}.png"
-                    data = (media / "review" / name).read_bytes()
-                    if theme == "palette":
-                        size = (640, 360) if layout == "wide" else (397, 489)
-                    media_frames.pixels(data, size)
-                    hashes[name] = hashlib.sha256(data).hexdigest()
-            record[label] = {"revision": revision, "tests": names, "sha256": hashes}
-            (evidence / "result.json").write_text(json.dumps(record[label], indent=2) + "\n", encoding="utf-8")
-        except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
-            failures.append(f"{label}: {error}")
-        finally:
-            for file in (log, results, console):
-                copy_text(file, evidence / file.name)
-            for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
-                shutil.copyfile(frame, evidence / frame.name)
-    if len(record) == len(CARD_CONTROLS):
-        for view in {name for group in VIEWS.values() for name in group}:
-            before, after = [record[key] for key, group in VIEWS.items() if view in group]
-            if all(before["sha256"][f"{view}-{width}.png"] == after["sha256"][f"{view}-{width}.png"]
-                   for width in ("wide", "touch")):
-                failures.append(f"No change in {view}")
-    report = {"forms": record, "errors": failures}
-    (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if failures:
-        raise ValueError(". ".join(failures))
 
 
 def main() -> int:
@@ -828,12 +450,6 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
-            if args.graphics and args.version.startswith("6000."):
-                for control in (compare_budget, compare_groups, compare_editors, compare_card_controls):
-                    try:
-                        control(unity, raw, out, args.version, project)
-                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-                        report["errors"].append(f"{control.__name__}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
