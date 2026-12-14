@@ -2,6 +2,7 @@
 {
     using System.Collections;
     using System.Collections.Generic;
+    using System.Text.RegularExpressions;
     using Backend;
     using Components;
     using NUnit.Framework;
@@ -349,6 +350,16 @@
             List<TerminalState> openedStates = new();
             List<TerminalState> closedStates = new();
             List<string> closedInputs = new();
+            int opened = 0;
+            int closed = 0;
+            _terminal._onOpened.AddListener(() =>
+            {
+                ++opened;
+            });
+            _terminal._onClosed.AddListener(() =>
+            {
+                ++closed;
+            });
             _terminal.Opened += source =>
             {
                 Assert.That(source, Is.SameAs(_terminal));
@@ -373,6 +384,8 @@
             _terminal.ToggleFull();
             _terminal.ToggleFull();
 
+            Assert.That(opened, Is.EqualTo(2));
+            Assert.That(closed, Is.EqualTo(2));
             CollectionAssert.AreEqual(new[] { TerminalState.OpenSmall, TerminalState.OpenFull }, openedStates);
             CollectionAssert.AreEqual(new[] { TerminalState.Closed, TerminalState.Closed }, closedStates);
             CollectionAssert.AreEqual(new[] { string.Empty, string.Empty }, closedInputs, "Closed handlers must see the cleared input");
@@ -391,6 +404,7 @@
             _terminal.enabled = false;
 
             Assert.AreEqual(1, closed, "Disabling the open terminal must notify subscribers");
+            Assert.That(_terminal.IsClosed, Is.True);
             Assert.AreEqual(TerminalState.Closed, _terminal.State);
 
             _terminal.enabled = true;
@@ -399,6 +413,45 @@
             _terminalObject = null;
 
             Assert.AreEqual(2, closed, "Destroying the open terminal must notify subscribers once");
+        }
+
+        [UnityTest]
+        public IEnumerator DisableFinishesAnActiveCloseWithoutRepeatingTheEvent()
+        {
+            yield return SpawnTerminal(open: true);
+            _terminal.SetMotionPreset(TerminalMotionPreset.Subtle);
+            _terminal.StepHeightAnimation(1f);
+            int closed = 0;
+            _terminal._onClosed.AddListener(() =>
+            {
+                ++closed;
+            });
+            _terminal.SetState(TerminalState.Closed);
+            Assert.That(_terminal.IsClosed, Is.False, "The window is closing");
+            _terminal.enabled = false;
+            Assert.That(_terminal.IsClosed, Is.True);
+            Assert.That(closed, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator DisableTearsDownAfterASerializedCloseListenerThrows()
+        {
+            yield return SpawnTerminal(open: true);
+            Assert.That(_terminal._commandInput, Is.Not.Null);
+            _terminal._onClosed.AddListener(() =>
+            {
+                throw new System.InvalidOperationException("Close listener failed");
+            });
+
+            LogAssert.Expect(LogType.Exception, new Regex("Close listener failed"));
+            _terminal.enabled = false;
+            Assert.That(_terminal._commandInput, Is.Null);
+            Assert.That(_terminal.IsClosed, Is.True);
+
+            _terminal._onClosed.RemoveAllListeners();
+            _terminal.enabled = true;
+            _terminal.SetState(TerminalState.OpenSmall);
+            Assert.That(_terminal.IsClosed, Is.False);
         }
 
         [UnityTest]

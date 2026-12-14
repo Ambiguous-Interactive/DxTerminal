@@ -159,6 +159,16 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents, Is.Not.Null, "Terminal UI needs a bound UI Toolkit Inspector.");
                 Assert.That(contents.Q("Appearance"), Is.Not.Null);
                 Assert.That(contents.Q("Layout"), Is.Not.Null);
+                Assert.That(contents.Q<IMGUIContainer>(), Is.Null);
+                Assert.That(contents.Q<Button>("RecordToggle"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("RecordFullToggle"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("AddQuickLaunch"), Is.Not.Null);
+                Assert.That(contents.Q<DropdownField>("Hints"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("AddQuickLaunch").enabledSelf, Is.True);
+                Assert.That(contents.Q<DropdownField>("Hints").enabledSelf, Is.True);
+                Assert.That(contents.Q<Foldout>("Events").value, Is.False);
+                Assert.That(contents.Q<Foldout>("Session").value, Is.False);
+                contents.Q<Foldout>("Input").value = true;
                 Assert.That(contents.Q("Status"), Is.Not.Null);
                 Assert.That(contents.Q("MotionSubtle").ClassListContains("dx-selected"), Is.True);
                 Assert.That(contents.Q("ThemeCards").childCount, Is.EqualTo(3));
@@ -313,6 +323,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
 #if ENABLE_INPUT_SYSTEM
         [TestCase("SendMessages", "ToggleSmall", false)]
+        [TestCase("SendMessages", "DxTerminal/ToggleSmall", false)]
+        [TestCase("InvokeCSharpEvents", "DxTerminal/ToggleFull", false)]
         [TestCase("BroadcastMessages", "ToggleSmall", false)]
         [TestCase("SendMessages", "CompleteCommand", true)]
         [TestCase("BroadcastMessages", "CompleteCommand", true)]
@@ -426,7 +438,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 controller.toggleSmallActionName = actionName;
 
                 editor = UnityEditor.Editor.CreateEditor(terminal);
-                Button repair = editor.CreateInspectorGUI().Q<Button>("FixController");
+                VisualElement contents = editor.CreateInspectorGUI();
+                Assert.That(contents.Q<Button>("RecordToggle"), Is.Null);
+                Button repair = contents.Q<Button>("FixController");
                 Assert.That(repair, Is.Not.Null);
                 Assert.That(repair.text, Is.EqualTo("Use default actions"));
                 Undo.IncrementCurrentGroup();
@@ -436,7 +450,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(actions.objectReferenceValue == shipped, Is.True);
                 Assert.That(map.stringValue, Is.EqualTo("DxTerminal"));
                 Assert.That(controller.toggleSmallActionName, Is.EqualTo("ToggleSmall"));
-                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+                VisualElement repaired = editor.CreateInspectorGUI();
+                Assert.That(repaired.Q<Button>("FixController"), Is.Null);
+                Assert.That(repaired.Q<Button>("RecordToggle"), Is.Not.Null);
 
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(group);
@@ -476,7 +492,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 editor = UnityEditor.Editor.CreateEditor(terminal);
                 Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
                 controller.enabled = false;
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("RecordToggle"), Is.Null);
                 TerminalSetup.RepairInput(terminal);
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("RecordToggle"), Is.Not.Null);
                 input.Update();
                 Assert.That(controller.enabled, Is.True);
                 Assert.That(actions.objectReferenceValue == custom, Is.True);
@@ -535,6 +553,62 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             {
                 Object.DestroyImmediate(owner);
             }
+        }
+
+        [Test]
+        public void RecordingQuickLaunchChecksTheCurrentShortcutOwner()
+        {
+            GameObject owner = new("Quick launch shortcuts");
+            owner.SetActive(false);
+            TerminalSettings shared = ScriptableObject.CreateInstance<TerminalSettings>();
+            try
+            {
+                CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+                palette.toggleHotkey = "ctrl+j";
+                shared.paletteToggleHotkey = "ctrl+n";
+                palette._settings = shared;
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f4"), Is.False);
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+j"));
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f5"), Is.True);
+                Assert.That(shared.paletteToggleHotkey, Is.EqualTo("f5"));
+
+                palette._settings = null;
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f6"), Is.False);
+                Assert.That(shared.paletteToggleHotkey, Is.EqualTo("f5"));
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f7"), Is.True);
+                Assert.That(palette.toggleHotkey, Is.EqualTo("f7"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(shared);
+            }
+        }
+
+        [TestCase(KeyCode.BackQuote, EventModifiers.Shift, "shift+`")]
+        [TestCase(KeyCode.Space, EventModifiers.Control, "ctrl+space")]
+        [TestCase(KeyCode.F7, EventModifiers.None, "f7")]
+        [TestCase(KeyCode.Alpha4, EventModifiers.Control | EventModifiers.Shift, "ctrl+shift+4")]
+        [TestCase(KeyCode.Minus, EventModifiers.None, "-")]
+        public void ShortcutsRoundTripThroughTheRuntimeParser(KeyCode key, EventModifiers modifiers, string expected)
+        {
+            Assert.That(TerminalShortcutField.TryEncode(key, modifiers, out string value), Is.True);
+            Assert.That(value, Is.EqualTo(expected));
+            InputHelpers.CachedKeyName parsed = InputHelpers.ResolveKeyName(value);
+            Assert.That(parsed.LegacyKeyCode, Is.EqualTo(key));
+            Assert.That(parsed.CtrlRequired, Is.EqualTo(expected.Contains("ctrl+", System.StringComparison.Ordinal)));
+            Assert.That(parsed.ShiftRequired, Is.EqualTo(expected.Contains("shift+", System.StringComparison.Ordinal)));
+        }
+
+        [TestCase(KeyCode.Escape, EventModifiers.None)]
+        [TestCase(KeyCode.LeftShift, EventModifiers.None)]
+        [TestCase(KeyCode.H, EventModifiers.Alt)]
+        [TestCase(KeyCode.Space, EventModifiers.Command)]
+        [TestCase(KeyCode.None, EventModifiers.None)]
+        public void UnsupportedShortcutsKeepThePreviousBinding(KeyCode key, EventModifiers modifiers)
+        {
+            Assert.That(TerminalShortcutField.TryEncode(key, modifiers, out string shortcut), Is.False);
+            Assert.That(shortcut, Is.Empty);
         }
 
         private sealed class Host : EditorWindow

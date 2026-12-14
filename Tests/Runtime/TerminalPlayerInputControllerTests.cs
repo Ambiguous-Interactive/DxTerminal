@@ -552,6 +552,53 @@
             added and removed here because a test host has no gamepad.
          */
         [UnityTest]
+        public IEnumerator RecordedShortcutsOverrideOnlyTheShippedKeys()
+        {
+            yield return SpawnTerminal(open: false, usePackageActions: true);
+            ControlledNavigationController controller = _terminalObject.GetComponent<ControlledNavigationController>();
+            controller.CaptureRoutes = true;
+            // The shortcut reader polls the current frame while the navigation tests step time by hand.
+            controller.TickOnUpdate = true;
+            string original = _playerInput.actions.ToJson();
+            controller._toggleOverride = "f7";
+            controller._fullOverride = "shift+f7";
+            PressKey(Key.Backquote);
+            yield return Settle();
+            Assert.That(controller.CapturedRoutes, Is.Empty);
+            foreach (string prefix in new[] { string.Empty, "DxTerminal/" })
+            {
+                controller.toggleSmallActionName = prefix + "ToggleSmall";
+                controller.toggleFullActionName = prefix + "ToggleFull";
+                ReleaseKeys();
+                yield return Settle();
+                PressKey(Key.F7);
+                yield return Settle();
+                CollectionAssert.AreEqual(new[] { "ToggleSmall" }, controller.CapturedRoutes);
+                controller.CapturedRoutes.Clear();
+                ReleaseKeys();
+                InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.LeftShift, Key.F7));
+                yield return Settle();
+                CollectionAssert.AreEqual(new[] { "ToggleFull" }, controller.CapturedRoutes);
+                controller.CapturedRoutes.Clear();
+            }
+            ReleaseKeys();
+            yield return Settle();
+            controller.toggleSmallActionName = "Other/ToggleSmall";
+            PressKey(Key.F7);
+            yield return Settle();
+            Assert.That(controller.CapturedRoutes, Is.Empty);
+            ReleaseKeys();
+            yield return Settle();
+            controller.toggleSmallActionName = "ToggleSmall";
+            Assert.That(_playerInput.actions.ToJson(), Is.EqualTo(original));
+            _playerInput.DeactivateInput();
+            controller.CapturedRoutes.Clear();
+            PressKey(Key.F7);
+            yield return Settle();
+            Assert.That(controller.CapturedRoutes, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator PackageActionsRouteKeyboardShortcutsExactlyOnce()
         {
             yield return SpawnTerminal(open: false, usePackageActions: true);
@@ -1206,6 +1253,7 @@
             public float Clock;
 
             public bool CaptureRoutes;
+            public bool TickOnUpdate;
 
             public void Tick()
             {
@@ -1291,7 +1339,13 @@
                 CaptureRoute(nameof(EditValues), base.EditValues);
             }
 
-            protected override void Update() { }
+            protected override void Update()
+            {
+                if (TickOnUpdate)
+                {
+                    Tick();
+                }
+            }
 
             private void CaptureRoute(string route, Action fallback)
             {

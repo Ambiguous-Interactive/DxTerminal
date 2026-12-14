@@ -440,3 +440,22 @@
 .dx-swatch-error {
     background-color: var(--dxt-error);
 }
+
+.dx-inspector .dx-keys {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.dx-inspector .dx-key {
+    border-width: 1px;
+    border-color: var(--editor-line);
+    background-color: var(--editor-raised);
+    border-radius: 5px;
+    color: var(--editor-ink);
+    margin: 1px 3px 1px 0;
+    padding: 4px 7px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}

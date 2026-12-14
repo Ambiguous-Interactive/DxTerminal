@@ -26,6 +26,7 @@
     [DisallowMultipleComponent]
     public sealed class CommandPaletteUI : MonoBehaviour
     {
+        internal const string DefaultShortcut = "ctrl+space";
         private const string PaletteRootName = "PaletteRoot";
         private const string PalettePanelName = "PalettePanel";
         private const string PaletteInputContainerName = "PaletteInputContainer";
@@ -223,7 +224,11 @@
         /// <summary>Shortcut that opens or closes Quick launch. The default is <c>ctrl+space</c>.</summary>
         [Tooltip("Hotkey that opens/closes the palette (supports ctrl+ and shift+ modifiers)")]
         [SerializeField]
-        public string toggleHotkey = "ctrl+space";
+        public string toggleHotkey = DefaultShortcut;
+
+        [SerializeField]
+        [HideInInspector]
+        internal bool _useLocalShortcut;
 
         [SerializeField]
         internal UIDocument _uiDocument;
@@ -303,6 +308,7 @@
         private TerminalSignatureCard _signatureCard;
         private int _lastObservedCaret = -1;
         private int _lastRawCursorIndex = -1;
+        private string _lastSharedShortcut = DefaultShortcut;
         private string _activeQuery = string.Empty;
         private string _ghost;
         private string _matchTag = "<u>";
@@ -1053,17 +1059,27 @@
             }
         }
 
-        internal void ApplyShortcut()
+        internal bool TryResolveShortcutSettings(out TerminalSettings settings)
         {
-            if (_settings == null && !string.Equals(toggleHotkey, "ctrl+space", StringComparison.Ordinal))
+            // Older scenes and scripts can set the public field without recording a local shortcut.
+            bool customized =
+                !string.Equals(toggleHotkey, DefaultShortcut, StringComparison.Ordinal) && !string.Equals(toggleHotkey, _lastSharedShortcut, StringComparison.Ordinal);
+            if (_settings == null && (_useLocalShortcut || customized))
             {
-                return;
+                settings = null;
+                return false;
             }
 
-            TerminalSettings settings = TerminalSettings.Resolve(_settings);
-            if (settings != null)
+            settings = TerminalSettings.Resolve(_settings);
+            return settings != null;
+        }
+
+        internal void ApplyShortcut()
+        {
+            if (TryResolveShortcutSettings(out TerminalSettings settings))
             {
-                toggleHotkey = settings.paletteToggleHotkey;
+                _lastSharedShortcut = settings.paletteToggleHotkey;
+                toggleHotkey = _lastSharedShortcut;
             }
         }
 

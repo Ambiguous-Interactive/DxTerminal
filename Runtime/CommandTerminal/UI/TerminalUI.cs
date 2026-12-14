@@ -9,6 +9,7 @@
     using Input;
     using Themes;
     using UnityEngine;
+    using UnityEngine.Events;
     using UnityEngine.UIElements;
 #if UNITY_EDITOR
     using UnityEditor;
@@ -316,6 +317,14 @@
 
         /// <summary>Input bindings for terminal shortcuts and navigation.</summary>
         public ConsoleKeyBindings keyBindings = new();
+
+        [SerializeField]
+        [HideInInspector]
+        internal UnityEvent _onOpened = new();
+
+        [SerializeField]
+        [HideInInspector]
+        internal UnityEvent _onClosed = new();
 
         [SerializeField]
         [Tooltip("Unique Id for this terminal, mainly for use with persisted configuration")]
@@ -898,8 +907,15 @@
             finally
             {
                 _isClosingForDisable = false;
+                CompleteDisable();
             }
+        }
 
+        private void CompleteDisable()
+        {
+            // A disabled component cannot advance the close animation.
+            _currentWindowHeight = _targetWindowHeight;
+            _isAnimating = false;
             TeardownUI();
 
             /*
@@ -1747,10 +1763,12 @@
                 if (isOpen)
                 {
                     Opened?.Invoke(this);
+                    _onOpened?.Invoke();
                 }
                 else
                 {
                     Closed?.Invoke(this);
+                    _onClosed?.Invoke();
                 }
             }
         }
