@@ -140,6 +140,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private const int MissingDocument = 1;
         private const int MissingController = 2;
         private const int MissingAssets = 4;
+        private const int InvalidActions = 8;
 
         private static void HandleComponentAdded(Component component)
         {
@@ -404,16 +405,20 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 result |= MissingAssets;
             }
 #if ENABLE_INPUT_SYSTEM
-            if (
-                terminal.TryGetComponent(out TerminalPlayerInputController controller)
-                && controller.enabled
-                && controller.terminal == terminal
-                && terminal.TryGetComponent(out PlayerInput player)
-                && player.enabled
-                && player.actions != null
-            )
+            if (terminal.TryGetComponent(out PlayerInput player))
             {
-                return result;
+                terminal.TryGetComponent(out TerminalPlayerInputController controller);
+                if (!TerminalSetup.HasOpeningAction(player, controller))
+                {
+                    if (player.actions != null)
+                    {
+                        result |= InvalidActions;
+                    }
+                }
+                else if (player.enabled && controller != null && controller.enabled && controller.terminal == terminal)
+                {
+                    return result;
+                }
             }
 #endif
             if (terminal.TryGetComponent(out TerminalKeyboardController keyboard) && keyboard.enabled && keyboard.terminal == terminal)
@@ -473,7 +478,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             if ((problems & MissingController) != 0)
             {
 #if ENABLE_INPUT_SYSTEM
-                const string label = "Set up Player Input";
+                string label = (problems & InvalidActions) != 0 ? "Use default actions" : "Set up Player Input";
 #else
                 const string label = "Set up keyboard";
 #endif

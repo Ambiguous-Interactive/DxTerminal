@@ -226,6 +226,103 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(verdicts.Values, Is.All.EqualTo("✓ Passes AA"));
         }
 
+#if ENABLE_INPUT_SYSTEM
+        [TestCase("Missing", "ToggleSmall", false)]
+        [TestCase("", "ToggleSmall", false)]
+        [TestCase("DxTerminal", "Missing", false)]
+        [TestCase("DxTerminal", "ToggleSmall", true)]
+        public void InvalidOpeningActionOffersUndoableRepair(string mapName, string actionName, bool emptyAsset)
+        {
+            GameObject owner = new("Invalid input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            ScriptableObject empty = null;
+            UnityEditor.Editor editor = null;
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                Component player = owner.GetComponent("PlayerInput");
+                using SerializedObject input = new(player);
+                SerializedProperty actions = input.FindProperty("m_Actions");
+                SerializedProperty map = input.FindProperty("m_DefaultActionMap");
+                Object shipped = actions.objectReferenceValue;
+                if (emptyAsset)
+                {
+                    empty = ScriptableObject.CreateInstance(shipped.GetType());
+                    actions.objectReferenceValue = empty;
+                }
+                map.stringValue = mapName;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                controller.toggleSmallActionName = actionName;
+
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                Button repair = editor.CreateInspectorGUI().Q<Button>("FixController");
+                Assert.That(repair, Is.Not.Null);
+                Assert.That(repair.text, Is.EqualTo("Use default actions"));
+                Undo.IncrementCurrentGroup();
+                int group = Undo.GetCurrentGroup();
+                TerminalSetup.RepairInput(terminal);
+                input.Update();
+                Assert.That(actions.objectReferenceValue == shipped, Is.True);
+                Assert.That(map.stringValue, Is.EqualTo("DxTerminal"));
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo("ToggleSmall"));
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                input.Update();
+                Assert.That(actions.objectReferenceValue == (emptyAsset ? empty : shipped), Is.True);
+                Assert.That(map.stringValue, Is.EqualTo(mapName));
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo(actionName));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(empty);
+            }
+        }
+
+        [Test]
+        public void RepairKeepsCustomActionsWithABoundOpeningAction()
+        {
+            GameObject owner = new("Custom input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            Object custom = null;
+            UnityEditor.Editor editor = null;
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                using SerializedObject input = new(owner.GetComponent("PlayerInput"));
+                SerializedProperty actions = input.FindProperty("m_Actions");
+                custom = Object.Instantiate(actions.objectReferenceValue);
+                actions.objectReferenceValue = custom;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                controller.toggleSmallActionName = "ToggleFull";
+
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+                controller.enabled = false;
+                TerminalSetup.RepairInput(terminal);
+                input.Update();
+                Assert.That(controller.enabled, Is.True);
+                Assert.That(actions.objectReferenceValue == custom, Is.True);
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo("ToggleFull"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(custom);
+            }
+        }
+#endif
+
         [Test]
         public void InputRepairCanBeUndoneAndReusesInstalledControllers()
         {

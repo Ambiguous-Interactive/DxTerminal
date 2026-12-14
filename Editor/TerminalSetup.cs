@@ -66,7 +66,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             Undo.RecordObject(controller, action);
             controller.terminal = terminal;
             controller.enabled = true;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(controller);
             if (owner.TryGetComponent(out TerminalKeyboardController keyboard))
             {
                 Undo.RecordObject(keyboard, action);
@@ -78,11 +77,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 player = Undo.AddComponent<PlayerInput>(owner);
             }
             Undo.RecordObject(player, action);
-            if (player.actions == null)
+            if (!HasOpeningAction(player, controller))
             {
                 SetDefaultActions(player);
+                controller.toggleSmallActionName = "ToggleSmall";
             }
             player.enabled = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(controller);
             PrefabUtility.RecordPrefabInstancePropertyModifications(player);
 #else
             if (!owner.TryGetComponent(out TerminalKeyboardController controller))
@@ -100,9 +101,36 @@ namespace WallstopStudios.DxCommandTerminal.Editor
         }
 
 #if ENABLE_INPUT_SYSTEM
+        internal static bool HasOpeningAction(PlayerInput player, TerminalPlayerInputController controller)
+        {
+            return HasBinding(player.actions, player.defaultActionMap, controller == null ? "ToggleSmall" : controller.toggleSmallActionName);
+        }
+
+        private static bool HasBinding(InputActionAsset asset, string mapName, string actionName)
+        {
+            // In Edit Mode the map is not enabled yet. Check the map PlayerInput will enable at startup.
+            if (asset == null || string.IsNullOrWhiteSpace(mapName) || string.IsNullOrWhiteSpace(actionName))
+            {
+                return false;
+            }
+            InputAction action = asset.FindActionMap(mapName)?.FindAction(actionName);
+            if (action == null)
+            {
+                return false;
+            }
+            foreach (InputBinding binding in action.bindings)
+            {
+                if (!binding.isComposite && !string.IsNullOrWhiteSpace(binding.effectivePath))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static void SetDefaultActions(PlayerInput player)
         {
-            if (!TerminalUIEditor.TryLoadDefault(DefaultActionsGuid, out InputActionAsset actions) || actions.FindActionMap("DxTerminal")?.FindAction("ToggleSmall") == null)
+            if (!TerminalUIEditor.TryLoadDefault(DefaultActionsGuid, out InputActionAsset actions) || !HasBinding(actions, "DxTerminal", "ToggleSmall"))
             {
                 throw new InvalidOperationException("DxTerminal could not load the default input actions. Reimport DxTerminal.inputactions and try again.");
             }
