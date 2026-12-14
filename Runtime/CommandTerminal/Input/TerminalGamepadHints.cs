@@ -1,6 +1,6 @@
-#if ENABLE_INPUT_SYSTEM
 namespace WallstopStudios.DxCommandTerminal.Input
 {
+#if ENABLE_INPUT_SYSTEM
     using System;
     using UnityEngine.InputSystem;
     using UnityEngine.InputSystem.Controls;
@@ -120,10 +120,12 @@ namespace WallstopStudios.DxCommandTerminal.Input
             bool next = _next.Refresh(_pad);
             _previous.Action.text = next ? string.Empty : "Previous tab";
             _next.Action.text = previous ? "Tabs" : "Next tab";
-            _chord.style.display = UsesDefaultChord(_toggle, _pad) ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : new StyleEnum<DisplayStyle>(DisplayStyle.None);
-            bool hasKeys = visible || previous || next;
+            bool chordVisible = UsesDefaultChord(_toggle, _pad);
+            _chord.style.display = chordVisible ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : new StyleEnum<DisplayStyle>(DisplayStyle.None);
+            bool hasKeys = visible || previous || next || chordVisible;
             _row.style.display = hasKeys ? DisplayStyle.Flex : DisplayStyle.None;
-            _terminal.EnableInClassList("terminal-root--gamepad", hasKeys);
+            // Navigate can still move focus when every button prompt is unbound.
+            _terminal.AddToClassList("terminal-root--gamepad");
         }
 
         private void OnActionChange(object source, InputActionChange change)
@@ -252,5 +254,5 @@ namespace WallstopStudios.DxCommandTerminal.Input
             }
         }
     }
-}
 #endif
+}

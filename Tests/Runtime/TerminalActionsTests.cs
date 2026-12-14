@@ -110,6 +110,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        private static void AssertInside(Rect bounds, Rect viewport, string message)
+        {
+            Assert.That(bounds.xMin, Is.GreaterThanOrEqualTo(viewport.xMin), message);
+            Assert.That(bounds.xMax, Is.LessThanOrEqualTo(viewport.xMax), message);
+            Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(viewport.yMin), message);
+            Assert.That(bounds.yMax, Is.LessThanOrEqualTo(viewport.yMax), message);
+        }
+
         private static void AssertVisibleFocus(VisualElement root, string message)
         {
             VisualElement focused = root.panel.focusController.focusedElement as VisualElement;
@@ -119,8 +127,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             message += $" Focused {focused.name} ({focused.GetType().Name}) at {bounds}, screen {root.panel.visualTree.worldBound}.";
             Assert.That(bounds.width, Is.GreaterThan(0f), message);
             Assert.That(bounds.height, Is.GreaterThan(0f), message);
-            Vector2 center = bounds.center;
-            Assert.That(root.panel.visualTree.worldBound.Contains(center), Is.True, message);
+            AssertInside(bounds, root.panel.visualTree.worldBound, message);
             for (VisualElement element = focused; element != null; element = element.parent)
             {
                 Assert.That(element.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None), message);
@@ -128,11 +135,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0f), message);
                 if (element is ScrollView view)
                 {
-                    Assert.That(
-                        view.contentViewport.worldBound.Contains(center),
-                        Is.True,
-                        $"{message} {view.name} viewport {view.contentViewport.worldBound}, offset {view.scrollOffset}."
-                    );
+                    Rect viewport = view.contentViewport.worldBound;
+                    AssertInside(bounds, viewport, $"{message} {view.name} viewport {viewport}, offset {view.scrollOffset}.");
                 }
             }
         }
@@ -628,6 +632,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicRunFocusStaysDistinctFromAnUnavailableCard()
+        {
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
+            CommandTier originalTier = Terminal.Shell.ActiveTier;
+            Terminal.Shell.ActiveTier = CommandTier.Player;
+            CommandRegistrationHandle allowed = default;
+            CommandRegistrationHandle blocked = default;
+            try
+            {
+                CommandBuilder play = CommandBuilder.Create("play-probe").Group("Contrast").Tier(CommandTier.Player).Handler((_, _) => { });
+                CommandBuilder test = CommandBuilder.Create("test-probe").Group("Contrast").Tier(CommandTier.Tester).Handler((_, _) => { });
+                Assert.That(Terminal.Shell.AddCommand(play, out allowed), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(test, out blocked), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 1280f;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Contrast"));
+                yield return Settle();
+
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Button active = root.Q("ActionCard-play-probe").Q<Button>("ActionRunButton");
+                    Button disabled = root.Q("ActionCard-test-probe").Q<Button>("ActionRunButton");
+                    active.Focus();
+                    yield return Settle();
+                    CheckRunFocus(active, "--button-bg", "--button-text");
+                    Assert.That(disabled.enabledInHierarchy, Is.False, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopColor.a, Is.Zero, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopWidth, Is.EqualTo(active.resolvedStyle.borderTopWidth), theme);
+                    Assert.AreEqual((Color32)active.resolvedStyle.color, (Color32)disabled.resolvedStyle.color, theme);
+                    Assert.That(disabled.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                }
+            }
+            finally
+            {
+                Terminal.Shell.ActiveTier = originalTier;
+                blocked?.Dispose();
+                allowed?.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnavailableCommandShowsReasonAndDisablesRun()
         {
             yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
@@ -796,6 +845,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminalObject.GetComponent<TerminalPlayerInputController>().enabled = false;
                 yield return Settle();
                 Assert.That(root.Q("ActionPadHints"), Is.Null);
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GamepadNavigationKeepsFocusWithOnlyTheCloseChordOrNoPrompts()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                InputActionMap map = _terminalObject.GetComponent<PlayerInput>().currentActionMap;
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(hints, Is.Not.Null);
+                foreach (string action in new[] { "Submit", "Cancel", "EditValues", "PreviousTab", "NextTab" })
+                {
+                    map.FindAction(action, true).Disable();
+                }
+
+                yield return Settle();
+                Assert.That(hints.Q("PadSubmit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(hints.Q("PadChord").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The close chord still needs its parent.");
+
+                InputAction toggle = map.FindAction("ToggleSmall", true);
+                toggle.Disable();
+                yield return MoveDown(pad, shipped: true);
+                Assert.That(map.FindAction("Navigate", true).enabled, Is.True);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.True, "The focused card can still draw its outline.");
+
+                toggle.Enable();
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.False);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             }
             finally
             {

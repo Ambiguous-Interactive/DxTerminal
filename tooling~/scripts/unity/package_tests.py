@@ -403,6 +403,8 @@ CARD_CONTROLS = {
     "suggestions": "f3d85b3c43e900697c6602aeb668f17be5eae2bb",
     "panel": "85429a30b6528af0b0ceb103509801a89944fbf5",
     "search": "79331ae15563172d1cbda29ded2d31c00432f300",
+    "footer": "95b63787fe1e5dd753fc2626c690ea2d574c479a",
+    "ring": "f15fefbf243f01b2df6097d00878a300b2146fc0",
 }
 
 
@@ -422,6 +424,7 @@ def stage_cards(work: Path, version: str, revision: str, settings: Path, label: 
          '_classic = scenario.EndsWith("Classic", StringComparison.Ordinal);\n'
          '            _terminal._themePack = Load<TerminalThemePack>(_classic ? "Packs/Themes/ClassicThemes.asset" : "Packs/Themes/Dx.asset");'),
         ('_terminal.SetTheme("dx-dark");', '_terminal.SetTheme(_classic ? "berry-smoothie-theme" : "dx-dark");'),
+        ("bool actions = scenario is nameof(S2Actions) or nameof(S6Gamepad);", "bool actions = scenario is nameof(S2Actions) or nameof(S6Gamepad) or nameof(S2ReviewDark) or nameof(S2ReviewClassic);"),
         (marker, extras + "\n" + marker),
     ):
         if fixture.count(old) != 1:
@@ -432,8 +435,13 @@ def stage_cards(work: Path, version: str, revision: str, settings: Path, label: 
     media = package / ".artifacts/media"
     (media / revision / "review").mkdir(parents=True)
     (media / "request").write_text(f"review\n{revision}\n", encoding="ascii")
-    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in ("CommandClassic", "CommandDark", "LaunchClassic", "LaunchDark")]
-    return media / revision, names, ["command-classic", "command-dark", "launch-classic", "launch-dark"]
+    methods = ["CommandClassic", "CommandDark", "LaunchClassic", "LaunchDark"]
+    layouts = ["command-classic", "command-dark", "launch-classic", "launch-dark"]
+    if label in ("search", "footer", "ring"):
+        methods.extend(["ReboundDark", "S2ReviewDark", "S2ReviewClassic"])
+        layouts.extend(["rebound-dark", "run-dark", "run-classic"])
+    names = [ASSEMBLIES["PlayMode"] + ".TerminalMediaCaptureTests." + name for name in methods]
+    return media / revision, names, layouts
 
 
 class CardResult(TypedDict):
@@ -479,7 +487,7 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
                 copy_text(file, evidence / file.name)
             for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
                 shutil.copyfile(frame, evidence / frame.name)
-    if len(record) == 5:
+    if len(record) == len(CARD_CONTROLS):
         for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
             for view in ("command", "launch"):
                 for theme in ("classic", "dark"):
@@ -494,6 +502,14 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
                         failures.append(f"Unexpected repaint comparison at {name}")
                     if (panel != search) != (view == "command" and layout == "wide"):
                         failures.append(f"Unexpected search comparison at {name}")
+            for view_name in ("command-classic", "command-dark", "launch-classic", "launch-dark", "rebound-dark", "run-classic", "run-dark"):
+                name = f"{view_name}-{layout}.png"
+                search, footer, ring = (media_frames.pixels((out / "forms" / key / name).read_bytes(), size)
+                                        for key in ("search", "footer", "ring"))
+                if (search != footer) != (view_name == "rebound-dark"):
+                    failures.append(f"Unexpected footer comparison at {name}")
+                if (footer != ring) != (view_name == "run-classic"):
+                    failures.append(f"Unexpected Run comparison at {name}")
     report = {"forms": record, "errors": failures}
     (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if failures:

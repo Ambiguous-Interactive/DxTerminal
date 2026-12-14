@@ -46,3 +46,46 @@
             yield return Draw("S4", $"review/{key}-wide", 1280, 720, 1f);
             yield return Draw("S4", $"review/{key}-touch", 390, 844, 1f);
         }
+        [UnityTest]
+        public IEnumerator ReboundDark()
+        {
+            yield return ShowGame("S4");
+            _palette.SetTextSize(TerminalTextSize.Medium);
+            _palette.keyBindings.palettePrevious = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F7) };
+            _palette.keyBindings.paletteNext = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F8) };
+            _palette.keyBindings.paletteSubmit = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F9) };
+            _palette.keyBindings.paletteClose = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F10) };
+            _palette.keyBindings.paletteComplete = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F6) };
+            yield return Settle();
+            Assert.That(_palette._input.value, Is.EqualTo("spa"));
+            Assert.That(_palette._footer.text, Is.Not.Empty);
+            yield return Draw("S4", "review/rebound-dark-wide", 1280, 720, 1f);
+            yield return Draw("S4", "review/rebound-dark-touch", 390, 844, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator S2ReviewDark()
+        {
+            return ReviewCards("run-dark");
+        }
+
+        [UnityTest]
+        public IEnumerator S2ReviewClassic()
+        {
+            return ReviewCards("run-classic");
+        }
+
+        private IEnumerator ReviewCards(string theme)
+        {
+            yield return ShowGame("S2");
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return Settle();
+            VisualElement card = _content.Q("ActionCard-invincible");
+            Assert.That(card, Is.Not.Null);
+            Assert.That(card.Q<Toggle>("ActionField-enabled").value, Is.True);
+            Assert.That(card.Q<Button>("ActionRunButton").enabledSelf, Is.False);
+            Assert.That(card.Q<Label>("ActionUnavailableReason").text, Does.Contain("Player"));
+            Assert.That(_content.Q("ActionCard-heal").Q<Label>("ActionPreviewLine").text, Does.Contain("ally"));
+            yield return Draw("S2", $"review/{theme}-wide", 1280, 720, 1f);
+            yield return Draw("S2", $"review/{theme}-touch", 390, 844, 1f);
+        }

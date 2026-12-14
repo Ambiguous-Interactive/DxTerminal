@@ -64,16 +64,11 @@
             return false;
         }
 
-        private static bool HasFlagNoAlloc(EventModifiers value, EventModifiers flag)
+        internal static Shortcut FirstAssigned(Shortcut[] shortcuts)
         {
-            return (value & flag) == flag;
-        }
-
-        internal Shortcut PrimarySearchShortcut()
-        {
-            if (focusSearch != null)
+            if (shortcuts != null)
             {
-                foreach (Shortcut binding in focusSearch)
+                foreach (Shortcut binding in shortcuts)
                 {
                     if (binding.key != KeyCode.None)
                     {
@@ -83,6 +78,16 @@
             }
 
             return default;
+        }
+
+        private static bool HasFlagNoAlloc(EventModifiers value, EventModifiers flag)
+        {
+            return (value & flag) == flag;
+        }
+
+        internal Shortcut PrimarySearchShortcut()
+        {
+            return FirstAssigned(focusSearch);
         }
 
         [Serializable]
@@ -155,7 +160,18 @@
                 }
 
                 // The printable KeyCode values use ASCII, including Slash and Alpha0.
-                string name = key is >= KeyCode.Exclaim and <= KeyCode.Z ? char.ToUpperInvariant((char)key).ToString() : key.ToString();
+                string name = key switch
+                {
+                    KeyCode.Return => "Enter",
+                    KeyCode.KeypadEnter => "Num Enter",
+                    KeyCode.Escape => "Esc",
+                    KeyCode.UpArrow => "↑",
+                    KeyCode.DownArrow => "↓",
+                    KeyCode.LeftArrow => "←",
+                    KeyCode.RightArrow => "→",
+                    >= KeyCode.Exclaim and <= KeyCode.Z => char.ToUpperInvariant((char)key).ToString(),
+                    _ => key.ToString(),
+                };
                 return prefix + name;
             }
         }

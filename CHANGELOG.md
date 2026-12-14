@@ -116,6 +116,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Remove the focus outline from unavailable Run buttons in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Update the Quick launch footer when a shortcut changes or an action is disabled ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Show the assigned search shortcut in the log header and hide unavailable search controls ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Give narrow completion rows a 44 px touch target and keep the active argument clear of other hints ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the current log search result in view when the terminal shrinks ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
