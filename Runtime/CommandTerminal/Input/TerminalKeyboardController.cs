@@ -2,6 +2,7 @@
 {
     using System;
     using System.Collections.Generic;
+    using Backend;
     using Helper;
     using UI;
     using UnityEngine;
@@ -406,6 +407,15 @@
 
         private bool CanHandleControl(TerminalControlTypes controlType)
         {
+            if (
+                controlType is TerminalControlTypes.ToggleSmall or TerminalControlTypes.ToggleFull
+                && terminal != null
+                && !TerminalUI.IsOpenState(terminal.State)
+                && !TerminalBuildProfile.Current.OpenGestures.HasFlagNoAlloc(OpenGestures.Keys)
+            )
+            {
+                return false;
+            }
             return terminal == null || !terminal.LogOwnsFocus || controlType is TerminalControlTypes.Close or TerminalControlTypes.ToggleSmall or TerminalControlTypes.ToggleFull;
         }
 

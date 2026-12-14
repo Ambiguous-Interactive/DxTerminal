@@ -154,6 +154,16 @@ namespace WallstopStudios.DxCommandTerminal.Backend
             ShellReplaced = null;
         }
 
+        internal void BeginPlaySession()
+        {
+#if UNITY_EDITOR
+            // Both the shell and the watch registry capture the active profile during construction.
+            TerminalBuild.LoadEditorProfile();
+#endif
+            ResetState();
+            Apply(Config.Default, force: true, markConfigured: false);
+        }
+
         /// <summary>
         ///     Serialized terminal configuration for one <see cref="Apply"/> call.
         ///     Null lists are treated as empty.

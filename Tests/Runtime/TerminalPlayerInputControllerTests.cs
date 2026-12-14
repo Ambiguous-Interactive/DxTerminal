@@ -443,6 +443,36 @@
             Assert.AreEqual(TerminalState.OpenSmall, _terminal.State, "The same composite driven by a character key must defer its message");
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator DisabledPlayerInputGestureOnlyTogglesAnOpenTerminal()
+        {
+            yield return SpawnTerminal(open: false);
+            TerminalPlayerInputController controller = _terminalObject.GetComponent<TerminalPlayerInputController>();
+            TerminalBuildOptions saved = TerminalBuildProfile.Current;
+            try
+            {
+                TerminalBuildOptions options = TerminalBuildOptions.Unrestricted;
+                options.OpenGestures = OpenGestures.Touch;
+                TerminalBuildProfile.Current = options;
+                foreach (TerminalState state in new[] { default(TerminalState), (TerminalState)97, TerminalState.Closed })
+                {
+                    _terminal.SetState(state);
+                    controller.OnToggleFull(null);
+                    Assert.That(_terminal.State, Is.EqualTo(state));
+                }
+
+                _terminal.SetState(TerminalState.OpenFull);
+                controller.OnToggleFull(null);
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = saved;
+            }
+        }
+#endif
+
         /*
             A message sent by hand runs as it always has: the live gate is the
             only gate a toggle answers, and a hand-sent message clears it the

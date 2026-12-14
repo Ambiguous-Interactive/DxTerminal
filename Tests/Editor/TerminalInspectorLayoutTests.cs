@@ -2,6 +2,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
 #if UNITY_EDITOR
     using System.Collections;
+    using Backend;
     using DxCommandTerminal.Editor;
     using DxCommandTerminal.Editor.CustomEditors;
     using DxCommandTerminal.Editor.Helper;
@@ -10,8 +11,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using Themes;
     using UI;
     using UnityEditor;
+    using UnityEditor.SceneManagement;
     using UnityEditor.UIElements;
     using UnityEngine;
+    using UnityEngine.SceneManagement;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
 
@@ -962,6 +965,70 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             Assert.That(RoleContrast.Apca(Color.black, Color.white), Is.EqualTo(106.04).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.white, Color.black), Is.EqualTo(-107.88).Within(0.01));
             Assert.That(RoleContrast.Apca(Color.gray, Color.gray), Is.Zero);
+        }
+
+        [Test]
+        public void BatchOptionsApplyReleaseSymbolsToOneBuildAndKeepGameDefines()
+        {
+            TerminalBuildProfile profile = ScriptableObject.CreateInstance<TerminalBuildProfile>();
+            try
+            {
+                TerminalBuild.UseProfile(profile);
+                BuildPlayerOptions options = new() { extraScriptingDefines = new[] { "GAME" } };
+                BuildPlayerOptions release = TerminalBuild.Configure(options);
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_STRIP_TESTER"));
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_STRIP_DEVELOPER"));
+                Assert.That(release.extraScriptingDefines, Does.Contain("DXTERMINAL_NO_UI"));
+                Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
+                options.options = BuildOptions.Development;
+                BuildPlayerOptions development = TerminalBuild.Configure(options);
+                Assert.That(development.extraScriptingDefines, Is.EquivalentTo(new[] { "GAME", "DXTERMINAL_THREE_FINGER_TAP" }));
+                Assert.That(release.extraScriptingDefines, Does.Not.Contain("DXTERMINAL_THREE_FINGER_TAP"));
+                development.options = BuildOptions.None;
+                Assert.That(
+                    TerminalBuild.Configure(development).extraScriptingDefines,
+                    Is.EquivalentTo(release.extraScriptingDefines),
+                    "Reusing options drops the development gesture"
+                );
+                Assert.That(options.extraScriptingDefines, Is.EqualTo(new[] { "GAME" }));
+            }
+            finally
+            {
+                TerminalBuild.UseProfile(null);
+                Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void SceneRemovalFindsInactiveChildrenAndPreservesSharedComponents()
+        {
+            Scene original = SceneManager.GetActiveScene();
+            Scene scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                Assert.That(EditorSceneManager.IsPreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+                GameObject root = new("Root");
+                SceneManager.MoveGameObjectToScene(root, scene);
+                GameObject child = new("Shared UI");
+                child.SetActive(false);
+                SceneManager.MoveGameObjectToScene(child, scene);
+                child.transform.SetParent(root.transform, false);
+                UIDocument shared = child.AddComponent<UIDocument>();
+                child.AddComponent<TerminalUI>();
+                child.AddComponent<CommandPaletteUI>();
+                TerminalBuildProcessor.RemoveSurfaces(scene);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+                Assert.That(shared != null, Is.True);
+                Assert.That(child.GetComponent<TerminalUI>() == null, Is.True);
+                Assert.That(child.GetComponent<CommandPaletteUI>() == null, Is.True);
+                Assert.That(child.GetComponent<TerminalKeyboardController>() == null, Is.True);
+            }
+            finally
+            {
+                Assert.That(EditorSceneManager.ClosePreviewScene(scene), Is.True);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(original));
+            }
         }
 
         private sealed class Host : EditorWindow
