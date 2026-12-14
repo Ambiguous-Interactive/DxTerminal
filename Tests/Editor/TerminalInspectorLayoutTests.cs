@@ -702,6 +702,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void PackInspectorsOpenWithMissingLists()
+        {
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            UnityEditor.Editor themeEditor = UnityEditor.Editor.CreateEditor(themes);
+            UnityEditor.Editor fontEditor = UnityEditor.Editor.CreateEditor(fonts);
+            try
+            {
+                themes._themes = null;
+                themes._themeNames = null;
+                fonts._fonts = null;
+                Assert.That(themeEditor.CreateInspectorGUI(), Is.Not.Null);
+                Assert.That(fontEditor.CreateInspectorGUI(), Is.Not.Null);
+                Assert.That(themes._themes, Is.Empty);
+                Assert.That(themes._themeNames, Is.Empty);
+                Assert.That(fonts._fonts, Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fontEditor);
+                Object.DestroyImmediate(themeEditor);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(themes);
+            }
+        }
+
+        [Test]
         public void RemovingBoldPreservesSemiboldAndItalicVariants()
         {
             TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();

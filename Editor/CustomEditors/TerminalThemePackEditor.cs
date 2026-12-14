@@ -15,6 +15,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         public override VisualElement CreateInspectorGUI()
         {
             TerminalThemePack pack = (TerminalThemePack)target;
+            pack._themes ??= new();
+            pack._themeNames ??= new();
             VisualElement root = TerminalEditorControls.Inspector("Theme pack", "Terminal style sheets");
             List<StyleSheet> snapshot = new(pack._themes);
             TerminalPackControls<StyleSheet> controls = new(

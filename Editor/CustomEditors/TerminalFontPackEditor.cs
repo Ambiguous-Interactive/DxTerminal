@@ -44,6 +44,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         public override VisualElement CreateInspectorGUI()
         {
             TerminalFontPack pack = (TerminalFontPack)target;
+            pack._fonts ??= new();
             VisualElement root = TerminalEditorControls.Inspector("Font pack", "Terminal typefaces");
             TerminalPackControls<Font> controls = new(
                 root,
