@@ -13,6 +13,9 @@
   {% if page and page.is_homepage %}
     <link rel="preload" href="assets/fonts/Space_Grotesk/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
     <script type="module" src="assets/demo.js"></script>
+  {% elif page and page.file.src_uri == "screenshots.md" %}
+    <link rel="stylesheet" href="assets/captures.css">
+    <script type="module" src="assets/captures.js"></script>
   {% endif %}
 {% endblock %}
 
@@ -151,5 +154,32 @@
 </article>
 {% else %}
   {{ super() }}
+  {% if page and page.file.src_uri == "screenshots.md" %}
+    <dialog id="dx-inspect" aria-labelledby="dx-inspect-label">
+      <div class="dx-inspect-head">
+        <div id="dx-inspect-label" aria-live="polite"></div>
+        <button type="button" data-close autofocus>Close <span aria-hidden="true">×</span></button>
+      </div>
+      <div class="dx-inspect-view" role="region" aria-label="Unity image">
+        <img width="1600" height="900" alt="">
+      </div>
+      <div class="dx-inspect-foot">
+        <div class="dx-switch" role="group" aria-label="Image">
+          <button type="button" data-prev aria-label="Previous image">←</button>
+          <span data-position></span>
+          <button type="button" data-next aria-label="Next image">→</button>
+        </div>
+        <div class="dx-switch" role="group" aria-label="Text size">
+          <button type="button" data-size="s">Small</button>
+          <button type="button" data-size="m">Medium</button>
+          <button type="button" data-size="l">Large</button>
+        </div>
+        <div class="dx-switch" role="group" aria-label="Image scale">
+          <button type="button" data-zoom aria-pressed="false">Actual size</button>
+          <a data-original>PNG <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </dialog>
+  {% endif %}
 {% endif %}
 {% endblock %}
