@@ -186,6 +186,7 @@ namespace DxTerminalScreenTrial
             if (
                 string.Equals(value, Sentinel, StringComparison.Ordinal)
                 || string.Equals(value, Expected, StringComparison.Ordinal)
+                || string.Equals(value, "marker", StringComparison.Ordinal)
                 || string.Equals(value, ErrorLine, StringComparison.Ordinal)
                 || string.Equals(value, ErrorLine + Environment.NewLine + Trace, StringComparison.Ordinal)
             )
@@ -470,7 +471,15 @@ namespace DxTerminalScreenTrial
             Check(Math.Abs(field.cursorIndex - field.selectIndex) == 6, "Native select-all missed the search term");
             yield return Desktop("cut");
             yield return Frames();
-            _report.cut = string.IsNullOrEmpty(field.value) && view.contentContainer.childCount == 4;
+            // Clearing the search reveals the four original entries and the find command echo.
+            _report.cut =
+                string.IsNullOrEmpty(field.value)
+                && string.Equals(GUIUtility.systemCopyBuffer, "marker", StringComparison.Ordinal)
+                && view.contentContainer.childCount == 5
+                && Terminal.Buffer.TryGetLast(out LogItem echo)
+                && echo.type == TerminalLogType.Input
+                && string.Equals(echo.message, "find marker", StringComparison.Ordinal);
+            yield return Capture("cut");
             yield return Desktop("clipboard");
             yield return Desktop("paste");
             yield return Frames(10);

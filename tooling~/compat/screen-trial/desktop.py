@@ -21,7 +21,7 @@ import media_frames
 
 SIZE = (960, 720)
 COPY = {"clipboard": "marker", "range": "MARKER", "line": "marker failed", "trace": "marker failed\n  at Game.Start () (at Assets/S.cs:1)"}
-FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow", "next", "pasted", "choices", "chosen")
+FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow", "next", "cut", "pasted", "choices", "chosen")
 
 
 def require(condition: bool, reason: str) -> None:
