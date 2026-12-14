@@ -111,6 +111,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Skip excluded commands before generating player handler references ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Finish closing the window when you disable the terminal, even if a Closed listener throws ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Fix number-row shortcuts in the legacy Input Manager, including Ctrl and Shift combinations ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
