@@ -32,6 +32,7 @@
         private static readonly CustomStyleProperty<Color> HoverFill = new("--button-hover-bg");
         private static readonly CustomStyleProperty<Color> SelectedFill = new("--button-selected-bg");
 
+        private static readonly CustomStyleProperty<Color> InputFill = new("--input-field-bg");
         private static readonly CustomStyleProperty<Color> LegacyInk = new("--input-text-color");
         private static readonly CustomStyleProperty<Color> LegacyError = new("--text-error");
         private static readonly CustomStyleProperty<Color> HoverInk = new("--button-hover-text");
@@ -40,7 +41,7 @@
         private static readonly (CustomStyleProperty<Color> Text, CustomStyleProperty<Color>? Fill, string Black, string White, string StrongDetail)[] ControlColors =
         {
             (new("--button-text"), null, "dxt-card-black", "dxt-card-white", "dxt-strong-detail"),
-            (LegacyInk, new CustomStyleProperty<Color>("--input-field-bg"), "dxt-field-black", "dxt-field-white", null),
+            (LegacyInk, InputFill, "dxt-field-black", "dxt-field-white", null),
             (SelectedInk, SelectedFill, "dxt-choice-black", "dxt-choice-white", "dxt-selected-detail"),
             (HoverInk, HoverFill, "dxt-hover-black", "dxt-hover-white", "dxt-hover-detail"),
         };
@@ -59,7 +60,7 @@
         {
             TerminalFill,
             CardFill,
-            new("--input-field-bg"),
+            InputFill,
             SelectedFill,
             HoverFill,
             new("--scroll-bg"),
@@ -84,6 +85,17 @@
         {
             root.AddToClassList(LegacyClass);
             root.RegisterCallback<CustomStyleResolvedEvent>(Apply);
+        }
+
+        internal static (Color Command, Color Muted, Color Error) PreviewText(ICustomStyle styles, Color ink, Color error)
+        {
+            // Inline tags override the text color inherited from the card.
+            if (styles.TryGetValue(TerminalFill, out Color terminal) && styles.TryGetValue(CardFill, out Color card))
+            {
+                Color? field = styles.TryGetValue(InputFill, out Color background) ? background : null;
+                return ThemeContrast.PreviewText(ink, error, terminal, card, field);
+            }
+            return (ink, ink, error);
         }
 
         internal static (Color Ink, Color Error) ApplyValidation(VisualElement bar, ICustomStyle styles, Color ink, Color error)

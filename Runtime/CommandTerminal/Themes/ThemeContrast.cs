@@ -161,6 +161,18 @@
             return dark < light ? TextInk.White : TextInk.Black;
         }
 
+        internal static (Color Command, Color Muted, Color Error) PreviewText(Color ink, Color error, Color terminal, Color card, Color? field)
+        {
+            ink = ChooseInk(ink, terminal, card, field) switch
+            {
+                TextInk.Black => Color.black,
+                TextInk.White => Color.white,
+                _ => ink,
+            };
+            error = LogInk(error, terminal, card, field);
+            return (ink, ink, error);
+        }
+
         internal static Color LogInk(Color ink, Color panel, Color? raised = null, Color? badge = null, bool marker = false, Color? selection = null)
         {
             double minimum = marker ? OutlineMinimum : TextMinimum;

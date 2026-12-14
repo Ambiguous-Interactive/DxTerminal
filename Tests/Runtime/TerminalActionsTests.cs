@@ -481,7 +481,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Submit(root.Q<Button>("ActionGroup-Preview"));
                 yield return Settle();
                 CustomStyleProperty<Color> text = new("--button-text");
-                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme", "berry-smoothie-theme" })
                 {
                     _terminal.SetTheme(theme);
                     yield return Settle();
@@ -498,6 +498,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         _ => original,
                     };
                     Assert.AreEqual((Color32)expected, (Color32)title.resolvedStyle.color, theme);
+                    Label preview = root.Q("ActionCard-probe-color").Q<Label>("ActionPreviewLine");
+                    Color fieldInk = preview.resolvedStyle.color;
+                    Color terminal = ThemeColor.Read(root, "--terminal-bg");
+                    Color card = ThemeColor.Read(root, "--button-bg");
+                    Color field = ThemeColor.Read(root, "--input-field-bg");
+                    Assert.That(preview.text, Does.Contain($"<color=#{ColorUtility.ToHtmlStringRGBA(fieldInk)}>"), theme);
+                    Assert.That(ThemeContrast.Measure(fieldInk, terminal, card, field).Ratio, Is.GreaterThanOrEqualTo(4.5), theme);
                     if (!string.Equals(theme, "dracula-theme", StringComparison.Ordinal))
                     {
                         Assert.AreNotEqual((Color32)expected, (Color32)original, "Keep the terminal's original foreground outside Actions.");
