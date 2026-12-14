@@ -726,6 +726,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                                 Assert.That(contents.Q<Label>("ink-body-result").resolvedStyle.display, Is.EqualTo(640 <= width ? DisplayStyle.Flex : DisplayStyle.None));
                                 Assert.That((Color32)contents.Q<Label>("PreviewError").resolvedStyle.color, Is.EqualTo((Color32)theme.ReadRoleColors()["error-text"]));
                                 Assert.That(contents.Query(className: "dx-role-swatch").ToList(), Has.Count.EqualTo(21));
+                                foreach (ColorField field in contents.Query<ColorField>(className: "dx-role-picker").ToList())
+                                {
+                                    VisualElement input = field.Q(className: "unity-base-field__input");
+                                    Assert.That(input, Is.Not.Null, field.name);
+                                    Assert.That(input.resolvedStyle.opacity, Is.Zero, field.name);
+                                    Assert.That(input.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), field.name);
+                                    Assert.That(field.showAlpha, Is.True, field.name);
+                                }
                                 VisualElement chip = contents.Q("accent-swatch");
                                 Color accent = theme.ReadRoleColors()["accent"];
                                 Assert.That(chip.worldBound.width, Is.GreaterThanOrEqualTo(18f));

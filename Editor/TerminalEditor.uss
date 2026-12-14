@@ -537,7 +537,9 @@
     padding: 0;
 }
 
+/* Keep the native input interactive. The opaque swatch and hex value show color and alpha. */
 .dx-inspector .dx-role-picker > .unity-base-field__input {
+    opacity: 0;
     min-width: 0;
     padding: 0;
     margin: 0;
