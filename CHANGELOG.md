@@ -10,7 +10,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Added
 
-- Add Quick launch and pack inspectors ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
+- Add Quick launch and pack inspectors with contrast checks and color repair for theme assets ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add shortcut recording, session links, and Opened and Closed events to the Terminal UI inspector ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Add **Tools > DxTerminal > Setup...** to preview a theme and choose where the terminal opens ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Add **Tools > DxTerminal > Upgrade Open Scenes** to move local session settings to assets ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
