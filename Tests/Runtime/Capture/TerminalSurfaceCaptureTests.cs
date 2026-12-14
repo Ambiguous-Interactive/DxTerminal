@@ -15,6 +15,7 @@
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
+    using Stopwatch = System.Diagnostics.Stopwatch;
 
     /*
         T04 fixture captures of the real package surfaces (terminal small and
@@ -192,6 +193,68 @@
                 )
                 : "null";
         }
+
+        private static int CountPanelElements(VisualElement root)
+        {
+            int result = 1;
+            int count = root.hierarchy.childCount;
+            for (int i = 0; i < count; ++i)
+            {
+                result += CountPanelElements(root.hierarchy[i]);
+            }
+            return result;
+        }
+
+#if UNITY_EDITOR
+        /*
+            Keep these markers out of the timing and thread-counter runs. Each
+            window covers one RefreshUI on a different frame. Allocations in
+            rendering, the test driver and other systems stay outside it.
+         */
+        private static IEnumerator MeasureIdleRefreshFrames(Action refresh, ListView list, ScrollView view, bool grouped = false)
+        {
+            const int FrameCount = 30;
+            const int WindowCount = FrameCount + 2;
+            Action control = Allocation.AllocationAssertions.ForceControlAllocation;
+            Allocation.AllocationAssertions.AssertZeroAllocations("T5 idle refresh", refresh);
+            Allocation.AllocationAssertions.AssertDetectsAllocation("T5 profiler control", control);
+            int[] frames = new int[FrameCount];
+            long[] bytes = new long[WindowCount];
+            int[] events = new int[WindowCount];
+            using Allocation.ProfilerAllocationTrace trace = new Allocation.ProfilerAllocationTrace(WindowCount);
+            yield return trace.WaitUntilReady();
+            trace.Record(control);
+            for (int index = 0; index < FrameCount; ++index)
+            {
+                yield return null;
+                frames[index] = Time.frameCount;
+                Assert.That(index == 0 || frames[index - 1] < frames[index], Is.True);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(grouped ? 5000 : 10000));
+                TextField tail = list.GetRootElementForIndex(grouped ? 0 : 9999)?.Q<TextField>();
+                Assert.That(tail, Is.Not.Null);
+                Assert.That(tail.value, Is.EqualTo(grouped ? "Item 0000 queued for processing" : "Item 9999 queued for processing"));
+                Assert.That(tail.visible && tail.worldBound.Overlaps(view.contentViewport.worldBound), Is.True);
+                trace.Record(refresh);
+            }
+            trace.Record(control);
+            yield return trace.WaitForSamples(WindowCount);
+            for (int index = 0; index < WindowCount; ++index)
+            {
+                (bytes[index], events[index]) = trace.Samples[index];
+            }
+
+            TestContext.Out.WriteLine($"T5 {(grouped ? "filtered" : "idle")} refresh frames {string.Join(",", frames)}");
+            TestContext.Out.WriteLine($"T5 {(grouped ? "filtered" : "idle")} profiler bytes {string.Join(",", bytes)}");
+            TestContext.Out.WriteLine($"T5 {(grouped ? "filtered" : "idle")} profiler events {string.Join(",", events)}");
+            Assert.That(0 < events[0] && 0 < events[WindowCount - 1], Is.True, "Both profiler controls must detect allocations.");
+            Assert.That(0 < bytes[0] && 0 < bytes[WindowCount - 1], Is.True, "Both profiler controls must report sizes.");
+            for (int index = 1; index <= FrameCount; ++index)
+            {
+                Assert.That(events[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]} allocated {bytes[index]} bytes");
+                Assert.That(bytes[index], Is.Zero, $"Idle refresh on frame {frames[index - 1]}");
+            }
+        }
+#endif
 
         private static string FormatRegion(Rect region)
         {
@@ -524,6 +587,127 @@
             if (_renderTexturesBefore.HasValue)
             {
                 Assert.AreEqual(_renderTexturesBefore.Value, TerminalSurfaceCapture.CountRenderTextures(), "Capture left RenderTexture leaks behind");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MeasuresT5RenderedLogBudget()
+        {
+            yield return SpawnTerminal(fontPackPath: TargetFontPackPath, themePackPath: DxThemePackPath);
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            _terminal.SetCursorBlinkPaused(true);
+            RenderTexture target = AttachRenderTarget(nameof(MeasuresT5RenderedLogBudget), 1280, 720);
+            try
+            {
+                yield return SettleRenders();
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Terminal.Buffer.Clear();
+                Terminal.Buffer.Resize(10000);
+                yield return MeasurePanelOpen(root, true);
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                for (int index = 0; index < 10000; ++index)
+                {
+                    Terminal.Buffer.HandleLog($"Item {index:D4} queued for processing", string.Empty, TerminalLogType.Message);
+                }
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+
+                // SetState defers log sync for one LateUpdate. Fill the retained tree before measuring it.
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return SettleRenders();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                ListView list = root.Q<ListView>("LogList");
+                Assert.That(list, Is.Not.Null);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000), "The complete ring is represented");
+                ScrollView view = list.Q<ScrollView>("LogScrollView");
+                VisualElement content = view.contentContainer;
+                Assert.That(content.childCount, Is.InRange(1, 256), "Only visible rows and overscan should have native controls");
+                int frameBudget = 120;
+                TextField last = null;
+                while (0 < frameBudget--)
+                {
+                    last = list.GetRootElementForIndex(9999)?.Q<TextField>();
+                    if (last != null && last.visible && last.worldBound.Overlaps(view.contentViewport.worldBound))
+                    {
+                        break;
+                    }
+                    yield return null;
+                }
+                Assert.That(last, Is.Not.Null, $"Last item must be drawn at {view.verticalScroller.value}/{view.verticalScroller.highValue}");
+                Assert.That(last.value, Is.EqualTo("Item 9999 queued for processing"));
+                Assert.That(last.worldBound.Overlaps(view.contentViewport.worldBound), Is.True, "Tail following must show the final line");
+                TestContext.Out.WriteLine($"T5 retained rows {content.childCount} of {list.itemsSource.Count}");
+                TestContext.Out.WriteLine($"T5 retained elements {CountPanelElements(root)}");
+                yield return MeasurePanelOpen(root, false);
+                yield return SettleRenders();
+
+                Assert.That(content.childCount, Is.InRange(1, 256));
+                Assert.That(list.itemsSource.Count, Is.EqualTo(10000));
+                Action refresh = _terminal.RefreshUI;
+                for (int index = 0; index < 32; ++index)
+                {
+                    refresh();
+                }
+                long[] idle = new long[1000];
+                for (int index = 0; index < idle.Length; ++index)
+                {
+                    long begin = Stopwatch.GetTimestamp();
+                    refresh();
+                    idle[index] = Stopwatch.GetTimestamp() - begin;
+                }
+                TestContext.Out.WriteLine($"T5 idle ticks {string.Join(",", idle)}");
+                Allocation.AllocationAssertions.EnsureInstrumentValidated();
+                for (int index = 0; index < 8; ++index)
+                {
+                    Allocation.AllocationProbe.Measure(refresh);
+                }
+                long[] allocated = new long[1000];
+                for (int index = 0; index < allocated.Length; ++index)
+                {
+                    Allocation.AllocationMeasurement measurement = Allocation.AllocationProbe.Measure(refresh);
+                    Assert.That(measurement.IsZeroAllocation, Is.True, $"Idle refresh {index} {measurement.Describe()}");
+                    allocated[index] = measurement.AllocatedBytes;
+                }
+                TestContext.Out.WriteLine($"T5 idle verified event-free, thread bytes (-1 means unavailable) {string.Join(",", allocated)}");
+#if UNITY_EDITOR
+                yield return MeasureIdleRefreshFrames(refresh, list, view);
+                Terminal.Buffer.Clear();
+                for (int index = 0; index < 5000; ++index)
+                {
+                    string line = $"Item {index:D4} queued for processing";
+                    Terminal.Buffer.HandleLog(line, string.Empty, TerminalLogType.Message);
+                    Terminal.Buffer.HandleLog(line, string.Empty, TerminalLogType.Message);
+                }
+
+                Button collapse = root.Q<Button>("LogCollapse");
+                Assert.That(collapse.ClassListContains("terminal-type-chip--off"), Is.True);
+                using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = collapse;
+                    collapse.SendEvent(evt);
+                }
+
+                _terminal.SetLogFilter("processing", false);
+                _terminal.RefreshUI();
+                for (int pass = 0; pass < 16; ++pass)
+                {
+                    yield return null;
+                }
+                Assert.That(collapse.ClassListContains("terminal-type-chip--off"), Is.False);
+                Assert.That(list.itemsSource.Count, Is.EqualTo(5000));
+                Assert.That(list.GetRootElementForIndex(0).ClassListContains("terminal-log-row--current-match"), Is.True);
+                for (int index = 0; index < 32; ++index)
+                {
+                    refresh();
+                }
+                yield return MeasureIdleRefreshFrames(refresh, list, view, true);
+#endif
+                Assert.That(Terminal.Buffer.Count, Is.EqualTo(10000));
+            }
+            finally
+            {
+                DetachRenderTarget(target);
             }
         }
 
@@ -2139,6 +2323,62 @@
 
             _terminal.SetState(state);
             yield return WaitForTerminalInputVisible();
+        }
+
+        private IEnumerator MeasurePanelOpen(VisualElement root, bool rebuild)
+        {
+            const int count = 30;
+            long[] openings = new long[count];
+            long[] frames = new long[count];
+            int[] elements = new int[count];
+            string label = rebuild ? "rebuild-empty" : "reopen-10000";
+            for (int index = -8; index < count; ++index)
+            {
+                _terminal.SetState(TerminalState.Closed);
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                if (rebuild)
+                {
+                    _terminal.TeardownUI();
+                }
+                if (index == 0)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+
+                long begin = Stopwatch.GetTimestamp();
+                _terminal.SetState(TerminalState.OpenFull);
+                long opened = Stopwatch.GetTimestamp();
+                _terminal.StepHeightAnimation(0f);
+                _terminal.RefreshUI();
+                TerminalSurfaceCapture.ForcePanelRender(root, FirstRenderPasses);
+                long rendered = Stopwatch.GetTimestamp();
+                if (0 <= index)
+                {
+                    openings[index] = opened - begin;
+                    frames[index] = rendered - begin;
+                    elements[index] = CountPanelElements(root);
+                }
+                yield return null;
+                Assert.That(_terminal._commandInput.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                if (rebuild)
+                {
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.Zero);
+                }
+                else
+                {
+                    Assert.That(root.Q<ListView>("LogList").itemsSource.Count, Is.EqualTo(10000));
+                    Assert.That(root.Q<ScrollView>("LogScrollView").contentContainer.childCount, Is.InRange(1, 256));
+                }
+            }
+            TestContext.Out.WriteLine($"T5 {label} frequency {Stopwatch.Frequency}");
+            TestContext.Out.WriteLine($"T5 {label} open {string.Join(",", openings)}");
+            TestContext.Out.WriteLine($"T5 {label} frame {string.Join(",", frames)}");
+            TestContext.Out.WriteLine($"T5 {label} elements {string.Join(",", elements)}");
+            TestContext.Out.WriteLine($"T5 {label} rows {root.Q<ScrollView>("LogScrollView").contentContainer.childCount}");
         }
 
         private void AttachPalette()

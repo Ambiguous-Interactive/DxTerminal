@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -427,6 +428,13 @@ def save_signature(source: Path, target: Path) -> None:
                     raise ValueError(f"No word space at {name}")
                 if width < 480 and (row["touch"] != "True" or row["other"] != "None"):
                     raise ValueError(f"Inactive argument on narrow layout at {name}")
+                if stem == "choices" and width < 480:
+                    if float(row["target"]) != 44 or float(row["row"]) < 43.99:
+                        raise ValueError(f"Small target at {name}")
+                    if min(float(row[k]) for k in ("gap", "remaining", "inputBottom", "validationBottom")) < -0.5:
+                        raise ValueError(f"Overlap at {name}")
+                    if min(float(row[k]) for k in ("keyHeight", "detailHeight")) <= 0:
+                        raise ValueError(f"Missing footer or details at {name}")
                 if min(float(row[k]) for k in ("activeWidth", "nameWidth", "typeWidth")) <= 0 or float(row["remaining"]) < -0.5:
                     raise ValueError(f"Active argument outside the panel at {name}")
 
@@ -511,6 +519,70 @@ def compare_editors(unity: Path, raw: Path, out: Path, version: str, project: Pa
         raise ValueError(". ".join(failures))
 
 
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        payload: dict[str, str] = {}
+        target = stage / "linux.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    dest = raw / "screen"
+    dest.mkdir()
+    evidence = out / "screen"
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-game")
+        save_screen_build(dest / "Player", bundle, version, revision)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -576,6 +648,11 @@ def main() -> int:
                     compare_editors(unity, raw, out, args.version, project)
                 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                     report["errors"].append(f"Inspector controls: {exc}")
+            if media and report["sampleAssembly"]:
+                try:
+                    verify_screen(unity, project, raw, out, args.version, revision)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Desktop build: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
