@@ -401,6 +401,8 @@ CARD_CONTROLS = {
     "before": "7c7152f7945c7f133e0c4ef4ce7b2dcbb80b6f4e",
     "after": "94ad6a2ea6f3169f030c3e9c65a8564baac6ede8",
     "suggestions": "f3d85b3c43e900697c6602aeb668f17be5eae2bb",
+    "panel": "85429a30b6528af0b0ceb103509801a89944fbf5",
+    "search": "79331ae15563172d1cbda29ded2d31c00432f300",
 }
 
 
@@ -458,7 +460,7 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
             tests = list(ET.parse(results).iter("test-case"))
             if (code or sorted(t.get("fullname", "") for t in tests) != sorted(names)
                     or any(t.get("result") != "Passed" for t in tests)):
-                raise ValueError(f"Failed Actions tests at {revision} (exit {code})")
+                raise ValueError(f"Failed input controls at {revision} (exit {code})")
             if (media / "revision").read_text(encoding="ascii") != revision:
                 raise ValueError("Source revision mismatch")
             hashes = {}
@@ -477,17 +479,21 @@ def compare_card_controls(unity: Path, raw: Path, out: Path, version: str, proje
                 copy_text(file, evidence / file.name)
             for frame in (work / "p/Packages" / PACKAGE / ".artifacts/media" / revision / "review").glob("*.png"):
                 shutil.copyfile(frame, evidence / frame.name)
-    if len(record) == 3:
+    if len(record) == 5:
         for layout, size in (("wide", (1280, 720)), ("touch", (390, 844))):
             for view in ("command", "launch"):
                 for theme in ("classic", "dark"):
                     name = f"{view}-{theme}-{layout}.png"
-                    initial, typed, choices = (media_frames.pixels((out / "forms" / key / name).read_bytes(), size)
-                                                for key in ("before", "after", "suggestions"))
+                    initial, typed, choices, panel, search = (media_frames.pixels((out / "forms" / key / name).read_bytes(), size)
+                                                for key in ("before", "after", "suggestions", "panel", "search"))
                     if (initial == typed) != (theme == "dark"):
                         failures.append(f"Unexpected input comparison at {name}")
                     if (typed != choices) != (theme == "classic" and view == "command"):
                         failures.append(f"Unexpected completion comparison at {name}")
+                    if choices != panel:
+                        failures.append(f"Unexpected repaint comparison at {name}")
+                    if (panel != search) != (view == "command" and layout == "wide"):
+                        failures.append(f"Unexpected search comparison at {name}")
     report = {"forms": record, "errors": failures}
     (out / "forms/controls.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if failures:

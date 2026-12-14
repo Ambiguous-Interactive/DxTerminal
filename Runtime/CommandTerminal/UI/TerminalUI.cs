@@ -564,6 +564,8 @@
         private VisualElement _logToolbar;
         private TextField _logSearchInput;
         private Label _logSearchHint;
+        private Label _logSearchShortcut;
+        private ConsoleKeyBindings.Shortcut? _displayedSearchShortcut;
         private Label _logSearchCount;
         private Button _logSearchPrevious;
         private Button _logSearchNext;
@@ -2702,6 +2704,8 @@
             _focusSearchWhenVisible = false;
             _logSearchInput = null;
             _logSearchHint = null;
+            _logSearchShortcut = null;
+            _displayedSearchShortcut = null;
             _logSearchCount = null;
             _logSearchPrevious = null;
             _logSearchNext = null;
@@ -4614,7 +4618,7 @@
             VisualElement search = new() { name = "LogSearch" };
             search.AddToClassList("terminal-search");
             header.Add(search);
-            _logSearchInput = new TextField("Search") { name = "LogSearchInput", tooltip = "Search log output. Enter selects the next match. / focuses the field." };
+            _logSearchInput = new TextField("Search") { name = "LogSearchInput" };
             _logSearchInput.AddToClassList("terminal-search-field");
             // Paint behind the editor so a tap above or below the face still places the caret.
             VisualElement searchFace = new() { name = "TerminalSearchFace", pickingMode = PickingMode.Ignore };
@@ -4631,6 +4635,17 @@
             _logSearchHint.AddToClassList("terminal-search-hint");
             _logSearchHint.style.position = Position.Absolute;
             _logSearchInput.hierarchy.Add(_logSearchHint);
+            _logSearchShortcut = new Label
+            {
+                name = "LogSearchShortcut",
+                enableRichText = false,
+                pickingMode = PickingMode.Ignore,
+            };
+            _logSearchShortcut.AddToClassList("terminal-search-hint");
+            _logSearchShortcut.AddToClassList("terminal-search-key");
+            _logSearchShortcut.style.position = Position.Absolute;
+            _logSearchInput.hierarchy.Add(_logSearchShortcut);
+            RefreshSearchShortcut();
             _logSearchInput
                 .Q(TextField.textInputUssName)
                 ?.RegisterCallback<GeometryChangedEvent, TerminalUI>(
@@ -4827,6 +4842,30 @@
             _logSearchHint.style.top = bounds.y;
             _logSearchHint.style.width = bounds.width;
             _logSearchHint.style.height = bounds.height;
+            // Leave space for both the hint and the widest short chord in a large font.
+            _logSearchInput.EnableInClassList("terminal-search-field--roomy", 240f <= bounds.width);
+        }
+
+        private void RefreshSearchShortcut()
+        {
+            if (_logSearchShortcut == null)
+            {
+                return;
+            }
+
+            ConsoleKeyBindings.Shortcut binding = KeyBindings.PrimarySearchShortcut();
+            if (_displayedSearchShortcut == binding)
+            {
+                return;
+            }
+
+            _displayedSearchShortcut = binding;
+            string label = binding.DisplayName();
+            const string help = "Search log output. Enter selects the next match.";
+            _logSearchInput.tooltip = label.Length == 0 ? help : $"{help} Press {label} from the log to focus search.";
+            // Like the placeholder, a label inside a TextField must never bubble a change into its query.
+            ((INotifyValueChanged<string>)_logSearchShortcut).SetValueWithoutNotify(label);
+            SyncSearchHint();
         }
 
         private void SyncSearchHint()
@@ -4836,7 +4875,9 @@
                 return;
             }
 
-            _logSearchHint.style.display = string.IsNullOrEmpty(_logSearchInput.value) ? DisplayStyle.Flex : DisplayStyle.None;
+            bool empty = string.IsNullOrEmpty(_logSearchInput.value);
+            _logSearchHint.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
+            _logSearchShortcut.EnableInClassList("terminal-search-key--available", empty && _logSearchShortcut.text.Length is > 0 and <= 10);
         }
 
         private void StepLogSearch(bool forward)
@@ -6183,6 +6224,7 @@
          */
         private void RefreshHeaderState()
         {
+            RefreshSearchShortcut();
             if (_sizeButtonText != null)
             {
                 _logToolbar.EnableInClassList("terminal-toolbar--custom-captions", showGUIButtons);
