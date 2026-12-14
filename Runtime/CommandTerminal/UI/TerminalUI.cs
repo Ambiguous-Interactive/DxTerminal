@@ -4741,6 +4741,7 @@
             if (narrow != _narrowHeader)
             {
                 _narrowHeader = narrow;
+                _completionView?.SetLayout(CurrentTextSize, narrow);
                 _jumpLatestButton.Q<Label>("TerminalControlText").text = narrow ? "Latest" : _jumpLatestButton.tooltip;
                 // A label change bubbles to the parent field and would replace the active query.
                 ((INotifyValueChanged<string>)_logSearchHint).SetValueWithoutNotify(narrow ? "Filter" : "Filter log");
@@ -6266,7 +6267,7 @@
                     ApplyTextSizeClasses(hudRoot, normalized);
                 }
             }
-            _completionView?.SetTextSize(normalized);
+            _completionView?.SetLayout(normalized, _narrowHeader);
             if (_logList != null)
             {
                 _logList.fixedItemHeight = TerminalTextSizeMetrics.For(normalized).LogRowHeight;

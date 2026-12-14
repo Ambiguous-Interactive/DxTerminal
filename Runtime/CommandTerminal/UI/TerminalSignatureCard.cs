@@ -138,6 +138,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _populated = true;
             EnsureArguments(specs.Length);
             int poolCount = _arguments.Count;
+            bool hasActiveArgument = 0 <= stage && stage < specs.Length;
 
             if (!ReferenceEquals(_renderedRoute, route))
             {
@@ -153,10 +154,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 if (shown != argument.Shown)
                 {
                     argument.Shown = shown;
-                    argument.Root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                    argument.Root.style.display = shown ? StyleKeyword.Null : DisplayStyle.None;
                 }
 
                 argument.Root.EnableInClassList(ActiveArgumentClass, shown && i == stage);
+                argument.Root.EnableInClassList("completion-argument-inactive", shown && hasActiveArgument && i != stage);
                 if (!shown)
                 {
                     continue;

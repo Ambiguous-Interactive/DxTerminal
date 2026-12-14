@@ -13,12 +13,14 @@
     internal sealed partial class TerminalCompletionView
     {
         private const int VisibleRows = 6;
+        private const int TouchRowHeight = 44;
         private const int BodyPadding = 3;
         private const KeyHints DefaultKeyHints = KeyHints.Previous | KeyHints.Next | KeyHints.Accept | KeyHints.Dismiss;
 
         private static readonly CustomStyleProperty<Color> AccentSoft = new("--dxt-accent-soft");
         private static readonly Comparison<Row> CompareRows = CompareRank;
-        private static readonly string[] FooterLabels = BuildFooterLabels();
+        private static readonly string[] FooterLabels = BuildFooterLabels(compact: false);
+        private static readonly string[] CompactFooterLabels = BuildFooterLabels(compact: true);
 
         internal VisualElement Panel { get; }
 
@@ -86,6 +88,7 @@
         private bool _previewAllowed;
         private KeyHints _boundHints;
         private KeyHints _footerHints;
+        private bool _narrow;
         private int _rowHeight;
         private int _footerHeight;
         private int _detailsHeight;
@@ -232,7 +235,7 @@
             return keys;
         }
 
-        private static string[] BuildFooterLabels()
+        private static string[] BuildFooterLabels(bool compact)
         {
             string[] labels = new string[TerminalCompletionView_KeyHintsHelpers.FlagSpan];
             StringBuilder text = new(64);
@@ -243,26 +246,26 @@
                 switch (visible & (KeyHints.Previous | KeyHints.Next))
                 {
                     case KeyHints.Previous | KeyHints.Next:
-                        AppendHint(text, "↑↓ select");
+                        AppendHint(text, compact ? "↑↓" : "↑↓ select");
                         break;
                     case KeyHints.Previous:
-                        AppendHint(text, "↑ select");
+                        AppendHint(text, compact ? "↑" : "↑ select");
                         break;
                     case KeyHints.Next:
-                        AppendHint(text, "↓ select");
+                        AppendHint(text, compact ? "↓" : "↓ select");
                         break;
                 }
                 if ((visible & KeyHints.Accept) != 0)
                 {
-                    AppendHint(text, "Tab accept");
+                    AppendHint(text, compact ? "Tab" : "Tab accept");
                 }
                 if ((visible & KeyHints.Word) != 0)
                 {
-                    AppendHint(text, "→ accept word");
+                    AppendHint(text, compact ? "→ word" : "→ accept word");
                 }
                 if ((visible & KeyHints.Dismiss) != 0)
                 {
-                    AppendHint(text, "Esc dismiss");
+                    AppendHint(text, compact ? "Esc" : "Esc dismiss");
                 }
                 labels[index] = text.ToString();
             }
@@ -278,18 +281,23 @@
             builder.Append(hint);
         }
 
-        internal void SetTextSize(TerminalTextSize textSize)
+        internal void SetLayout(TerminalTextSize textSize, bool narrow)
         {
             TerminalTextSizeMetrics metrics = TerminalTextSizeMetrics.For(textSize);
-            int rowHeight = (int)metrics.CompletionRowHeight;
+            int rowHeight = narrow ? TouchRowHeight : (int)metrics.CompletionRowHeight;
             int footerHeight = (int)metrics.CompletionFooterHeight;
             int detailsHeight = (int)metrics.CompletionDetailsHeight;
             int signatureHeight = (int)metrics.SignatureHeight;
-            if (_rowHeight == rowHeight && _footerHeight == footerHeight && _detailsHeight == detailsHeight && _signatureHeight == signatureHeight)
+            if (_narrow == narrow && _rowHeight == rowHeight && _footerHeight == footerHeight && _detailsHeight == detailsHeight && _signatureHeight == signatureHeight)
             {
                 return;
             }
 
+            if (_narrow != narrow)
+            {
+                _narrow = narrow;
+                _footerHints = default;
+            }
             _rowHeight = rowHeight;
             _footerHeight = footerHeight;
             _detailsHeight = detailsHeight;
@@ -302,6 +310,10 @@
             if (_list.panel != null)
             {
                 _list.Rebuild();
+                if (HasSelection)
+                {
+                    _list.ScrollToItem(_selection);
+                }
             }
 
             if (_shell != null)
@@ -646,7 +658,7 @@
             }
             if (showDetails)
             {
-                bodyHeight = Math.Max(bodyHeight, _detailsHeight);
+                bodyHeight = _narrow ? bodyHeight + _detailsHeight : Math.Max(bodyHeight, _detailsHeight);
             }
             if (0 < bodyHeight)
             {
@@ -679,7 +691,7 @@
             if (visible != _footerHints)
             {
                 _footerHints = visible;
-                _keys.text = FooterLabels[(int)visible];
+                _keys.text = (_narrow ? CompactFooterLabels : FooterLabels)[(int)visible];
             }
             return visible == default ? 0 : _footerHeight;
         }

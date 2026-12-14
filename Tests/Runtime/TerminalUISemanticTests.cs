@@ -408,6 +408,76 @@
         }
 
         [UnityTest]
+        public IEnumerator NarrowCompletionKeepsAFullTouchRowAndTheActiveArgumentWhenResized()
+        {
+            yield return SpawnOpenTerminal(loadBaseTheme: true);
+            Assert.That(
+                Terminal.Shell.AddCommand(
+                    CommandBuilder
+                        .Create("spawn", "Spawns enemies at a point")
+                        .Arg<string>("prefab", spec =>
+                        {
+                            return spec.Required().Choices("goblin", "ghoul", "golem").Describe("Enemy prefab");
+                        })
+                        .Arg<int>("count", spec =>
+                        {
+                            return spec.Range(1, 50).Default(1);
+                        })
+                        .Handler((_, _) => { }),
+                    out _
+                ),
+                Is.True
+            );
+
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            ListView list = _terminal.CompletionList;
+            root.style.width = 390;
+            _terminal.SetTextSize(TerminalTextSize.Medium);
+            yield return SetInputText("spawn go");
+            yield return SetInputCaret(8);
+            yield return WaitForSelectedHint(list, "goblin", "The first choice is visible", requireVisible: true);
+            Assert.That(_terminal.TryCompletionKey(KeyCode.DownArrow), Is.True);
+
+            foreach (int width in new[] { 390, 300, 640, 390 })
+            {
+                root.style.width = width;
+                bool narrow = width < 480;
+                int remaining = FrameBudget;
+                while (0 < remaining-- && (0.5f < Mathf.Abs(root.layout.width - width) || root.ClassListContains("terminal-root--narrow") != narrow))
+                {
+                    yield return null;
+                }
+                Assert.That(root.layout.width, Is.EqualTo(width).Within(0.5f));
+                Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(narrow));
+                yield return WaitForSelectedHint(list, "golem", "Resizing preserves selection", requireVisible: true);
+                Assert.That(list.fixedItemHeight, Is.EqualTo(narrow ? 44f : TerminalTextSizeMetrics.For(TerminalTextSize.Medium).CompletionRowHeight));
+                List<VisualElement> arguments = root.Q("CommandSignature").Query(className: "completion-signature-argument").ToList();
+                Assert.That(arguments, Has.Count.EqualTo(2));
+                Assert.That(arguments[1].resolvedStyle.display, Is.EqualTo(narrow ? DisplayStyle.None : DisplayStyle.Flex));
+                if (!narrow)
+                {
+                    continue;
+                }
+
+                VisualElement row = list.Q(className: "autocomplete-item-selected");
+                Assert.That(row.worldBound.height, Is.GreaterThanOrEqualTo(44f));
+                VisualElement details = root.Q(className: "completion-details");
+                Label keys = root.Q<Label>("CompletionKeys");
+                Assert.That(keys.text, Does.Contain("Tab"));
+                Assert.That(keys.worldBound.yMax, Is.LessThanOrEqualTo(details.worldBound.yMin + 0.5f));
+                Assert.That(list.worldBound.yMax, Is.LessThanOrEqualTo(keys.worldBound.yMin + 0.5f));
+                VisualElement active = root.Q(className: "completion-argument-active");
+                Assert.That(ActiveSignature(root), Does.StartWith("prefab"));
+                Assert.That(active.worldBound.width, Is.GreaterThan(0f));
+                Assert.That(active.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 0.5f));
+                Assert.That(arguments[0], Is.SameAs(active));
+            }
+
+            Assert.That(_terminal.TryCompletionKey(KeyCode.Tab), Is.True);
+            yield return WaitForInputText("spawn golem", "Tab accepts the selected argument after resizing");
+        }
+
+        [UnityTest]
         public IEnumerator SpawnCompletionShowsCommandChoicesGhostAndActiveArgument()
         {
             yield return SpawnOpenTerminal();
