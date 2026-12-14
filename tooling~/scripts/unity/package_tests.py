@@ -269,7 +269,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
 
 
 def request_media(package: Path, version: str, graphics: bool, revision: str) -> Path | None:
-    if not graphics or not version.startswith("6000."):
+    if not graphics or not version.startswith(("2022.3.", "6000.")):
         return None
     folder = package / ".artifacts/media"
     folder.mkdir(parents=True)
