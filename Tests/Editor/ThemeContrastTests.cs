@@ -430,6 +430,44 @@
             Assert.That(failed, Is.Empty, $"{failed.Count} Classic themes failed for {role} over {layer}. {string.Join(", ", failed)}");
         }
 
+        [TestCase("input-text-color")]
+        [TestCase("text-shell")]
+        [TestCase("text-error")]
+        [TestCase("caret-color")]
+        public void ClassicCommandTextStaysReadableInsideTheInputField(string role)
+        {
+            int count = 0;
+            List<string> failed = new();
+            foreach (string source in ClassicSheets())
+            {
+                foreach (KeyValuePair<string, Dictionary<string, Rgb>> theme in ParseThemes(source))
+                {
+                    Dictionary<string, Rgb> colors = theme.Value;
+                    if (colors.ContainsKey("dxt-ink"))
+                    {
+                        continue;
+                    }
+
+                    ++count;
+                    Color panel = colors["terminal-bg"].ToColor();
+                    Color fill = colors["input-field-bg"].ToColor();
+                    Color original = colors[role].ToColor();
+                    Color ink = role == "text-error" ? ThemeContrast.LogInk(original, panel, fill) : ThemeContrast.FieldText(original, panel, fill);
+                    if (4.5 <= ThemeContrast.Measure(original, panel, fill).Ratio)
+                    {
+                        Assert.That(ink, Is.EqualTo(original), theme.Key);
+                    }
+                    if (ThemeContrast.Measure(ink, panel, fill).Ratio < 4.5)
+                    {
+                        failed.Add(theme.Key);
+                    }
+                }
+            }
+
+            Assert.That(count, Is.EqualTo(124));
+            Assert.That(failed, Is.Empty, $"{failed.Count} Classic themes failed for {role} in the input field. {string.Join(", ", failed)}");
+        }
+
         [Test]
         public void ClassicActionPreviewsKeepEveryInlineTokenReadable()
         {

@@ -274,8 +274,18 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private static Color32 ReadThemeColor(VisualElement themed, string variable)
         {
+            return ThemeValue(themed, variable);
+        }
+
+        private static Color ThemeValue(VisualElement themed, string variable)
+        {
             Assert.That(themed.customStyle.TryGetValue(new CustomStyleProperty<Color>(variable), out Color color), Is.True, $"{variable} resolves on {themed.name}");
             return color;
+        }
+
+        private static Color FieldText(VisualElement root, string token)
+        {
+            return ThemeContrast.FieldText(ThemeValue(root, token), ThemeValue(root, "--terminal-bg"), ThemeValue(root, "--input-field-bg"));
         }
 
         private static Color32 HeaderText(VisualElement root, string token, Color? fill = null)
@@ -1050,7 +1060,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return WaitForRefresh();
                 ResolveStyles(paletteRoot);
                 Assert.That(paletteRoot.ClassListContains("dxt-legacy"), Is.True, theme);
-                Assert.AreEqual(ReadThemeColor(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
+                Assert.AreEqual((Color32)FieldText(paletteRoot, "--caret-color"), (Color32)paletteRoot.Q<Label>("PalettePrompt").resolvedStyle.color, $"{theme}: the prompt shows");
                 Assert.AreEqual(ReadThemeColor(paletteRoot, "--input-field-bg"), (Color32)container.resolvedStyle.backgroundColor, theme);
                 AssertUniformBorder(container, 1f, ReadThemeColor(paletteRoot, "--text-error"), $"{theme}: a failed run marks the input border");
                 Assert.AreEqual(0f, palette._input.Q("unity-text-input").resolvedStyle.backgroundColor.a, $"{theme}: no grey block inside the input");
@@ -1271,6 +1281,43 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         {
             yield return SpawnOpenTerminal("Packs/Themes/Dx.asset");
             yield return AssertInputCaret("dx-dark-theme", "--dxt-accent");
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicCommandInkFollowsTheFieldThroughFocusAndThemeChanges()
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            Assert.That(Terminal.Shell.AddCommand("viewtheme", _ => { }), Is.True);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            TextField input = _terminal._commandInput;
+            Label overlay = input.Q<Label>("CommandInputHighlight");
+            VisualElement native = input.Q<TextElement>(className: "unity-text-element") ?? input.Q("unity-text-input");
+            foreach (string theme in new[] { "berry-smoothie-theme", "dark-theme", "slime-theme", "berry-smoothie-theme" })
+            {
+                _terminal.SetTheme(theme);
+                input.value = string.Empty;
+                input.Blur();
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo(theme));
+                Color command = FieldText(root, "--input-text-color");
+                Color muted = FieldText(root, "--text-shell");
+                Color panel = ThemeValue(root, "--terminal-bg");
+                Color field = ThemeValue(root, "--input-field-bg");
+                Color error = ThemeContrast.LogInk(ThemeValue(root, "--text-error"), panel, field);
+                Assert.AreEqual((Color32)command, (Color32)native.resolvedStyle.color, theme);
+                Assert.AreEqual((Color32)command, (Color32)root.Q<Label>("InputCaret").resolvedStyle.color, theme);
+                Assert.AreEqual((Color32)muted, (Color32)root.Q<Label>(InputHintsName).resolvedStyle.color, theme);
+                input.Focus();
+                input.value = "viewtheme ";
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Assert.That(overlay.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(command) + ">"), theme);
+                Assert.AreEqual((Color32)command, (Color32)overlay.resolvedStyle.color, theme);
+                input.value = "missingcommand ";
+                yield return WaitForRefresh();
+                Assert.That(overlay.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGBA(error) + ">"), theme);
+            }
         }
 
         [UnityTest]
@@ -2459,7 +2506,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(terminalRoot.ClassListContains("terminal-root--narrow"), Is.False, $"{theme}: {FullHeaderWidth} px is full width");
             Assert.That(hints != null, $"{theme}: the input row draws key hints\n{boxes}");
             Assert.That(hints.text, Is.EqualTo(InputHintsText), $"{theme}: the hints name the bound keys");
-            Assert.AreEqual(ReadThemeColor(terminalRoot, mutedRole), (Color32)hints.resolvedStyle.color, $"{theme}: the hints are {mutedRole}");
+            Color32 expectedHint = terminalRoot.ClassListContains("dxt-legacy") ? (Color32)FieldText(terminalRoot, mutedRole) : ReadThemeColor(terminalRoot, mutedRole);
+            Assert.AreEqual(expectedHint, (Color32)hints.resolvedStyle.color, $"{theme}: the hints are {mutedRole}");
             Assert.AreEqual(Visibility.Visible, hints.resolvedStyle.visibility, $"{theme}: a short line shows the hints\n{boxes}");
             Assert.That(IsDisplayed(hints), Is.True, $"{theme}: the hints are displayed\n{boxes}");
             Vector2 measured = hints.MeasureTextSize(hints.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);

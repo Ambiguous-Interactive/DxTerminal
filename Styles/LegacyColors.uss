@@ -341,7 +341,7 @@
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-container .input-container {
-    background-color: var(--terminal-bg);
+    background-color: transparent;
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
@@ -416,6 +416,34 @@
 .dxt-legacy .input-container .terminal-button-jump-latest:hover {
     background-color: var(--button-hover-bg);
     color: var(--button-hover-text);
+}
+
+.dxt-legacy.dxt-command-black .input-container,
+.dxt-legacy.dxt-command-black .palette-input-container {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-command-white .input-container,
+.dxt-legacy.dxt-command-white .palette-input-container {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-input-hint-black .terminal-input-hints {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-input-hint-white .terminal-input-hints {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-prompt-black .palette-prompt,
+.dxt-legacy.dxt-prompt-black .palette-input {
+    --caret-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-prompt-white .palette-prompt,
+.dxt-legacy.dxt-prompt-white .palette-input {
+    --caret-color: rgba(255, 255, 255, 1);
 }
 
 .dxt-legacy .terminal-input-field > #unity-text-input {

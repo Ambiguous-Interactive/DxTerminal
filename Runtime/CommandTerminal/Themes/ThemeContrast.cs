@@ -167,6 +167,16 @@
             return dark < light ? TextInk.White : TextInk.Black;
         }
 
+        internal static Color FieldText(Color foreground, Color panel, Color field)
+        {
+            return ChooseInk(foreground, panel, field) switch
+            {
+                TextInk.Black => Color.black,
+                TextInk.White => Color.white,
+                _ => foreground,
+            };
+        }
+
         internal static (Color Command, Color Muted, Color Error) PreviewText(Color ink, Color error, Color terminal, Color card, Color? field)
         {
             ink = ChooseInk(ink, terminal, card, field) switch

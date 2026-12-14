@@ -6,6 +6,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System.Text;
     using Backend;
     using Helper;
+    using Themes;
     using UnityEngine;
     using UnityEngine.UIElements;
     using CommandSyntaxRole = Backend.CommandSyntaxClassifier.CommandSyntaxRole;
@@ -342,7 +343,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         private void OnCustomStyleResolved(CustomStyleResolvedEvent evt)
         {
-            _palette.Apply(evt.customStyle);
+            // Inline tags must use the same corrected colors as native text.
+            if (LegacyThemeStyles.TryApplyInput((VisualElement)evt.currentTarget, evt.customStyle, out (Color Command, Color Muted, Color Error) classic))
+            {
+                _palette.ApplyClassic(classic);
+            }
+            else
+            {
+                _palette.Apply(evt.customStyle);
+            }
+
             _label.style.color = _palette.Ink;
             _labelDirty = true;
             _geometryChanged = true;
