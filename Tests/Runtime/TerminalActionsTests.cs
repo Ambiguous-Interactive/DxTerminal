@@ -791,6 +791,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+        [UnityTest]
+        public IEnumerator GamepadNavigationKeepsFocusWithOnlyTheCloseChordOrNoPrompts()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                InputActionMap map = _terminalObject.GetComponent<PlayerInput>().currentActionMap;
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(hints, Is.Not.Null);
+                foreach (string action in new[] { "Submit", "Cancel", "EditValues", "PreviousTab", "NextTab" })
+                {
+                    map.FindAction(action, true).Disable();
+                }
+
+                yield return Settle();
+                Assert.That(hints.Q("PadSubmit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(hints.Q("PadChord").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "The close chord still needs its parent.");
+
+                InputAction toggle = map.FindAction("ToggleSmall", true);
+                toggle.Disable();
+                yield return MoveDown(pad, shipped: true);
+                Assert.That(map.FindAction("Navigate", true).enabled, Is.True);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.True, "The focused card can still draw its outline.");
+
+                toggle.Enable();
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(root.ClassListContains("terminal-root--gamepad"), Is.False);
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
         internal IEnumerator DrivePad(Action advanceHold)
         {
             bool shipped = advanceHold != null;
