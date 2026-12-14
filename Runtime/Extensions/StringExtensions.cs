@@ -45,13 +45,32 @@ namespace WallstopStudios.DxCommandTerminal.Extensions
         /* Every code point above U+FFFF ends in one of these. */
         private const char LastLowSurrogate = '\udfff';
 
+        /// <summary>Converts a Standard Text selection index to a UTF-16 offset in the original plain text.</summary>
+        internal static int Utf16OffsetFromScalarIndex(this string input, int index)
+        {
+            if (index <= 0 || string.IsNullOrEmpty(input))
+            {
+                return 0;
+            }
+            if (input.Length <= index)
+            {
+                return input.Length;
+            }
+
+            int offset = 0;
+            for (int scalar = 0; scalar < index && offset < input.Length; ++scalar)
+            {
+                offset += char.IsSurrogatePair(input, offset) ? 2 : 1;
+            }
+            return offset;
+        }
+
         /// <summary>
         ///     Moves an index back to the nearest position that is not inside a
         ///     character, clamped to the string.
         /// </summary>
         /// <remarks>
-        ///     A UTF-16 code unit is the unit every caret index in this package
-        ///     is counted in, and it is the wrong one: an accented letter, an
+        ///     This method takes a UTF-16 offset. An accented letter, an
         ///     emoji, and a joined emoji sequence are one character to the
         ///     person reading and two or more code units to the string. A caret
         ///     between those units is inside a character, and a caret the package

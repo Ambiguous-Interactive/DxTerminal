@@ -61,8 +61,18 @@
                 selectIndex; the copied span is the smaller of the two to the
                 larger, snapped like a paste so it cannot split a character.
              */
-            int start = value.SnapToTextBoundary(Math.Min(field.cursorIndex, field.selectIndex));
-            int end = value.SnapToTextBoundary(Math.Max(field.cursorIndex, field.selectIndex));
+            int start = Math.Min(field.cursorIndex, field.selectIndex);
+            int end = Math.Max(field.cursorIndex, field.selectIndex);
+#if UNITY_2022_2_OR_NEWER
+            // Standard Text counts a surrogate pair once in its log selection. Substring counts both UTF-16 units.
+            if (UsesStandardLogSelection(field))
+            {
+                start = value.Utf16OffsetFromScalarIndex(start);
+                end = value.Utf16OffsetFromScalarIndex(end);
+            }
+#endif
+            start = value.SnapToTextBoundary(start);
+            end = value.SnapToTextBoundary(end);
             if (end <= start)
             {
                 caret = null;
@@ -103,5 +113,16 @@
             caret = start;
             return true;
         }
+
+#if UNITY_2022_2_OR_NEWER
+        private static bool UsesStandardLogSelection(TextField field)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return field.isReadOnly && field.textSelection is TextElement text && text.resolvedStyle.unityTextGenerator == TextGeneratorType.Standard;
+#else
+            return field.isReadOnly;
+#endif
+        }
+#endif
     }
 }

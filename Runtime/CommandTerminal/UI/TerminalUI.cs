@@ -1426,6 +1426,28 @@
             return button;
         }
 
+#if UNITY_6000_0_OR_NEWER
+        private static void SetSymbolGenerator(VisualElement text, bool needed, ref StyleEnum<TextGeneratorType>? original)
+        {
+            if (text == null || needed == original.HasValue)
+            {
+                return;
+            }
+
+            // Advanced text skips the private symbol face when the platform lacks the glyph.
+            if (needed)
+            {
+                original = text.style.unityTextGenerator;
+                text.style.unityTextGenerator = TextGeneratorType.Standard;
+            }
+            else
+            {
+                text.style.unityTextGenerator = original.Value;
+                original = null;
+            }
+        }
+#endif
+
         private static void SetControlCaption(Label face, string caption, string tooltip)
         {
             face.text = caption;
@@ -3533,7 +3555,7 @@
                     {
                         if (content[i] is TerminalLogRow row)
                         {
-                            row.Field.UseSymbolFont(false);
+                            row.UseSymbolFonts(false, false);
                         }
                     }
                 }
@@ -5624,7 +5646,7 @@
                 row.Query = _logFilter.Query;
                 row.PaletteVersion = _logPaletteVersion;
                 row.MonoTag = echoMonoTag;
-                ApplyLogRichContent(logText, logItem, echoMonoTag, sequenceChanged);
+                ApplyLogRichContent(row, logItem, echoMonoTag, sequenceChanged);
             }
         }
 
@@ -6575,14 +6597,15 @@
             root.EnableInClassList(TerminalMotionPresetMetrics.SnappyClass, normalized == TerminalMotionPreset.Snappy);
         }
 
-        private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
+        private void ApplyLogRichContent(TerminalLogRow row, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+            LogTextField logText = row.Field;
 #if UNITY_6000_0_OR_NEWER
-            logText.UseSymbolFont(_glyphFallback.ObserveText(_terminalContainer, logItem.message));
+            row.UseSymbolFonts(_glyphFallback.ObserveText(_terminalContainer, logItem.message), _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace));
 #else
             _glyphFallback.ObserveText(_terminalContainer, logItem.message);
-#endif
             _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
+#endif
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _logColors.IsClassic ? _classicHelp : _syntaxPalette, _logFilter.Query, sequenceChanged);
@@ -6664,6 +6687,9 @@
             private readonly Label _traceText;
             private readonly Button _copyLineButton;
             private readonly Button _copyTraceButton;
+#if UNITY_6000_0_OR_NEWER
+            private StyleEnum<TextGeneratorType>? _originalTraceGenerator;
+#endif
             private long? _timestampTick;
             private TerminalLogType? _type;
             private int _repeatCount;
@@ -6728,6 +6754,14 @@
                 _traceRoot.Add(actions);
                 Add(_traceRoot);
             }
+
+#if UNITY_6000_0_OR_NEWER
+            public void UseSymbolFonts(bool message, bool trace)
+            {
+                Field.UseSymbolFont(message);
+                SetSymbolGenerator(_traceText, trace, ref _originalTraceGenerator);
+            }
+#endif
 
             public void Bind(LogItem item, int repeatCount, long? expandedSequence)
             {
@@ -6847,8 +6881,7 @@
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
 #if UNITY_6000_0_OR_NEWER
-            private StyleEnum<TextGeneratorType> _originalGenerator;
-            private bool _usingSymbols;
+            private StyleEnum<TextGeneratorType>? _originalGenerator;
 #endif
             private StyleColor _logInk = StyleKeyword.Null;
             private bool _showingMatches;
@@ -7098,28 +7131,11 @@
 #if UNITY_6000_0_OR_NEWER
             public void UseSymbolFont(bool needed)
             {
-                if (needed == _usingSymbols)
-                {
-                    return;
-                }
-
-                EnsureTextInputReferences();
-                if (_nativeText == null)
-                {
-                    return;
-                }
-
-                // Advanced text skips the private symbol face when the platform lacks the glyph.
                 if (needed)
                 {
-                    _originalGenerator = _nativeText.style.unityTextGenerator;
-                    _nativeText.style.unityTextGenerator = TextGeneratorType.Standard;
+                    EnsureTextInputReferences();
                 }
-                else
-                {
-                    _nativeText.style.unityTextGenerator = _originalGenerator;
-                }
-                _usingSymbols = needed;
+                SetSymbolGenerator(_nativeText, needed, ref _originalGenerator);
             }
 #endif
 

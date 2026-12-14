@@ -352,6 +352,66 @@
             yield return VerifySelectableSymbols("Source_Code_Pro/static/SourceCodePro-Regular.ttf", "Bot ", "🤖 🔒", 0x1F916, 0x1F512);
         }
 
+#if UNITY_6000_0_OR_NEWER
+        [UnityTest]
+        public IEnumerator ASymbolInTheTraceLeavesThePlainMessageGeneratorAlone()
+        {
+            yield return SpawnTerminalWithDocument();
+            TerminalFontPack primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
+            TerminalFontPack custom = UnityEngine.Object.Instantiate(primary);
+            try
+            {
+                custom._emojiFallback = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+                Assert.That(custom._emojiFallback != null, Is.True);
+                SwapFontPackInInspector(custom);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return WaitForInputVisible("Open the terminal before logging the trace");
+                Terminal.Buffer.Clear();
+                const string message = "Weather error";
+                const string stack = "  at Weather.Sun () (at Assets/☀.cs:1)";
+                Terminal.Buffer.HandleLog(message, stack, TerminalLogType.Error);
+                VisualElement content = _terminal._uiDocument.rootVisualElement.Q<ScrollView>("LogScrollView").contentContainer;
+                int frames = FrameBudget;
+                VisualElement row = null;
+                while (0 < frames-- && row == null)
+                {
+                    yield return null;
+                    row = content.Q(className: "terminal-log-row--error");
+                }
+                Assert.That(row, Is.Not.Null);
+                TextField field = row.Q<TextField>();
+                field.Focus();
+                frames = FrameBudget;
+                while (0 < frames-- && !row.ClassListContains("terminal-log-row--expanded"))
+                {
+                    yield return null;
+                }
+                Assert.That(row.ClassListContains("terminal-log-row--expanded"), Is.True);
+                Label trace = row.Q<Label>("TerminalLogTraceText");
+                TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
+                Assert.That(field.value, Is.EqualTo(message));
+                Assert.That(trace.text, Is.EqualTo(stack));
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(trace.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Undefined));
+                Assert.That(trace.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
+
+                SwapFontPackInInspector(primary);
+                frames = FrameBudget;
+                while (0 < frames-- && trace.style.unityTextGenerator.keyword != StyleKeyword.Null)
+                {
+                    yield return null;
+                }
+                Assert.That(trace.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(text.style.unityTextGenerator.keyword, Is.EqualTo(StyleKeyword.Null));
+                Assert.That(trace.text, Is.EqualTo(stack));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(custom);
+            }
+        }
+#endif
+
         private IEnumerator VerifySelectableSymbols(string relativePath, string prefix, string expected, int firstCodePoint, int secondCodePoint)
         {
             yield return SpawnTerminalWithDocument();
@@ -390,8 +450,40 @@
                 field.Q("unity-text-input").Focus();
                 yield return null;
                 TextSelectionFixture.PrepareCaret(field);
-                field.SelectRange(prefix.Length, sample.Length);
-                Assert.That(field.value.Substring(field.cursorIndex, field.selectIndex - field.cursorIndex), Is.EqualTo(expected));
+                string saved = GUIUtility.systemCopyBuffer;
+                try
+                {
+                    field.SelectRange(prefix.Length, sample.Length);
+                    Assert.That(field.cursorIndex, Is.EqualTo(prefix.Length));
+                    Assert.That(field.selectIndex, Is.GreaterThan(field.cursorIndex));
+                    AssertCopied(expected);
+                    string last = char.ConvertFromUtf32(secondCodePoint);
+#if UNITY_2022_2_OR_NEWER
+                    int lastStart = field.selectIndex - 1;
+#else
+                    int lastStart = sample.Length - last.Length;
+#endif
+                    field.SelectRange(sample.Length, lastStart);
+                    AssertCopied(last);
+                    Assert.That(field.value, Is.EqualTo(sample));
+                }
+                finally
+                {
+                    if (!TerminalClipboard.TryWrite(saved))
+                    {
+                        GUIUtility.systemCopyBuffer = saved;
+                    }
+                }
+
+                void AssertCopied(string wanted)
+                {
+                    using KeyDownEvent key = KeyDownEvent.GetPooled('\0', KeyCode.C, EventModifiers.Control);
+                    key.target = field;
+                    field.SendEvent(key);
+                    Assert.That(key.isPropagationStopped, "The log row must handle copy.");
+                    Assert.That(TerminalClipboard.Read(), Is.EqualTo(wanted));
+                }
+
 #if UNITY_6000_0_OR_NEWER
                 TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
                 Assert.That(text.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
