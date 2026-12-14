@@ -15,6 +15,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
     using Object = UnityEngine.Object;
+#if ENABLE_INPUT_SYSTEM
+    using UnityEngine.InputSystem;
+    using UnityEngine.InputSystem.LowLevel;
+#endif
 
     /*
         The terminal chrome that milestone C1 (#241) lays out: the 38 px
@@ -516,6 +520,143 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CornerButtonOpensFromClosedAndHidesWhileOpen()
+        {
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            try
+            {
+                TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
+                settings.OpenGestures |= OpenGestures.CornerButton;
+                TerminalBuildProfile.Current = settings;
+                yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
+                yield return null;
+                yield return null;
+                Assert.That(_terminal._watchesHudDocument != null, Is.True);
+                Button button = _terminal._watchesHudDocument.rootVisualElement.Q<Button>("TerminalOpen");
+                Assert.That(button, Is.Not.Null);
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(44f));
+                using (NavigationSubmitEvent evt = NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = button;
+                    button.SendEvent(evt);
+                }
+                yield return null;
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall));
+                Assert.That(button.style.display.value, Is.EqualTo(DisplayStyle.None));
+                _terminal.enabled = false;
+                yield return null;
+                Assert.That(button.panel, Is.Null);
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardRaisesTheSheetAndShowsFourLargeKeys()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.windowAnchor = TerminalAnchor.Bottom;
+            _terminal.narrowWindowBreakpoint = 10000;
+            Rect viewport = new(0, 0, 390, 640);
+            Rect safe = new(0, 10, 390, 620);
+            _terminal.ResetWindowIdempotent(viewport, safe, viewport.size, new Rect(0, 0, 390, 240));
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            Assert.That(root.style.bottom.value.value, Is.EqualTo(240f));
+            VisualElement row = root.Q("TerminalTouchKeys");
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.childCount, Is.EqualTo(4));
+            foreach (VisualElement element in row.Children())
+            {
+                Assert.That(element, Is.TypeOf<Button>());
+                Assert.That(element.style.minHeight.value.value, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(element.style.minWidth.value.value, Is.GreaterThanOrEqualTo(44f));
+            }
+            _terminal.ResetWindowIdempotent(viewport, safe, viewport.size);
+            Assert.That(root.style.bottom.value.value, Is.EqualTo(10f));
+            Assert.That(row.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        [UnityTest]
+        public IEnumerator ThreeFingerTapUsesTheActiveTouchscreenAndReleasesTheInputSubscription()
+        {
+            TerminalBuildOptions original = TerminalBuildProfile.Current;
+            bool enabledBefore = UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled;
+            InputSettings input = InputSystem.settings;
+            InputSettings.BackgroundBehavior background = input.backgroundBehavior;
+            InputSettings.EditorInputBehaviorInPlayMode routing = input.editorInputBehaviorInPlayMode;
+            Touchscreen previous = Touchscreen.current;
+            Touchscreen screen = null;
+            try
+            {
+                // Input System routes pointer events to the Editor when the batch Game View lacks focus.
+                input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                screen = InputSystem.AddDevice<Touchscreen>();
+                TerminalBuildOptions settings = TerminalBuildOptions.Unrestricted;
+                settings.OpenGestures |= OpenGestures.ThreeFingerTap;
+                TerminalBuildProfile.Current = settings;
+                yield return SpawnClosedTerminal("Packs/Themes/Medium.asset");
+                yield return null;
+                Assert.That(UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled, Is.True);
+                QueueTouches(UnityEngine.InputSystem.TouchPhase.Began);
+                yield return null;
+                int active = 0;
+                foreach (UnityEngine.InputSystem.EnhancedTouch.Touch contact in UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches)
+                {
+                    if (ReferenceEquals(contact.finger.screen, screen) && contact.inProgress)
+                    {
+                        ++active;
+                    }
+                }
+                Assert.That(active, Is.EqualTo(3), "All three queued contacts must reach the player before release");
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+                QueueTouches(UnityEngine.InputSystem.TouchPhase.Ended);
+                yield return null;
+                yield return null;
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall));
+                _terminal.enabled = false;
+                Assert.That(UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.enabled, Is.EqualTo(enabledBefore));
+            }
+            finally
+            {
+                TerminalBuildProfile.Current = original;
+                if (screen != null && screen.added)
+                {
+                    InputSystem.RemoveDevice(screen);
+                }
+                if (previous != null && previous.added)
+                {
+                    previous.MakeCurrent();
+                }
+                input.editorInputBehaviorInPlayMode = routing;
+                input.backgroundBehavior = background;
+            }
+
+            void QueueTouches(UnityEngine.InputSystem.TouchPhase phase)
+            {
+                for (int id = 1; id <= 3; ++id)
+                {
+                    InputSystem.QueueStateEvent(
+                        screen,
+                        new TouchState
+                        {
+                            touchId = id,
+                            phase = phase,
+                            position = new Vector2(25f * id, 100f),
+                        }
+                    );
+                }
+            }
+        }
+#endif
+#endif
+
         [UnityTest]
         public IEnumerator HeaderBuildsTabsChipsAndControls()
         {
@@ -583,6 +724,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClosingCancelsDeferredActionsSearchFocus()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+            VisualElement root = _terminal._uiDocument.rootVisualElement;
+            root.Q("TerminalRoot").style.width = 390;
+            _terminal.SelectTab(TerminalTab.Actions);
+            yield return WaitForRefresh();
+            root.Q<Button>("TerminalActionsTab").Focus();
+            yield return WaitForRefresh();
+            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+            {
+                root.SendEvent(slash);
+            }
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            _terminal.Close();
+            Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
+            _terminal.SetState(TerminalState.OpenFull);
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(_terminal.SearchOwnsFocus, Is.False);
+            Assert.That(_terminal.InputOwnsFocus, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator NarrowHeaderRefitsTheSameControlsWhenTheFontChanges()
         {
             yield return SpawnOpenTerminal();
@@ -630,6 +796,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
                 Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1"), idle);
                 Assert.That(messages.tooltip, Does.Contain("messages"));
+                VisualElement editor = search.Q("unity-text-input");
+                VisualElement searchFace = search.Q("TerminalSearchFace");
+                Rect text = editor.LocalToWorld(editor.contentRect);
+                Assert.That(editor.worldBound.height, Is.GreaterThanOrEqualTo(44f), idle);
+                Assert.That(text.height, Is.GreaterThanOrEqualTo(18f), idle);
+                Assert.That(text.yMin, Is.GreaterThan(searchFace.worldBound.yMin), idle);
+                Assert.That(text.yMax, Is.LessThan(searchFace.worldBound.yMax), idle);
                 AssertHeaderLayoutClean(header);
                 search.value = "check";
                 yield return WaitForRefresh();
@@ -724,31 +897,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(root.Q("JumpToLatestButton").Q<Label>("TerminalControlText").text, Is.EqualTo("Jump to latest"));
             Assert.That(header.Q("LogSeverities").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f));
-        }
-
-        [UnityTest]
-        public IEnumerator ClosingCancelsDeferredActionsSearchFocus()
-        {
-            yield return SpawnOpenTerminal();
-            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
-            VisualElement root = _terminal._uiDocument.rootVisualElement;
-            root.Q("TerminalRoot").style.width = 390;
-            _terminal.SelectTab(TerminalTab.Actions);
-            yield return WaitForRefresh();
-            root.Q<Button>("TerminalActionsTab").Focus();
-            yield return WaitForRefresh();
-            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
-            {
-                root.SendEvent(slash);
-            }
-            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
-            _terminal.Close();
-            Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed));
-            _terminal.SetState(TerminalState.OpenFull);
-            yield return WaitForRefresh();
-            yield return WaitForRefresh();
-            Assert.That(_terminal.SearchOwnsFocus, Is.False);
-            Assert.That(_terminal.InputOwnsFocus, Is.True);
         }
 
         [UnityTest]
@@ -1143,6 +1291,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator NarrowTerminalSuggestionStaysInsideTheValidationBar()
+        {
+            yield return SpawnOpenTerminal();
+            Assert.That(Terminal.Shell.AddCommand("spawn", _ => { }), Is.True);
+            VisualElement panel = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            _terminal._commandInput.value = "spwan goblin";
+            foreach (int width in new[] { 300, 390, 479, 480 })
+            {
+                panel.style.width = width;
+                yield return WaitForRefresh();
+                CheckResponsiveControl(panel, panel.Q("CommandValidation"), panel.Q<Button>("CommandValidationSuggestion"), width);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SearchKeepsTheRowInkAndAdaptsToClassicThemeChanges()
         {
             yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
@@ -1263,6 +1426,33 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         Assert.That(error.resolvedStyle.backgroundColor.a, Is.EqualTo(terminal.a < surface.a ? 1f : 0f), theme);
                     }
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TimestampFitsBeforeSeverityAtEveryTextSize()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Buffer.HandleLog("check the warning glyph", string.Empty, TerminalLogType.Warning);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = 480f;
+            yield return WaitForRows(1);
+
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                _terminal.SetTextSize(size);
+                yield return WaitForRefresh();
+                ResolveStyles(root);
+                Label stamp = root.Q<Label>("TerminalLogTime");
+                Label glyph = stamp.parent.Q<Label>("TerminalLogGlyph");
+                Assert.That(stamp.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(stamp.text.Length, Is.EqualTo(12));
+                Assert.That(glyph.text, Is.EqualTo("▲"));
+                float width = stamp.MeasureTextSize(stamp.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                Assert.That(width, Is.GreaterThan(0f), size.ToString());
+                Assert.That(stamp.contentRect.width + 0.5f, Is.GreaterThanOrEqualTo(width), size.ToString());
+                Assert.That(glyph.worldBound.xMin - stamp.worldBound.xMax, Is.GreaterThanOrEqualTo(3f), size.ToString());
             }
         }
 
@@ -2014,6 +2204,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             List<Label> active = arguments[1].Query<Label>(className: "completion-signature-part").ToList();
             Assert.AreEqual(3, typed.Count, $"{theme}: an argument draws its name, type and suffix");
             Assert.AreEqual(3, active.Count, $"{theme}: an argument draws its name, type and suffix");
+            Assert.That(active[1].worldBound.xMin - active[0].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the type");
+            Assert.That(active[2].worldBound.xMin - active[1].worldBound.xMax, Is.GreaterThanOrEqualTo(5f), $"{theme}: gap before the default");
+            Assert.That(typed[2].resolvedStyle.marginLeft, Is.Zero, $"{theme}: no default on a required argument");
+            Assert.That(active[2].worldBound.xMax, Is.LessThanOrEqualTo(arguments[1].worldBound.xMax + 0.5f), $"{theme}: default inside the argument");
 
             Color32 ink = ReadThemeColor(terminalRoot, roles.Ink);
             Color32 onFill = ReadThemeColor(terminalRoot, roles.OnFill);

@@ -358,6 +358,55 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(request, Is.True, "The end grew after the key, so the view has to be taken to the new one");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ResizingCanClampThePreviousPinBeforeTheNewExtentSettles(bool newLogs)
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.Detach(24f, 209f);
+            follower.Detach(209f, 209f);
+            Assert.That(follower.Observe(209f, 209f, false), Is.False);
+
+            Assert.That(follower.Observe(194f, 227f, newLogs, resized: true), Is.True);
+            Assert.That(follower.Detached, Is.False);
+            follower.Pin(227f);
+            Assert.That(follower.Observe(227f, 227f, false), Is.False);
+            Assert.That(follower.Observe(194f, 227f, true), Is.False, "A later scroll still detaches");
+            Assert.That(follower.Detached, Is.True);
+        }
+
+        [Test]
+        public void UserScrollingDuringAResizeWinsOverThePin()
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.CancelRowRequest();
+            Assert.That(follower.Observe(Extent - 20f, Extent + 32f, true, resized: true), Is.False);
+            Assert.That(follower.Detached, Is.True);
+
+            follower.Detach(Extent, Extent);
+            follower.Detach(10f, Extent);
+            Assert.That(follower.Observe(10f, Extent + 32f, true, resized: true), Is.False);
+            Assert.That(follower.Detached, Is.True, "Page Up still belongs to the reader");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void JumpingFromADetachedTraceFollowsTheNextResize(bool newLogs)
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.Detach(24f, 209f);
+            Assert.That(follower.Detached, Is.True);
+
+            // Ctrl+End reached the bottom. Layout can change the range before the next refresh.
+            follower.Detach(209f, 209f);
+            Assert.That(follower.Observe(209f, 227f, newLogs), Is.True);
+            Assert.That(follower.Detached, Is.False);
+            follower.Pin(227f);
+            Assert.That(follower.Observe(227f, 227f, false), Is.False);
+            Assert.That(follower.Observe(150f, 227f, true), Is.False);
+            Assert.That(follower.Detached, Is.True, "Scrolling back up must still leave the tail");
+        }
+
         [Test]
         public void AParkOnePageFromTheEndStillDetaches()
         {

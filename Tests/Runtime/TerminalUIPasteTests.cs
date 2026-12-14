@@ -199,6 +199,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 #if UNITY_2022_1_OR_NEWER
             _terminal._commandInput.cursorIndex = 6;
             _terminal._commandInput.selectIndex = 6;
+#else
+            _terminal._commandInput.SelectRange(6, 6);
 #endif
             yield return SendKey(KeyCode.C, EventModifiers.Control);
             yield return null;
@@ -214,7 +216,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _terminal._commandInput.selectIndex = selectIndex;
             _terminal._commandInput.cursorIndex = cursorIndex;
 #else
-            Assert.Ignore("2021.3 exposes the caret getters only; the engine owns placement");
+            _terminal._commandInput.SelectRange(cursorIndex, selectIndex);
 #endif
         }
 

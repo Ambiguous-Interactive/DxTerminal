@@ -486,6 +486,7 @@
 .terminal-root--narrow .terminal-search .terminal-button,
 .terminal-root--narrow .terminal-severities .terminal-button,
 .terminal-root--narrow .input-container .terminal-button,
+.terminal-root--narrow .terminal-help-select-button,
 .terminal-root--narrow .autocomplete-popup .terminal-button {
     min-width: 44px;
     min-height: 44px;
@@ -669,7 +670,8 @@
 .terminal-root--narrow .terminal-header .terminal-search-field > #unity-text-input {
     border-width: 0;
     background-color: transparent;
-    padding: 0 8px;
+    /* The empty field draws its caret at the top of the content box. Keep it inside the 28 px face. */
+    padding: 12px 8px;
 }
 
 .terminal-root--narrow .terminal-search-field > .terminal-search-hint {
@@ -752,6 +754,7 @@
 }
 
 .completion-suggestions {
+    min-width: 0;
     align-self: stretch;
     flex-grow: 1;
     flex-shrink: 1;
@@ -764,6 +767,42 @@
     padding: 3px 5px;
 }
 
+.terminal-root--narrow .completion-body {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.terminal-root--narrow .completion-details {
+    width: 100%;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+
+.terminal-root--narrow .completion-keys,
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+.terminal-root--narrow .completion-detail-title,
+.terminal-root--narrow .completion-detail-description {
+    min-height: 0;
+    flex-grow: 1;
+}
+
+.terminal-root--narrow .completion-row {
+    height: 44px;
+}
+
+.terminal-root--narrow .completion-argument-inactive,
+.palette-root--narrow .completion-argument-inactive {
+    display: none;
+}
+
+.completion-keys,
+.completion-signature-name,
 .completion-detail-title,
 .completion-detail-description,
 .completion-signature-part,
@@ -813,24 +852,52 @@
     color: var(--dxt-ink);
 }
 
+.terminal-root--narrow .completion-signature-name,
+.palette-root--narrow .completion-signature-name {
+    max-width: 40%;
+}
+
 .completion-signature-name {
+    min-width: 0;
+    flex-shrink: 1;
     -unity-font-style: bold;
     margin-right: 5px;
 }
 
 .completion-signature-argument {
-    margin-right: 3px;
+    min-width: 0;
+    overflow: hidden;
+    margin-right: 5px;
+    padding: 0 3px;
     border-width: 1px;
     border-color: transparent;
     border-radius: 3px;
 }
 
 .completion-signature-part {
+    min-width: 0;
+    flex-shrink: 1;
     margin: 0;
     padding: 0;
 }
 
+/* UI Toolkit can drop spaces at the edges of adjacent labels. */
+.completion-argument-name {
+    max-width: 46%;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.completion-argument-default {
+    max-width: 30%;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+/* Keep the current argument legible before allocating space to the other hints. */
 .completion-argument-active {
+    flex-shrink: 0;
+    max-width: 72%;
     background-color: var(--dxt-selection);
     border-color: var(--dxt-selection-line);
 }
@@ -1058,6 +1125,28 @@
     background-color: var(--dxt-surface);
 }
 
+.terminal-root--narrow .terminal-validation,
+.palette-root--narrow .terminal-validation {
+    flex-wrap: wrap;
+}
+
+.terminal-root--narrow .terminal-validation-chip,
+.palette-root--narrow .terminal-validation-chip {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    margin: 2px 0;
+    white-space: normal;
+}
+
+.terminal-root--narrow .terminal-validation-hint,
+.palette-root--narrow .terminal-validation-hint {
+    max-width: 100%;
+    margin-left: 0;
+    white-space: normal;
+}
+
 .terminal-validation--error {
     border-top-color: var(--dxt-error-line);
 }
@@ -1115,7 +1204,9 @@
 }
 
 .terminal-validation-hint {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
     margin-left: 8px;
     color: var(--dxt-ink-muted);
     font-size: 11px;
@@ -1167,7 +1258,9 @@
 }
 
 .terminal-log-row__time {
-    flex-basis: 96px;
+    flex-basis: auto;
+    min-width: 96px;
+    margin-right: 4px;
     flex-shrink: 0;
     padding-top: 1px;
     color: var(--dxt-ink-muted);
@@ -1290,6 +1383,13 @@
     padding: 0;
 }
 
+.terminal-button {
+    margin: 4px 2px;
+    padding: 0 4px;
+    border-radius: 4px;
+    border-width: 0;
+}
+
 .terminal-help-card {
     flex-grow: 1;
     flex-shrink: 1;
@@ -1348,7 +1448,8 @@
     color: var(--dxt-ink-muted);
 }
 
-.terminal-help-select-button:hover {
+.terminal-help-select-button:hover,
+.terminal-help-select-button:active {
     background-color: var(--dxt-hover);
     color: var(--dxt-ink);
 }
@@ -1401,13 +1502,6 @@
     background-color: var(--dxt-surface);
     white-space: normal;
     padding: 2px 4px;
-}
-
-.terminal-button {
-    margin: 4px 2px;
-    padding: 0 4px;
-    border-radius: 4px;
-    border-width: 0;
 }
 
 .terminal-header-controls .terminal-control-text,
@@ -1744,6 +1838,8 @@
 /* -- Command palette -- */
 
 .palette-panel {
+    flex-shrink: 0;
+    max-height: 100%;
     background-color: var(--dxt-surface);
     border-color: var(--dxt-line);
     border-width: 1px;
@@ -1752,6 +1848,7 @@
 }
 
 .palette-input-container {
+    flex-shrink: 0;
     flex-direction: row;
     align-items: center;
     height: 44px;
@@ -1841,6 +1938,8 @@
 }
 
 .palette-results {
+    min-height: 0;
+    flex-shrink: 1;
     margin-top: 4px;
     background-color: transparent;
 }
@@ -2001,12 +2100,24 @@
 }
 
 .palette-footer {
+    white-space: normal;
+    flex-shrink: 0;
     min-height: 24px;
     margin: 6px 0 0 0;
     padding: 0 2px;
     font-size: 11px;
     -unity-text-align: middle-left;
     color: var(--dxt-ink-muted);
+}
+
+.palette-root--narrow .palette-input-container {
+    /* Keep the target inside the 1 px ring. */
+    min-height: 46px;
+}
+
+.palette-root--narrow .palette-input {
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .palette-root--narrow .palette-panel {
@@ -2021,6 +2132,7 @@
 }
 
 /* Focus is an accent ring, never the selection fill: status glyphs sit on chips (#472 rule 2). */
+.terminal-help-select-button:focus,
 .terminal-log-row__trace-actions .terminal-button:focus,
 .terminal-header .terminal-button:focus,
 .terminal-search .terminal-button:focus,
@@ -2902,6 +3014,63 @@
     font-size: 15px;
     padding-right: 0;
     height: 22px;
+}
+
+.terminal-touch-keys {
+    flex-direction: row;
+    flex-shrink: 0;
+    padding: 2px;
+    background-color: var(--dxt-surface);
+}
+
+.terminal-touch-keys .terminal-button {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    color: var(--dxt-ink-body);
+    font-size: 12px;
+}
+
+.terminal-touch-keys .terminal-button .terminal-control-text {
+    flex-grow: 1;
+    border-width: 1px;
+    border-radius: 5px;
+    border-color: var(--dxt-line);
+    background-color: var(--dxt-surface-raised);
+}
+
+.terminal-touch-keys .terminal-button:active .terminal-control-text,
+.terminal-touch-keys .terminal-button:hover .terminal-control-text {
+    color: var(--dxt-ink);
+    border-color: var(--dxt-accent);
+    background-color: var(--dxt-hover);
+}
+
+.terminal-corner-button {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    font-size: 20px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    color: var(--dxt-on-accent);
+    background-color: var(--dxt-accent);
+    background-image: none;
+}
+
+.terminal-corner-button:active {
+    color: var(--dxt-accent);
+    background-color: var(--dxt-surface);
 }
 
 .terminal-watches-hud {
