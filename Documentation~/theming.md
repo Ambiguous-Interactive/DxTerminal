@@ -70,9 +70,14 @@ DxTerminal keeps the text you enter. The font determines what you see. The packa
 copying the line preserves the original character.
 
 1. Import a font that contains the characters your game uses and that Unity can render on the target platform.
-2. Select **Assets > Create > DxTerminal > Font Pack**. Add the font to **Fonts**.
+2. Select **Assets > Create > DxTerminal > Font Pack**. Add your main font to **Fonts**. To fill gaps, assign a second font to **Symbols**. Leave **Symbols** empty to keep the
+   platform defaults.
 3. In the Terminal UI inspector, select that pack and font. In Play Mode, `list-fonts` shows the names accepted by `set-font`.
 4. Paste a representative string into the input and log the same string in a player build. Check both surfaces. Test joined emoji and flags as complete sequences.
+
+For example, use JetBrains Mono as the main font and assign `B612Mono-Regular.ttf` to **Symbols**. At the Developer tier, run `log-terminal Sky ☀ ☁` to check the sun and cloud in
+the log. Neither font contains the rocket. Use a font with U+1F680 for that character. The first missing symbol can allocate a dynamic atlas. This leaves the project's panel
+settings unchanged.
 
 A font with individual symbols may still lack the combined glyph or its color layers. Use a text label alongside any symbol that conveys important information.
 

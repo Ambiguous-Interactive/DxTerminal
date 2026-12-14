@@ -550,6 +550,7 @@
         private bool _isAnimating;
 
         private VisualElement _terminalContainer;
+        private readonly TerminalGlyphFallback _glyphFallback = new();
         private ScrollView _logScrollView;
         private VisualElement _logHost;
         private ListView _logList;
@@ -2684,6 +2685,7 @@
          */
         internal void TeardownUI()
         {
+            _glyphFallback.Clear();
             _terminalContainer = null;
             _logScrollView = null;
             _pendingLogSelection = null;
@@ -2920,6 +2922,7 @@
             RefreshCompletion();
             RefreshValidation();
 
+            _glyphFallback.ObserveInput(_terminalContainer, _commandInput.value);
             bool inputOwnsFocus = InputOwnsFocus;
             _commandInputHighlight?.Refresh(
                 _commandInput.value,
@@ -3480,6 +3483,25 @@
             if (_watchesView != null)
             {
                 _watchesView.HudRoot.style.unityFontDefinition = definition;
+            }
+            if (_glyphFallback.SetFonts(font, _fontPack != null ? _fontPack._emojiFallback : null))
+            {
+                // A pack swap can change fallback coverage without changing the primary font.
+                ++_logPaletteVersion;
+#if UNITY_6000_0_OR_NEWER
+                // The Inspector can remove the font before LateUpdate binds the rows again.
+                VisualElement content = _logScrollView?.contentContainer;
+                if (content != null)
+                {
+                    for (int i = 0; i < content.childCount; ++i)
+                    {
+                        if (content[i] is TerminalLogRow row)
+                        {
+                            row.Field.UseSymbolFont(false);
+                        }
+                    }
+                }
+#endif
             }
         }
 
@@ -6268,6 +6290,12 @@
 
         private void ApplyLogRichContent(LogTextField logText, LogItem logItem, string echoMonoTag, bool sequenceChanged)
         {
+#if UNITY_6000_0_OR_NEWER
+            logText.UseSymbolFont(_glyphFallback.ObserveText(_terminalContainer, logItem.message));
+#else
+            _glyphFallback.ObserveText(_terminalContainer, logItem.message);
+#endif
+            _glyphFallback.ObserveText(_terminalContainer, logItem.stackTrace);
             if (logItem.HelpCard != null)
             {
                 logText.SetHelpCard(logItem.HelpCard, _syntaxPalette, _logFilter.Query, sequenceChanged);
@@ -6523,6 +6551,10 @@
 
             private VisualElement _textInputContainer;
             private VisualElement _nativeText;
+#if UNITY_6000_0_OR_NEWER
+            private StyleEnum<TextGeneratorType> _originalGenerator;
+            private bool _usingSymbols;
+#endif
             private StyleColor _logInk = StyleKeyword.Null;
             private bool _showingMatches;
             private Label _echoHighlight;
@@ -6764,6 +6796,34 @@
                 _echoHighlight.style.width = content.width;
                 _echoHighlight.style.height = content.height;
             }
+
+#if UNITY_6000_0_OR_NEWER
+            public void UseSymbolFont(bool needed)
+            {
+                if (needed == _usingSymbols)
+                {
+                    return;
+                }
+
+                EnsureTextInputReferences();
+                if (_nativeText == null)
+                {
+                    return;
+                }
+
+                // Advanced text skips the private symbol face when the platform lacks the glyph.
+                if (needed)
+                {
+                    _originalGenerator = _nativeText.style.unityTextGenerator;
+                    _nativeText.style.unityTextGenerator = TextGeneratorType.Standard;
+                }
+                else
+                {
+                    _nativeText.style.unityTextGenerator = _originalGenerator;
+                }
+                _usingSymbols = needed;
+            }
+#endif
 
             private void EnsureTextInputReferences()
             {
