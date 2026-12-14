@@ -620,10 +620,39 @@
         }
 #endif
 
+        private static void AssertCommandInk(TerminalSurfaceCapture.CapturedFrame plain, TerminalSurfaceCapture.CapturedFrame hidden, Rect field, float panelWidth)
+        {
+            Assert.That(hidden.Width, Is.EqualTo(plain.Width));
+            Assert.That(hidden.Height, Is.EqualTo(plain.Height));
+            float scale = plain.Width / panelWidth;
+            int left = Mathf.Clamp(Mathf.FloorToInt(field.xMin * scale), 0, plain.Width);
+            int right = Mathf.Clamp(Mathf.CeilToInt(field.xMax * scale), 0, plain.Width);
+            int top = Mathf.Clamp(Mathf.FloorToInt(field.yMin * scale), 0, plain.Height);
+            int bottom = Mathf.Clamp(Mathf.CeilToInt(field.yMax * scale), 0, plain.Height);
+            int columns = 0;
+            for (int x = left; x < right; ++x)
+            {
+                for (int y = top; y < bottom; ++y)
+                {
+                    int index = (plain.Height - 1 - y) * plain.Width + x;
+                    Color32 backdrop = hidden.Pixels[index];
+                    int rgb = (backdrop.r << 16) | (backdrop.g << 8) | backdrop.b;
+                    if (MaxInvarianceChannelDelta < InkDelta(plain.Pixels[index], rgb))
+                    {
+                        ++columns;
+                        break;
+                    }
+                }
+            }
+            Assert.That(columns, Is.GreaterThanOrEqualTo(60), "A blinking caret or a change outside the field cannot stand in for native command text.");
+        }
+
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
         {
             yield return SpawnTerminal(useEditorDefaults: true);
+            // The open animation can still be moving the field after it accepts focus.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForTerminalInputVisible();
             Assert.That(_terminal.CurrentTheme, Is.EqualTo("dx-dark-theme"));
@@ -649,6 +678,9 @@
             {
                 yield return SettleRenders();
                 yield return SelectTextRange(field, caret, caret);
+                ClearCaptureTarget(target);
+                yield return SettleRenders();
+                Rect bounds = field.worldBound;
                 Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                 VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
                 Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--dxt-syn-number"), out Color number), Is.True);
@@ -668,14 +700,21 @@
                 nativeText.style.color = StyleKeyword.Null;
                 try
                 {
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
                     Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Positive);
                     CaptureOutcome plain = FinishCapture(scenario + "-plain", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(plain);
                     Assert.That(TerminalSurfaceCapture.DescribeFrameMismatch(plain.Frame.Value, highlighted.Frame.Value, MaxInvarianceChannelDelta), Is.Not.Null);
 
                     nativeText.style.color = Color.clear;
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
+                    Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Zero);
                     CaptureOutcome hidden = FinishCapture(scenario + "-hidden", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(hidden);
                     Assert.That(
@@ -683,6 +722,7 @@
                         Is.Not.Null,
                         "The native text draws when the overlay hides (#497)"
                     );
+                    AssertCommandInk(plain.Frame.Value, hidden.Frame.Value, bounds, field.panel.visualTree.worldBound.width);
                 }
                 finally
                 {

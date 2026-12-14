@@ -1239,6 +1239,63 @@
         }
 
         [UnityTest]
+        public IEnumerator ResizingPreservesTheFocusedErrorUntilTheUserJumpsToLatest()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Log("Starting");
+            Terminal.Buffer.HandleLog("Missing target", "  at EnemyBrain.Tick ()", TerminalLogType.Error);
+            for (int i = 0; i < 10; ++i)
+            {
+                Terminal.Log("frame " + i.ToString(CultureInfo.InvariantCulture));
+            }
+
+            yield return WaitForDrawnCount(12, "The short log shows the error and the lines below it");
+            ScrollView view = LogView();
+            view.style.minWidth = 520f;
+            view.style.minHeight = 600f;
+            yield return Settle();
+            VisualElement error = LogContent()[1];
+            TextField message = error.Q<TextField>();
+            message.Focus();
+            yield return Settle();
+            Assert.That(error.ClassListContains("terminal-log-row--expanded"), Is.True);
+            Assert.That(view.verticalScroller.highValue, Is.LessThanOrEqualTo(Tolerance));
+
+            view.style.minHeight = 0f;
+            view.style.maxHeight = 160f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            Assert.That(message.worldBound.yMin, Is.GreaterThanOrEqualTo(view.contentViewport.worldBound.yMin - 1f));
+            Button copy = error.Q<Button>("TerminalLogCopyTrace");
+            Assert.That(copy.worldBound.yMax, Is.LessThanOrEqualTo(view.contentViewport.worldBound.yMax + 1f));
+            Assert.That(copy.worldBound.height, Is.Positive);
+
+            Scroller bar = view.verticalScroller;
+            StringBuilder positions = new();
+            void RecordOffset(float value)
+            {
+                positions.Append($" frame {Time.frameCount} at {value}/{bar.highValue}");
+            }
+
+            bar.valueChanged += RecordOffset;
+            using (KeyDownEvent end = KeyDownEvent.GetPooled('\0', KeyCode.End, EventModifiers.Control))
+            {
+                _terminal._uiDocument.rootVisualElement.SendEvent(end);
+            }
+
+            yield return Settle();
+            RecordOffset(bar.value);
+            positions.Append(" before resize.");
+            view.style.maxHeight = 120f;
+            yield return RequireLaidOutLog();
+            yield return Settle();
+            bar.valueChanged -= RecordOffset;
+            Assert.That(bar.value, Is.EqualTo(bar.highValue).Within(Tolerance), $"Ctrl+End should follow the tail.{positions}");
+            Assert.That(LogViewportProbe.VisibleField(view, error), Is.Null, "The previous focus must not override an explicit scroll");
+        }
+
+        [UnityTest]
         public IEnumerator ResizingKeepsTheCurrentHitInViewUntilTheUserScrolls()
         {
             yield return SpawnOpenTerminal();

@@ -100,6 +100,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void SetupOnlyOffersTheCommandSampleAtAnUnusedPath()
+        {
+            const string Commands = "Typed Command Builder Examples";
+            string unused = Path.Combine(Application.dataPath, System.Guid.NewGuid().ToString("N"));
+            Assert.That(TerminalSetupWindow.CanImportCommands("Shader example", false, unused), Is.False);
+            Assert.That(TerminalSetupWindow.CanImportCommands(Commands, false, unused), Is.True);
+            Assert.That(TerminalSetupWindow.CanImportCommands(Commands, true, unused), Is.False);
+            Assert.That(TerminalSetupWindow.CanImportCommands(Commands, false, Application.dataPath), Is.False);
+            Assert.That(TerminalSetupWindow.CanImportCommands(Commands, false, "ProjectSettings/ProjectVersion.txt"), Is.False);
+            Assert.That(TerminalSetupWindow.CanImportCommands(Commands, false, string.Empty), Is.False);
+        }
+
+        [Test]
         public void OpeningTheWindowPreviewsAThemeWithoutWritingSettingsOrImportingSamples()
         {
             Object[] before = PlayerSettings.GetPreloadedAssets();
@@ -120,7 +133,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                         if (string.Equals(sample.displayName, "Typed Command Builder Examples", System.StringComparison.Ordinal))
                         {
                             found = true;
-                            bool available = !sample.isImported && !Directory.Exists(sample.importPath);
+                            bool available = !sample.isImported && !Directory.Exists(sample.importPath) && !File.Exists(sample.importPath);
                             Assert.That(samples.enabledSelf, Is.EqualTo(available));
                             break;
                         }

@@ -225,8 +225,9 @@ and wait for wallstop. Review feedback lags the head (Bugbot names the commit it
 - **Zero flaky tests.** Fully investigate every red check and failed test, including intermittent failures and failures that pass on rerun. Preserve the first failure evidence and
   record the root cause, the durable fix, and verification against the affected environment. Keep unresolved failures open with evidence and an owning task. A retry, skip, or
   quarantine alone cannot close an investigation. Follow the [failure investigation procedure](./skills/run-terminal-tests/SKILL.md#investigating-red-checks).
-- Pure-logic suites are EditMode tests under `Tests/Editor/`; UI/allocation/player-adjacent suites stay PlayMode under `Tests/Runtime/`. Command-behavior tests are data-driven over
-  the facades. House style and the EditMode-safe screen: [run-terminal-tests](./skills/run-terminal-tests/SKILL.md).
+- Pure logic runs in EditMode under `Tests/Editor/`. Runtime UI, allocation and player tests run in PlayMode under `Tests/Runtime/`. Editor-only inspectors can mount a panel in
+  EditMode to test serialized bindings, Undo and layout. See the [suite placement rules](./skills/run-terminal-tests/SKILL.md#layout). Command-behavior tests are data-driven over
+  the facades.
 
 ## Planning and progress
 

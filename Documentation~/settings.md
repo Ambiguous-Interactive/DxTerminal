@@ -27,6 +27,11 @@ the terminal.
 
 For the optional Run button and custom size and close labels from 1.0.x, see [window controls](migration.md#window-controls).
 
+## Try settings during Play Mode
+
+On the running terminal, expand **Play Mode overrides** to try a different hint mode or adjust the log buffer. Leave **Track Changes In Editor** enabled. These controls edit the
+running component and leave the asset alone. A UI rebuild reapplies the assigned or project asset. Edit the asset to keep a change for the next run.
+
 ## Defaults
 
 | Setting                       | Default                    | When to change it                                                                            |

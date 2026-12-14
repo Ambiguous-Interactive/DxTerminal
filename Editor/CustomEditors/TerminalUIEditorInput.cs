@@ -17,33 +17,55 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
     public sealed partial class TerminalUIEditor
     {
+        internal static bool TryRecordQuickLaunch(CommandPaletteUI palette, Object owner, string shortcut)
+        {
+            if (palette == null || owner == null || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                return false;
+            }
+
+            // A locked inspector can outlive the settings assignment shown beside Record.
+            TerminalSettings settings = palette.ResolveShortcutSettings();
+            Object current = settings == null ? palette : settings;
+            if (owner != current)
+            {
+                return false;
+            }
+
+            if (settings == null)
+            {
+                Save(palette, "Record Quick launch shortcut", () =>
+                {
+                    palette.toggleHotkey = shortcut;
+                });
+            }
+            else
+            {
+                Save(settings, "Record shared Quick launch shortcut", () =>
+                {
+                    settings.paletteToggleHotkey = shortcut;
+                });
+            }
+            return true;
+        }
+
         internal static void AddPaletteShortcut(VisualElement parent, CommandPaletteUI palette, string label, string name)
         {
             TerminalSettings settings = palette.ResolveShortcutSettings();
+            Object owner = settings == null ? palette : settings;
             _ = new TerminalShortcutField(
                 parent,
                 label,
                 name,
                 () =>
                 {
-                    return settings == null ? palette.toggleHotkey : settings.paletteToggleHotkey;
+                    return owner == null ? string.Empty
+                        : settings == null ? palette.toggleHotkey
+                        : settings.paletteToggleHotkey;
                 },
                 value =>
                 {
-                    if (settings == null)
-                    {
-                        Save(palette, "Record Quick launch shortcut", () =>
-                        {
-                            palette.toggleHotkey = value;
-                        });
-                    }
-                    else
-                    {
-                        Save(settings, "Record shared Quick launch shortcut", () =>
-                        {
-                            settings.paletteToggleHotkey = value;
-                        });
-                    }
+                    TryRecordQuickLaunch(palette, owner, value);
                 }
             );
             if (settings != null)
@@ -72,31 +94,46 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return TerminalSettings.Resolve(terminal._settings);
         }
 
-        private static void AddKeyboard(VisualElement parent, TerminalUI terminal)
+        private static Component KeyboardSource(TerminalUI terminal)
         {
 #if ENABLE_INPUT_SYSTEM
             if (
                 terminal.TryGetComponent(out TerminalPlayerInputController controller)
                 && controller.enabled
+                && controller.terminal == terminal
                 && terminal.TryGetComponent(out PlayerInput player)
-                && player.actions != null
+                && player.enabled
+                && TerminalSetup.HasOpeningAction(player, controller)
             )
             {
-                InputActionMap map = player.actions.FindActionMap("DxTerminal");
-                if (map == null || map.id != TerminalPlayerInputController.PackageMapId)
-                {
-                    parent.Add(
-                        new Button(() =>
-                        {
-                            Selection.activeObject = player.actions;
-                        })
-                        {
-                            text = "Edit custom input actions",
-                        }
-                    );
-                    return;
-                }
+                // Recording overrides only affect the packaged map while it is active.
+                InputActionMap map = player.actions.FindActionMap(player.defaultActionMap);
+                return map.id == TerminalPlayerInputController.PackageMapId ? controller : player;
+            }
+#endif
+            return terminal.TryGetComponent(out TerminalKeyboardController keyboard) && keyboard.enabled && keyboard.terminal == terminal ? keyboard : null;
+        }
 
+        private static void AddKeyboard(VisualElement parent, Component source)
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (source is PlayerInput player)
+            {
+                parent.Add(
+                    new Button(() =>
+                    {
+                        Selection.activeObject = player.actions;
+                    })
+                    {
+                        text = "Edit custom input actions",
+                        name = "EditCustomActions",
+                    }
+                );
+                return;
+            }
+
+            if (source is TerminalPlayerInputController controller)
+            {
                 _ = new TerminalShortcutField(
                     parent,
                     "Toggle",
@@ -133,7 +170,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 return;
             }
 #endif
-            if (!terminal.TryGetComponent(out TerminalKeyboardController keyboard) || !keyboard.enabled)
+            if (source is not TerminalKeyboardController keyboard)
             {
                 return;
             }
@@ -177,6 +214,10 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 Button add = new(() =>
                 {
+                    if (EditorApplication.isPlayingOrWillChangePlaymode)
+                    {
+                        return;
+                    }
                     CommandPaletteUI created = Undo.AddComponent<CommandPaletteUI>(terminal.gameObject);
                     Save(created, "Add Quick launch", () =>
                     {
@@ -190,7 +231,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     text = "Add Quick launch",
                     name = "AddQuickLaunch",
                 };
-                add.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
+                TerminalEditorControls.EditModeOnly(add);
                 parent.Add(add);
                 return;
             }
@@ -198,7 +239,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             AddPaletteShortcut(parent, palette, "Quick launch", "QuickLaunch");
         }
 
-        private static void AddHints(VisualElement parent, TerminalUI terminal)
+        private static void AddHints(VisualElement parent, TerminalUI terminal, Action rebuild)
         {
             TerminalSettings settings = Settings(terminal);
             HintDisplayMode mode = settings == null ? terminal.hintDisplayMode : settings.hintDisplayMode;
@@ -216,9 +257,14 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 : settings == null ? "Changing hints creates shared project settings."
                 : $"Hints are shared through {settings.name}.";
             parent.Add(TerminalEditorStyles.Text(caption, "dx-detail"));
-            hints.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
+            TerminalEditorControls.EditModeOnly(hints);
             hints.RegisterValueChangedCallback(evt =>
             {
+                if (EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    hints.SetValueWithoutNotify(evt.previousValue);
+                    return;
+                }
                 HintDisplayMode value = (HintDisplayMode)(hints.index + 1);
                 if (legacy)
                 {
@@ -229,7 +275,8 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     return;
                 }
 
-                if (settings == null)
+                bool needsProjectSettings = settings == null;
+                if (needsProjectSettings)
                 {
                     settings = TerminalSettingsProvider.GetOrCreate();
                 }
@@ -237,12 +284,25 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 {
                     settings.hintDisplayMode = value;
                 });
+                if (needsProjectSettings)
+                {
+                    // Hints and Quick launch now read from the new default.
+                    rebuild();
+                }
             });
         }
 
-        private void AddRemainingSettings(VisualElement root, TerminalUI terminal)
+        private Action AddRemainingSettings(VisualElement root, TerminalUI terminal)
         {
             Foldout input = TerminalEditorControls.Section(root, "Input");
+            input.Add(
+                new Toggle
+                {
+                    text = "Track Changes In Editor",
+                    name = "TrackChangesInEditor",
+                    bindingPath = "_trackChangesInEditor",
+                }
+            );
             VisualElement keys = new();
             input.Add(keys);
             input.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI.keyBindings)), "Editing and navigation"));
@@ -268,6 +328,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             events.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._onOpened)), "Opened"));
             events.Add(new PropertyField(serializedObject.FindProperty(nameof(TerminalUI._onClosed)), "Closed"));
 
+            Component keyboard = null;
+            bool hadKeyboard = false;
+            CommandPaletteUI palette = null;
+            TerminalSettings assigned = null;
+            bool hadPalette = false;
             Rebuild();
             source.TrackPropertyValue(serializedObject.FindProperty(nameof(TerminalUI._settings)), current =>
             {
@@ -276,12 +341,30 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             root.RegisterCallback<AttachToPanelEvent>(evt =>
             {
                 Undo.undoRedoPerformed += Rebuild;
+                EditorApplication.projectChanged += Rebuild;
             });
             root.RegisterCallback<DetachFromPanelEvent>(evt =>
             {
                 Undo.undoRedoPerformed -= Rebuild;
+                EditorApplication.projectChanged -= Rebuild;
             });
-            _refreshInput = Rebuild;
+            return RefreshInput;
+
+            void RefreshInput()
+            {
+                // A destroyed controller compares equal to null, but its old fields still need to leave.
+                bool hasPalette = terminal.TryGetComponent(out CommandPaletteUI current);
+                if (
+                    (hadKeyboard && keyboard == null)
+                    || keyboard != KeyboardSource(terminal)
+                    || hadPalette != hasPalette
+                    || palette != current
+                    || (hasPalette && assigned != current._settings)
+                )
+                {
+                    Rebuild();
+                }
+            }
 
             void Rebuild()
             {
@@ -290,9 +373,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     return;
                 }
                 keys.Clear();
-                AddKeyboard(keys, terminal);
+                keyboard = KeyboardSource(terminal);
+                hadKeyboard = keyboard != null;
+                AddKeyboard(keys, keyboard);
+                hadPalette = terminal.TryGetComponent(out palette);
+                assigned = hadPalette ? palette._settings : null;
                 AddQuickLaunch(keys, terminal, Rebuild);
-                AddHints(keys, terminal);
+                AddHints(keys, terminal, Rebuild);
                 source.Clear();
                 if (terminal._settings != null)
                 {
@@ -306,6 +393,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                         }
                     );
                 }
+                else if (terminal.HasLegacySessionValues && EditorUtility.IsPersistent(terminal))
+                {
+                    source.Add(
+                        TerminalEditorStyles.Text("Open the prefab in Prefab Mode, select this terminal, then choose Move settings to asset and save the prefab.", "dx-detail")
+                    );
+                }
                 else if (terminal.HasLegacySessionValues)
                 {
                     TerminalEditorControls.Warning(source, "This terminal uses its original scene settings.", "Move settings to asset", "Upgrade", () =>
@@ -313,7 +406,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                         TerminalSessionUpgrade.Upgrade(terminal);
                         Rebuild();
                     });
-                    source.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
                 }
                 else
                 {

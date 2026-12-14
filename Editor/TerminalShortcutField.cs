@@ -5,6 +5,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
     using System.Globalization;
     using Input;
     using UI;
+    using UnityEditor;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -28,7 +29,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             row.Add(_keys);
             _button = new Button(() =>
             {
-                SetRecording(!_recording);
+                SetRecording(!_recording && !EditorApplication.isPlayingOrWillChangePlaymode);
             })
             {
                 name = $"Record{id}",
@@ -43,10 +44,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                     SetRecording(false);
                 }
             });
+            TerminalEditorControls.EditModeOnly(_button);
             row.Add(_button);
             _notice = TerminalEditorStyles.Text(string.Empty, "dx-detail");
             parent.Add(_notice);
             SetRecording(false);
+            Refresh();
         }
 
         internal static string Encode(KeyCode key, EventModifiers modifiers)
@@ -128,10 +131,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor
             {
                 _button.Focus();
             }
-            else
-            {
-                Refresh();
-            }
         }
 
         private void ReceiveKey(KeyDownEvent evt)
@@ -143,7 +142,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor
 
             KeyEvents.Consume(_button, evt);
             evt.StopImmediatePropagation();
-            if (evt.keyCode == KeyCode.Escape)
+            if (EditorApplication.isPlayingOrWillChangePlaymode || evt.keyCode == KeyCode.Escape)
             {
                 SetRecording(false);
                 return;
@@ -159,8 +158,9 @@ namespace WallstopStudios.DxCommandTerminal.Editor
                 _notice.text = "Try a letter, digit, punctuation, Space, Tab, arrow or F1–F12.";
                 return;
             }
-            _write(shortcut);
             SetRecording(false);
+            _write(shortcut);
+            Refresh();
         }
     }
 }

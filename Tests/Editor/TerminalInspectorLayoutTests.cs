@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 {
+#if UNITY_EDITOR
     using System.Collections;
     using System.Collections.Generic;
     using Backend;
@@ -125,6 +125,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                     Button fix = contents.Q<Button>("FixAppearance");
                     VisualElement appearance = contents.Q("Appearance");
                     Assert.That(fix, Is.Not.Null);
+                    Assert.That(fix.enabledInHierarchy, Is.True, "An Edit Mode repair is available immediately");
+                    fix.Focus();
+                    yield return null;
+                    Assert.That(contents.panel.focusController.focusedElement, Is.SameAs(fix));
+                    Assert.That(fix.resolvedStyle.borderTopColor, Is.Not.EqualTo(fix.parent.resolvedStyle.borderTopColor));
                     Assert.That(fix.worldBound.height, Is.Positive);
                     Assert.That(fix.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair button at {width} px");
                     Assert.That(fix.parent.worldBound.yMax, Is.LessThanOrEqualTo(appearance.worldBound.yMin), $"Repair notice at {width} px");
@@ -163,6 +168,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 Assert.That(contents.Q<Button>("RecordFullToggle"), Is.Not.Null);
                 Assert.That(contents.Q<Button>("AddQuickLaunch"), Is.Not.Null);
                 Assert.That(contents.Q<DropdownField>("Hints"), Is.Not.Null);
+                Assert.That(contents.Q<Button>("AddQuickLaunch").enabledSelf, Is.True);
+                Assert.That(contents.Q<DropdownField>("Hints").enabledSelf, Is.True);
                 Assert.That(contents.Q<Foldout>("Events").value, Is.False);
                 Assert.That(contents.Q<Foldout>("Session").value, Is.False);
                 contents.Q<Foldout>("Input").value = true;
@@ -183,16 +190,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
                 }
                 Undo.IncrementCurrentGroup();
                 int edit = Undo.GetCurrentGroup();
+                VisualElement cycles = contents.Q("PreviewCycles");
+                Assert.That(cycles, Is.Not.Null);
+                Assert.That(cycles.style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(cycles.Q<Toggle>("CycleThemes").value, Is.False);
+                Assert.That(cycles.Q<Toggle>("CycleFonts").value, Is.False);
+                Toggle track = contents.Q<Toggle>("TrackChangesInEditor");
+                Assert.That(track, Is.Not.Null);
+                Assert.That(track.value, Is.True);
+                Assert.That(contents.Q("Status").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                track.value = false;
                 Slider height = contents.Q<Slider>("FullHeight");
                 Assert.That(height.value, Is.EqualTo(terminal.maxHeight).Within(0.001f));
                 float before = terminal.maxHeight;
                 height.value = 0.58f;
                 yield return null;
                 Assert.That(terminal.maxHeight, Is.EqualTo(0.58f).Within(0.001f));
+                editor.serializedObject.Update();
+                Assert.That(editor.serializedObject.FindProperty("_trackChangesInEditor").boolValue, Is.False);
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(edit);
                 yield return null;
                 Assert.That(terminal.maxHeight, Is.EqualTo(before).Within(0.001f));
+                editor.serializedObject.Update();
+                Assert.That(editor.serializedObject.FindProperty("_trackChangesInEditor").boolValue, Is.True);
             }
             finally
             {
@@ -230,12 +251,265 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
         }
 
         [Test]
+        public void PackReorderingAndMatchingFontLabelsPreserveTheSelectedAsset()
+        {
+            Object previous = Selection.activeObject;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            TerminalUI terminal = TerminalSetup.Create(null);
+            TerminalThemePack themes = ScriptableObject.CreateInstance<TerminalThemePack>();
+            TerminalFontPack fonts = ScriptableObject.CreateInstance<TerminalFontPack>();
+            Font first = new() { name = "JetBrainsMono-Regular" };
+            Font second = new() { name = "JetBrains Mono" };
+            UnityEditor.Editor editor = null;
+            Host host = ScriptableObject.CreateInstance<Host>();
+            try
+            {
+                themes._themeNames.Add("alpha-theme");
+                themes._themeNames.Add("beta-theme");
+                fonts._fonts.Add(first);
+                fonts._fonts.Add(second);
+                terminal._themePack = themes;
+                terminal._fontPack = fonts;
+                terminal.SetTheme("beta-theme", persist: true);
+                terminal.SetFont(first, persist: true);
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                VisualElement contents = editor.CreateInspectorGUI();
+                // UI Toolkit only dispatches field change events on an attached panel.
+                host.Mount();
+                host.Surface.Add(contents);
+                contents.Bind(editor.serializedObject);
+                host.SetWidth(contents, 360);
+                DropdownField theme = contents.Q<DropdownField>("Theme");
+                DropdownField font = contents.Q<DropdownField>("Font");
+                Assert.That(theme.panel, Is.Not.Null);
+                Assert.That(font.panel, Is.SameAs(theme.panel));
+                Assert.That(font.choices, Is.EqualTo(new[] { "JetBrains Mono", "JetBrains Mono (2)" }));
+                font.index = 1;
+                Assert.That(terminal.CurrentFont == second, Is.True);
+                Assert.That(theme.choices, Is.EqualTo(new[] { "alpha", "beta" }));
+
+                // Select the label that is still visible between the pack edit and the next refresh.
+                themes._themeNames.Reverse();
+                fonts._fonts.Reverse();
+                theme.value = "alpha";
+                Assert.That(terminal.CurrentTheme, Is.EqualTo("alpha-theme"));
+                Assert.That(theme.choices, Is.EqualTo(new[] { "beta", "alpha" }));
+                Assert.That(theme.value, Is.EqualTo("alpha"));
+                Assert.That(font.index, Is.Zero);
+                font.index = 1;
+                Assert.That(terminal.CurrentFont == first, Is.True);
+            }
+            finally
+            {
+                host.Release();
+                Object.DestroyImmediate(editor);
+                Undo.RevertAllDownToGroup(group);
+                if (terminal != null)
+                {
+                    Object.DestroyImmediate(terminal.gameObject);
+                }
+                Object.DestroyImmediate(themes);
+                Object.DestroyImmediate(fonts);
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+                Selection.activeObject = previous;
+            }
+        }
+
+        [Test]
         public void DxCardsReflectTheShippedThemeContrast()
         {
             System.Collections.Generic.Dictionary<string, string> verdicts = ClassicThemeContrast.ReadDxVerdicts();
             Assert.That(verdicts, Has.Count.EqualTo(4));
             Assert.That(verdicts.Values, Is.All.EqualTo("✓ Passes AA"));
         }
+
+#if ENABLE_INPUT_SYSTEM
+        [TestCase("SendMessages", "ToggleSmall", false)]
+        [TestCase("BroadcastMessages", "ToggleSmall", false)]
+        [TestCase("SendMessages", "CompleteCommand", true)]
+        [TestCase("BroadcastMessages", "CompleteCommand", true)]
+        [TestCase("InvokeUnityEvents", "ToggleSmall", true)]
+        [TestCase("InvokeCSharpEvents", "CompleteCommand", false)]
+        public void OpeningActionMustReachAToggleReceiver(string notification, string action, bool needsRepair)
+        {
+            GameObject owner = new("Input notifications");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            UnityEditor.Editor editor = null;
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                controller.toggleSmallActionName = action;
+                using SerializedObject input = new(owner.GetComponent("PlayerInput"));
+                SerializedProperty mode = input.FindProperty("m_NotificationBehavior");
+                Object original = input.FindProperty("m_Actions").objectReferenceValue;
+                int selected = System.Array.IndexOf(mode.enumNames, notification);
+                Assert.That(selected, Is.GreaterThanOrEqualTo(0));
+                mode.enumValueIndex = selected;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                Button repair = editor.CreateInspectorGUI().Q<Button>("FixController");
+                Assert.That(repair != null, Is.EqualTo(needsRepair));
+                if (needsRepair)
+                {
+                    Assert.That(repair.text, Is.EqualTo("Use C# events"));
+                }
+
+                Undo.IncrementCurrentGroup();
+                int change = Undo.GetCurrentGroup();
+                TerminalSetup.RepairInput(terminal, "00000000000000000000000000000000");
+                input.Update();
+                Assert.That(mode.enumNames[mode.enumValueIndex], Is.EqualTo(needsRepair ? "InvokeCSharpEvents" : notification));
+                Assert.That(input.FindProperty("m_Actions").objectReferenceValue == original, Is.True);
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo(action));
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(change);
+                input.Update();
+                Assert.That(mode.enumValueIndex, Is.EqualTo(selected));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Undo.RevertAllDownToGroup(group);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void MissingDefaultActionsLeaveTheSceneUntouched()
+        {
+            GameObject owner = new("Missing default input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            try
+            {
+                if (!owner.TryGetComponent(out TerminalKeyboardController keyboard))
+                {
+                    keyboard = owner.AddComponent<TerminalKeyboardController>();
+                }
+                keyboard.enabled = true;
+                Component[] before = owner.GetComponents<Component>();
+                Assert.Throws<System.InvalidOperationException>(() =>
+                {
+                    TerminalSetup.RepairInput(terminal, "00000000000000000000000000000000");
+                });
+                Assert.That(owner.GetComponents<Component>(), Is.EqualTo(before));
+                Assert.That(keyboard.enabled, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [TestCase("Missing", "ToggleSmall", false)]
+        [TestCase("", "ToggleSmall", false)]
+        [TestCase("DxTerminal", "Missing", false)]
+        [TestCase("DxTerminal", "ToggleSmall", true)]
+        public void InvalidOpeningActionOffersUndoableRepair(string mapName, string actionName, bool emptyAsset)
+        {
+            GameObject owner = new("Invalid input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            ScriptableObject empty = null;
+            UnityEditor.Editor editor = null;
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                Component player = owner.GetComponent("PlayerInput");
+                using SerializedObject input = new(player);
+                SerializedProperty actions = input.FindProperty("m_Actions");
+                SerializedProperty map = input.FindProperty("m_DefaultActionMap");
+                Object shipped = actions.objectReferenceValue;
+                if (emptyAsset)
+                {
+                    empty = ScriptableObject.CreateInstance(shipped.GetType());
+                    actions.objectReferenceValue = empty;
+                }
+                map.stringValue = mapName;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                controller.toggleSmallActionName = actionName;
+
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                VisualElement contents = editor.CreateInspectorGUI();
+                Assert.That(contents.Q<Button>("RecordToggle"), Is.Null);
+                Button repair = contents.Q<Button>("FixController");
+                Assert.That(repair, Is.Not.Null);
+                Assert.That(repair.text, Is.EqualTo("Use default actions"));
+                Undo.IncrementCurrentGroup();
+                int group = Undo.GetCurrentGroup();
+                TerminalSetup.RepairInput(terminal);
+                input.Update();
+                Assert.That(actions.objectReferenceValue == shipped, Is.True);
+                Assert.That(map.stringValue, Is.EqualTo("DxTerminal"));
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo("ToggleSmall"));
+                VisualElement repaired = editor.CreateInspectorGUI();
+                Assert.That(repaired.Q<Button>("FixController"), Is.Null);
+                Assert.That(repaired.Q<Button>("RecordToggle"), Is.Not.Null);
+
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(group);
+                input.Update();
+                Assert.That(actions.objectReferenceValue == (emptyAsset ? empty : shipped), Is.True);
+                Assert.That(map.stringValue, Is.EqualTo(mapName));
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo(actionName));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(empty);
+            }
+        }
+
+        [Test]
+        public void RepairKeepsCustomActionsWithABoundOpeningAction()
+        {
+            GameObject owner = new("Custom input actions");
+            owner.SetActive(false);
+            TerminalUI terminal = owner.AddComponent<TerminalUI>();
+            Object custom = null;
+            UnityEditor.Editor editor = null;
+            try
+            {
+                TerminalSetup.RepairInput(terminal);
+                Undo.FlushUndoRecordObjects();
+                TerminalPlayerInputController controller = owner.GetComponent<TerminalPlayerInputController>();
+                using SerializedObject input = new(owner.GetComponent("PlayerInput"));
+                SerializedProperty actions = input.FindProperty("m_Actions");
+                custom = Object.Instantiate(actions.objectReferenceValue);
+                actions.objectReferenceValue = custom;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                controller.toggleSmallActionName = "ToggleFull";
+
+                editor = UnityEditor.Editor.CreateEditor(terminal);
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("FixController"), Is.Null);
+                controller.enabled = false;
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("RecordToggle"), Is.Null);
+                TerminalSetup.RepairInput(terminal);
+                Assert.That(editor.CreateInspectorGUI().Q<Button>("RecordToggle"), Is.Not.Null);
+                input.Update();
+                Assert.That(controller.enabled, Is.True);
+                Assert.That(actions.objectReferenceValue == custom, Is.True);
+                Assert.That(controller.toggleSmallActionName, Is.EqualTo("ToggleFull"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(custom);
+            }
+        }
+#endif
 
         [Test]
         public void InputRepairCanBeUndoneAndReusesInstalledControllers()
@@ -280,6 +554,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             finally
             {
                 Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void RecordingQuickLaunchChecksTheCurrentShortcutOwner()
+        {
+            GameObject owner = new("Quick launch shortcuts");
+            owner.SetActive(false);
+            TerminalSettings shared = ScriptableObject.CreateInstance<TerminalSettings>();
+            try
+            {
+                CommandPaletteUI palette = owner.AddComponent<CommandPaletteUI>();
+                palette.toggleHotkey = "ctrl+j";
+                shared.paletteToggleHotkey = "ctrl+n";
+                palette._settings = shared;
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f4"), Is.False);
+                Assert.That(palette.toggleHotkey, Is.EqualTo("ctrl+j"));
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f5"), Is.True);
+                Assert.That(shared.paletteToggleHotkey, Is.EqualTo("f5"));
+
+                palette._settings = null;
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, shared, "f6"), Is.False);
+                Assert.That(shared.paletteToggleHotkey, Is.EqualTo("f5"));
+                Assert.That(TerminalUIEditor.TryRecordQuickLaunch(palette, palette, "f7"), Is.True);
+                Assert.That(palette.toggleHotkey, Is.EqualTo("f7"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(shared);
             }
         }
 
@@ -790,5 +1094,5 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             }
         }
     }
-}
 #endif
+}

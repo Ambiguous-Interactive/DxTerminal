@@ -101,7 +101,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _root.RegisterCallback<FocusInEvent>(RequestFocusScroll);
             _cardsScroll.RegisterCallback<NavigationMoveEvent>(MoveBetweenFields, TrickleDown.TrickleDown);
             _sidebar.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
-            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
+            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(HandleCardsViewport);
+            _cards.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             parent.Add(_root);
         }
 
@@ -378,6 +379,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
+        private void HandleCardsViewport(GeometryChangedEvent evt)
+        {
+            float height = evt.newRect.height;
+            _cards.EnableInClassList("terminal-actions-grid--short", 0f < height && height < 400f);
+            _revealFocus = true;
+        }
+
         private void RequestFocusScroll(EventBase evt)
         {
             // The focus event can precede layout. Read the current target and viewport on the next refresh.
@@ -398,10 +406,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             Rect viewport = view.contentViewport.worldBound;
-            Rect control = focused.worldBound;
+            VisualElement target = focused;
+            // Follow the entire gamepad card when it fits, otherwise keep the focused control in view.
+            for (VisualElement node = focused; node != view.contentContainer && node != null; node = node.parent)
+            {
+                if (node.ClassListContains("terminal-actions-card--pad") && node.worldBound.height <= viewport.height)
+                {
+                    target = node;
+                    break;
+                }
+            }
+            Rect control = target.worldBound;
             if (0f < viewport.height && (control.yMin < viewport.yMin || viewport.yMax < control.yMax))
             {
-                view.ScrollTo(focused);
+                view.ScrollTo(target);
             }
         }
 
@@ -442,36 +460,15 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 ActionGroup group = _groups[i];
                 string groupName = group.Name;
-                int count = group.Cards.Count;
-                string total = count == 1 ? "1 action" : $"{count} actions";
                 Button button = new Button(() =>
                 {
                     SelectGroup(groupName, shell, context);
                 })
                 {
                     name = $"ActionGroup-{groupName}",
-                    tooltip = $"{groupName} ({count})",
+                    text = $"{groupName} ({group.Cards.Count})",
                 };
                 button.AddToClassList("terminal-actions-group");
-                Label title = new(groupName)
-                {
-                    name = "ActionGroupName",
-                    enableRichText = false,
-                    pickingMode = PickingMode.Ignore,
-                };
-                title.AddToClassList("terminal-actions-group-name");
-                button.Add(title);
-
-                Label badge = new(count.ToString(CultureInfo.InvariantCulture)) { name = "ActionGroupCount", pickingMode = PickingMode.Ignore };
-                badge.AddToClassList("terminal-actions-group-detail");
-                badge.AddToClassList("terminal-actions-group-count");
-                button.Add(badge);
-
-                // On narrow screens, show the action count below the group name.
-                Label summary = new(total) { name = "ActionGroupSummary", pickingMode = PickingMode.Ignore };
-                summary.AddToClassList("terminal-actions-group-detail");
-                summary.AddToClassList("terminal-actions-group-summary");
-                button.Add(summary);
                 if (string.Equals(groupName, _selectedGroup, StringComparison.OrdinalIgnoreCase))
                 {
                     button.AddToClassList("terminal-actions-group--active");

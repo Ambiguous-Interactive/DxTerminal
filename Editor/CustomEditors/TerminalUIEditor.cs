@@ -29,9 +29,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         internal static readonly string[] TextSizeLabels = { "S 13", "M 15", "L 18" };
         internal static readonly string[] MotionPresetLabels = { "None", "Subtle", "Snappy" };
-        private static readonly Dictionary<TerminalThemePack, (List<string> Names, string[] Labels)> ThemeDisplayNames = new();
-
-        private Action _refreshInput;
+        private static readonly Dictionary<TerminalThemePack, (string[] Names, string[] Labels)> ThemeDisplayNames = new();
 
         static TerminalUIEditor()
         {
@@ -42,7 +40,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         internal static string[] FriendlyThemeNames(TerminalThemePack pack)
         {
             List<string> names = pack._themeNames;
-            if (ThemeDisplayNames.TryGetValue(pack, out (List<string> Names, string[] Labels) entry) && ReferenceEquals(entry.Names, names) && entry.Labels.Length == names.Count)
+            if (ThemeDisplayNames.TryGetValue(pack, out (string[] Names, string[] Labels) entry) && SameThemeNames(entry.Names, names))
             {
                 return entry.Labels;
             }
@@ -58,7 +56,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
                 return displayName;
             });
-            ThemeDisplayNames[pack] = (names, labels);
+            ThemeDisplayNames[pack] = (names.ToArray(), labels);
             return labels;
         }
 
@@ -130,10 +128,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             }
         }
 #endif
-
-        private const int MissingDocument = 1;
-        private const int MissingController = 2;
-        private const int MissingAssets = 4;
 
         internal static bool TryLoadDefault<T>(string guid, out T asset)
             where T : Object
@@ -367,24 +361,30 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return LogTextSanitizer.Sanitize(themeName);
         }
 
-        private static int Problems(TerminalUI terminal)
+        private static RepairProblem Problems(TerminalUI terminal)
         {
-            int result = terminal._uiDocument == null || terminal._uiDocument.panelSettings == null ? MissingDocument : 0;
+            RepairProblem result = terminal._uiDocument == null || terminal._uiDocument.panelSettings == null ? RepairProblem.MissingDocument : default;
             if (terminal._themePack == null || terminal._fontPack == null || terminal._persistedFont == null)
             {
-                result |= MissingAssets;
+                result |= RepairProblem.MissingAssets;
             }
 #if ENABLE_INPUT_SYSTEM
-            if (
-                terminal.TryGetComponent(out TerminalPlayerInputController controller)
-                && controller.enabled
-                && controller.terminal == terminal
-                && terminal.TryGetComponent(out PlayerInput player)
-                && player.enabled
-                && player.actions != null
-            )
+            if (terminal.TryGetComponent(out PlayerInput player))
             {
-                return result;
+                terminal.TryGetComponent(out TerminalPlayerInputController controller);
+                TerminalSetup.InputRepair repair = TerminalSetup.GetInputRepair(player, controller);
+                if (repair == TerminalSetup.InputRepair.DefaultActions && player.actions != null)
+                {
+                    result |= RepairProblem.InvalidActions;
+                }
+                else if (repair == TerminalSetup.InputRepair.CSharpEvents)
+                {
+                    result |= RepairProblem.MissingReceiver;
+                }
+                else if (repair == TerminalSetup.InputRepair.Ready && player.enabled && controller != null && controller.enabled && controller.terminal == terminal)
+                {
+                    return result;
+                }
             }
 #endif
             if (terminal.TryGetComponent(out TerminalKeyboardController keyboard) && keyboard.enabled && keyboard.terminal == terminal)
@@ -402,12 +402,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 }
 #endif
             }
-            return result | MissingController;
+            return result | RepairProblem.MissingController;
         }
 
-        private static void AddRepairs(VisualElement parent, TerminalUI terminal, int problems)
+        private static void AddRepairs(VisualElement parent, TerminalUI terminal, RepairProblem problems)
         {
-            if ((problems & MissingDocument) != 0)
+            if (problems.HasFlagNoAlloc(RepairProblem.MissingDocument))
             {
                 TerminalEditorControls.Warning(parent, "The terminal needs a UI Document and panel.", "Use default panel", "FixDocument", () =>
                 {
@@ -422,7 +422,7 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     PrefabUtility.RecordPrefabInstancePropertyModifications(terminal);
                 });
             }
-            else if ((problems & MissingAssets) != 0)
+            else if (problems.HasFlagNoAlloc(RepairProblem.MissingAssets))
             {
                 TerminalEditorControls.Warning(parent, "A theme, font pack or font is missing.", "Restore missing assets", "FixAppearance", () =>
                 {
@@ -441,10 +441,13 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 });
             }
 
-            if ((problems & MissingController) != 0)
+            if (problems.HasFlagNoAlloc(RepairProblem.MissingController))
             {
 #if ENABLE_INPUT_SYSTEM
-                const string label = "Set up Player Input";
+                string label =
+                    problems.HasFlagNoAlloc(RepairProblem.InvalidActions) ? "Use default actions"
+                    : problems.HasFlagNoAlloc(RepairProblem.MissingReceiver) ? "Use C# events"
+                    : "Set up Player Input";
 #else
                 const string label = "Set up keyboard";
 #endif
@@ -453,7 +456,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     TerminalSetup.RepairInput(terminal);
                 });
             }
-            parent.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
         }
 
         public override VisualElement CreateInspectorGUI()
@@ -486,11 +488,12 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             root.Add(validation);
             BuildAppearance(TerminalEditorControls.Section(root, "Appearance"), terminal);
             BuildLayout(TerminalEditorControls.Section(root, "Layout"), terminal);
-            AddRemainingSettings(root, terminal);
+            Action refreshInput = AddRemainingSettings(root, terminal);
+            Foldout live = null;
             TerminalState? lastState = null;
             CommandTier? lastTier = null;
             int lastCount = -1;
-            int lastProblems = -1;
+            RepairProblem? lastProblems = null;
             bool? lastPlaying = null;
             Refresh();
             root.schedule.Execute(Refresh).Every(250);
@@ -503,18 +506,39 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                     return;
                 }
 
-                int problems = Problems(terminal);
+                bool inPlayMode = Application.IsPlaying(terminal.gameObject);
+                if (inPlayMode)
+                {
+                    if (live == null)
+                    {
+                        live = TerminalEditorControls.Section(root, "Play Mode overrides", false);
+                        live.Add(TerminalEditorStyles.Text(TerminalSettingsEditor.LiveSessionNote, "dx-detail"));
+                        foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                        {
+                            live.Add(new PropertyField(serializedObject.FindProperty(name)));
+                        }
+                        if (root.panel != null)
+                        {
+                            live.Bind(serializedObject);
+                        }
+                    }
+                }
+                else if (live != null)
+                {
+                    live.Unbind();
+                    live.RemoveFromHierarchy();
+                    live = null;
+                }
+
+                refreshInput();
+                RepairProblem problems = Problems(terminal);
                 if (lastProblems != problems)
                 {
                     validation.Clear();
                     AddRepairs(validation, terminal, problems);
-                    if (0 <= lastProblems && ((lastProblems ^ problems) & MissingController) != 0)
-                    {
-                        _refreshInput?.Invoke();
-                    }
                     lastProblems = problems;
                 }
-                bool playing = Application.isPlaying && terminal.isActiveAndEnabled && Terminal.Shell != null && Terminal.Buffer != null;
+                bool playing = inPlayMode && terminal.isActiveAndEnabled && Terminal.Shell != null && Terminal.Buffer != null;
                 if (lastPlaying != playing)
                 {
                     status.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
@@ -594,6 +618,19 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             action();
             PrefabUtility.RecordPrefabInstancePropertyModifications(terminal);
             serializedObject.Update();
+        }
+
+        [Flags]
+        [WallstopStudios.DxCommandTerminal.Attributes.EnumHelpers]
+        internal enum RepairProblem
+        {
+            [Obsolete("Use default when setup is complete")]
+            None = 0,
+            MissingDocument = 1 << 0,
+            MissingController = 1 << 1,
+            MissingAssets = 1 << 2,
+            InvalidActions = 1 << 3,
+            MissingReceiver = 1 << 4,
         }
     }
 #endif
