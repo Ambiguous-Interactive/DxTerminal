@@ -148,8 +148,10 @@ namespace WallstopStudios.DxCommandTerminal.SourceGenerators.Tests
                 Assert.Equal(attribute.Help, entry.Help);
                 Assert.Equal(attribute.Hint, entry.Hint);
                 Assert.Equal(attribute.AddToHistory, entry.AddToHistory);
+#pragma warning disable CS0618 // The generated catalog must carry both legacy flags.
                 Assert.Equal(attribute.EditorOnly, entry.EditorOnly);
                 Assert.Equal(attribute.DevelopmentOnly, entry.DevelopmentOnly);
+#pragma warning restore CS0618
                 Assert.Equal(attribute.Tier, entry.Tier);
                 Assert.Equal(attribute.Group, entry.Group);
                 Assert.Equal(attribute.HideFromActions, entry.HideFromActions);
