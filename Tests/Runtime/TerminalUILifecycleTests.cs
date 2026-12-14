@@ -343,12 +343,23 @@
         [UnityTest]
         public IEnumerator OptionalSymbolFontWarmsOnlyOnDemandAndLeavesLogTextSelectable()
         {
+            yield return VerifySelectableSymbols("B612_Mono/B612Mono-Regular.ttf", "Sky ", "☀ ☁", 0x2600, 0x2601);
+        }
+
+        [UnityTest]
+        public IEnumerator SymbolFontPreservesSupplementaryCharactersInTheLogSelection()
+        {
+            yield return VerifySelectableSymbols("Source_Code_Pro/static/SourceCodePro-Regular.ttf", "Bot ", "🤖 🔒", 0x1F916, 0x1F512);
+        }
+
+        private IEnumerator VerifySelectableSymbols(string relativePath, string prefix, string expected, int firstCodePoint, int secondCodePoint)
+        {
             yield return SpawnTerminalWithDocument();
             TerminalFontPack primary = LoadAsset<TerminalFontPack>("Packs/Fonts/JetBrains Mono.asset");
             TerminalFontPack custom = UnityEngine.Object.Instantiate(primary);
             try
             {
-                Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/B612_Mono/B612Mono-Regular.ttf");
+                Font symbols = AssetDatabase.LoadAssetAtPath<Font>($"{PackageRoot}/Fonts/{relativePath}");
                 Assert.That(symbols != null, Is.True);
                 custom._emojiFallback = symbols;
                 SwapFontPackInInspector(custom);
@@ -358,7 +369,7 @@
                 VisualElement container = root.Q("TerminalContainer");
                 Assert.That(container.style.unityFontDefinition.value.fontAsset == null, Is.True, "Plain text uses the original face");
 
-                const string sample = "Sky ☀ ☁";
+                string sample = prefix + expected;
                 Terminal.Buffer.Clear();
                 Terminal.Log(sample);
                 int frames = FrameBudget;
@@ -372,15 +383,15 @@
                 Assert.That(_terminal.CurrentFont == primary.Fonts[0], Is.True);
                 UnityEngine.TextCore.Text.FontAsset spare = face.fallbackFontAssetTable[0];
                 Assert.That(spare.sourceFontFile == symbols, Is.True);
-                Assert.That(spare.HasCharacter(0x2600), Is.True);
-                Assert.That(spare.HasCharacter(0x2601), Is.True);
+                Assert.That(spare.HasCharacter(firstCodePoint), Is.True);
+                Assert.That(spare.HasCharacter(secondCodePoint), Is.True);
                 TextField field = root.Q<ScrollView>("LogScrollView").contentContainer.Q<TextField>();
                 Assert.That(field.value, Is.EqualTo(sample));
                 field.Q("unity-text-input").Focus();
                 yield return null;
                 TextSelectionFixture.PrepareCaret(field);
-                field.SelectRange(4, 7);
-                Assert.That(field.value.Substring(field.cursorIndex, field.selectIndex - field.cursorIndex), Is.EqualTo("☀ ☁"));
+                field.SelectRange(prefix.Length, sample.Length);
+                Assert.That(field.value.Substring(field.cursorIndex, field.selectIndex - field.cursorIndex), Is.EqualTo(expected));
 #if UNITY_6000_0_OR_NEWER
                 TextElement text = field.Q("unity-text-input").Q<TextElement>(className: "unity-text-element");
                 Assert.That(text.resolvedStyle.unityTextGenerator, Is.EqualTo(TextGeneratorType.Standard));
