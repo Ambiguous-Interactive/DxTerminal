@@ -20,7 +20,13 @@ A new terminal and Quick launch use those settings without a component assignmen
 A settings asset on a component takes precedence over the project default. Terminals share a session. Give them the same configuration to keep capacities consistent.
 
 An existing terminal with customized session fields and an empty settings slot keeps its local configuration. Quick launch also keeps a customized local shortcut. An assigned asset
-overrides those local values. The window size, theme and font stay on the terminal.
+overrides those local values. [Upgrade the component](migration.md#keep-session-settings-from-rc25-and-10x) to edit the values in an asset. The window size, theme and font stay on
+the terminal.
+
+## Try settings during Play Mode
+
+On the running terminal, expand **Play Mode overrides** to try a different hint mode or adjust the log buffer. Leave **Track Changes In Editor** enabled. These controls edit the
+running component and leave the asset alone. A UI rebuild reapplies the assigned or project asset. Edit the asset to keep a change for the next run.
 
 ## Defaults
 

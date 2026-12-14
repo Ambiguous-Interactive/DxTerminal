@@ -3,6 +3,22 @@
 DxTerminal (previously shipped as DxCommandTerminal) is a fork of [Command Terminal](https://github.com/stillwwater/command_terminal). The terminal workflow is the same: attach a
 UI component, toggle with a hotkey, Tab completes, Up/Down walks history. Names and behaviors changed where the fork fixed bugs or tightened guarantees.
 
+## Keep session settings from rc25 and 1.0.x
+
+An existing scene with custom session fields keeps its values until you assign a settings asset. The old field names remain available to scripts and serialized scenes.
+
+1. Open the scenes to upgrade and choose **Tools > DxTerminal > Upgrade Open Scenes**. To upgrade one terminal, select it and click **Move settings to asset** in its inspector.
+2. Check the new settings assets under `Assets`. The upgrader copies the caret, button visibility and labels, log and history limits, hints, disabled commands, ignored log types,
+   trace options and watch preferences. It leaves scene IDs, window layout and style packs on the components.
+3. Review and save the scenes. Commit each new asset and its `.meta` file with the corresponding scene.
+
+To upgrade a prefab, open it in Prefab Mode, select the terminal and click **Move settings to asset**. Save the prefab and commit it with the new asset and its `.meta` file.
+
+The command skips terminals that already have a settings asset or use the built-in defaults. You can run it again safely. Undo restores component assignments and local values. The
+created assets stay on disk. Check for references before removing them.
+
+After upgrading, edit the assigned asset or clear the slot to use [project defaults](settings.md#set-project-defaults).
+
 ## API mapping
 
 | Command Terminal                      | DxTerminal                                                                                                                |

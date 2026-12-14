@@ -4,7 +4,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
-    using Attributes;
     using Backend;
     using DxCommandTerminal.Helper;
     using Helper;
@@ -44,18 +43,11 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
         private static string[] _secondFontKeyCache = Array.Empty<string>();
         private static string[] _secondFontKeyLabels = Array.Empty<string>();
 
-        private int _commandIndex;
-        private string[] _ignorableCommandLabels = Array.Empty<string>();
         private TerminalUI _lastSeen;
+        private bool _showLiveSession;
 
-        private readonly HashSet<string> _allCommands = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _defaultCommands = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _nonDefaultCommands = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _seenCommands = new(StringComparer.OrdinalIgnoreCase);
-        private readonly SortedSet<string> _intermediateResults = new(StringComparer.OrdinalIgnoreCase);
         private readonly SortedDictionary<string, SortedDictionary<string, Font>> _fontsByPrefix = new(StringComparer.OrdinalIgnoreCase);
 
-        private readonly Dictionary<TerminalLogType, int> _seenLogTypes = new();
         private readonly List<TerminalFontPack> _fontPacks = new();
         private readonly List<TerminalThemePack> _themePacks = new();
 
@@ -264,13 +256,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             terminal._uiDocument.panelSettings = settings;
             EditorUtility.SetDirty(terminal._uiDocument);
             return true;
-        }
-
-        private static void RenderCommandManipulationHeader()
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("Command Manipulation", EditorStyles.boldLabel);
         }
 
         private static void CollectFonts(TerminalUI terminal, SortedDictionary<string, SortedDictionary<string, Font>> fontsByPrefix)
@@ -567,6 +552,37 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             return cached = rebuilt;
         }
 
+        private static void RenderSessionSettings(TerminalUI terminal)
+        {
+            if (terminal._settings != null)
+            {
+                if (GUILayout.Button("Edit session settings"))
+                {
+                    Selection.activeObject = terminal._settings;
+                }
+                return;
+            }
+            if (!EditorApplication.isPlayingOrWillChangePlaymode && terminal.HasLegacySessionValues)
+            {
+                if (EditorUtility.IsPersistent(terminal))
+                {
+                    EditorGUILayout.HelpBox("Open the prefab in Prefab Mode, select this terminal, then choose Move settings to asset and save the prefab.", MessageType.Info);
+                    return;
+                }
+
+                EditorGUILayout.HelpBox("This terminal has local session settings. Move them into an asset to keep editing them.", MessageType.Info);
+                if (GUILayout.Button("Move settings to asset"))
+                {
+                    TerminalSessionUpgrade.Upgrade(terminal);
+                }
+                return;
+            }
+            if (GUILayout.Button("Open Project Settings > DxTerminal"))
+            {
+                SettingsService.OpenProjectSettings("Project/DxTerminal");
+            }
+        }
+
         public override void OnInspectorGUI()
         {
             if (_impactButtonStyle == null)
@@ -577,11 +593,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             if (_impactLabelStyle == null)
             {
                 _impactLabelStyle = new GUIStyle(GUI.skin.label) { normal = { textColor = new Color(1f, 0.3f, 0.3f, 1f) }, fontStyle = FontStyle.Bold };
-            }
-
-            if (_allCommands.Count == 0 || _defaultCommands.Count == 0)
-            {
-                RefreshCommandCaches();
             }
 
             TerminalUI terminal = target as TerminalUI;
@@ -615,18 +626,22 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
                 nameof(TerminalUI._uiDocument)
             );
 
-            bool propertiesDirty = CheckForSimpleProperties(terminal);
-            anyChanged |= propertiesDirty;
-
-            RenderCommandManipulationHeader();
-
-            bool ignoredCommandsUpdated = CheckForIgnoredCommandUpdates(terminal);
-            anyChanged |= ignoredCommandsUpdated;
-
-            bool commandsUpdated = CheckForDisabledCommandProblems(terminal);
-            anyChanged |= commandsUpdated;
+            if (Application.IsPlaying(terminal.gameObject))
+            {
+                _showLiveSession = EditorGUILayout.Foldout(_showLiveSession, "Play Mode overrides", true);
+                if (_showLiveSession)
+                {
+                    EditorGUILayout.HelpBox(TerminalSettingsEditor.LiveSessionNote, MessageType.Info);
+                    foreach (string name in TerminalSettingsEditor.LiveSessionFields)
+                    {
+                        using SerializedProperty property = serializedObject.FindProperty(name);
+                        EditorGUILayout.PropertyField(property, true);
+                    }
+                }
+            }
 
             serializedObject.ApplyModifiedProperties();
+            RenderSessionSettings(terminal);
             if (anyChanged)
             {
                 EditorUtility.SetDirty(terminal);
@@ -645,7 +660,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
 
         private void OnEnable()
         {
-            RefreshCommandCaches();
             _fontsByPrefix.Clear();
             _fontKeyCacheStale = true;
             _secondFontKeyCacheStale = true;
@@ -793,26 +807,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             string[] fontKeys = FontKeys();
             SortedDictionary<string, Font> availableFonts = _fontsByPrefix[fontKeys[fontKey]];
             return availableFonts[SecondFontKeys(availableFonts)[secondFontKey]];
-        }
-
-        private void RefreshCommandCaches()
-        {
-            _allCommands.Clear();
-            _defaultCommands.Clear();
-            _nonDefaultCommands.Clear();
-            foreach (var (method, attribute) in CommandShell.RegisteredCommands.Value)
-            {
-                string commandName = attribute.Name;
-                _allCommands.Add(commandName);
-                if (attribute.Default)
-                {
-                    _defaultCommands.Add(commandName);
-                }
-                else
-                {
-                    _nonDefaultCommands.Add(commandName);
-                }
-            }
         }
 
         private void RenderCyclingPreviews()
@@ -1209,134 +1203,6 @@ namespace WallstopStudios.DxCommandTerminal.Editor.CustomEditors
             {
                 EditorGUILayout.EndHorizontal();
             }
-        }
-
-        private bool CheckForSimpleProperties(TerminalUI terminal)
-        {
-            bool anyChanged = false;
-
-            if (terminal._ignoredLogTypes == null)
-            {
-                terminal._ignoredLogTypes = new List<TerminalLogType>();
-                anyChanged = true;
-            }
-
-            if (terminal._disabledCommands == null)
-            {
-                terminal._disabledCommands = new List<string>();
-                anyChanged = true;
-            }
-
-            _seenLogTypes.Clear();
-            int ignoredLogTypeCount = terminal._ignoredLogTypes.Count;
-            for (int i = ignoredLogTypeCount - 1; 0 <= i; --i)
-            {
-                TerminalLogType logType = terminal._ignoredLogTypes[i];
-                int count = 0;
-                if (EnumCache<TerminalLogType>.IsDefined(logType) && (!_seenLogTypes.TryGetValue(logType, out count) || count <= 1))
-                {
-                    _seenLogTypes[logType] = count + 1;
-                    continue;
-                }
-
-                _seenLogTypes[logType] = count + 1;
-                anyChanged = true;
-                terminal._ignoredLogTypes.RemoveAt(i);
-            }
-
-            return anyChanged;
-        }
-
-        private bool CheckForIgnoredCommandUpdates(TerminalUI terminal)
-        {
-            bool anyChanged = false;
-            _intermediateResults.Clear();
-            _intermediateResults.UnionWith(_nonDefaultCommands);
-            if (!terminal.ignoreDefaultCommands)
-            {
-                _intermediateResults.UnionWith(_defaultCommands);
-            }
-            _intermediateResults.ExceptWith(terminal._disabledCommands);
-
-            if (0 < _intermediateResults.Count)
-            {
-                string[] ignorableCommands = new string[_intermediateResults.Count];
-                _intermediateResults.CopyTo(ignorableCommands, 0);
-                LogTextSanitizer.SanitizeInto(ignorableCommands, ref _ignorableCommandLabels);
-
-                EditorGUILayout.BeginHorizontal();
-                try
-                {
-                    _commandIndex = EditorGUILayout.Popup(_commandIndex, _ignorableCommandLabels);
-
-                    if (0 <= _commandIndex && _commandIndex < ignorableCommands.Length)
-                    {
-                        string ignorableCommand = ignorableCommands[_commandIndex];
-                        GUIContent ignoreContent = new("Ignore Command", $"Ignores the {LogTextSanitizer.Sanitize(ignorableCommand)} command");
-                        if (GUILayout.Button(ignoreContent))
-                        {
-                            terminal._disabledCommands.Add(ignorableCommand);
-                            anyChanged = true;
-                        }
-                    }
-                }
-                finally
-                {
-                    EditorGUILayout.EndHorizontal();
-                }
-            }
-
-            return anyChanged;
-        }
-
-        private bool CheckForDisabledCommandProblems(TerminalUI terminal)
-        {
-            bool anyChanged = false;
-            _seenCommands.Clear();
-            _seenCommands.UnionWith(terminal._disabledCommands);
-
-            if (
-                _seenCommands.Count != terminal._disabledCommands.Count
-                || terminal._disabledCommands.Exists(command =>
-                {
-                    return !_allCommands.Contains(command);
-                })
-            )
-            {
-                EditorGUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.FlexibleSpace();
-                    if (GUILayout.Button("Cleanup Disabled Commands"))
-                    {
-                        _seenCommands.Clear();
-                        int disabledCommandCount = terminal._disabledCommands.Count;
-                        for (int i = disabledCommandCount - 1; 0 <= i; --i)
-                        {
-                            string command = terminal._disabledCommands[i];
-                            if (!_seenCommands.Add(command))
-                            {
-                                terminal._disabledCommands.RemoveAt(i);
-                                anyChanged = true;
-                                continue;
-                            }
-
-                            if (!_allCommands.Contains(command))
-                            {
-                                terminal._disabledCommands.RemoveAt(i);
-                                anyChanged = true;
-                            }
-                        }
-                    }
-                    GUILayout.FlexibleSpace();
-                }
-                finally
-                {
-                    EditorGUILayout.EndHorizontal();
-                }
-            }
-
-            return anyChanged;
         }
 
         private void TryMatchExistingFont(TerminalUI terminal)
