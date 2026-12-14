@@ -788,6 +788,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
                 Assert.That(messages.Q<Label>("TerminalChipText").text, Is.EqualTo("1"), idle);
                 Assert.That(messages.tooltip, Does.Contain("messages"));
+                VisualElement editor = search.Q("unity-text-input");
+                VisualElement searchFace = search.Q("TerminalSearchFace");
+                Rect text = editor.LocalToWorld(editor.contentRect);
+                Assert.That(editor.worldBound.height, Is.GreaterThanOrEqualTo(44f), idle);
+                Assert.That(text.height, Is.GreaterThanOrEqualTo(18f), idle);
+                Assert.That(text.yMin, Is.GreaterThan(searchFace.worldBound.yMin), idle);
+                Assert.That(text.yMax, Is.LessThan(searchFace.worldBound.yMax), idle);
                 AssertHeaderLayoutClean(header);
                 search.value = "check";
                 yield return WaitForRefresh();
