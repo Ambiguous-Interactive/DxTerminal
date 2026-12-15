@@ -49,7 +49,9 @@ Completions stay suggestions; execution validates again and reports a shell erro
 ## Hints and previews
 
 The terminal ranks exact matches first, then prefixes and fuzzy matches. When the results list is active, use Up and Down to move between rows, Tab to accept the selected row and
-Escape to dismiss the list. Right Arrow accepts the next word of a visible preview. Enable **Make Hints Clickable** for click selection.
+Escape to dismiss the list. Right Arrow accepts the next word of a visible preview. To select a hint with the pointer, enable **Make hints clickable**.
 
-Choose **Always**, **While typing** or **Off** under **Hint Display Mode**. A typed command can show argument names, ranges, defaults and descriptions in its signature. Use
-`DescribeChoices` to label individual choices and `Default(value, displayText)` to give a default value a readable label.
+In [Settings](settings.md), open **Input > Show hints**. Choose **Always**, **While typing** or **Off**.
+
+The command signature can show argument names, ranges, defaults and descriptions. Use `DescribeChoices` to label individual choices and `Default(value, displayText)` to give a
+default value a readable label.

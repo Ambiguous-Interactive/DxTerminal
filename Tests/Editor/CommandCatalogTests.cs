@@ -139,6 +139,53 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void CatalogBuiltWithVersion101CanStillBindAndRunACommand()
+        {
+            int calls = 0;
+            Action<CommandArg[]> handler = _ =>
+            {
+                ++calls;
+            };
+            Func<Action<CommandArg[]>> binder = () =>
+            {
+                return handler;
+            };
+
+            // A compiled catalog needs the exact constructor. C# would fill in any new optional arguments.
+            CommandCatalogEntry entry = (CommandCatalogEntry)
+                Activator.CreateInstance(
+                    typeof(CommandCatalogEntry),
+                    "greet",
+                    "Greet",
+                    1,
+                    2,
+                    "Greet a player",
+                    "name",
+                    true,
+                    false,
+                    true,
+                    false,
+                    binder,
+                    null,
+                    CommandExecutionContexts.EditorEditMode
+                );
+
+            Assert.AreEqual("greet", entry.Name);
+            Assert.AreEqual(1, entry.MinArgCount);
+            Assert.AreEqual(2, entry.MaxArgCount);
+            Assert.IsTrue(entry.AddToHistory);
+            Assert.IsFalse(entry.EditorOnly);
+            Assert.IsTrue(entry.DevelopmentOnly);
+            Assert.IsFalse(entry.IsDefault);
+            Assert.AreEqual(CommandExecutionContexts.EditorEditMode, entry.Contexts);
+            Assert.AreEqual(CommandTier.Developer, entry.Tier);
+            Assert.That(entry.DeclaringTypeName == null);
+            Assert.AreEqual(0, calls);
+            entry.GetHandler()(new[] { new CommandArg("Lin") });
+            Assert.AreEqual(1, calls);
+        }
+
+        [Test]
         public void CatalogEntryGetHandlerReturnsTheSameDelegateOnASecondCall()
         {
             Type catalogType = typeof(CommandCatalogTests).Assembly.GetType(CatalogTypeName, false);

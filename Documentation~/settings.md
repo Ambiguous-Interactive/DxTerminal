@@ -16,7 +16,7 @@ Use [Build profiles](build-profiles.md) in Project Settings to choose command ti
 
 1. Choose **Assets > Create > DxTerminal > Terminal Settings**.
 2. Name the asset and edit the session options.
-3. Assign the same asset to the settings slot on your `TerminalUI` and `CommandPaletteUI` components.
+3. Assign the same asset to **Session > Override** on your `TerminalUI` and `CommandPaletteUI` components.
 4. Start Play Mode and run a command. Use the other surface to recall the same command.
 
 A settings asset on a component takes precedence over the project default. Terminals share a session. Give them the same configuration to keep capacities consistent.
@@ -25,6 +25,8 @@ An existing terminal with customized session fields and an empty settings slot k
 overrides those local values. [Upgrade the component](migration.md#keep-session-settings-from-rc25-and-10x) to edit the values in an asset. The window size, theme and font stay on
 the terminal.
 
+For the optional Run button and custom size and close labels from 1.0.x, see [window controls](migration.md#window-controls).
+
 ## Try settings during Play Mode
 
 On the running terminal, expand **Play Mode overrides** to try a different hint mode or adjust the log buffer. Leave **Track Changes In Editor** enabled. These controls edit the
@@ -32,23 +34,31 @@ running component and leave the asset alone. A UI rebuild reapplies the assigned
 
 ## Defaults
 
-| Setting                       | Default                    | When to change it                                                                            |
-| ----------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| Log buffer size               | 256                        | Increase to keep earlier output through large bursts.                                        |
-| History buffer size           | 512                        | Limit how many submitted commands can be recalled.                                           |
-| Skip same commands in history | On                         | Turn off to keep consecutive identical submissions.                                          |
-| Reset state on init           | Off                        | Turn on to rebuild the session at terminal startup. Review [command lifetime](lifecycle.md). |
-| Log Unity messages            | Off                        | Turn on to include Unity messages in the terminal.                                           |
-| Stack trace mode              | All                        | Choose Errors and Warnings or Disabled to spend less time collecting traces.                 |
-| Ignore default commands       | Off                        | Turn on when you supply the full command set.                                                |
-| Disabled commands             | Empty                      | Exclude specific commands from automatic registration.                                       |
-| Ignored log types             | Empty                      | Exclude message categories at ingestion. Header filters only change what is visible.         |
-| Cursor blink rate             | 666 ms                     | Adjust the interval between caret visibility changes.                                        |
-| Palette toggle hotkey         | Ctrl + Space               | Choose a shortcut that leaves game controls available.                                       |
-| Watches HUD                   | On, bottom right, six rows | Choose the corner and how many pinned values appear when closed.                             |
-| Watches sample rate           | 4 Hz                       | Adjust the tradeoff between freshness and main-thread cost.                                  |
+| Section         | Setting                     | Default      | Use                                                                       |
+| --------------- | --------------------------- | ------------ | ------------------------------------------------------------------------- |
+| Log and history | Log entries                 | 256          | Keep more output during large bursts.                                     |
+| Log and history | History entries             | 512          | Limit how many commands you can recall.                                   |
+| Log and history | Skip consecutive duplicates | On           | Turn off to recall consecutive copies of the same command.                |
+| Log and history | Include Unity messages      | Off          | Show Unity messages in the terminal.                                      |
+| Log and history | Stack traces                | All          | Choose Errors And Warnings or Disabled to collect fewer traces.           |
+| Log and history | Ignored log types           | Empty        | Drop these messages before the log stores them.                           |
+| Input           | Caret                       | `›`          | Choose the prompt character.                                              |
+| Input           | Blink time (ms)             | 666          | Set the interval between cursor blinks.                                   |
+| Input           | Show hints                  | While typing | Choose when to show [completion hints](completion.md#hints-and-previews). |
+| Input           | Make hints clickable        | On           | Select a hint with the pointer.                                           |
+| Input           | Quick launch                | Ctrl + Space | Choose a shortcut that leaves game controls available.                    |
+| Watches         | Show pinned values          | On           | Show pinned values when the terminal closes.                              |
+| Watches         | Corner                      | Bottom Right | Position the heads-up display.                                            |
+| Watches         | Max rows                    | 6            | Limit how many pinned values appear.                                      |
+| Watches         | Samples (Hz)                | 4            | Set how often the terminal reads the values each second.                  |
+| Commands        | Reset state on start        | Off          | Rebuild the session at startup. See [command lifetime](lifecycle.md).     |
+| Commands        | Ignore built-in commands    | Off          | Supply your own command set.                                              |
+| Commands        | Disabled commands           | Empty        | Exclude specific commands from automatic registration.                    |
 
 ## Per terminal
 
-Set **Max Height**, **Small Terminal Ratio**, **Window Anchor**, the narrow breakpoint and **Respect Safe Area** on the terminal. Give each terminal a distinct ID if you want
-[separate saved themes and fonts](theming.md). See [Watches](watches.md) for sample code and [Build profiles](build-profiles.md) for release checks.
+In **Layout**, choose **Anchor**, **Full height** and **Small height**. The small height is a percentage of the full height. Expand **Narrow screens** to change **Breakpoint**,
+**Min height** and **Safe area**. See [Touch and gamepad](touch-and-gamepad.md#narrow-screens).
+
+Choose a unique **Session > Terminal ID** for [separate saved themes and fonts](theming.md). See [Watches](watches.md) for sample code and [Build profiles](build-profiles.md) for
+release checks.

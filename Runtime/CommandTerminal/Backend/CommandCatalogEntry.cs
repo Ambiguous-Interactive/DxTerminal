@@ -146,6 +146,39 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         private Action<CommandArg[]> _boundHandler;
 
+        /// <summary>Loads command catalogs compiled with DxCommandTerminal 1.0.1.</summary>
+        public CommandCatalogEntry(
+            string name,
+            string methodName,
+            int minArgCount,
+            int maxArgCount,
+            string help,
+            string hint,
+            bool addToHistory,
+            bool editorOnly,
+            bool developmentOnly,
+            bool isDefault,
+            Func<Action<CommandArg[]>> binder,
+            Func<MethodInfo> methodAccessor,
+            CommandExecutionContexts contexts
+        )
+            : this(
+                name,
+                methodName,
+                minArgCount,
+                maxArgCount,
+                help,
+                hint,
+                addToHistory,
+                editorOnly,
+                developmentOnly,
+                isDefault,
+                binder,
+                methodAccessor,
+                contexts,
+                declaringTypeName: null
+            ) { }
+
         public CommandCatalogEntry(
             string name,
             string methodName,
