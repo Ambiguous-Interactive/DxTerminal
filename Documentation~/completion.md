@@ -21,16 +21,11 @@ routing level for subcommands. A provider never sees the parent command's tokens
 
 The rules below cover the text value. See [Emoji and missing glyphs](theming.md#emoji-and-missing-glyphs) if a character appears as a box.
 
-A single visible character can span multiple UTF-16 code units. This happens with many emoji, combining accents, and flags. Every caret the console reads is snapped out to the
-start of the character it is in, and every caret it computes is snapped where it is computed, so:
+One visible character can span several UTF-16 code units. For example, `🤖` occupies two. When the caret falls inside a character that DxTerminal recognizes, completion moves the
+position back to the start of that character. This keeps the argument text intact when the provider reads it and when you accept a suggestion.
 
-- the token a provider receives is whole text, never half a surrogate;
-- the replacement range covers the whole character, so accepting a candidate cannot leave half of one in the line;
-- a paste lands beside the character instead of inside it.
-
-The snap moves the caret to the front of the character, never past it. Two limits are stated rather than hidden. The one sequence it does not join is the Hangul one Unicode
-composes from separate jamo, so a caret can still split a syllable that arrived decomposed. A paste leaves its caret at the end of the pasted text: a clipboard cut mid-emoji would
-otherwise snap the caret in front of the character just pasted, and every read of a caret is snapped either way.
+DxTerminal groups combining accents, flag pairs and many emoji sequences. It treats separate Hangul jamo as individual letters, so the caret can still fall inside a decomposed
+syllable. A [paste](paste.md) leaves the caret at the end of the inserted text.
 
 ## Engine-backed values
 

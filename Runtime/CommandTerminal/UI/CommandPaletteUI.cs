@@ -893,7 +893,7 @@
                 holds the position now, so this is the one place a caret is
                 written and the one place it is snapped.
              */
-            int snapped = _input.value.SnapToTextBoundary(index);
+            int snapped = TextFieldSelection.FieldIndex(_input, _input.value.SnapToTextBoundary(index));
 
             if (_logCaretPasses)
             {
@@ -928,12 +928,7 @@
                     hold again.
                  */
                 _caretStickPasses = 0;
-#if UNITY_2022_1_OR_NEWER
-                _input.cursorIndex = snapped;
-                _input.selectIndex = snapped;
-#else
-                _input.SelectRange(snapped, snapped);
-#endif
+                TextFieldSelection.SetCaret(_input, snapped);
             }
 
             if (CaretStickPasses <= _caretStickPasses)
@@ -969,7 +964,7 @@
                 return false;
             }
 
-            if (!_inputUndo.Step(_input.value, _input.cursorIndex, forward, out string text, out int caret))
+            if (!_inputUndo.Step(_input.value, TextFieldSelection.ReadCaret(_input), forward, out string text, out int caret))
             {
                 return false;
             }
@@ -1277,7 +1272,7 @@
                 if (!_pendingCaretIndex.HasValue && _input.cursorIndex != _lastRawCursorIndex)
                 {
                     _lastRawCursorIndex = _input.cursorIndex;
-                    int caret = NormalizeCaret(_input.cursorIndex, line);
+                    int caret = NormalizeCaret(TextFieldSelection.ReadCaret(_input), line);
                     if (caret != _lastObservedCaret)
                     {
                         _lastObservedCaret = caret;
@@ -1807,7 +1802,7 @@
             if (_input != null && _input.cursorIndex != _lastRawCursorIndex)
             {
                 _lastRawCursorIndex = _input.cursorIndex;
-                _lastObservedCaret = NormalizeCaret(_input.cursorIndex, line);
+                _lastObservedCaret = NormalizeCaret(TextFieldSelection.ReadCaret(_input), line);
             }
 
             return NormalizeCaret(0 <= _lastObservedCaret ? _lastObservedCaret : line.Length, line);
@@ -1884,7 +1879,7 @@
              */
             string previous = evt.previousValue ?? string.Empty;
             string updated = evt.newValue ?? string.Empty;
-            int caret = updated.StartsWith(previous, StringComparison.Ordinal) ? updated.Length : _input.cursorIndex;
+            int caret = updated.StartsWith(previous, StringComparison.Ordinal) ? updated.Length : TextFieldSelection.ReadCaret(_input);
             /*
                 The developer's own edit, and the one place it is recorded. The
                 bar's own writes ride SetInputValue and the completion path, so
@@ -2439,7 +2434,7 @@
             }
 
             string line = _input.value ?? string.Empty;
-            int caret = _pendingCaretIndex ?? _input.cursorIndex;
+            int caret = _pendingCaretIndex ?? TextFieldSelection.ReadCaret(_input);
             if (caret != line.Length)
             {
                 return false;

@@ -29,6 +29,16 @@ Recording a toggle for the supplied Input System map leaves the shared actions a
 If Quick launch shows a settings asset, recording a shortcut updates everyone using that asset. A local recording stays on the component, even if you record Ctrl+Space. Choose
 **Use project shortcut** to follow the [project default](settings.md) again.
 
+### If typing stops after entering a character with IBus
+
+After you enter a character such as `é` with IBus on Linux, Unity may still report Ctrl or Shift as pressed. If new letters stop appearing, try these steps.
+
+1. Press and release the left Ctrl key.
+2. Press and release the left Shift key.
+3. Check the command line and retype any missing letters before you press Enter.
+
+These steps restored typing in the terminal and in a plain UI Toolkit text field in a [Unity 6 Linux player on X11](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245).
+
 ## Inspect a busy log
 
 Type in **Filter log** or run `find timeout`. Both update the same search. Press `/` on a log row or a tab button to focus the filter. From **Actions** or **Watches**, the shortcut
