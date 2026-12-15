@@ -1,14 +1,15 @@
 """Terminal package test evidence must come from both named Unity assemblies."""
 from __future__ import annotations
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+import errno
 from io import StringIO
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from tempfile import TemporaryDirectory
 import unittest
 import zipfile
@@ -157,7 +158,9 @@ class PackageTests(unittest.TestCase):
             with self.subTest(version=version, graphics=graphics), TemporaryDirectory() as directory:
                 raw = Path(directory)
                 names = ("TextFieldPasteTests.cs", "TextFieldCopyCutTests.cs")
+                revision = "a1" * 20
                 with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                    archive.comment = revision.encode("ascii")
                     archive.writestr("Samples~/TerminalCommands/SimpleCommands.cs", "class Commands {}")
                     archive.writestr("Tests/Runtime/Fixture~/PanelClipboard.cs", "class PanelClipboard {}")
                     archive.writestr("Tests/Runtime/Fixture~/ShippedPadTests.cs", "fixture source")
@@ -167,13 +170,27 @@ class PackageTests(unittest.TestCase):
                     for name in names:
                         archive.writestr("Tests/Editor/" + name, "detached " + name)
                 with patch.object(runner.subprocess, "run"):
-                    package = runner.create_project(raw / "p", version, "test", graphics=graphics)
+                    package = runner.create_project(raw / "p", version, revision, graphics=graphics)
+                stamp = raw / "p/.dxt-capture-revision"
+                self.assertEqual(stamp.is_file(), graphics)
+                if graphics:
+                    self.assertEqual(stamp.read_text(encoding="ascii").strip(), revision)
                 for name in (*names, "PanelClipboard.cs"):
                     staged = package / "Tests/Runtime" / name
                     self.assertEqual(staged.is_file(), expected)
                     if expected:
                         source = "Runtime/Fixture~" if name == "PanelClipboard.cs" else "Editor"
                         self.assertEqual(staged.read_bytes(), (package / "Tests" / source / name).read_bytes())
+
+    def test_capture_revision_must_identify_the_archived_source(self) -> None:
+        for comment in (b"", b"b" * 40):
+            with self.subTest(comment=comment), TemporaryDirectory() as directory:
+                raw = Path(directory)
+                with zipfile.ZipFile(raw / "sources.zip", "w") as archive:
+                    archive.comment = comment
+                with patch.object(runner.subprocess, "run"), self.assertRaisesRegex(ValueError, "archive"):
+                    runner.create_project(raw / "p", "6000.5.2f1", "a" * 40, graphics=True)
+                self.assertFalse((raw / "p/.dxt-capture-revision").exists())
 
     def test_graphics_report_includes_the_panel_clipboard_verdict(self) -> None:
         for error in (None, ValueError("Missing clipboard case")):
@@ -343,6 +360,127 @@ class PackageTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         runner.prepare_profile(Path("Unity"), project, raw, raw / "out")
 
+    def test_restart_manager_limits_the_query_to_one_file_and_ends_started_sessions(self) -> None:
+        import ctypes
+
+        path = Path("private-folder") / "create-project.log"
+
+        def fill(handle, needed, count, users, reason) -> int:
+            self.assertEqual(ctypes.sizeof(users[0]), 668)
+            self.assertEqual(len(users), 16)
+            count._obj.value = 3
+            users[0].pid = 105
+            users[1].pid = 28
+            users[2].pid = 105
+            return 0
+
+        for failing in ("start", "register", "list", "none"):
+            with self.subTest(failing=failing), patch.object(ctypes, "WinDLL", create=True) as load:
+                api = load.return_value
+                api.RmStartSession.return_value = 1 if failing == "start" else 0
+                api.RmRegisterResources.return_value = 1 if failing == "register" else 0
+                api.RmGetList.side_effect = fill if failing != "list" else lambda *args: 234
+                result = runner_workspace._file_users(path)
+                self.assertEqual(result, (28, 105) if failing == "none" else None)
+                load.assert_called_once_with("Rstrtmgr.dll", winmode=0x0800)
+                if failing == "start":
+                    api.RmRegisterResources.assert_not_called()
+                    api.RmEndSession.assert_not_called()
+                else:
+                    args = api.RmRegisterResources.call_args.args
+                    self.assertEqual(list(args[2]), [str(path)])
+                    self.assertEqual(args[3:], (0, None, 0, None))
+                    api.RmEndSession.assert_called_once_with(args[0])
+
+    def test_sharing_observation_only_starts_on_known_absolute_windows_logs(self) -> None:
+        log = Path.cwd() / "PlayMode.log"
+        with patch.object(runner_workspace, "Thread") as thread:
+            with patch.object(sys, "platform", "linux"):
+                runner_workspace._SharingWait(log)
+            with patch.object(sys, "platform", "win32"):
+                runner_workspace._SharingWait(log.with_name("private.log"))
+                runner_workspace._SharingWait(Path("PlayMode.log"))
+                thread.assert_not_called()
+                probe = runner_workspace._SharingWait(log)
+                thread.assert_called_once_with(target=probe._observe, args=(log,), daemon=True)
+                thread.return_value.start.assert_called_once_with()
+                self.assertEqual(probe.users, "pending")
+                thread.return_value.start.side_effect = RuntimeError("no thread")
+                self.assertEqual(runner_workspace._SharingWait(log).users, "unavailable")
+
+    def test_observation_failure_stays_private_and_does_not_block_recovery(self) -> None:
+        for outcome, text in ((OSError("private failure"), "unavailable"), ((), "none"), ((42, 69), "42,69")):
+            with self.subTest(text=text):
+                output = StringIO()
+                probe = runner_workspace._SharingWait(Path("activation.log"))
+                with patch.object(runner_workspace, "_file_users", return_value=outcome, side_effect=outcome if isinstance(outcome, OSError) else None):
+                    probe._observe(Path("activation.log"))
+                with redirect_stderr(output):
+                    probe.report("read", 2, "recovered")
+                self.assertIn("candidate_pids=" + text, output.getvalue())
+                self.assertNotIn("private failure", output.getvalue())
+
+    def test_sharing_retry_names_known_operations_and_bounds_the_observation(self) -> None:
+        log = Path("private-name") / "activation.log"
+        diagnostics = StringIO()
+        blocked = windows_error(32)
+        blocked.filename = str(log)
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "monotonic_ns", side_effect=[1_000_000, 1_026_000_000]),
+            patch.object(runner_workspace.time, "sleep") as delay,
+            patch.object(Path, "read_text", side_effect=[blocked, blocked, "private contents"]),
+        ):
+            self.assertEqual(runner_workspace.read_editor_text(log), "private contents")
+        self.assertEqual(delay.call_count, 2)
+        output = diagnostics.getvalue()
+        self.assertEqual(output.count("Waiting for Windows"), 1)
+        self.assertIn("operation=read first_file=activation.log", output)
+        self.assertIn("retries=2 elapsed_ms=1025 outcome=recovered", output)
+        self.assertNotIn("private", output)
+
+    def test_sharing_retry_does_not_echo_unknown_names_or_hide_failure(self) -> None:
+        diagnostics = StringIO()
+        blocked = windows_error(32)
+        path = Path("private-name") / "token1234\n::warning::secret.log"
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "sleep"),
+            patch.object(Path, "read_text", side_effect=blocked),
+            self.assertRaises(OSError) as failure,
+        ):
+            runner_workspace.read_editor_text(path)
+        self.assertIs(failure.exception, blocked)
+        output = diagnostics.getvalue()
+        self.assertIn("first_file=other", output)
+        self.assertIn("retries=20", output)
+        self.assertIn("outcome=exhausted", output)
+        for term in ("private", "token", "secret", "::warning::"):
+            self.assertNotIn(term, output)
+
+    def test_workspace_cleanup_uses_the_failing_file_and_keeps_the_original_error(self) -> None:
+        blocked = windows_error(32)
+        blocked.filename = "private-name/create-project.log"
+        diagnostics = StringIO()
+        denied = windows_error(5)
+        workspace = Mock()
+        workspace.name = "private-name"
+        workspace.cleanup.side_effect = [blocked, denied]
+        with (
+            redirect_stderr(diagnostics),
+            patch.object(runner_workspace.time, "sleep") as delay,
+            patch.object(runner_workspace.tempfile, "TemporaryDirectory", return_value=workspace),
+            self.assertRaises(OSError) as failure,
+        ):
+            with runner_workspace.temporary_workspace(prefix="private-name-", directory=None):
+                pass
+        self.assertIs(failure.exception, denied)
+        delay.assert_called_once_with(runner_workspace.SHARING_RETRY_DELAY)
+        output = diagnostics.getvalue()
+        self.assertIn("operation=cleanup first_file=create-project.log", output)
+        self.assertIn("outcome=interrupted", output)
+        self.assertNotIn("private", output)
+
     def test_project_preparation_reads_log_after_sharing_violation(self) -> None:
         with TemporaryDirectory() as directory:
             raw = Path(directory)
@@ -424,6 +562,23 @@ class PackageTests(unittest.TestCase):
                     for log in out.glob("*.log"):
                         self.assertNotIn("fake-token", log.read_text())
 
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows Restart Manager")
+    def test_restart_manager_finds_the_process_holding_a_real_log(self) -> None:
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "create-project.log"
+            with log.open("wb"):
+                # A second process checks the exact file while this process keeps it open.
+                query = (
+                    "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                    "import runner_workspace; users = runner_workspace._file_users(Path(sys.argv[2])); "
+                    "print(int(sys.argv[3]) in (users or ()))"
+                )
+                result = subprocess.run(
+                    [sys.executable, "-IS", "-c", query, str(Path(runner_workspace.__file__).parent), str(log), str(os.getpid())],
+                    check=True, timeout=30, capture_output=True, text=True,
+                )
+                self.assertEqual(result.stdout.strip(), "True")
+
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows file sharing")
     def test_workspace_cleanup_waits_for_a_real_windows_log_handle(self) -> None:
         with TemporaryDirectory() as directory:
@@ -444,6 +599,62 @@ class PackageTests(unittest.TestCase):
             finally:
                 if log_stream is not None:
                     log_stream.close()
+
+    def test_only_a_confirmed_windows_sharing_violation_delays_an_ambiguous_read(self) -> None:
+        path = Path("activation.log")
+        for platform, code, opens, delays in [("linux", 32, 0, 0), ("win32", 5, 1, 0), ("win32", 32, 1, 1)]:
+            ambiguous = PermissionError(errno.EACCES, "access denied")
+            native = windows_error(code)
+            with (
+                self.subTest(platform=platform, code=code),
+                patch.object(sys, "platform", platform),
+                patch.object(Path, "read_text", side_effect=[ambiguous, "ok"]),
+                patch.object(runner_workspace, "_open_windows_log", side_effect=native) as opener,
+                patch.object(runner_workspace.time, "sleep") as delay,
+            ):
+                if delays:
+                    self.assertEqual(runner_workspace.read_editor_text(path), "ok")
+                else:
+                    with self.assertRaises(PermissionError) as failure:
+                        runner_workspace.read_editor_text(path)
+                    self.assertIs(failure.exception, native if opens else ambiguous)
+            self.assertEqual(opener.call_count, opens)
+            self.assertEqual(delay.call_count, delays)
+
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows file sharing")
+    def test_read_recovers_from_an_exclusive_windows_log_handle(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "create-project.log"
+            log.write_bytes(b"\xef\xbb\xbfok\r\n\xff")
+            api = ctypes.WinDLL("kernel32.dll", use_last_error=True, winmode=0x0800)
+            api.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            api.CreateFileW.restype = wintypes.HANDLE
+            api.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = api.CreateFileW(str(log), 0x80000000, 0, None, 3, 0, None)
+            self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
+
+            def release(_seconds: float) -> None:
+                nonlocal handle
+                self.assertIsNotNone(handle)
+                self.assertTrue(api.CloseHandle(handle))
+                handle = None
+
+            try:
+                with patch.object(runner_workspace.time, "sleep", side_effect=release) as delay:
+                    self.assertEqual(runner_workspace.read_editor_text(log), "ok\n\ufffd")
+                delay.assert_called_once_with(runner_workspace.SHARING_RETRY_DELAY)
+            finally:
+                if handle is not None:
+                    api.CloseHandle(handle)
+
+            # If the owner exits between opens, read the successful handle and release it.
+            with patch.object(Path, "read_text", side_effect=PermissionError(errno.EACCES, "access denied")):
+                self.assertEqual(runner_workspace.read_editor_text(log), "ok\n\ufffd")
+            log.unlink()
 
     def test_sharing_retries_are_bounded_and_other_errors_fail_immediately(self) -> None:
         for winerror, retries in [(32, runner_workspace.MAX_SHARING_RETRIES), (5, 0)]:
@@ -508,21 +719,35 @@ class PackageTests(unittest.TestCase):
             captures = Path(directory) / "t4"
             stamp = captures / "timestamp"
             stamp.mkdir(parents=True)
+            revision = "a" * 40
             version = "6000.4.6f1"
             (stamp / "BlankRenderFailsBounds.png").write_bytes(b"negative")
             for scenario in ("CapturesTerminalSmallSurface", "CapturesLightThemeSurface", "CapturesDarkThemeSurface"):
                 with self.subTest(missing=scenario):
                     with self.assertRaisesRegex(ValueError, scenario):
-                        runner.retain_captures(captures, out, version)
+                        runner.retain_captures(captures, out, version, revision)
                 png = stamp / (scenario + ".png")
                 png.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
                 manifest = stamp / (scenario + ".manifest.json")
                 manifest.write_text(json.dumps(
-                    {"scenario": scenario, "complete": True, "unityVersion": version, "graphicsApi": "Direct3D12",
+                    {"scenario": scenario, "revision": revision, "complete": True, "unityVersion": version, "graphicsApi": "Direct3D12",
                      "png": png.name, "metrics": {"pngBytes": png.stat().st_size}}), encoding="utf-8")
-            runner.retain_captures(captures, out, version)
+            runner.retain_captures(captures, out, version, revision)
             self.assertEqual(sorted(file.name for file in (out / "captures" / stamp.name).iterdir()),
                              sorted(file.name for file in stamp.iterdir()))
+
+            # Every fixture needs a source, including controls outside the required three.
+            control = stamp / "BlankRenderFailsBounds.manifest.json"
+            for value in (None, "b" * 40, revision):
+                with self.subTest(revision=value):
+                    control.write_text(json.dumps({"complete": False, "revision": value}), encoding="utf-8")
+                    if value == revision:
+                        runner.retain_captures(captures, out, version, revision)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "BlankRenderFailsBounds"):
+                            runner.retain_captures(captures, out, version, revision)
+                        saved = out / "captures" / stamp.name / control.name
+                        self.assertEqual(saved.read_bytes(), control.read_bytes())
 
             manifest = stamp / "CapturesDarkThemeSurface.manifest.json"
             data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -530,7 +755,7 @@ class PackageTests(unittest.TestCase):
                 with self.subTest(invalid=key):
                     manifest.write_text(json.dumps({**data, key: wrong}), encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "CapturesDarkThemeSurface"):
-                        runner.retain_captures(captures, out, version)
+                        runner.retain_captures(captures, out, version, revision)
 
     def test_t13_retains_reports_without_copying_editor_or_project_data(self) -> None:
         with TemporaryDirectory() as directory:

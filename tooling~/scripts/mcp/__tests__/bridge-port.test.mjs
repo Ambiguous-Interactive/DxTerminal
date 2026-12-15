@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { nextProjectPort, probeEndpoint, projectPort, startBridge } from "../unity-mcp.mjs";
+import { PROJECT_PORT_RANGE, nextProjectPort, probeEndpoint, projectPort, startBridge } from "../unity-mcp.mjs";
 
 const BEARER = "a".repeat(64);
 
@@ -107,8 +107,11 @@ test("a busy derived port moves to the next free port and persists the choice", 
     const running = await startBridge(bridgeOptions(repoRoot), FAST_RUNTIME);
     bridge = running.httpServer;
     assert.notEqual(running.alreadyRunning, true);
-    assert.equal(running.options.port, busy + 1, "moves one port past the conflict");
-    assert.equal(persistedPort(repoRoot), busy + 1, "the moved port is persisted in .env.local");
+    const { base, size } = PROJECT_PORT_RANGE;
+    const expected = busy === base + size - 1 ? base : busy + 1;
+    assert.equal(running.options.port, expected, "moves one port past the conflict");
+    assert.equal(bridge.address().port, expected, "listens on the selected port");
+    assert.equal(persistedPort(repoRoot), expected, "the moved port is persisted in .env.local");
   } finally {
     await stop(bridge);
     await stop(occupier);

@@ -7,6 +7,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using System.IO;
     using System.Reflection;
     using System.Text;
+    using System.Text.RegularExpressions;
     using UnityEngine;
     using UnityEngine.Rendering;
     using UnityEngine.UIElements;
@@ -141,19 +142,20 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         /*
-            Resolves the package checkout's git revision for provenance.
-            Returns null (never throws) when git or the repo is unavailable.
+            Resolve the checkout or staged archive revision for provenance.
+            Local captures can still run when git is unavailable.
          */
         public static string TryReadRevision()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            if (!Directory.Exists(Path.Combine(projectRoot, ".git")))
-            {
-                return null;
-            }
-
             try
             {
+                string git = Path.Combine(projectRoot, ".git");
+                if (!Directory.Exists(git) && !File.Exists(git))
+                {
+                    return TryReadArchivedRevision(projectRoot);
+                }
+
                 ProcessStartInfo start = new ProcessStartInfo
                 {
                     FileName = "git",
@@ -255,6 +257,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 + $"(worst {worstDelta}); first at ({x},{y}): expected "
                 + $"#{expectedPixel.r:X2}{expectedPixel.g:X2}{expectedPixel.b:X2} got "
                 + $"#{actualPixel.r:X2}{actualPixel.g:X2}{actualPixel.b:X2}";
+        }
+
+        internal static string TryReadArchivedRevision(string projectRoot)
+        {
+            // The isolated CI project is staged from git archive, without a checkout.
+            string stamp = Path.Combine(projectRoot, ".dxt-capture-revision");
+            if (!File.Exists(stamp))
+            {
+                return null;
+            }
+
+            string revision = File.ReadAllText(stamp).Trim();
+            return Regex.IsMatch(revision, "^[0-9a-f]{40}$", RegexOptions.CultureInvariant) ? revision : null;
         }
 
         internal static CapturedFrame CaptureFrame(

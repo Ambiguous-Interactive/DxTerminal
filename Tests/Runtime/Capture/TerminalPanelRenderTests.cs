@@ -1,6 +1,7 @@
 namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 {
     using System;
+    using System.IO;
     using System.Reflection;
     using NUnit.Framework;
     using UnityEngine;
@@ -8,6 +9,29 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
     public sealed class TerminalPanelRenderTests
     {
+        [Test]
+        public void ArchivedProjectReportsOnlyACompleteCaptureRevision()
+        {
+            string project = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(project);
+            try
+            {
+                Assert.That(TerminalSurfaceCapture.TryReadArchivedRevision(project), Is.Null);
+                string stamp = Path.Combine(project, ".dxt-capture-revision");
+                const string revision = "a34b5d61d62a80a214f2877c02269a13b27a1190";
+                File.WriteAllText(stamp, revision.Substring(0, 8));
+                Assert.That(TerminalSurfaceCapture.TryReadArchivedRevision(project), Is.Null);
+                File.WriteAllText(stamp, new string('z', 40));
+                Assert.That(TerminalSurfaceCapture.TryReadArchivedRevision(project), Is.Null);
+                File.WriteAllText(stamp, revision + "\r\n");
+                Assert.That(TerminalSurfaceCapture.TryReadArchivedRevision(project), Is.EqualTo(revision));
+            }
+            finally
+            {
+                Directory.Delete(project, true);
+            }
+        }
+
         [Test]
         public void RuntimePanelExposesThePassesForThisEditor()
         {
