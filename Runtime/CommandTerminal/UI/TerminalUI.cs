@@ -3269,13 +3269,15 @@
             float smallHeight = fullHeight * smallTerminalRatio;
             float logRowFloor = TerminalTextSizeMetrics.For(CurrentTextSize).LogRowHeight;
             float toolbarHeight = _logToolbar?.layout.height ?? 0f;
-            float controlsHeight =
+            float popupHeight = _completionView?.MinimumHeight ?? 0f;
+            float fixedHeight =
                 toolbarHeight
                 + (_inputContainer?.layout.height ?? 0f)
-                + (_completionView?.Panel.layout.height ?? 0f)
                 + (_validationView?.Root.layout.height ?? 0f)
                 + (_logCopyStatus?.layout.height ?? 0f)
                 + (_touchKeys?.layout.height ?? 0f);
+            // Base the narrow window on one suggestion. Extra rows use space left after the log and controls.
+            float controlsHeight = fixedHeight + (narrow ? popupHeight : _completionView?.Panel.layout.height ?? 0f);
             if (narrow)
             {
                 float minimumHeight = Math.Max(0, narrowWindowMinimumHeight);
@@ -3311,7 +3313,6 @@
                     smallHeight = Math.Max(smallHeight, minimumHeight);
                 }
             }
-            float popupHeight = _completionView?.MinimumHeight ?? 0f;
             if (0f < popupHeight && _logScrollView != null && _inputContainer != null)
             {
                 float fit = _logHost.layout.y + popupHeight + _inputContainer.layout.height;
@@ -3321,7 +3322,12 @@
                 }
             }
 
-            return ApplyWindowHeight(_state == TerminalState.OpenFull ? fullHeight : smallHeight);
+            float target = _state == TerminalState.OpenFull ? fullHeight : smallHeight;
+            if (narrow && 0f < popupHeight)
+            {
+                _completionView.FitNarrowRows(target - fixedHeight - Math.Max(MinimumVisibleLogHeight, logRowFloor));
+            }
+            return ApplyWindowHeight(target);
         }
 
         private float ApplyWindowHeight(float height)
@@ -3809,6 +3815,10 @@
             void AddKey(string caption, string label, Action invoke)
             {
                 Button key = AddToolbarButton(_touchKeys, label, caption, invoke);
+                // On Linux an IME can leave Shift and Control on pointer events after both keys are up.
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift });
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Control });
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift | EventModifiers.Control });
                 key.tooltip = label;
                 key.focusable = false;
                 key.style.minWidth = 44;
