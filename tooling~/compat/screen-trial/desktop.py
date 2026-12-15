@@ -137,13 +137,17 @@ class Desktop:
             if variant == "both":
                 self.key("Shift_L", False)
                 self.key("Control_L", False)
-            for k in ("0", "0", "e", "9"):
+            digits = ("KP_0", "KP_0", "e", "KP_9") if variant.startswith("key") else ("0", "0", "e", "9")
+            physical = [self.session.keysym_to_keycode(XK.string_to_keysym(k)) for k in digits]
+            mapping = [[self.session.keycode_to_keysym(code, col) for col in (0, 1)] for code in physical]
+            (self.directory / "mapping.json").write_text(json.dumps(mapping), encoding="utf-8")
+            for k in digits:
                 self.key(k, True)
                 self.key(k, False)
         elif action == "commit":
             states = [self.root.query_pointer().mask]
-            if variant in ("space", "enter", "both"):
-                terminator = "Return" if variant == "enter" else "space"
+            if variant in ("keyspace", "frspace", "both"):
+                terminator = "space"
                 self.key(terminator, True)
                 self.key(terminator, False)
                 states.append(self.root.query_pointer().mask)
@@ -154,7 +158,7 @@ class Desktop:
                     self.key(key, False)
                     states.append(self.root.query_pointer().mask)
             else:
-                modifiers = ["Control_L", "Shift_L"] if variant == "reverse" else ["Shift_L", "Control_L"]
+                modifiers = ["Shift_L", "Control_L"]
                 for key in modifiers:
                     self.key(key, False)
                     states.append(self.root.query_pointer().mask)

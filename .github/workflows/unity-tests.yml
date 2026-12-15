@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   native-view:
     name: Replay player input on Linux
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-ibus-commit-968' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-numeric-keys-970' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -36,12 +36,12 @@ jobs:
       - name: Prepare a private X11 display and software rendering
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xclip dbus-daemon ibus python3-xlib libgl1-mesa-dri libglu1-mesa libxrandr2 libxi6
+          sudo apt-get install -y --no-install-recommends xvfb xauth xclip x11-xkb-utils dbus-daemon ibus python3-xlib libgl1-mesa-dri libglu1-mesa libxrandr2 libxi6
       - name: Run the Linux player and verify input and the clipboard under Xvfb
         run: |
           set -eu
           failures=0
-          for variant in release reverse space enter both; do
+          for variant in keypad keyspace french frspace both; do
             echo "::group::X11 replay $variant"
             if ! bash -eu "$GITHUB_WORKSPACE/tooling~/compat/screen-trial/replay.sh" "$variant"; then
               echo "Variant $variant failed"
