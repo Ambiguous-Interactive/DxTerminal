@@ -89,8 +89,9 @@
     align-items: center;
 }
 
-.terminal-header-tab:hover,
-.terminal-header-tab:active {
+/* Keep Unity's transient submit color from covering the tab text. */
+.terminal-header .terminal-header-tab:hover,
+.terminal-header .terminal-header-tab:active {
     background-color: var(--dxt-hover);
 }
 
