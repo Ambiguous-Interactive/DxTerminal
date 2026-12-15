@@ -94,8 +94,8 @@ jobs:
           - 2022.3.45f1
           - 6000.5.2f1
         exclude:
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2021.3.45f1' || '' }}
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2022.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999')) && '2021.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999')) && '2022.3.45f1' || '' }}
     steps:
       - name: Require current PR head before setup
         timeout-minutes: 2
@@ -214,7 +214,8 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
+          CAPTURE_GRAPHICS: ${{ (inputs.capture_graphics || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999')) && matrix.unity-version == '6000.5.2f1' }}
+          DX_PLAYER_INPUT: ${{ (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999') && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
       - name: Upload package test evidence
@@ -319,6 +320,7 @@ jobs:
           BUILD_LOCK_APP_PRIVATE_KEY: ${{ secrets.BUILD_LOCK_APP_PRIVATE_KEY }}
 
       - name: Require confirmed Unity cleanup
+        id: confirmed_cleanup
         if: >-
           ${{ always() &&
             (steps.acquire_lock.outcome != 'skipped' ||
@@ -340,11 +342,109 @@ jobs:
           reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
           incident-id: ${{ steps.release_unity_lock.outputs.incident-id }}
 
+      - name: Send the Windows input player after cleanup
+        if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999') && steps.confirmed_cleanup.outcome == 'success' && steps.release_unity_lock.outcome == 'success' && steps.package_tests.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-trial-${{ github.run_id }}-${{ github.run_attempt }}
+          compression-level: 0
+          path: ${{ runner.temp }}/dxterminal-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.unity-version }}-windows
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Send the Linux input player after cleanup
+        if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999') && steps.confirmed_cleanup.outcome == 'success' && steps.release_unity_lock.outcome == 'success' && steps.package_tests.outcome == 'success' }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/dxterminal-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.unity-version }}-linux
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  native-view:
+    name: Check actual mouse and keyboard input on the game screen
+    needs: unity-tests
+    if: ${{ always() && !cancelled() && needs.unity-tests.result == 'success' && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/screen-game
+      - name: Prepare a private X11 display and software rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xclip x11-xkb-utils dbus-daemon ibus python3-xlib libgl1-mesa-dri libglu1-mesa libxrandr2 libxi6
+      - name: Run the Linux player and verify input and the clipboard under Xvfb
+        run: |
+          set -eu
+          failures=0
+          for variant in usdirect frdirect frhold; do
+            echo "::group::X11 replay $variant"
+            if ! bash -eu "$GITHUB_WORKSPACE/tooling~/compat/screen-trial/replay.sh" "$variant"; then
+              echo "Variant $variant failed"
+              failures=$((failures + 1))
+            fi
+            echo "::endgroup::"
+          done
+          test "$failures" = 0
+      - name: Save each run with its desktop events and captures
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: x11-replay-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/variant-*/visual-input
+          if-no-files-found: error
+          retention-days: 7
+
+  hosted-window:
+    name: Verify native input in the Windows release player
+    needs: unity-tests
+    if: ${{ always() && !cancelled() && needs.unity-tests.result == 'success' && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999' }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-trial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/window-hosted
+      - name: Drive the player and check the Windows clipboard
+        shell: pwsh
+        run: python tooling~/compat/screen-trial/windows.py
+      - name: Keep the Windows reports and 18 frames
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-input-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-input
+          if-no-files-found: error
+          retention-days: 14
+
   unity-ci-success:
     name: Unity CI Success
     needs:
       - runner-preflight
       - unity-tests
+      - native-view
+      - hosted-window
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -353,6 +453,9 @@ jobs:
         shell: bash
         env:
           RUNNER_PREFLIGHT_RESULT: ${{ needs.runner-preflight.result }}
+          INPUT_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-cross-platform-input-999' }}
+          LINUX_RESULT: ${{ needs.native-view.result }}
+          WINDOWS_RESULT: ${{ needs.hosted-window.result }}
           UNITY_TESTS_RESULT: ${{ needs.unity-tests.result }}
           FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name !=
             github.repository }}
@@ -365,6 +468,10 @@ jobs:
           else
             test "${RUNNER_PREFLIGHT_RESULT}" = success
             test "${UNITY_TESTS_RESULT}" = success
+            if [ "${INPUT_REQUESTED}" = true ]; then
+              test "${LINUX_RESULT}" = success
+              test "${WINDOWS_RESULT}" = success
+            fi
           fi
 
   docs-gallery:

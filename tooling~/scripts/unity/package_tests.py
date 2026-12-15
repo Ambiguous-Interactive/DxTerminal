@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import tempfile
 from collections import Counter
 import json
 import os
@@ -380,6 +382,98 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str, windows: bool) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        if windows:
+            allowed = {"Game.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "D3D12/D3D12Core.dll", "dstorage.dll", "dstoragecore.dll"}
+        payload: dict[str, str] = {}
+        target = stage / ("windows.zip" if windows else "linux.zip")
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        required = ("Game.exe", "UnityPlayer.dll") if windows else ("Game.x86_64", "UnityPlayer.so")
+        for name in (*required, "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def install_keyboard_input(package: Path) -> None:
+    source = package / "Runtime/CommandTerminal/UI/TerminalUI.cs"
+    data = source.read_bytes()
+    anchor = b"            ResetWindowIdempotent(viewport, Screen.safeArea, screenSize, keyboard);"
+    if data.count(anchor) != 1:
+        raise ValueError("Unexpected keyboard input source")
+    prefix = (
+        b'            if (System.AppDomain.CurrentDomain.GetData("DxTerminal.ScreenTrial.Keyboard") is Rect inset)\r\n'
+        b"            {\r\n                keyboard = inset;\r\n            }\r\n"
+    )
+    source.write_bytes(data.replace(anchor, prefix + anchor))
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str, windows: bool) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    name = "windows" if windows else "linux"
+    if windows:
+        duplicate = raw / "w"
+        for part in ("Assets", "Packages", "ProjectSettings"):
+            shutil.copytree(project / part, duplicate / part, ignore=shutil.ignore_patterns(".artifacts"))
+        project = duplicate
+    dest = raw / name
+    dest.mkdir()
+    evidence = out / name
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    # Only the disposable input driver uses a simulated keyboard. Set the single platform reading
+    # before layout. A second layout call after LateUpdate hides the key row during pointer capture.
+    install_keyboard_input(project / "Packages" / PACKAGE)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Win64" if windows else "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-" + name)
+        expected = "StandaloneWindows64" if windows else "StandaloneLinux64"
+        if not (dest / "screen-build.txt").read_text(encoding="utf-8-sig").startswith(expected + " Mono Low "):
+            raise ValueError("Wrong input player platform")
+        save_screen_build(dest / "Player", bundle, version, revision, windows)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -450,6 +544,14 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if os.environ.get("DX_PLAYER_INPUT") == "true":
+                if not media or not report["sampleAssembly"] or args.version != "6000.5.2f1" or not args.graphics:
+                    raise ValueError("Missing required Unity 6 input fixtures")
+                for windows in (True, False):
+                    try:
+                        verify_screen(unity, project, raw, out, args.version, revision, windows)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"Desktop build (windows={windows}): {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
