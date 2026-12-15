@@ -675,6 +675,25 @@
             return source == null ? new List<T>() : new List<T>(source);
         }
 
+        /*
+            On Unity 2021 and 2022, DynamicHeight recursively walks each unmeasured
+            item before a jump. Opening a 10,000-line log at the tail overflows the
+            player stack. Recycle blocks of ordinary variable-height rows there.
+            Selection, search, the filter and the ring still use logical line indices.
+         */
+        private static int LogRowsPerItem(int count)
+        {
+#if !UNITY_6000_0_OR_NEWER
+            const int maxItems = 1024;
+            if (maxItems < count)
+            {
+                // Keep the block size stable as a filter narrows a large log.
+                return Math.Max(16, 1 + (count - 1) / maxItems);
+            }
+#endif
+            return 1;
+        }
+
         internal void LoadSessionValues(TerminalSettings settings)
         {
             _logBufferSize = settings.logBufferSize;
@@ -4650,25 +4669,6 @@
             watches.LoadPins(pins);
         }
 #endif
-
-        /*
-            On Unity 2021 and 2022, DynamicHeight recursively walks each unmeasured
-            item before a jump. Opening a 10,000-line log at the tail overflows the
-            player stack. Recycle blocks of ordinary variable-height rows there.
-            Selection, search, the filter and the ring still use logical line indices.
-         */
-        private static int LogRowsPerItem(int count)
-        {
-#if !UNITY_6000_0_OR_NEWER
-            const int maxItems = 1024;
-            if (maxItems < count)
-            {
-                // Keep the block size stable as a filter narrows a large log.
-                return Math.Max(16, 1 + (count - 1) / maxItems);
-            }
-#endif
-            return 1;
-        }
 
         private void RunActionsCommand(string commandPath, string commandLine, string[] fieldValues)
         {
