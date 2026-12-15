@@ -24,10 +24,7 @@
 
         internal VisualElement Panel { get; }
 
-        internal float MinimumHeight
-        {
-            get { return Panel.style.minHeight.value.value; }
-        }
+        internal float MinimumHeight { get; private set; }
 
         internal ListView List
         {
@@ -95,6 +92,7 @@
         private int _footerHeight;
         private int _detailsHeight;
         private int _signatureHeight;
+        private float _availableHeight;
 
         internal TerminalCompletionView(VisualElement root, VisualElement parent, Action<int> accept, TerminalTextSize textSize = TerminalTextSize.Small)
         {
@@ -333,6 +331,19 @@
             }
         }
 
+        internal void FitNarrowRows(float availableHeight)
+        {
+            if (!_narrow || !float.IsFinite(availableHeight) || Mathf.Approximately(_availableHeight, availableHeight))
+            {
+                return;
+            }
+            _availableHeight = availableHeight;
+            if (HasSelection)
+            {
+                SetListHeight(_rows.Count);
+            }
+        }
+
         internal void Refresh(
             CommandShell shell,
             string line,
@@ -349,6 +360,7 @@
                 if (_shell != null)
                 {
                     Panel.style.display = DisplayStyle.None;
+                    MinimumHeight = 0f;
                     Panel.style.minHeight = 0f;
                     _rows.Clear();
                     _revealAfterResize = false;
@@ -685,7 +697,6 @@
             _body.style.display = showSuggestions || showDetails ? DisplayStyle.Flex : DisplayStyle.None;
             _suggestions.style.display = showSuggestions ? DisplayStyle.Flex : DisplayStyle.None;
             _details.style.display = showDetails ? DisplayStyle.Flex : DisplayStyle.None;
-            _list.style.height = Math.Min(count, VisibleRows) * _rowHeight;
             int footerHeight = RefreshFooter(count);
             // Keep a full row and the key hints together when the details stack below them.
             int bodyHeight = showSuggestions ? _rowHeight + footerHeight : 0;
@@ -700,9 +711,29 @@
             }
             int signatureHeight = _signatureCard.Populated ? _signatureHeight : 0;
             _signature.style.display = signatureHeight != 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            Panel.style.minHeight = bodyHeight + signatureHeight;
-            Panel.style.display = bodyHeight + signatureHeight != 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            MinimumHeight = bodyHeight + signatureHeight;
+            SetListHeight(count);
+            Panel.style.display = MinimumHeight != 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _list.RefreshItems();
+        }
+
+        private void SetListHeight(int count)
+        {
+            int rows = Math.Min(count, VisibleRows);
+            float height = MinimumHeight;
+            if (_narrow && 0 < rows)
+            {
+                // Keep the selected row and fit only whole additional touch targets.
+                int visible = 1;
+                while (visible < rows && height + _rowHeight <= _availableHeight)
+                {
+                    ++visible;
+                    height += _rowHeight;
+                }
+                rows = visible;
+            }
+            _list.style.height = rows * _rowHeight;
+            Panel.style.minHeight = height;
         }
 
         private int RefreshFooter(int count)

@@ -7,6 +7,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
     using Backend;
     using NUnit.Framework;
     using UI;
+    using UnityEngine;
 #if UNITY_EDITOR
     using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 #endif
@@ -97,6 +98,82 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
             CommandPaletteSearch.CollectRecent(caseHistory, scratch, recent);
             Assert.That(recent, Is.EqualTo(new[] { "setname alice", "setname Alice" }));
         }
+
+        [Test]
+        public void FooterFollowsReboundShortcutsAndCachesStableLabels()
+        {
+            ConsoleKeyBindings keys = new();
+            CommandPaletteFooter footer = new();
+            string original = footer.Format(keys, 2, true, false);
+            Assert.That(original, Is.SameAs(CommandPaletteSearch.MultiRowGhostFooterText));
+            keys.palettePrevious[0] = new ConsoleKeyBindings.Shortcut(KeyCode.K, EventModifiers.Control);
+            keys.paletteNext[0] = new ConsoleKeyBindings.Shortcut(KeyCode.J, EventModifiers.Control);
+            keys.paletteComplete = new[] { default, new ConsoleKeyBindings.Shortcut(KeyCode.F4) };
+            keys.paletteSubmit[0] = new ConsoleKeyBindings.Shortcut(KeyCode.Return, controlOrCommand: true);
+            keys.paletteClose = null;
+            string custom = footer.Format(keys, 3, true, false);
+            Assert.That(custom, Is.EqualTo("Ctrl+K previous · Ctrl+J next · F4 accept · → accept word · Ctrl/Cmd+Enter run"));
+            Assert.That(footer.Format(keys, 4, true, false), Is.SameAs(custom));
+            keys.paletteComplete[1] = new ConsoleKeyBindings.Shortcut(KeyCode.F6);
+            Assert.That(footer.Format(keys, 4, true, false), Does.Contain("F6 accept"));
+            Assert.That(footer.Format(keys, 1, false, false), Is.EqualTo("F6 accept · Ctrl/Cmd+Enter run"));
+            Assert.That(footer.Format(keys, 0, false, false), Is.EqualTo("Ctrl/Cmd+Enter run"));
+            Assert.That(footer.Format(keys, 4, true, true), Is.EqualTo(CommandPaletteSearch.FailedRunFooterText));
+            Assert.That(footer.Format(new ConsoleKeyBindings(), 4, true, false), Is.SameAs(original));
+        }
+
+        [Test]
+        public void FooterOmitsUnassignedActionsAndKeepsTheWordHintIndependent()
+        {
+            ConsoleKeyBindings keys = new()
+            {
+                palettePrevious = Array.Empty<ConsoleKeyBindings.Shortcut>(),
+                paletteNext = null,
+                paletteClose = null,
+                paletteSubmit = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.None) },
+                paletteComplete = null,
+            };
+            CommandPaletteFooter footer = new();
+            Assert.That(footer.Format(keys, 4, false, false), Is.Empty);
+            Assert.That(footer.Format(keys, 4, true, false), Is.EqualTo("→ accept word"));
+            keys.paletteClose = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.Escape) };
+            Assert.That(footer.Format(keys, 0, true, false), Is.EqualTo("Esc close"));
+            keys.paletteSubmit = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.KeypadEnter) };
+            Assert.That(footer.Format(keys, 0, false, false), Is.EqualTo("Num Enter run · Esc close"));
+        }
+
+#if NET
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AnUnchangedPaletteFooterDoesNotAllocate(bool custom)
+        {
+            ConsoleKeyBindings keys = new();
+            CommandPaletteFooter footer = new();
+            if (custom)
+            {
+                keys.paletteSubmit[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F6, EventModifiers.Shift);
+            }
+            string hint = null;
+            for (int index = 0; index < 1024; ++index)
+            {
+                hint = footer.Format(keys, 3, true, false);
+            }
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int index = 0; index < 1024; ++index)
+            {
+                hint = footer.Format(keys, 3, true, false);
+            }
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            GC.KeepAlive(hint);
+            Assert.That(allocated, Is.Zero);
+            before = GC.GetAllocatedBytesForCurrentThread();
+            byte[] control = new byte[256];
+            long controlBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            GC.KeepAlive(control);
+            Assert.That(controlBytes, Is.GreaterThanOrEqualTo(256));
+        }
+#endif
 
         [Test]
         public void FooterHintsFollowStateWithoutUnusableKeyHints()

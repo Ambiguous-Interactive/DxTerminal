@@ -789,6 +789,34 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 IsRecent = isRecent;
             }
 
+            // Let the sidebar wrap a class name at word boundaries. Keep the original key for selection and tooltips.
+            internal string LabelText()
+            {
+                int length = Name.Length;
+                using CachedStringBuilder.Scope scope = CachedStringBuilder.Rent(length);
+                StringBuilder builder = scope.Builder;
+                int start = 0;
+                for (int i = 1; i < length; ++i)
+                {
+                    char previous = Name[i - 1];
+                    char current = Name[i];
+                    bool nestedType = previous == '+' && char.IsLetter(current);
+                    bool startsWord =
+                        char.IsUpper(current) && (char.IsLower(previous) || ((char.IsUpper(previous) || char.IsDigit(previous)) && i + 1 < length && char.IsLower(Name[i + 1])));
+                    if (nestedType || startsWord)
+                    {
+                        builder.Append(Name, start, i - start).Append('\u200B');
+                        start = i;
+                    }
+                }
+
+                if (start == 0)
+                {
+                    return Name;
+                }
+                return builder.Append(Name, start, length - start).ToString();
+            }
+
             internal bool MatchesSelection(ActionGroup previous)
             {
                 return previous != null && IsRecent == previous.IsRecent && (IsRecent || string.Equals(Name, previous.Name, StringComparison.OrdinalIgnoreCase));
