@@ -9,3 +9,7 @@
 .palette-row {
     transition-duration: 0s;
 }
+
+.palette-input.terminal-capture--frozen-caret > #unity-text-input {
+    --unity-cursor-color: rgba(0, 0, 0, 0);
+}
