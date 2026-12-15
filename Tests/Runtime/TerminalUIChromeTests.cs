@@ -2171,6 +2171,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertHeaderLayoutClean(header);
             float room = header.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width;
             Assert.That(room, Is.GreaterThanOrEqualTo(SearchRoomFloor), $"{theme}: the search keeps room for a query\n{boxes}");
+
+            // At 2x, the store capture has 1200 layout points for tabs, search, chips and window controls.
+            terminalRoot.style.width = 1200f;
+            TextField search = header.Q<TextField>("LogSearchInput");
+            search.value = string.Empty;
+            for (int i = 0; i < 9; ++i)
+            {
+                Terminal.Buffer.HandleLog("Checkpoint", string.Empty, TerminalLogType.Message);
+                Terminal.Buffer.HandleLog("Slow frame", string.Empty, TerminalLogType.Warning);
+                Terminal.Buffer.HandleLog("Missing target", string.Empty, TerminalLogType.Error);
+            }
+
+            foreach (TerminalTextSize size in InputRowSizes)
+            {
+                _terminal.SetTextSize(size);
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+
+                string idle = DescribeHeader(header);
+                Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
+                Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), idle);
+                Assert.That(header.Q("TerminalCloseButton").worldBound.center.y, Is.EqualTo(header.worldBound.center.y).Within(1f), idle);
+                Assert.That(search.Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(SearchRoomFloor), idle);
+                AssertHeaderLayoutClean(header);
+            }
         }
 
         private IEnumerator AssertEchoRowDrawsCommandText(string theme)
