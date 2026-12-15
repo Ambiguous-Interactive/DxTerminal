@@ -1,6 +1,6 @@
 {
   "name": "com.wallstop-studios.dxcommandterminal",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "displayName": "DxTerminal",
   "description": "Wallstop Studios fork of Command Terminal for Unity",
   "dependencies": {},

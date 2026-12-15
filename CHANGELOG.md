@@ -8,6 +8,8 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ## Unreleased
 
+## [1.1.0] - 2026-12-15
+
 ### Added
 
 - Add an optional fallback font for missing symbols in the prompt, log and Quick launch ([#187](https://github.com/Ambiguous-Interactive/DxTerminal/issues/187)).
