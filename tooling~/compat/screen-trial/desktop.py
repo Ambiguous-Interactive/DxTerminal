@@ -31,7 +31,7 @@ def require(condition: bool, reason: str) -> None:
 
 
 def trial_keys() -> tuple[str, ...]:
-    return ("Control_L", "Shift_L") if os.environ["DX_VARIANT"] in ("frshift", "frnative") else ()
+    return ("Control_L", "Shift_L") if os.environ["DX_VARIANT"] in ("frfinish", "frhold", "frkey") else ()
 
 
 def masks() -> list[int]:
@@ -154,30 +154,26 @@ class Desktop:
             for k in ("e", "c", "h", "o", "space", "t"):
                 self.key(k, True)
                 self.key(k, False)
-        elif action == "preedit":
+        elif action in ("preedit", "commit"):
             variant = os.environ["DX_VARIANT"]
-            if variant in ("usintl", "uscompose"):
-                for name in (("dead_acute",) if variant == "usintl" else ("Multi_key", "apostrophe")):
-                    self.key(name, True)
-                    self.key(name, False)
+            if variant == "usnative":
+                key = "dead_acute" if action == "preedit" else "e"
+                self.key(key, True)
+                self.key(key, False)
             else:
-                self.key("Control_L", True)
-                self.key("Shift_L", True)
-                self.key("u", True)
-                self.key("u", False)
-                self.key("Shift_L", False)
-                self.key("Control_L", False)
+                # AZERTY needs Shift for digits. Releasing it can commit the codepoint.
+                keys = [("Control_L", True), ("Shift_L", True), ("u", True), ("u", False),
+                        ("Shift_L", False), ("Control_L", False)]
                 for name in ("0", "0", "e", "9"):
                     if name.isdigit():
-                        self.key("Shift_L", True)
-                    self.key(name, True)
-                    self.key(name, False)
+                        keys.append(("Shift_L", True))
+                    keys.extend(((name, True), (name, False)))
                     if name.isdigit():
-                        self.key("Shift_L", False)
-        elif action == "commit":
-            key = "e" if os.environ["DX_VARIANT"].startswith("us") else "space"
-            self.key(key, True)
-            self.key(key, False)
+                        keys.append(("Shift_L", False))
+                keys.extend((("space", True), ("space", False)))
+                boundary = {"frfinish": 16, "frdirect": 16, "frkey": 18, "frhold": 19}[variant]
+                for key, down in (keys[:boundary] if action == "preedit" else keys[boundary:]):
+                    self.key(key, down)
         elif action in COPY:
             result = subprocess.run(["xclip", "-selection", "clipboard", "-o"], timeout=5, capture_output=True, check=True)
             require(result.stdout == COPY[action].encode("utf-8"), f"Unexpected X11 clipboard after {action}")
@@ -223,7 +219,8 @@ def check_player(directory: Path, token: str) -> None:
     if os.environ["DX_VARIANT"].startswith("us"):
         require(isinstance(preedit, str) and any(c in preedit for c in ("´", "'", "\u0301")), "No observed accent")
     else:
-        require(isinstance(preedit, str) and preedit.lower() == "u00e9", "No observed Unicode input")
+        expected = "u00e" if os.environ["DX_VARIANT"] in ("frfinish", "frdirect") else "u00e9"
+        require(isinstance(preedit, str) and preedit.lower() == expected, "No observed Unicode input")
     require(report.get("preloadedCaption") == "Execute from preload" and type(report.get("preloadedRows")) is int
             and report["preloadedRows"] == 7, "Wrong settings in the player")
     require(43.99 <= report["choiceHeight"] <= 44.01, "Unexpected touch target")

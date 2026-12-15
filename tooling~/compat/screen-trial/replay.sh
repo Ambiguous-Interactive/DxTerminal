@@ -16,7 +16,7 @@ ibus-daemon --single --cache=none --emoji-extension=disable > "$HOME/ibus.log" 2
 ibus_pid=$!
 trap 'kill "$ibus_pid" 2>/dev/null || true' EXIT
 engine=xkb:us::eng
-if [[ "$DX_VARIANT" == frnative ]]; then engine=xkb:fr::fra; fi
+if [[ "$DX_VARIANT" == usnative ]]; then engine=xkb:us:intl:eng; else engine=xkb:fr::fra; fi
 for retry in {1..60}; do
   if ibus engine "$engine" 2>/dev/null; then break; fi
   sleep 0.2
@@ -24,8 +24,7 @@ done
 test "$(ibus engine)" = "$engine"
 case "$DX_VARIANT" in
   fr*) setxkbmap -layout fr ;;
-  usintl) setxkbmap -layout us -variant intl ;;
-  uscompose) setxkbmap -layout us -option compose:ralt ;;
+  usnative) setxkbmap -layout us -variant intl ;;
   *) exit 2 ;;
 esac
 setxkbmap -query

@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   native-view:
     name: Replay player input on Linux
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-check-azerty-and-compose-987' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-observe-active-preedit-on-french-keyboards-989' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -eu
           failures=0
-          for variant in frshift frnative frdirect usintl uscompose; do
+          for variant in frfinish frdirect frhold frkey usnative; do
             echo "::group::X11 replay $variant"
             if ! bash -eu "$GITHUB_WORKSPACE/tooling~/compat/screen-trial/replay.sh" "$variant"; then
               echo "Variant $variant failed"
