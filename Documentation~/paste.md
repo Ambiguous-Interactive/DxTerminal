@@ -1,9 +1,17 @@
 # Paste
 
-Ctrl+V (Cmd+V on macOS) pastes the system clipboard into whichever console field has focus: the terminal's command line, or the quick-launch bar's search input. A selection is
-replaced; a collapsed caret inserts at its position.
+Press Ctrl + V (Command + V on macOS) in the command line or the Quick launch field. The clipboard text replaces the selection. With no selection, the text goes at the caret.
 
-A UI Toolkit text field has no clipboard of its own, so the terminal answers the key. There is nothing to configure and no setting to turn on.
+## Copy and cut
+
+Select text in either field. Press Ctrl + C to copy it or Ctrl + X to cut it. On macOS use Command. For read-only log entries, see
+[Copy a selection or transcript](open.md#copy-a-selection-or-transcript).
+
+For example, type `Bot 🤖 🔒` and select both symbols and the space between them. You can drag in either direction. Cut the selection and paste it back. The caret lands after `🔒`.
+If either symbol looks like a box, see [Emoji and missing glyphs](theming.md#emoji-and-missing-glyphs).
+
+Before removing text, DxTerminal checks that the clipboard contains the selection. If it cannot confirm the write, it keeps the text and logs a `Could not copy` warning. The
+warning omits the selected text.
 
 ## A pasted block is not typed input
 
@@ -21,7 +29,10 @@ before the command runs. See [Typed arguments](arguments.md#separators).
 
 ## Where the clipboard is unavailable
 
-tvOS has no system clipboard. In WebGL, a browser may supply text during a paste gesture. If there is no text to paste, the terminal leaves the key available to the platform.
+DxTerminal skips clipboard writes on WebGL and tvOS. A WebGL player can read back text it just wrote even when the system clipboard did not change. On tvOS there is no system
+clipboard.
+
+In WebGL, a browser may supply text during a paste gesture. If there is no text to paste, the terminal leaves the key available to the platform.
 
 ## Limits
 
@@ -33,11 +44,3 @@ you copied. Dropping it would lose your text; escaping it there would change the
 - [Typed arguments](arguments.md) - what a separator is.
 - [Quick-launch bar](palette.md) - the same paste in the bar.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.UI.CommandPaletteUI.html) - `CommandPaletteUI`.
-
-## Copy and cut
-
-Select text in the command line or the Quick launch field. Ctrl + C copies it. Ctrl + X copies the selection and removes it only after the terminal confirms the write. On macOS use
-Command. The log is read-only. See [Copy a selection or transcript](open.md#copy-a-selection-or-transcript) to copy part of one row or several entries.
-
-A WebGL player can read back the text it just wrote even when the system clipboard did not change. DxTerminal declines clipboard writes on WebGL and tvOS. On other platforms, it
-compares the clipboard text with the selection. If the terminal cannot confirm a cut, it keeps the selection and logs a `Could not copy` warning without the selected text.

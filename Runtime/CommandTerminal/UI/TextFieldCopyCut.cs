@@ -1,9 +1,6 @@
 ﻿namespace WallstopStudios.DxCommandTerminal.UI
 {
-    using System;
     using Backend;
-    using Extensions;
-    using UnityEngine;
     using UnityEngine.UIElements;
 
     /*
@@ -61,18 +58,7 @@
                 selectIndex; the copied span is the smaller of the two to the
                 larger, snapped like a paste so it cannot split a character.
              */
-            int start = Math.Min(field.cursorIndex, field.selectIndex);
-            int end = Math.Max(field.cursorIndex, field.selectIndex);
-#if UNITY_2022_2_OR_NEWER
-            // Standard Text counts a surrogate pair once in its log selection. Substring counts both UTF-16 units.
-            if (UsesStandardLogSelection(field))
-            {
-                start = value.Utf16OffsetFromScalarIndex(start);
-                end = value.Utf16OffsetFromScalarIndex(end);
-            }
-#endif
-            start = value.SnapToTextBoundary(start);
-            end = value.SnapToTextBoundary(end);
+            TextFieldSelection.GetRange(field, value, out int start, out int end);
             if (end <= start)
             {
                 caret = null;
@@ -104,25 +90,9 @@
              */
             field.value = value.Remove(start, end - start);
 
-#if UNITY_2022_1_OR_NEWER
-            field.cursorIndex = start;
-            field.selectIndex = start;
-#else
-            field.SelectRange(start, start);
-#endif
+            TextFieldSelection.SetCaret(field, TextFieldSelection.FieldIndex(field, start));
             caret = start;
             return true;
         }
-
-#if UNITY_2022_2_OR_NEWER
-        private static bool UsesStandardLogSelection(TextField field)
-        {
-#if UNITY_6000_0_OR_NEWER
-            return field.isReadOnly && field.textSelection is TextElement text && text.resolvedStyle.unityTextGenerator == TextGeneratorType.Standard;
-#else
-            return field.isReadOnly;
-#endif
-        }
-#endif
     }
 }
