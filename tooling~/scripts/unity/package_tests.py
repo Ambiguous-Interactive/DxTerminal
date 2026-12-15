@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -237,7 +238,7 @@ def run_process(command: list[str], timeout: int, console: Path) -> int:
                     process.wait(timeout=30)
 
 
-def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
+def prepare_profile(unity: Path, project: Path, raw: Path, out: Path, *, input_profile: int = 2) -> Path:
     # Let each supported Editor serialize its own PlayerSettings schema.
     for suffix in ("", "-retry"):
         log = raw / f"create-project{suffix}.log"
@@ -261,7 +262,7 @@ def prepare_profile(unity: Path, project: Path, raw: Path, out: Path) -> Path:
         project = project.with_name(project.name + "-retry")
     settings = project / "ProjectSettings/ProjectSettings.asset"
     yaml = settings.read_text(encoding="utf-8-sig")
-    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", r"\g<1>2\2", yaml)
+    replacement, count = re.subn(r"(?m)^([ \t]*activeInputHandler:[ \t]*)[012]([ \t]*)$", rf"\g<1>{input_profile}\2", yaml)
     if count != 1:
         raise ValueError("The generated PlayerSettings must contain one supported activeInputHandler field")
     settings.write_text(replacement, encoding="utf-8")
@@ -396,6 +397,418 @@ def github_actions_args() -> list[str]:
     return args
 
 
+def install_archive(directory: Path, revision: str, version: str, *, with_tests: bool = False) -> dict[str, str]:
+    archive = directory / "local.zip"
+    roots = ("Editor", "Fonts", "Packs", "Runtime", "Styles")
+    if with_tests:
+        roots += ("Tests",)
+    subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), revision, "--",
+                    "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
+                   cwd=ROOT, check=True, timeout=90)
+    with zipfile.ZipFile(archive) as package:
+        if package.comment.decode("ascii") != revision or package.testzip() is not None:
+            raise ValueError("Archive is corrupt or from the wrong revision")
+        package.extractall(directory / "local")
+    return {
+        PACKAGE: "file:../../local",
+        **fixture_dependencies(version),
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.modules.physics": "1.0.0",
+    }
+
+
+def stage_setup(assets: Path, *, historical: bool = False) -> None:
+    source = ROOT / "tooling~/compat/setup-trial"
+    if historical:
+        # Exercise the Add Component instructions from the pre-menu package.
+        shutil.copyfile(source / "component.cs.txt", assets / "FirstRunProbe.cs")
+    else:
+        for name in ("FirstRunProbe.cs", "Upgrade.cs"):
+            shutil.copyfile(source / name, assets / name)
+    install = (ROOT / "Documentation~/install.md").read_text(encoding="utf-8")
+    snippet = install.split("```csharp\n", 1)[1].split("```", 1)[0]
+    (assets / "HelloGameCommand.cs").write_text(snippet, encoding="utf-8")
+
+
+def setup_steps(path: Path, expected: list[str]) -> list[int]:
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if len(lines) != len(expected) or any(
+        not re.fullmatch(r"[0-9]+ " + stage, line)
+        for stage, line in zip(expected, lines)
+    ):
+        raise ValueError(f"Incomplete setup or first command: {lines!r}")
+    stamps = [int(line.split()[0]) for line in lines]
+    if stamps != sorted(stamps):
+        raise ValueError("The first command steps must be chronological")
+    return stamps
+
+
+def verify_upgrade_steps(path: Path) -> None:
+    setup_steps(path, ["imported", "migrated", "setup-offscreen", "configured", "playing", "submitted", "visible"])
+
+
+def menu_timings(path: Path, started: int, creation: str = "menu") -> dict[str, int]:
+    stages = ["imported", creation, "configured", "playing", "submitted", "visible"]
+    elapsed = [stamp - started for stamp in setup_steps(path, stages)]
+    if elapsed[0] < 0 or 300_000 < elapsed[-1]:
+        raise ValueError(f"Expected all first-run steps in five minutes, got {elapsed} ms")
+    return dict(zip(stages, elapsed))
+
+
+STUDY_CONTROL = "f3d775f08f9d516891e8a33e1892166e32c3d034"
+
+
+def setup_plan(revision: str):
+    for pair in range(1, 6):
+        for historical in ((True, False) if pair % 2 else (False, True)):
+            yield "embedded", STUDY_CONTROL if historical else revision, pair, 2
+    for attempt, profile in enumerate((2, 2, 2, 2, 2, 0, 1, 0), start=1):
+        yield "local", revision, attempt, profile
+
+
+def verify_menu(unity: Path, raw: Path, out: Path, version: str, primary: str) -> None:
+    """Unattended same-layout controls. No participant data or SUS scores."""
+    results: list[dict[str, Any]] = []
+    for layout, revision, attempt, profile in setup_plan(primary):
+        embedded = layout == "embedded"
+        historical = revision == STUDY_CONTROL
+        creation = "component" if historical else "menu"
+        label = f"{layout}-{creation}-{attempt}"
+        directory = raw / label
+        evidence = out / label
+        directory.mkdir()
+        evidence.mkdir()
+        print(f"Checking Quick start in {label}, input {profile}", flush=True)
+        receipt: dict[str, Any] = {"commit": revision, "attempt": attempt, "profile": profile, "passed": False}
+        receipt.update(label=label, layout=layout, creation=creation)
+        results.append(receipt)
+        try:
+            project = prepare_profile(unity, directory / "p", directory, evidence, input_profile=profile)
+            legacy_only = attempt == 8
+            dependencies = install_archive(directory, revision, version, with_tests=legacy_only)
+            receipt["archiveSha256"] = hashlib.sha256((directory / "local.zip").read_bytes()).hexdigest()
+            if embedded:
+                del dependencies[PACKAGE]
+            options: dict[str, Any] = {"dependencies": dependencies}
+            extra = []
+            if legacy_only:
+                # Keep the original seven controls and exercise a project without the optional package.
+                dependencies.pop("com.unity.inputsystem")
+                options["testables"] = [PACKAGE]
+                extra.append("-dxNoInputPackage")
+            receipt["inputPackage"] = not legacy_only
+            manifest = project / "Packages/manifest.json"
+            if PACKAGE in manifest.read_text(encoding="utf-8"):
+                raise ValueError("The new project already has DxTerminal")
+            log = directory / "editor.log"
+            console = directory / "console.log"
+            started = time.time_ns() // 1_000_000
+            receipt["startMs"] = started
+            if embedded:
+                (directory / "local").rename(project / "Packages" / PACKAGE)
+            manifest.write_text(json.dumps(options) + "\n", encoding="utf-8")
+            stage_setup(project / "Assets", historical=historical)
+            command = project / "Assets/HelloGameCommand.cs"
+            receipt["snippetSha256"] = hashlib.sha256(command.read_bytes()).hexdigest()
+            try:
+                code = run_process([str(unity), "-batchmode", "-projectPath", str(project), "-dxQuickStart", *extra,
+                                    "-executeMethod", "FirstRun.FirstRunProbe.Setup", "-logFile", str(log)], 300, console)
+                receipt["exit"] = code
+            finally:
+                for file in (log, console, manifest, project / "steps.txt", project / "failure.txt",
+                             project / "Packages/packages-lock.json", project / "Assets/FirstRun.unity", project / "input-profile.txt",
+                             project / "editor-tests.txt"):
+                    copy_text(file, evidence / file.name)
+                if (project / "result.png").is_file():
+                    shutil.copyfile(project / "result.png", evidence / "result.png")
+            if (evidence / "input-profile.txt").read_text(encoding="utf-8-sig") != str(profile):
+                raise ValueError(f"The compiled input symbols did not match profile {profile}")
+            lock = json.loads((evidence / "packages-lock.json").read_text(encoding="utf-8-sig"))["dependencies"]
+            if json.loads((evidence / "manifest.json").read_text(encoding="utf-8-sig")) != options:
+                raise ValueError("The manifest changed during the setup trial")
+            for field, name in (("manifestSha256", "manifest.json"), ("lockSha256", "packages-lock.json")):
+                receipt[field] = hashlib.sha256((evidence / name).read_bytes()).hexdigest()
+            path = "file:" + PACKAGE if embedded else "file:../../local"
+            if lock.get(PACKAGE) != {"source": layout, "version": path, "depth": 0, "dependencies": {}}:
+                raise ValueError("The resolved package is not installed in the trial layout")
+            if ("com.unity.inputsystem" in lock) != receipt["inputPackage"]:
+                raise ValueError("Unexpected Input System dependency")
+            if legacy_only and (evidence / "editor-tests.txt").read_text(encoding="utf-8-sig") != "Tests.Editor":
+                raise ValueError("Editor tests missing from the legacy-only package")
+            if code or (project / "failure.txt").exists() or not (project / "Assets/FirstRun.unity").is_file():
+                raise ValueError(f"The {creation} trial failed, exit {code}")
+            receipt["elapsedMs"] = menu_timings(project / "steps.txt", started, creation)
+            media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
+            receipt["passed"] = True
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            receipt["error"] = redact(str(exc))
+        finally:
+            (out / "paired.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    if failures := [entry["label"] for entry in results if not entry["passed"]]:
+        raise ValueError(f"Quick start failed in {failures}. See paired.json")
+
+
+def verify_upgrade(unity: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # The zip is git archive of package.json, Runtime.meta and Runtime at rc25.0, 95fa7c2f.
+    source = ROOT / "tooling~/compat/setup-trial"
+    directory = raw / "upgrade"
+    evidence = out / "upgrade"
+    directory.mkdir()
+    evidence.mkdir()
+    project = prepare_profile(unity, directory / "p", directory, evidence)
+    legacy = source / "rc25.zip"
+    if hashlib.sha256(legacy.read_bytes()).hexdigest() != "ebdcf59fe514d3907c05464d45493ef0c81ea5adcb76c7ac781595e21d074a1e":
+        raise ValueError("Unexpected rc25 archive")
+    with zipfile.ZipFile(legacy) as package:
+        package.extractall(directory / "old")
+    dependencies = install_archive(directory, revision, version)
+    manifest = project / "Packages/manifest.json"
+    assets = project / "Assets"
+    for label in ("legacy", "upgrade"):
+        log = directory / f"{label}.log"
+        console = directory / f"{label}-console.log"
+        if label == "legacy":
+            dependencies[PACKAGE] = "file:../../old"
+            shutil.copyfile(source / "Legacy.cs", assets / "Legacy.cs")
+            flags = ["-quit", "-executeMethod", "SetupTrial.Legacy.Save"]
+        else:
+            dependencies[PACKAGE] = "file:../../local"
+            (assets / "Legacy.cs").unlink()
+            stage_setup(assets)
+            flags = ["-executeMethod", "FirstRun.FirstRunProbe.Setup"]
+        manifest.write_text(json.dumps({"dependencies": dependencies}) + "\n", encoding="utf-8")
+        code = run_process([str(unity), "-batchmode", "-projectPath", str(project), *flags, "-logFile", str(log)], 240, console)
+        for file in (log, console, manifest, assets / "FromRc25.unity", project / "Packages/packages-lock.json",
+                     project / "steps.txt", project / "failure.txt", project / "migrated.json"):
+            copy_text(file, evidence / f"{label}-{file.name}")
+        if (project / "result.png").exists():
+            shutil.copyfile(project / "result.png", evidence / "result.png")
+        if code != 0 or not (assets / "FromRc25.unity").is_file():
+            raise ValueError(f"{label} editor failed while testing the saved rc25 project, exit {code}")
+    if not (project / "result.png").exists() or not (project / "migrated.json").exists():
+        raise ValueError("No first-command result or upgrade evidence")
+    verify_upgrade_steps(project / "steps.txt")
+    media_frames.pixels((evidence / "result.png").read_bytes(), (1280, 720))
+
+
+def setup_primary(revision: str) -> str:
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True, timeout=60).strip()
+    primary, control = git("rev-parse", revision + "^1", revision + "^2").splitlines()
+    if control != STUDY_CONTROL or primary == control:
+        raise ValueError("Expected the pre-menu control as the second commit parent")
+    if [git("rev-parse", primary + suffix) for suffix in ("^^", "^", "")] != list(HEADER_REFS.values()):
+        raise ValueError("Header sources changed")
+    changed = set(git("diff", "--name-only", primary, revision).splitlines())
+    allowed = {".github/workflows/unity-tests.yml", "tooling~/scripts/unity/package_tests.py"}
+    allowed.add("tooling~/scripts/unity/HeaderTrial.cs.txt")
+    allowed.add("tooling~/scripts/unity/ReplayControls.cs.txt")
+    if git("rev-parse", revision + "^3", revision + "^3^").splitlines() != [REPLAY_HEAD, REPLAY_BASE]:
+        raise ValueError("Unexpected sidebar parents")
+    allowed.update("tooling~/compat/setup-trial/" + name for name in (
+        "component.cs.txt", "FirstRunProbe.cs", "Upgrade.cs", "Legacy.cs", "rc25.zip"))
+    if changed != allowed:
+        raise ValueError("The setup trial must preserve the original package sources")
+    return primary
+
+
+REPLAY_BASE = "3b9b29e35928d2252596a6e29ada65cdc72c3845"
+REPLAY_HEAD = "5052dee4bff7f95f98e6fb5e472e93808bdd1256"
+REPLAY_SHA = "ca4ff936265a023efccfdb8d3743eaa6b91f48bf54a5283ed0caa416c6cbc0ca"
+REPLAY_CASES = [ASSEMBLIES["PlayMode"] + ".TerminalActionsTests." + method for method in ("ReplayWide", "ReplayPhone")]
+
+
+SIDEBAR_CASES = [
+    *REPLAY_CASES,
+    *(ASSEMBLIES["PlayMode"] + ".TerminalActionsTests." + name for name in (
+        "LongActionGroupsKeepTheirCountsInsideTheSidebar", "NarrowActionsKeepTouchTargetsInsideTheCards",
+        "ProjectGroupNamedRecentKeepsItsOtherCommandsAfterRun", "ReplayingAnActionKeepsFocusAndOtherRecentEdits",
+        "GamepadDrivesFullActionsFlowOnHealWithFocusAlwaysVisible", "ImportedSampleCommandsExposeTheExpectedControls",
+        "SmallWindowKeepsGamepadFocusAboveTheHints")),
+    ASSEMBLIES["PlayMode"] + ".ShippedPadTests.ViewAndMenuToHealWithVisibleFocus",
+    ASSEMBLIES["PlayMode"] + ".TerminalUISemanticTests.NarrowCompletionKeepsAFullTouchRowAndTheActiveArgumentWhenResized",
+]
+
+
+def replay_case(project: Path, version: str, ref: str, *, prepare: bool) -> None:
+    if version != "6000.5.2f1" or ref not in (REPLAY_BASE, REPLAY_HEAD):
+        raise ValueError("Unexpected replay source")
+    package = create_project(project, version, ref, graphics=True) if prepare else project / "Packages" / PACKAGE
+    source = Path(__file__).with_name("ReplayControls.cs.txt")
+    if hashlib.sha256(source.read_bytes()).hexdigest() != REPLAY_SHA:
+        raise ValueError("Different replay fixture")
+    dest = package / "Tests/Runtime/ReplayControls.cs"
+    if dest.exists():
+        raise ValueError("Replay fixture already present")
+    shutil.copyfile(source, dest)
+
+
+def replay_report(project: Path, out: Path, label: str, xml: Path, revision: str) -> dict[str, str]:
+    directory = out / label
+    directory.mkdir(parents=True, exist_ok=True)
+    results = project / "ReplayControls"
+    sizes = {"wide": (1280, 720), "phone": (390, 844), "wide-groups": (1280, 720), "phone-groups": (390, 844)}
+    missing = []
+    for name in sizes:
+        for ext in ("txt", "png"):
+            path = results / (name + "." + ext)
+            if path.is_file() and not path.is_symlink():
+                shutil.copyfile(path, directory / path.name)
+            else:
+                missing.append(path.name)
+    if missing:
+        raise ValueError(f"Missing replay evidence from the current run: {missing}")
+    seen: list[str] = []
+    cases = list(ET.parse(xml).iter("test-case"))
+    for test in cases:
+        key = test.get("fullname", "")
+        if key in REPLAY_CASES:
+            if test.get("result") != "Passed":
+                raise ValueError(f"Unsuccessful replay case: {key}")
+            seen.append(key)
+    if sorted(seen) != sorted(REPLAY_CASES):
+        raise ValueError(f"Missing or duplicate successful replay case in {label}")
+    if {"before": REPLAY_BASE, "after": REPLAY_HEAD}.get(label) != revision:
+        raise ValueError("Unexpected group source")
+    if sorted(t.get("fullname", "") for t in cases if t.get("result") == "Passed") != sorted(SIDEBAR_CASES) or len(cases) != len(SIDEBAR_CASES):
+        raise ValueError("Incomplete group, pad or touch coverage")
+    choice = "named=1 active=1 accessible=True"
+    expected = "runs=2 retained=True focused=True field=True value=True"
+    hashes = {}
+    for name, size in sizes.items():
+        trace = (directory / (name + ".txt")).read_text(encoding="utf-8-sig")
+        if trace != (choice if name.endswith("-groups") else expected + " visible=True"):
+            raise ValueError(f"{label} {name} replay differs: {trace}")
+        data = (directory / (name + ".png")).read_bytes()
+        hashes[name] = hashlib.sha256(media_frames.pixels(data, size)).hexdigest()
+    record = {"ref": revision, "fixture": REPLAY_SHA, "cases": seen, "pixels": hashes}
+    (directory / "result.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return hashes
+
+
+def verify_sidebar(unity: Path, raw: Path, out: Path, version: str, project: Path, errors: list[str]) -> None:
+    evidence = out / "replay"
+    frames = {}
+    for label, ref in (("before", REPLAY_BASE), ("after", REPLAY_HEAD)):
+        work = raw / ("sidebar-" + label)
+        trial = work / "p"
+        target = evidence / label
+        target.mkdir(parents=True)
+        xml, log, console = work / "PlayMode.xml", work / "PlayMode.log", work / "console.log"
+        try:
+            (trial / "Assets").mkdir(parents=True)
+            shutil.copytree(project / "ProjectSettings", trial / "ProjectSettings")
+            replay_case(trial, version, ref, prepare=True)
+            status = run_process([str(unity), "-batchmode", "-projectPath", str(trial), "-runTests",
+                                  "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"],
+                                  "-testFilter", ";".join(SIDEBAR_CASES), "-testResults", str(xml),
+                                  "-logFile", str(log)], 600, console)
+            frames[label] = replay_report(trial, evidence, label, xml, ref)
+            if status != 0 or not log.stat().st_size:
+                raise ValueError(f"Exit {status} or no editor log")
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as exc:
+            errors.append(f"Sidebar {label}: {exc}")
+        finally:
+            for path in (xml, log, console):
+                copy_text(path, target / path.name)
+    if len(frames) == 2:
+        for name in ("phone", "wide"):
+            if frames["before"][name] == frames["after"][name]:
+                errors.append(f"The {name} sidebar did not change")
+
+
+HEADER_REFS = {
+    "base": "c677102f28000ad218ca080fe10f59fd1595ff3e",
+    "before": "467501cd138275a4018048dfd2fc2716234a42ef",
+    "after": "d8889aea21ae7d019bc0d261744a40ddb52b9b3c",
+}
+HEADER_CASES = [ASSEMBLIES["PlayMode"] + ".TerminalUIChromeTests.MeasureClassicHeader" + size for size in ("Wide", "Narrow")]
+
+
+def stage_header(package: Path, ref: str) -> None:
+    root = package / "Tests/Runtime"
+    script = Path(__file__).with_name("HeaderTrial.cs.txt").read_text(encoding="utf-8")
+    if hashlib.sha256(script.encode()).hexdigest() != "e2903f839a71528c29eebb8528757b07c7aade112072d6a35a127adb59a98364":
+        raise ValueError("Unexpected header probe")
+    if ref not in HEADER_REFS.values():
+        raise ValueError("Unexpected header revision")
+    for suffix in (".uss", ".uss.meta"):
+        path = root / ("HeaderColorOverrides" + suffix)
+        expected = subprocess.check_output(["git", "show", HEADER_REFS["after"] + ":Tests/Runtime/" + path.name], cwd=ROOT, timeout=30)
+        if ref == HEADER_REFS["after"]:
+            if path.read_bytes() != expected:
+                raise ValueError("Unexpected header override")
+        else:
+            with path.open("xb") as out:
+                out.write(expected)
+    case = root / "TerminalUIChromeTests.cs"
+    if case.read_bytes() != subprocess.check_output(["git", "show", ref + ":Tests/Runtime/" + case.name], cwd=ROOT, timeout=30):
+        raise ValueError("Source mismatch")
+    text = case.read_text(encoding="utf-8-sig")
+    marker = "        private static void Submit(Button button)"
+    if text.count(marker) != 1:
+        raise ValueError("Missing fixture insertion point")
+    case.write_text(text.replace(marker, script + "\n" + marker), encoding="utf-8")
+
+
+def retain_header(project: Path, evidence: Path, xml: Path, stage: str) -> None:
+    files = project / "HeaderTrial"
+    if files.is_dir():
+        shutil.copytree(files, evidence / "frames")
+    cases = [t for t in ET.parse(xml).iter("test-case") if t.get("fullname") in HEADER_CASES]
+    if {c.get("fullname") for c in cases if c.get("result") == "Passed"} != set(HEADER_CASES) or len(cases) != 2:
+        raise ValueError(f"Missing results for {stage}")
+    traces = {}
+    for size, bounds in (("wide", (1280, 720)), ("phone", (390, 844))):
+        for theme in ("dark", "translucent", "black"):
+            stem = size + "-" + theme
+            media_frames.pixels((files / (stem + ".png")).read_bytes(), bounds)
+            fields = (files / (stem + ".txt")).read_text(encoding="utf-8-sig").split()
+            label = "TerminalWatchesSamplingRate" if size == "wide" else "TerminalWatchesTabText"
+            if len(fields) != 9 or fields[0] != label or any(not re.fullmatch("[A-F0-9]{8}", c) for c in fields[1:4]):
+                raise ValueError(f"Unexpected header trace {stem}")
+            ratio, x, y, w, h = map(float, fields[4:])
+            if not (1 <= ratio <= 21.01 and 0 <= x < x + w <= bounds[0] and 0 <= y < y + h <= bounds[1]):
+                raise ValueError(f"Outside header {fields}")
+            if stage == "after" and ratio < 4.5:
+                raise ValueError(f"Low contrast {stem}: {ratio}")
+            if stage == "before" and theme == "translucent" and not 4.1 < ratio < 4.5:
+                raise ValueError(f"Failed to reproduce {stem}: {ratio}")
+            traces[stem] = fields
+    (evidence / "header.json").write_text(json.dumps({"commit": HEADER_REFS[stage], "samples": traces}, indent=2), encoding="utf-8")
+
+
+def check_headers(unity: Path, raw: Path, out: Path, version: str, project: Path, errors: list[str]) -> None:
+    for label, ref in HEADER_REFS.items():
+        target = out / "header" / label
+        target.mkdir(parents=True)
+        try:
+            if label == "after":
+                retain_header(project, target, raw / "PlayMode.xml", label)
+                continue
+            trial = raw / ("header-" + label)
+            older = trial / "p"
+            (older / "Assets").mkdir(parents=True)
+            shutil.copytree(project / "ProjectSettings", older / "ProjectSettings")
+            stage_header(create_project(older, version, ref, graphics=True), ref)
+            xml, log, console = trial / "PlayMode.xml", trial / "PlayMode.log", trial / "console.log"
+            try:
+                status = run_process([str(unity), "-batchmode", "-projectPath", str(older), "-runTests",
+                                      "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"],
+                                      "-testFilter", ";".join(HEADER_CASES), "-testResults", str(xml), "-logFile", str(log)], 600, console)
+            finally:
+                for path in (xml, log, console):
+                    copy_text(path, target / path.name)
+            retain_header(older, target, xml, label)
+            if status != 0 or not log.stat().st_size:
+                raise ValueError(f"Failed comparison, exit {status}")
+        except (OSError, ET.ParseError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            errors.append(f"{label} header: {exc}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -434,6 +847,8 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            if os.getenv("DX_SETUP_PAIR", "").casefold() == "true":
+                stage_header(package, setup_primary(revision))
             media = request_media(package, args.version, args.graphics, revision)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
@@ -450,6 +865,18 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if os.getenv("DX_SETUP_PAIR", "").casefold() == "true":
+                if not args.graphics or args.version != "6000.5.2f1":
+                    raise ValueError("First-run trials require graphics on Unity 6")
+                primary = setup_primary(revision)
+                report["setupPrimary"] = primary
+                check_headers(unity, raw, out, args.version, project, report["errors"])
+                verify_sidebar(unity, raw, out, args.version, project, report["errors"])
+                for exercise in (verify_menu, verify_upgrade):
+                    try:
+                        exercise(unity, raw, out, args.version, primary)
+                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"{exercise.__name__}: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

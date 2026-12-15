@@ -1,0 +1,78 @@
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator MeasureClassicHeaderWide()
+        {
+            return MeasureClassicHeader(1280, 720, "wide");
+        }
+
+        [UnityTest]
+        public IEnumerator MeasureClassicHeaderNarrow()
+        {
+            return MeasureClassicHeader(390, 844, "phone");
+        }
+
+        private IEnumerator MeasureClassicHeader(int width, int height, string size)
+        {
+            yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+            RenderTexture texture = new(width, height, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                Assert.That(texture.Create(), Is.True);
+                _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+                _terminal.SetTextSize(TerminalTextSize.Medium);
+                _terminal.SetTheme("dark-theme");
+                _terminal.maxHeight = 1f;
+                _terminal.smallTerminalRatio = 1f;
+                _panelSettings.clearColor = true;
+                _panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+                _panelSettings.scale = 1f;
+                _panelSettings.targetTexture = texture;
+                VisualElement view = _terminal._uiDocument.rootVisualElement;
+                view.style.backgroundColor = Color.white;
+                VisualElement root = view.Q("TerminalRoot");
+                root.style.width = width;
+                _terminal.SelectTab(TerminalTab.Watches);
+                yield return WaitForRefresh();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo("dark-theme"));
+
+                StyleSheet extra = LoadAsset<StyleSheet>("Tests/Runtime/HeaderColorOverrides.uss");
+                Assert.That(extra != null);
+                root.styleSheets.Add(extra);
+                foreach (string variant in new[] { "dark", "translucent", "black" })
+                {
+                    root.EnableInClassList("test-translucent-header", variant != "dark");
+                    root.EnableInClassList("test-opaque-button", variant == "black");
+                    yield return WaitForRefresh();
+                    yield return new WaitForSecondsRealtime(0.32f);
+                    ResolveStyles(root);
+                    Label label = root.Q<Label>(size == "wide" ? "TerminalWatchesSamplingRate" : "TerminalWatchesTabText");
+                    Assert.That(IsDisplayed(label), Is.True);
+                    Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(size == "phone"));
+                    Color panel = root.Q("TerminalHeader").resolvedStyle.backgroundColor;
+                    Color fill = label.resolvedStyle.backgroundColor;
+                    Color ink = label.resolvedStyle.color;
+                    Rect box = label.worldBound;
+                    Assert.That(view.worldBound.Contains(box.center), Is.True);
+                    Assert.That(box.width, Is.GreaterThan(1));
+                    Assert.That(box.height, Is.GreaterThan(1));
+                    double ratio = ThemeContrast.Measure(ink, panel, fill).Ratio;
+                    string output = System.IO.Path.Combine(Application.dataPath, "..", "HeaderTrial");
+                    System.IO.Directory.CreateDirectory(output);
+                    string file = System.IO.Path.Combine(output, $"{size}-{variant}");
+                    string trace = System.FormattableString.Invariant(
+                        $"{label.name} {ColorUtility.ToHtmlStringRGBA(ink)} {ColorUtility.ToHtmlStringRGBA(panel)} {ColorUtility.ToHtmlStringRGBA(fill)} {ratio:F6} {box.x:F3} {box.y:F3} {box.width:F3} {box.height:F3}"
+                    );
+                    System.IO.File.WriteAllText(file + ".txt", trace);
+                    TestContext.WriteLine(trace);
+                    CapturePixelMetrics metrics = TerminalSurfaceCapture.CaptureToPng(texture, view, file + ".png");
+                    Assert.That(metrics.DistinctColors, Is.GreaterThan(12));
+                }
+            }
+            finally
+            {
+                _panelSettings.targetTexture = null;
+                texture.Release();
+                Object.DestroyImmediate(texture);
+            }
+        }
+#endif
