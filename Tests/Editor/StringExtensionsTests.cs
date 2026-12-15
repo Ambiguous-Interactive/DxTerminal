@@ -71,6 +71,23 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(text.Utf16OffsetFromScalarIndex(index), Is.EqualTo(expected));
         }
 
+        [TestCase(null, 1, 0)]
+        [TestCase("", 2, 0)]
+        [TestCase("plain", -1, 0)]
+        [TestCase("plain", 4, 4)]
+        [TestCase("Bot 🤖 🔒", 4, 4)]
+        [TestCase("Bot 🤖 🔒", 5, 4)]
+        [TestCase("Bot 🤖 🔒", 6, 5)]
+        [TestCase("Bot 🤖 🔒", 7, 6)]
+        [TestCase("Bot 🤖 🔒", 8, 6)]
+        [TestCase("Bot 🤖 🔒", 9, 7)]
+        [TestCase("🤖🔒", int.MaxValue, 2)]
+        [TestCase("👩‍💻!", 5, 3)]
+        public void Utf16OffsetsCountCompleteScalarsForTheField(string text, int offset, int expected)
+        {
+            Assert.That(text.ScalarIndexFromUtf16Offset(offset), Is.EqualTo(expected));
+        }
+
         [Test]
         public void SnapToTextBoundaryNeverLandsInsideASurrogatePair()
         {

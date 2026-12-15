@@ -65,6 +65,30 @@ namespace WallstopStudios.DxCommandTerminal.Extensions
             return offset;
         }
 
+        /// <summary>Maps a UTF-16 offset to the number of complete Unicode scalars before it.</summary>
+        internal static int ScalarIndexFromUtf16Offset(this string input, int offset)
+        {
+            if (offset <= 0 || string.IsNullOrEmpty(input))
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int i = 0; i < offset && i < input.Length; ++i)
+            {
+                if (char.IsSurrogatePair(input, i))
+                {
+                    ++i;
+                    if (offset <= i)
+                    {
+                        break;
+                    }
+                }
+                ++count;
+            }
+            return count;
+        }
+
         /// <summary>
         ///     Moves an index back to the nearest position that is not inside a
         ///     character, clamped to the string.
