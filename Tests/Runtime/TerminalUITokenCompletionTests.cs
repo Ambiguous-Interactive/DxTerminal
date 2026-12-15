@@ -154,6 +154,40 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator FocusedCompletionLeavesTheNextSelectionAlone()
+        {
+            yield return SpawnTerminalWithUi();
+            Assert.IsTrue(Terminal.Shell.AddCommand(DefinePickupWithStagedInventory()));
+            TextField field = _terminal._commandInput;
+            field.Focus();
+            yield return SetInput("pickup ", 7);
+            Assert.IsTrue(_terminal.InputOwnsFocus);
+            _terminal.CompleteCommand(true);
+
+            const string completed = "pickup pickaxe";
+            for (int frame = 0; frame < 120; ++frame)
+            {
+                _terminal.RefreshUI();
+                TextSelectionFixture.PrepareCaret(field);
+                if (string.Equals(field.value, completed, StringComparison.Ordinal) && !_terminal._pendingCaretIndex.HasValue && field.cursorIndex == completed.Length)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            Assert.AreEqual(completed, field.value);
+            Assert.AreEqual(completed.Length, field.cursorIndex);
+            Assert.IsTrue(_terminal.InputOwnsFocus);
+            Assert.IsFalse(_terminal._pendingCaretIndex.HasValue, "The focused field consumed the completion caret");
+            field.SelectRange(0, completed.Length);
+            _terminal.RefreshUI();
+            Assert.AreEqual(0, Math.Min(field.cursorIndex, field.selectIndex));
+            Assert.AreEqual(completed.Length, Math.Max(field.cursorIndex, field.selectIndex));
+        }
+
+        [UnityTest]
         public IEnumerator UnfocusedFieldKeepsQueuedCompletionCaret()
         {
             yield return SpawnTerminalWithUi();
@@ -175,6 +209,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
             _terminal._commandInput.value = "abc";
             yield return null;
+            _terminal._uiDocument.rootVisualElement.Q<Button>("TerminalSizeButton").Focus();
+            yield return null;
+            Assert.IsFalse(_terminal.InputOwnsFocus);
 
             /*
                 The caret cap converges with layout (see SetInput), so the
