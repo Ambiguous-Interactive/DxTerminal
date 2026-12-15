@@ -119,6 +119,91 @@ class CaptureTests(unittest.TestCase):
                 command.publish(root / "media", root, "baseline", revision)
             self.assertEqual(list(pinned.iterdir()), [])
 
+    @unittest.skipIf(sys.platform == "win32", "requires POSIX symlinks")
+    def test_the_reservation_cannot_be_redirected_into_an_output_folder(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            pinned = root / "Tests/Runtime/Capture/Baselines~"
+            pinned.mkdir(parents=True)
+            (root / ".artifacts").symlink_to(pinned, target_is_directory=True)
+            with (patch.object(frames, "verified_frames") as read, self.assertRaisesRegex(ValueError, "state directory")):
+                command.publish(root / "media", root, "docs", "e" * 40)
+            read.assert_not_called()
+            self.assertEqual(list(pinned.iterdir()), [])
+
+    def test_a_second_writer_cannot_overlap_staging_or_rollback(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "media"
+            name = Path("s/S1.png")
+            target = root / command.DESTINATIONS["docs"] / name
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"original")
+            replace = Path.replace
+            blocked = []
+
+            def compete(phase: str) -> None:
+                with (patch.object(frames, "verified_frames", return_value=iter(())) as read,
+                      self.assertRaisesRegex(FileExistsError, "publication")):
+                    command.publish(source, root, "store", "b" * 40)
+                read.assert_not_called()
+                blocked.append(phase)
+
+            def install(path: Path, destination: Path) -> Path:
+                if destination == target:
+                    compete("rollback" if ".prior" in path.parts else "write")
+                else:
+                    raise PermissionError("second write failed")
+                return replace(path, destination)
+
+            def verify(*_: object) -> list[tuple[Path, bytes]]:
+                compete("stage")
+                return [(source / "docs" / name, b"replacement"), (source / "docs/s/S2.png", b"next")]
+
+            with (patch.object(frames, "verified_frames", side_effect=verify),
+                  patch.object(Path, "replace", install), self.assertRaisesRegex(PermissionError, "second write")):
+                command.publish(source, root, "docs", "a" * 40)
+            self.assertEqual(blocked, ["stage", "write", "rollback"])
+            self.assertEqual(target.read_bytes(), b"original")
+            with patch.object(frames, "verified_frames", return_value=iter(())):
+                self.assertEqual(command.publish(source, root, "docs", "b" * 40), 0)
+
+    def test_an_incomplete_restore_keeps_the_backup_and_reports_both_errors(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "media"
+            folder = command.DESTINATIONS["docs"] / "s"
+            published = root / folder
+            published.mkdir(parents=True)
+            for name in ("S1.png", "S2.png"):
+                (published / name).write_bytes(name.encode())
+            checked = [(source / f"docs/s/S{i}.png", b"replacement") for i in range(1, 5)]
+            replace = Path.replace
+
+            def fail_twice(path: Path, target: Path) -> Path:
+                if target.name == "S4.png":
+                    raise PermissionError("last write failed")
+                if ".prior" in path.parts and target.name == "S2.png":
+                    raise PermissionError("locked backup")
+                return replace(path, target)
+
+            with (patch.object(frames, "verified_frames", return_value=iter(checked)),
+                  patch.object(Path, "replace", fail_twice), self.assertRaises(OSError) as result):
+                command.publish(source, root, "docs", "d" * 40)
+            self.assertEqual((published / "S1.png").read_bytes(), b"S1.png")
+            self.assertEqual((published / "S2.png").read_bytes(), b"replacement")
+            self.assertFalse((published / "S3.png").exists())
+            prior = root / ".artifacts/capture-publish/.prior"
+            self.assertTrue((prior / folder / "S2.png").is_file())
+            self.assertEqual((prior / folder / "S2.png").read_bytes(), b"S2.png")
+            self.assertIn(str(prior), str(result.exception))
+            self.assertIn("locked backup", str(result.exception))
+            self.assertIn("last write failed", str(result.exception))
+            self.assertIsInstance(result.exception.__cause__, PermissionError)
+            with self.assertRaisesRegex(FileExistsError, "publication"):
+                command.publish(source, root, "docs", "e" * 40)
+            self.assertEqual((prior / folder / "S2.png").read_bytes(), b"S2.png")
+
     def test_a_write_error_restores_previous_frames_and_removes_new_ones(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -143,4 +228,5 @@ class CaptureTests(unittest.TestCase):
                 command.publish(source, root, "docs", "d" * 40)
             self.assertEqual(old.read_bytes(), b"original")
             self.assertEqual(list(published.iterdir()), [old])
-            self.assertFalse(list(root.glob(".capture-*")))
+            self.assertFalse((root / ".artifacts/capture-publish").exists())
+            self.assertEqual([file for file in root.rglob("*") if file.is_file()], [old])

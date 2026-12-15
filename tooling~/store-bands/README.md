@@ -29,6 +29,10 @@ The test filter is `TerminalMediaCaptureTests`. The command requests new frames 
 the request. The command checks the revision and requires the complete set of distinct, correctly sized 24-bit RGB frames with valid PNG checksums. If a replacement fails, it
 restores earlier files from the same operation.
 
+Only one publication can use an output folder at a time. If a restore fails or a process stops, first confirm the other command has stopped. Check
+`.artifacts/capture-publish/.prior/` under the output folder for the previous files. Restore the affected paths and move the recovery folder `.artifacts/capture-publish/` out of
+the way before retrying.
+
 | Set      | Destination                           | Output for each of s, m and l                                           |
 | -------- | ------------------------------------- | ----------------------------------------------------------------------- |
 | baseline | `Tests/Runtime/Capture/Publication~/` | S1 to S6 and E1 to E4 at 397 × 489 and 640 × 360                        |
