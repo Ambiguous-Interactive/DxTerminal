@@ -41,5 +41,5 @@ example. The terminal can retain the line in history.
 
 ## Reuse a command
 
-**Recent** holds up to four entries. To repeat a specific line or edit part of it, use the history keys in [Log](open.md). For controller input, see
-[Touch and gamepad](touch-and-gamepad.md).
+**Recent** holds up to four entries. If your project has a group named **Recent**, look for **Recent runs** at the top of the sidebar. To repeat a specific line or edit part of it,
+use the history keys in [Log](open.md). For controller input, see [Touch and gamepad](touch-and-gamepad.md).
