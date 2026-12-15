@@ -40,6 +40,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Show boolean arguments as labeled switches in Actions ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Give log search more room by showing the DxTerminal mark in wide headers with the four Dx themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Watches table on first use and show values that the HUD sampled before the terminal opened ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the copy controls below the focused message when expanding a trace. Fix a stack overflow when opening a 10,000-line log in Unity 2021 and 2022 ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).

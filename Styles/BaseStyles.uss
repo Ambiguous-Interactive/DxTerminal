@@ -1217,9 +1217,8 @@
     The trace block below the text line is the expanded error (#241).
  */
 .terminal-log-row {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
     flex-shrink: 0;
     min-width: 0;
     min-height: 22px;
@@ -1228,6 +1227,14 @@
     padding: 0;
     border-left-width: 3px;
     border-left-color: transparent;
+}
+
+/* A wrapped TextField can take the height of the entire expanded row on Unity 2022. */
+.terminal-log-row__line {
+    flex-direction: row;
+    align-items: flex-start;
+    flex-shrink: 0;
+    min-width: 0;
 }
 
 .terminal-log-row--current-match {
@@ -1301,7 +1308,6 @@
 }
 
 .terminal-log-row__trace {
-    flex-basis: 100%;
     flex-direction: column;
     flex-shrink: 0;
     padding: 2px 16px 10px 124px;
