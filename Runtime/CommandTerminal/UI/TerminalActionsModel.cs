@@ -82,7 +82,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
                 if (0 < recentCards.Count)
                 {
-                    output.Add(new ActionGroup(RecentGroupName, recentCards, isRecent: true));
+                    output.Add(new ActionGroup(RecentLabel(byGroup), recentCards, isRecent: true));
                 }
             }
 
@@ -511,6 +511,22 @@ namespace WallstopStudios.DxCommandTerminal.UI
             return names;
         }
 
+        // Keep project group names intact, including a group named Recent.
+        private static string RecentLabel(Dictionary<string, List<ActionCard>> groups)
+        {
+            if (!groups.ContainsKey(RecentGroupName))
+            {
+                return RecentGroupName;
+            }
+
+            string label = "Recent runs";
+            for (int suffix = 2; groups.ContainsKey(label); ++suffix)
+            {
+                label = "Recent runs " + suffix.ToString(CultureInfo.InvariantCulture);
+            }
+            return label;
+        }
+
         private static string ResolveGroupName(CommandInfo info)
         {
             if (!string.IsNullOrWhiteSpace(info.group))
@@ -771,6 +787,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 Name = name;
                 Cards = cards;
                 IsRecent = isRecent;
+            }
+
+            internal bool MatchesSelection(ActionGroup previous)
+            {
+                return previous != null && IsRecent == previous.IsRecent && (IsRecent || string.Equals(Name, previous.Name, StringComparison.OrdinalIgnoreCase));
             }
         }
 

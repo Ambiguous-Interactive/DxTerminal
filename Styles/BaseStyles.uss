@@ -252,6 +252,31 @@
     color: var(--dxt-ink-muted);
 }
 
+/* An absolute key hint leaves the hit target and caret owned by the field. */
+.terminal-search-field > .terminal-search-key {
+    display: none;
+    right: 7px;
+    top: 4px;
+    bottom: 4px;
+    min-width: 20px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 4px;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+}
+
+.terminal-search-field--roomy > .terminal-search-key--available {
+    display: flex;
+}
+
+.terminal-search-field--focused > .terminal-search-key,
+.terminal-root--narrow .terminal-search-key,
+.terminal-search .terminal-button:disabled {
+    display: none;
+}
+
 .terminal-search-field > #unity-text-input > .unity-text-element {
     color: var(--dxt-ink);
 }
@@ -287,7 +312,6 @@
 .terminal-root--narrow .terminal-header-spacer,
 .terminal-root--narrow .terminal-header-tab-count,
 .terminal-root--narrow .terminal-header-divider,
-.terminal-root--narrow .terminal-search .terminal-button:disabled,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-search,
 .terminal-root--narrow .terminal-toolbar--actions .terminal-severities {
     display: none;
@@ -2162,6 +2186,7 @@
 }
 
 .terminal-text-size--small .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--small .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--small .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--small .terminal-actions .terminal-actions-field-desc,
@@ -2175,6 +2200,7 @@
 }
 
 .terminal-text-size--medium .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--medium .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--medium .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--medium .terminal-actions .terminal-actions-field-desc,
@@ -2188,6 +2214,7 @@
 }
 
 .terminal-text-size--large .terminal-actions .terminal-actions-group-title,
+.terminal-text-size--large .terminal-actions .terminal-actions-group-detail,
 .terminal-text-size--large .terminal-actions .terminal-actions-card-desc,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-type,
 .terminal-text-size--large .terminal-actions .terminal-actions-field-desc,
@@ -2213,6 +2240,11 @@
 }
 
 .terminal-actions-group {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
     min-height: 28px;
     margin: 2px 0;
     padding: 4px 10px;
@@ -2222,6 +2254,38 @@
     background-color: transparent;
     color: var(--dxt-ink-body);
     -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-name {
+    flex-basis: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.terminal-actions-group-name,
+.terminal-actions-group-detail {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.terminal-actions-group-count {
+    flex-shrink: 0;
+    min-width: 20px;
+    min-height: 20px;
+    margin-left: 4px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--dxt-line);
+    border-radius: 6px;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.terminal-actions-group-summary {
+    display: none;
 }
 
 /* Keep the theme while a keyboard or gamepad submit holds the button down. */
@@ -2543,14 +2607,34 @@
 }
 
 .terminal-root--narrow .terminal-actions-sidebar {
-    width: 30%;
-    min-width: 104px;
+    width: 32%;
+    min-width: 128px;
     margin-right: 4px;
     padding-right: 4px;
 }
 
 .terminal-root--narrow .terminal-actions-group-title {
     padding: 4px 0;
+}
+
+.terminal-root--narrow .terminal-actions-group {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.terminal-root--narrow .terminal-actions-group-name {
+    flex-basis: auto;
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.terminal-root--narrow .terminal-actions-group-count {
+    display: none;
+}
+
+.terminal-root--narrow .terminal-actions-group-summary {
+    display: flex;
 }
 
 .terminal-root--narrow .terminal-actions-card {
@@ -2621,6 +2705,63 @@
 
 .terminal-root--narrow.terminal-root--gamepad .terminal-actions-card--pad {
     padding: 7px 5px;
+}
+
+/* Wrapped hints share the viewport with the form. Save space between rows without
+   changing type sizes or shrinking the controls on short screens. */
+.terminal-root--gamepad .terminal-actions-grid--short .terminal-actions-fields {
+    margin: 0 0 4px 0;
+}
+
+/* The LTS panels wrap the medium gamepad hints on a 640 x 360 display. */
+.terminal-root--gamepad.terminal-text-size--medium .terminal-actions-grid--short .terminal-actions-card {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.terminal-root--gamepad.terminal-text-size--medium .terminal-actions-grid--short .terminal-actions-card--pad {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card--pad {
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card-header {
+    margin-bottom: 2px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-fields {
+    margin: 0;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-field {
+    margin-bottom: 2px;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-field-heading {
+    margin-bottom: 1px;
+}
+
+/* Let the rows set the vertical gaps. LTS controls add their own outer margins. */
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-slider,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-number,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-segment,
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-run {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.terminal-root--gamepad.terminal-text-size--large .terminal-actions-grid--short .terminal-actions-card-footer {
+    margin-top: 0;
+    padding-top: 3px;
 }
 
 .terminal-pad-hints {
@@ -2738,7 +2879,6 @@
 /* Keep the window controls next to the tabs when a short Actions sheet needs the space. */
 .terminal-watches-sampling-rate,
 .terminal-toolbar--actions .terminal-search-step,
-.terminal-toolbar--actions .terminal-search .terminal-button:disabled,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-search,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-severities,
 .terminal-toolbar--actions.terminal-toolbar--limited .terminal-header-title,
