@@ -35,6 +35,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         private PanelSettings _panelSettings;
 #if ENABLE_INPUT_SYSTEM
         private InputActionAsset _asset;
+        private int _padPresses;
 #endif
         private CommandLog _originalBuffer;
         private CommandShell _originalShell;
@@ -485,7 +486,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Submit(root.Q<Button>("ActionGroup-Preview"));
                 yield return Settle();
                 CustomStyleProperty<Color> text = new("--button-text");
-                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme", "berry-smoothie-theme" })
                 {
                     _terminal.SetTheme(theme);
                     yield return Settle();
@@ -502,6 +503,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                         _ => original,
                     };
                     Assert.AreEqual((Color32)expected, (Color32)title.resolvedStyle.color, theme);
+                    Label preview = root.Q("ActionCard-probe-color").Q<Label>("ActionPreviewLine");
+                    Color fieldInk = preview.resolvedStyle.color;
+                    Color terminal = ThemeColor.Read(root, "--terminal-bg");
+                    Color card = ThemeColor.Read(root, "--button-bg");
+                    Color field = ThemeColor.Read(root, "--input-field-bg");
+                    Assert.That(preview.text, Does.Contain($"<color=#{ColorUtility.ToHtmlStringRGBA(fieldInk)}>"), theme);
+                    Assert.That(ThemeContrast.Measure(fieldInk, terminal, card, field).Ratio, Is.GreaterThanOrEqualTo(4.5), theme);
                     if (!string.Equals(theme, "dracula-theme", StringComparison.Ordinal))
                     {
                         Assert.AreNotEqual((Color32)expected, (Color32)original, "Keep the terminal's original foreground outside Actions.");
@@ -897,6 +905,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             int healRuns = 0;
             int healedAmount = 0;
             bool healedFull = false;
+            int focusExits = 0;
+            VisualElement root = null;
+            _padPresses = 0;
+
+            void CountExit(FocusOutEvent evt)
+            {
+                if (evt.relatedTarget is not VisualElement next || !root.Contains(next))
+                {
+                    ++focusExits;
+                }
+            }
 
             try
             {
@@ -927,6 +946,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 if (shipped)
                 {
+                    _padPresses += 2;
                     InputSystem.QueueStateEvent(gamepad, new GamepadState(GamepadButton.Select, GamepadButton.Start));
                     yield return Settle();
                     Assert.That(_terminal.State, Is.EqualTo(TerminalState.Closed), "A brief chord must not toggle.");
@@ -942,7 +962,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenFull), "Pad opens the terminal.");
                 }
 
-                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                root = _terminal._uiDocument.rootVisualElement;
+                root.RegisterCallback<FocusOutEvent>(CountExit, TrickleDown.TrickleDown);
                 AssertVisibleFocus(root, "Focus is visible after open.");
 
                 // Switch to Actions tab with NextTab (RightShoulder / RB).
@@ -976,6 +997,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
                 VisualElement healCard = actionsView.Q("ActionCard-heal");
                 Assert.That(healCard != null, "Selecting Cheats shows the heal card.");
+                AssertVisibleFocus(root, "Focus stays visible when a group opens.");
 
                 // Jump into the card's fields with EditValues (North / Y).
                 yield return PressGamepadButton(gamepad, GamepadButton.North);
@@ -1001,6 +1023,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(hints.Q<Label>("PadSubmitAction").text, Is.EqualTo("Run"));
                 yield return PressGamepadButton(gamepad, GamepadButton.South);
 
+                TestContext.WriteLine($"T7 shipped={shipped} pressesThroughRun={_padPresses} focusExitsAfterOpen={focusExits}");
+                AssertVisibleFocus(root, "Focus stays visible after Run adds the Recent group.");
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(runButton));
                 Assert.That(healRuns, Is.EqualTo(1), "Pad Run executes heal.");
                 Assert.That(healedAmount, Is.EqualTo(25));
                 Assert.That(healedFull, Is.True);
@@ -1011,7 +1036,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             }
             finally
             {
-                handle.Dispose();
+                root?.UnregisterCallback<FocusOutEvent>(CountExit, TrickleDown.TrickleDown);
+                handle?.Dispose();
                 InputSystem.RemoveDevice(gamepad);
             }
         }
@@ -1066,6 +1092,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private IEnumerator PressGamepadButton(Gamepad gamepad, GamepadButton button)
         {
+            ++_padPresses;
             InputSystem.QueueStateEvent(gamepad, new GamepadState(button));
             yield return Settle();
             InputSystem.QueueStateEvent(gamepad, default(GamepadState));
@@ -1079,6 +1106,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 yield return PressGamepadButton(gamepad, GamepadButton.DpadDown);
                 yield break;
             }
+            ++_padPresses;
             InputSystem.QueueStateEvent(gamepad, new GamepadState { leftStick = Vector2.down });
             yield return Settle();
             InputSystem.QueueStateEvent(gamepad, default(GamepadState));

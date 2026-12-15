@@ -1,0 +1,10 @@
+.terminal-root.test-translucent-header {
+    --terminal-bg: rgba(122, 122, 122, 0.2);
+    --button-bg: rgba(122, 122, 122, 0.2);
+    --button-text: rgba(255, 255, 255, 1);
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.terminal-root.test-translucent-header.test-opaque-button {
+    --button-bg: rgba(0, 0, 0, 1);
+}
