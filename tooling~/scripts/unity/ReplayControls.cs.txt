@@ -1,0 +1,146 @@
+namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
+{
+#if UNITY_EDITOR
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.IO;
+    using Backend;
+    using NUnit.Framework;
+    using Themes;
+    using UI;
+    using UnityEngine;
+    using UnityEngine.TestTools;
+    using UnityEngine.UIElements;
+
+    public sealed partial class TerminalActionsTests
+    {
+        [UnityTest]
+        public IEnumerator ReplayWide()
+        {
+            return RenderReplay(1280, 720, "wide");
+        }
+
+        [UnityTest]
+        public IEnumerator ReplayPhone()
+        {
+            return RenderReplay(390, 844, "phone");
+        }
+
+        private IEnumerator RenderReplay(int width, int height, string role)
+        {
+            int runs = 0;
+            CommandBuilder checkpoint = CommandBuilder
+                .Create("checkpoint")
+                .Group("World")
+                .Help("Save a checkpoint")
+                .Handler((_, _) =>
+                {
+                    ++runs;
+                });
+            CommandBuilder weather = CommandBuilder
+                .Create("rainfall")
+                .Group("World")
+                .Help("Set rain for this scene")
+                .Arg<bool>("enabled", arg =>
+                {
+                    return arg.BoolChoices().Default(false);
+                })
+                .Handler((_, _) => { });
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
+            CommandRegistrationHandle first = null;
+            CommandRegistrationHandle second = null;
+            CommandRegistrationHandle third = null;
+            RenderTexture texture = new(width, height, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                Assert.That(texture.Create(), Is.True);
+                _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+                _terminal.SetTextSize(TerminalTextSize.Medium);
+                _terminal.SetTheme("dx-dark");
+                _terminal.maxHeight = 1f;
+                _terminal.smallTerminalRatio = 1f;
+                _panelSettings.clearColor = true;
+                _panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+                _panelSettings.scale = 1f;
+                _panelSettings.targetTexture = texture;
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                root.Q("TerminalRoot").style.width = width;
+                yield return Settle();
+                Assert.That(Terminal.Shell.AddCommand(checkpoint, out first), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(weather, out second), Is.True);
+                yield return Settle();
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-World"));
+                yield return Settle();
+                foreach (string command in new[] { "checkpoint", "rainfall" })
+                {
+                    Submit(root.Q("ActionCard-" + command).Q<Button>("ActionRunButton"));
+                    yield return Settle();
+                }
+
+                Submit(root.Q<Button>("ActionGroup-Recent"));
+                yield return Settle();
+                VisualElement cards = root.Q("ActionCards");
+                Assert.That(cards.childCount, Is.EqualTo(2));
+                Assert.That(cards[0].name, Is.EqualTo("ActionCard-rainfall"));
+                Toggle enabled = cards[0].Q<Toggle>("ActionField-enabled");
+                enabled.value = true;
+                Button replay = cards[1].Q<Button>("ActionRunButton");
+                replay.Focus();
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(replay));
+                Assert.That(enabled.value, Is.True);
+                Submit(replay);
+                yield return Settle();
+                Assert.That(runs, Is.EqualTo(2));
+                Assert.That(cards[0].name, Is.EqualTo("ActionCard-checkpoint"));
+                Assert.That(cards[1].name, Is.EqualTo("ActionCard-rainfall"));
+                Button run = cards[0].Q<Button>("ActionRunButton");
+                Toggle pending = cards[1].Q<Toggle>("ActionField-enabled");
+                bool retained = ReferenceEquals(replay, run);
+                bool active = ReferenceEquals(root.panel.focusController.focusedElement, run);
+                bool sameField = ReferenceEquals(pending, enabled);
+                bool visible = run.worldBound.width > 0 && run.worldBound.height > 0 && root.worldBound.Contains(run.worldBound.center);
+                string trace = $"runs={runs} retained={retained} focused={active} field={sameField} value={pending.value} visible={visible}";
+                TestContext.WriteLine(trace + $" run={run.worldBound} pending={pending.worldBound} panel={root.worldBound}");
+                string output = Path.Combine(Application.dataPath, "..", "ReplayControls");
+                Directory.CreateDirectory(output);
+                File.WriteAllText(Path.Combine(output, role + ".txt"), trace);
+                CapturePixelMetrics metrics = TerminalSurfaceCapture.CaptureToPng(texture, root, Path.Combine(output, role + ".png"));
+                Assert.That(metrics.DistinctColors, Is.GreaterThan(12));
+
+                CommandBuilder supplies = CommandBuilder
+                    .Create("resupply")
+                    .Group("Recent")
+                    .Help("Restock the nearest camp")
+                    .Handler((_, _) => { });
+                Assert.That(Terminal.Shell.AddCommand(supplies, out third), Is.True);
+                yield return Settle();
+                List<Button> named = root.Query<Button>("ActionGroup-Recent").ToList();
+                Assert.That(named, Is.Not.Empty);
+                Button project = named[named.Count - 1];
+                project.Focus();
+                Submit(project);
+                yield return Settle();
+                int activeCount = root.Query<Button>(className: "terminal-actions-group--active").ToList().Count;
+                bool accessible = root.Q("ActionCard-resupply") != null;
+                string groups = $"named={named.Count} active={activeCount} accessible={accessible}";
+                TestContext.WriteLine(groups);
+                File.WriteAllText(Path.Combine(output, role + "-groups.txt"), groups);
+                CapturePixelMetrics groupMetrics = TerminalSurfaceCapture.CaptureToPng(texture, root, Path.Combine(output, role + "-groups.png"));
+                Assert.That(groupMetrics.DistinctColors, Is.GreaterThan(12));
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+                third?.Dispose();
+                _panelSettings.targetTexture = null;
+                texture.Release();
+                Object.DestroyImmediate(texture);
+            }
+        }
+    }
+#endif
+}

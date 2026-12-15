@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import os
@@ -346,6 +347,112 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
             copy_text(xml, out / xml.name)
 
 
+REPLAY_BASE = "270207ddea97f52470cd105169c8663aee2c76b4"
+REPLAY_HEAD = "56948e4f33d2183489346c436ed7a8ddfc710f66"
+REPLAY_SHA = "ca4ff936265a023efccfdb8d3743eaa6b91f48bf54a5283ed0caa416c6cbc0ca"
+REPLAY_CASES = [ASSEMBLIES["PlayMode"] + ".TerminalActionsTests." + method for method in ("ReplayWide", "ReplayPhone")]
+
+
+def replay_case(project: Path, version: str, ref: str, *, prepare: bool) -> None:
+    if version != "6000.5.2f1" or ref not in (REPLAY_BASE, REPLAY_HEAD):
+        raise ValueError("Unexpected replay source")
+    package = create_project(project, version, ref, graphics=True) if prepare else project / "Packages" / PACKAGE
+    source = Path(__file__).with_name("ReplayControls.cs.txt")
+    if hashlib.sha256(source.read_bytes()).hexdigest() != REPLAY_SHA:
+        raise ValueError("Different replay fixture")
+    dest = package / "Tests/Runtime/ReplayControls.cs"
+    if dest.exists():
+        raise ValueError("Replay fixture already present")
+    shutil.copyfile(source, dest)
+
+
+def replay_report(project: Path, out: Path, label: str, xml: Path, revision: str) -> dict[str, str]:
+    directory = out / label
+    directory.mkdir(parents=True, exist_ok=True)
+    results = project / "ReplayControls"
+    sizes = {"wide": (1280, 720), "phone": (390, 844), "wide-groups": (1280, 720), "phone-groups": (390, 844)}
+    missing = []
+    for name in sizes:
+        for ext in ("txt", "png"):
+            path = results / (name + "." + ext)
+            if path.is_file() and not path.is_symlink():
+                shutil.copyfile(path, directory / path.name)
+            else:
+                missing.append(path.name)
+    if missing:
+        raise ValueError(f"Missing replay evidence from the current run: {missing}")
+    seen: list[str] = []
+    cases = list(ET.parse(xml).iter("test-case"))
+    for test in cases:
+        key = test.get("fullname", "")
+        if key in REPLAY_CASES:
+            if test.get("result") != "Passed":
+                raise ValueError(f"Unsuccessful replay case: {key}")
+            seen.append(key)
+    if sorted(seen) != sorted(REPLAY_CASES):
+        raise ValueError(f"Missing or duplicate successful replay case in {label}")
+    if label == "before":
+        if revision != REPLAY_BASE or len(cases) != 2:
+            raise ValueError("Unexpected reference cases")
+        choice = "named=2 active=2 accessible=False"
+        expected = "runs=2 retained=False focused=False field=False value=False"
+    elif label == "after":
+        names = ["LongActionGroupsKeepTheirCountsInsideTheSidebar", "NarrowActionsKeepTouchTargetsInsideTheCards",
+                 "ProjectGroupNamedRecentKeepsItsOtherCommandsAfterRun",
+                 "ReplayingAnActionKeepsFocusAndOtherRecentEdits", "ViewAndMenuToHealWithVisibleFocus",
+                 "GamepadDrivesFullActionsFlowOnHealWithFocusAlwaysVisible", "ImportedSampleCommandsExposeTheExpectedControls"]
+        if revision != REPLAY_HEAD or any(sum(t.get("name") == key and t.get("result") == "Passed"
+                                              for t in cases) != 1 for key in names):
+            raise ValueError("Missing current input checks")
+        choice = "named=1 active=1 accessible=True"
+        expected = "runs=2 retained=True focused=True field=True value=True"
+    else:
+        raise ValueError("Unknown replay label")
+    hashes = {}
+    for name, size in sizes.items():
+        trace = (directory / (name + ".txt")).read_text(encoding="utf-8-sig")
+        if trace != (choice if name.endswith("-groups") else expected + " visible=True"):
+            raise ValueError(f"{label} {name} replay differs: {trace}")
+        data = (directory / (name + ".png")).read_bytes()
+        hashes[name] = hashlib.sha256(media_frames.pixels(data, size)).hexdigest()
+    record = {"ref": revision, "fixture": REPLAY_SHA, "cases": seen, "pixels": hashes}
+    (directory / "result.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return hashes
+
+
+def verify_replay(unity: Path, raw: Path, out: Path, version: str, project: Path, errors: list[str]) -> None:
+    evidence = out / "replay"
+    prior = raw / "comparison"
+    work = prior / "p"
+    report = evidence / "before"
+    report.mkdir(parents=True)
+    xml, log, console = prior / "PlayMode.xml", prior / "PlayMode.log", prior / "console.log"
+    before: dict[str, str] = {}
+    after: dict[str, str] = {}
+    try:
+        after = replay_report(project, evidence, "after", raw / "PlayMode.xml", REPLAY_HEAD)
+    except (OSError, ValueError, RuntimeError, ET.ParseError) as exc:
+        errors.append(f"After replay: {exc}")
+    try:
+        (work / "Assets").mkdir(parents=True)
+        shutil.copytree(project / "ProjectSettings", work / "ProjectSettings")
+        replay_case(work, version, REPLAY_BASE, prepare=True)
+        status = run_process([str(unity), "-batchmode", "-projectPath", str(work), "-runTests",
+                              "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"],
+                              "-testFilter", ";".join(REPLAY_CASES), "-testResults", str(xml),
+                              "-logFile", str(log)], 600, console)
+        before = replay_report(work, evidence, "before", xml, REPLAY_BASE)
+        if status != 0 or not log.is_file() or not log.stat().st_size:
+            raise ValueError(f"Replay comparison did not complete (exit {status})")
+    except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as exc:
+        errors.append(f"Before replay: {exc}")
+    finally:
+        for f in (xml, log, console):
+            copy_text(f, report / f.name)
+    if set(before) != {"wide", "phone", "wide-groups", "phone-groups"} or set(before) != set(after) or any(before[k] == after[k] for k in before):
+        errors.append("Missing change in one or both replay layouts")
+
+
 def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str]) -> None:
     artifact = raw / "package.unitypackage"
     export_log = raw / "export.log"
@@ -434,6 +541,15 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            replay = os.getenv("DX_REPLAY_CASE", "").casefold() == "true"
+            if replay:
+                if not args.graphics or args.version != "6000.5.2f1":
+                    raise ValueError("The comparison needs a rendered Unity 6 suite")
+                refs = subprocess.check_output(["git", "rev-list", "--first-parent", "--max-count=3", "HEAD"],
+                                               cwd=ROOT, text=True, timeout=30).splitlines()
+                if refs != [revision, REPLAY_HEAD, REPLAY_BASE]:
+                    raise ValueError("Unexpected projected revisions")
+                replay_case(project, args.version, REPLAY_HEAD, prepare=False)
             media = request_media(package, args.version, args.graphics, revision)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
@@ -450,6 +566,8 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if replay:
+                verify_replay(unity, raw, out, args.version, project, report["errors"])
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))
