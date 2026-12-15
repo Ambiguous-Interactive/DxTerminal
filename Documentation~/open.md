@@ -56,7 +56,7 @@ a help card to copy its original text. The search marks stay out of the clipboar
 - Choose **Collapse** to group consecutive repeats. The badge counts the originals.
 - Scroll up to read older output. New messages leave the view where you put it. **Jump to latest** resumes following the tail.
 
-On narrow screens, look for **Filter** and **Latest**. The three severity buttons show counts alone, in order from left to right for errors, warnings and messages.
+On narrow screens, look for **Filter** and **Latest**. From left to right, the symbols beside the counts mark errors (■), warnings (▲) and messages (·).
 
 The timestamp shows UTC. Select text in a row and copy it with Ctrl + C or Command + C. For a whole transcript run `copy-log`. Use `copy-log 10` for the last ten lines. See
 [Built-in commands](builtins.md), [Paste](paste.md) and [Undo](undo.md).
@@ -102,6 +102,9 @@ Collapse groups adjacent entries with identical text, log type and stack trace. 
 row. F3 and Shift + F3 continue to move between them.
 
 ## Copy a selection or transcript
+
+Select an error, assertion or exception to expand its stack trace. **Copy line** copies just the message. **Copy with trace** adds the trace on the next line. If no trace appears,
+check [Stack traces](settings.md#defaults) before you reproduce the error.
 
 Drag across a message to select text within one row. The timestamp and severity marker stay outside the selection. `copy-last` and `copy-log` read whole entries from the buffer.
 They omit trailing command echoes and stack traces. To inspect a trace use `trace`. Empty output or an invalid count produces a message.
