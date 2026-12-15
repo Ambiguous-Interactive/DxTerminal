@@ -24,6 +24,7 @@
 /* Keep each adjustment on the control whose background was measured. */
 .dxt-legacy.dxt-header-detail-black .terminal-header-tabs,
 .dxt-legacy.dxt-header-detail-black .terminal-header-title,
+.dxt-legacy.dxt-header-detail-black .terminal-watches-sampling-rate,
 .dxt-legacy.dxt-header-detail-black .terminal-search-count,
 .dxt-legacy.dxt-header-detail-black .terminal-type-chip--excluded {
     --text-shell: rgba(0, 0, 0, 1);
@@ -31,6 +32,7 @@
 
 .dxt-legacy.dxt-header-detail-white .terminal-header-tabs,
 .dxt-legacy.dxt-header-detail-white .terminal-header-title,
+.dxt-legacy.dxt-header-detail-white .terminal-watches-sampling-rate,
 .dxt-legacy.dxt-header-detail-white .terminal-search-count,
 .dxt-legacy.dxt-header-detail-white .terminal-type-chip--excluded {
     --text-shell: rgba(255, 255, 255, 1);
@@ -44,8 +46,16 @@
     --text-message: rgba(255, 255, 255, 1);
 }
 
+.dxt-legacy.dxt-header-caption-black .terminal-header-tab--active {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
 .dxt-legacy.dxt-header-active-black .terminal-header-tab {
     --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-header-caption-white .terminal-header-tab--active {
+    --button-text: rgba(255, 255, 255, 1);
 }
 
 .dxt-legacy.dxt-header-active-white .terminal-header-tab {
@@ -830,7 +840,6 @@
 }
 
 /* Correct only the failing foreground in the affected subtree. */
-.dxt-legacy.dxt-card-black .terminal-header-tab--active,
 .dxt-legacy.dxt-card-black .terminal-actions,
 .dxt-legacy.dxt-card-black .terminal-help-card,
 .dxt-legacy.dxt-card-black .terminal-log-row__trace-actions,
@@ -838,7 +847,6 @@
     --button-text: rgba(0, 0, 0, 1);
 }
 
-.dxt-legacy.dxt-card-white .terminal-header-tab--active,
 .dxt-legacy.dxt-card-white .terminal-actions,
 .dxt-legacy.dxt-card-white .terminal-help-card,
 .dxt-legacy.dxt-card-white .terminal-log-row__trace-actions,
@@ -1057,12 +1065,4 @@
 
 .dxt-legacy.dxt-pinned-white .terminal-watches {
     --button-selected-text: rgba(255, 255, 255, 1);
-}
-
-.dxt-legacy.dxt-rate-black .terminal-watches-sampling-rate {
-    --text-shell: rgba(0, 0, 0, 1);
-}
-
-.dxt-legacy.dxt-rate-white .terminal-watches-sampling-rate {
-    --text-shell: rgba(255, 255, 255, 1);
 }

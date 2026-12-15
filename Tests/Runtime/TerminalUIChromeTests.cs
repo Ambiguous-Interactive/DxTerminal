@@ -1254,6 +1254,44 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ClassicSamplingRateAndNarrowCaptionUseTheResolvedHeader()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            StyleSheet overrides = LoadAsset<StyleSheet>("Tests/Runtime/HeaderColorOverrides.uss");
+            Assert.That(overrides != null, "The header override sheet must import.");
+            root.styleSheets.Add(overrides);
+            root.AddToClassList("test-translucent-header");
+            root.style.width = FullHeaderWidth;
+            _terminal.SelectTab(TerminalTab.Watches);
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+
+            Label rate = root.Q<Label>("TerminalWatchesSamplingRate");
+            Assert.That(IsDisplayed(rate), Is.True);
+            Assert.That(root.Q("TerminalHeader").resolvedStyle.backgroundColor.a, Is.EqualTo(1f));
+            AssertHeaderText(root, rate, "--text-shell");
+            Assert.AreEqual((Color32)Color.black, (Color32)rate.resolvedStyle.color);
+
+            root.style.width = NarrowWidth;
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(root.ClassListContains("terminal-root--narrow"), Is.True);
+            Label caption = root.Q<Label>("TerminalWatchesTabText");
+            Assert.That(IsDisplayed(caption), Is.True);
+            AssertHeaderText(root, caption, "--button-text", caption.resolvedStyle.backgroundColor);
+            Assert.AreEqual((Color32)Color.black, (Color32)caption.resolvedStyle.color);
+
+            // A dark button changes the caption without changing the sampling rate.
+            root.AddToClassList("test-opaque-button");
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            AssertHeaderText(root, caption, "--button-text", caption.resolvedStyle.backgroundColor);
+            Assert.AreEqual((Color32)Color.white, (Color32)caption.resolvedStyle.color);
+            AssertHeaderText(root, rate, "--text-shell");
+        }
+
+        [UnityTest]
         public IEnumerator ClassicHeaderUsesGhostActionsBorderedTogglesAndATabIndicator()
         {
             yield return SpawnOpenTerminal();

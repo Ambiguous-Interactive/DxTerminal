@@ -386,6 +386,7 @@
         [TestCase("input-text-color", "input-field-bg")]
         [TestCase("text-shell", "input-field-bg")]
         [TestCase("input-text-color", "button-bg")]
+        [TestCase("button-text", "button-bg")]
         [TestCase("text-shell", "button-bg")]
         [TestCase("text-warning", "button-bg")]
         [TestCase("text-error", "button-bg")]
@@ -628,7 +629,6 @@
         [TestCase("text-input-echo", null)]
         [TestCase("button-text", "button-bg")]
         [TestCase("button-selected-text", "button-selected-bg")]
-        [TestCase("text-shell", "terminal-bg")]
         public void ClassicWatchesKeepReadableColorsInGridAndOverlay(string text, string fill)
         {
             int count = 0;
@@ -648,7 +648,7 @@
                     Rgb original = colors[text];
                     Rgb card = colors["button-bg"];
                     bool useCard = ThemeContrast.UseWatchCard(terminal.ToColor(), card.ToColor(), colors["button-selected-bg"].ToColor());
-                    Rgb surface = useCard && !string.Equals(fill, "terminal-bg", StringComparison.Ordinal) ? card : terminal;
+                    Rgb surface = useCard ? card : terminal;
                     ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(original.ToColor(), surface.ToColor(), layer?.ToColor());
                     Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= CardContrast(original, surface, new Rgb(0, 0), layer)), theme.Key + " " + text);
                     Rgb result = ink switch

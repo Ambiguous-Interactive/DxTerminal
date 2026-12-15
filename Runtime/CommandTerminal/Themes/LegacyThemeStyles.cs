@@ -54,6 +54,7 @@
             (LegacyInk, null, "dxt-header-active-black", "dxt-header-active-white"),
             (LegacyInk, InputFill, "dxt-header-search-black", "dxt-header-search-white"),
             (Detail, InputFill, "dxt-header-hint-black", "dxt-header-hint-white"),
+            (new("--button-text"), CardFill, "dxt-header-caption-black", "dxt-header-caption-white"),
             (LegacyInk, CardFill, "dxt-header-chip-black", "dxt-header-chip-white"),
             (Detail, CardFill, "dxt-header-dot-black", "dxt-header-dot-white"),
             (new("--text-warning"), CardFill, "dxt-header-warning-black", "dxt-header-warning-white"),
@@ -68,7 +69,6 @@
             (new("--text-input-echo"), null, "dxt-value-black", "dxt-value-white"),
             (new("--button-text"), CardFill, "dxt-pin-black", "dxt-pin-white"),
             (SelectedInk, SelectedFill, "dxt-pinned-black", "dxt-pinned-white"),
-            (Detail, TerminalFill, "dxt-rate-black", "dxt-rate-white"),
         };
 
         private static readonly CustomStyleProperty<Color>[] LegacyColors =
@@ -301,9 +301,7 @@
                 ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
                 if (available && styles.TryGetValue(text, out Color foreground))
                 {
-                    // The sampling rate is in the header, outside the Watches panel.
-                    bool header = fill.HasValue && fill.Value.Equals(TerminalFill);
-                    Color surface = solid && !header ? card : terminal;
+                    Color surface = solid ? card : terminal;
                     Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
                     ink = ThemeContrast.ChooseInk(foreground, surface, layer);
                 }
