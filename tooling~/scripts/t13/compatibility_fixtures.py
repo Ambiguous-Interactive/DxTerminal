@@ -270,9 +270,13 @@ def unity_phases(directory: Path, project: Path, options: Options, leg: Leg) -> 
     }
     imported = logs / "import.log"
     settled = logs / "settle.log"
+    settle_args = settle_unity_args(project, settled)
+    if leg.family.startswith("6000."):
+        # Unity 6 can start another indexing worker as the short settle process exits.
+        settle_args.extend(["-desiredWorkerCount", "1", "-standbyWorkerCount", "1"])
     phases = [
         Phase("import", import_unity_args(project, options.artifact, imported), imported),
-        Phase("settle", settle_unity_args(project, settled), settled, SETTLE_PHASE_ENV),
+        Phase("settle", settle_args, settled, SETTLE_PHASE_ENV),
     ]
     for name, platform, file in (
         ("tests", "editmode", "results.xml"), ("playmode-tests", "playmode", "playmode-results.xml"),
