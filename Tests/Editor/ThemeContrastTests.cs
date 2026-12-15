@@ -679,6 +679,24 @@
             Assert.That(opacityChanges, Is.EqualTo(6));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TranslucentWatchRowsAndPinsCanUseOneInkOnLightAndDarkScenes(bool pin)
+        {
+            Rgb panel = new(0x7A7A7A, 0.2);
+            Rgb button = new(0x7A7A7A, 0.2);
+            Rgb? fill = pin ? button : null;
+            Color terminal = panel.ToColor();
+            Color card = button.ToColor();
+            Color background = ThemeContrast.WatchSurface(terminal, card, card);
+            Rgb surface = new(background.r, background.g, background.b, background.a);
+            ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(Color.white, background, fill?.ToColor());
+            Rgb result = ink == ThemeContrast.TextInk.Black ? new Rgb(0) : new Rgb(0xFFFFFF);
+            Assert.That(CardContrast(result, surface, new Rgb(0, 0), fill), Is.GreaterThanOrEqualTo(4.5));
+            Assert.That(ink, Is.EqualTo(ThemeContrast.TextInk.Black));
+            Assert.That(background.a, Is.EqualTo(1f));
+        }
+
         [TestCase("text-message", null)]
         [TestCase("text-shell", null)]
         [TestCase("text-input-echo", null)]
@@ -702,8 +720,8 @@
                     Rgb? layer = fill == null ? null : colors[fill];
                     Rgb original = colors[text];
                     Rgb card = colors["button-bg"];
-                    bool useCard = ThemeContrast.UseWatchCard(terminal.ToColor(), card.ToColor(), colors["button-selected-bg"].ToColor());
-                    Rgb surface = useCard ? card : terminal;
+                    Color background = ThemeContrast.WatchSurface(terminal.ToColor(), card.ToColor(), colors["button-selected-bg"].ToColor());
+                    Rgb surface = new(background.r, background.g, background.b, background.a);
                     ThemeContrast.TextInk ink = ThemeContrast.ChooseInk(original.ToColor(), surface.ToColor(), layer?.ToColor());
                     Assert.That(ink == ThemeContrast.TextInk.Theme, Is.EqualTo(4.5 <= CardContrast(original, surface, new Rgb(0, 0), layer)), theme.Key + " " + text);
                     Rgb result = ink switch

@@ -1125,11 +1125,6 @@
     background-color: var(--button-selected-bg);
 }
 
-.dxt-legacy.dxt-watch-card .terminal-watches,
-.dxt-legacy.dxt-watch-card .terminal-watches-hud {
-    background-color: var(--button-bg);
-}
-
 .dxt-legacy.dxt-watch-black .terminal-watches,
 .dxt-legacy.dxt-watch-black .terminal-watches-hud {
     --text-message: rgba(0, 0, 0, 1);
