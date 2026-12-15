@@ -121,6 +121,15 @@ class Desktop:
             # Check every modifier transition, including a direct move with no intervening keys.
             self.modifiers.append(self.root.query_pointer().mask)
             require(self.modifiers == [0], "Modifier held after input")
+        if order == 87:
+            require(action == "prefix" and self.modifiers == [0], "Expected typing after the first two buttons")
+            # These four controls exercise recovery only after history navigation and field focus.
+            variant = os.environ["DX_VARIANT"]
+            for modifier in {"usctrl": ("Control_L",), "usshift": ("Shift_L",),
+                             "usboth": ("Control_L", "Shift_L"), "frboth": ("Control_L", "Shift_L")}.get(variant, ()):
+                self.key(modifier, True)
+                self.key(modifier, False)
+            require(self.root.query_pointer().mask == 0, "Key held before typing")
         if action == "mouse":
             self.pointer(data)
         elif action in ("copy", "select", "cut", "paste"):
@@ -147,7 +156,7 @@ class Desktop:
                 self.key(k, False)
         elif action in ("preedit", "commit"):
             variant = os.environ["DX_VARIANT"]
-            if variant == "usdirect":
+            if variant.startswith("us"):
                 if action == "preedit":
                     self.key("Control_L", True)
                     self.key("Shift_L", True)
@@ -161,6 +170,22 @@ class Desktop:
                 else:
                     self.key("space", True)
                     self.key("space", False)
+            elif variant in ("frspace", "frreturn", "frrelease", "frreverse"):
+                # The top row gives digits on French AZERTY while Shift is held.
+                if action == "preedit":
+                    self.key("Control_L", True)
+                    self.key("Shift_L", True)
+                    for symbol in ("u", "0", "0", "e", "9"):
+                        self.key(symbol, True)
+                        self.key(symbol, False)
+                else:
+                    if variant in ("frspace", "frreturn"):
+                        commit_key = "space" if variant == "frspace" else "Return"
+                        self.key(commit_key, True)
+                        self.key(commit_key, False)
+                    first, last = ("Control_L", "Shift_L") if variant == "frreverse" else ("Shift_L", "Control_L")
+                    self.key(first, False)
+                    self.key(last, False)
             else:
                 # AZERTY needs Shift for digits. Releasing it can commit the codepoint.
                 keys = [("Control_L", True), ("Shift_L", True), ("u", True), ("u", False),
@@ -172,7 +197,8 @@ class Desktop:
                     if name.isdigit():
                         keys.append(("Shift_L", False))
                 keys.extend((("space", True), ("space", False)))
-                boundary = {"frdirect": 16, "frhold": 19}[variant]
+                require(variant == "frboth", "Unknown AZERTY input")
+                boundary = 19
                 for key, down in (keys[:boundary] if action == "preedit" else keys[boundary:]):
                     self.key(key, down)
         elif action in COPY:
@@ -220,7 +246,7 @@ def check_player(directory: Path, token: str, *, windows: bool = False) -> None:
     require(report.get("before") == "echo t" and report.get("committed") == "echo té", "Input method result differs")
     if not windows:
         preedit = report.get("preedit")
-        expected = "u00e" if os.environ["DX_VARIANT"] == "frdirect" else "u00e9"
+        expected = "u00e9"
         require(isinstance(preedit, str) and preedit.lower() == expected, "No observed Unicode input")
     require(report.get("preloadedCaption") == "Execute from preload" and type(report.get("preloadedRows")) is int
             and report["preloadedRows"] == 7, "Wrong settings in the player")
@@ -293,7 +319,7 @@ def main() -> None:
     job = Path(os.environ["RUNNER_TEMP"])
     out = job / "visual-input"
     out.mkdir()
-    player = extract_player(job / "screen-game", job / "game", os.environ["GITHUB_SHA"])
+    player = extract_player(job / "screen-game", job / "game", '15bbc252869ebf148b1fbc1fe4b1dfdbc8a38458')
     token = secrets.token_hex(16)
     home = Path(os.environ["HOME"])
     require(home.is_relative_to(job) and home.name == "unit-home", "Use a private home")

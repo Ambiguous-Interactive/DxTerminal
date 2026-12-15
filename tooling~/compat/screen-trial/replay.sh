@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-case "$1" in usdirect|frhold|frdirect) export DX_VARIANT="$1";; *) exit 2;; esac
+case "$1" in frspace|frreturn|frrelease|frreverse|usctrl|usshift|usboth|frboth) export DX_VARIANT="$1";; *) exit 2;; esac
 source_bundle="$RUNNER_TEMP/screen-game"
 export RUNNER_TEMP="$RUNNER_TEMP/variant-$DX_VARIANT"
 mkdir -m 700 "$RUNNER_TEMP"
@@ -24,7 +24,7 @@ done
 test "$(ibus engine)" = "$engine"
 case "$DX_VARIANT" in
   fr*) setxkbmap -layout fr ;;
-  usdirect) setxkbmap -layout us ;;
+  us*) setxkbmap -layout us ;;
   *) exit 2 ;;
 esac
 setxkbmap -query
