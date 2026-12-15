@@ -63,7 +63,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         private readonly List<CommandCompletion> _dynamicBuffer = new();
         private readonly List<CommandArg> _precedingArgs = new();
 
-        private string _selectedGroup;
+        private ActionGroup _selectedGroup;
         private CommandShell _lastShell;
         private long _lastCommandsVersion = -1;
         private CommandTier _lastTier;
@@ -101,7 +101,8 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _root.RegisterCallback<FocusInEvent>(RequestFocusScroll);
             _cardsScroll.RegisterCallback<NavigationMoveEvent>(MoveBetweenFields, TrickleDown.TrickleDown);
             _sidebar.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
-            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
+            _cardsScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(HandleCardsViewport);
+            _cards.RegisterCallback<GeometryChangedEvent>(RequestFocusScroll);
             parent.Add(_root);
         }
 
@@ -242,10 +243,11 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _lastTier = tier;
                 _lastEnvironment = env;
                 _lastRecentVersion = _recentVersion;
-                _lastPaletteVersion = paletteVersion;
-                bool preserveCards = !registryChanged && !string.Equals(_selectedGroup, TerminalActionsModel.RecentGroupName, StringComparison.OrdinalIgnoreCase);
-                Rebuild(shell, context, tier, preserveCards);
-                return;
+                Rebuild(shell, context, tier, preserveCards: !registryChanged);
+                if (registryChanged)
+                {
+                    _lastPaletteVersion = paletteVersion;
+                }
             }
 
             if (_lastPaletteVersion != paletteVersion)
@@ -378,6 +380,13 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
         }
 
+        private void HandleCardsViewport(GeometryChangedEvent evt)
+        {
+            float height = evt.newRect.height;
+            _cards.EnableInClassList("terminal-actions-grid--short", 0f < height && height < 400f);
+            _revealFocus = true;
+        }
+
         private void RequestFocusScroll(EventBase evt)
         {
             // The focus event can precede layout. Read the current target and viewport on the next refresh.
@@ -398,10 +407,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             Rect viewport = view.contentViewport.worldBound;
-            Rect control = focused.worldBound;
+            VisualElement target = focused;
+            // Follow the entire gamepad card when it fits, otherwise keep the focused control in view.
+            for (VisualElement node = focused; node != view.contentContainer && node != null; node = node.parent)
+            {
+                if (node.ClassListContains("terminal-actions-card--pad") && node.worldBound.height <= viewport.height)
+                {
+                    target = node;
+                    break;
+                }
+            }
+            Rect control = target.worldBound;
             if (0f < viewport.height && (control.yMin < viewport.yMin || viewport.yMax < control.yMax))
             {
-                view.ScrollTo(focused);
+                view.ScrollTo(target);
             }
         }
 
@@ -422,19 +441,20 @@ namespace WallstopStudios.DxCommandTerminal.UI
             }
 
             _sidebar.Add(_groupTitle);
-            bool hasSelected = false;
+            ActionGroup previous = _selectedGroup;
+            _selectedGroup = null;
             for (int i = 0; i < groupCount; ++i)
             {
-                if (string.Equals(_groups[i].Name, _selectedGroup, StringComparison.OrdinalIgnoreCase))
+                if (_groups[i].MatchesSelection(previous))
                 {
-                    hasSelected = true;
+                    _selectedGroup = _groups[i];
                     break;
                 }
             }
 
-            if (!hasSelected)
+            if (_selectedGroup == null)
             {
-                _selectedGroup = _groups[0].Name;
+                _selectedGroup = _groups[0];
                 preserveCards = false;
             }
 
@@ -442,16 +462,37 @@ namespace WallstopStudios.DxCommandTerminal.UI
             {
                 ActionGroup group = _groups[i];
                 string groupName = group.Name;
+                int count = group.Cards.Count;
+                string total = count == 1 ? "1 action" : $"{count} actions";
                 Button button = new Button(() =>
                 {
-                    SelectGroup(groupName, shell, context);
+                    SelectGroup(group, shell, context);
                 })
                 {
                     name = $"ActionGroup-{groupName}",
-                    text = $"{groupName} ({group.Cards.Count})",
+                    tooltip = $"{groupName} ({count})",
                 };
                 button.AddToClassList("terminal-actions-group");
-                if (string.Equals(groupName, _selectedGroup, StringComparison.OrdinalIgnoreCase))
+                Label title = new(groupName)
+                {
+                    name = "ActionGroupName",
+                    enableRichText = false,
+                    pickingMode = PickingMode.Ignore,
+                };
+                title.AddToClassList("terminal-actions-group-name");
+                button.Add(title);
+
+                Label badge = new(count.ToString(CultureInfo.InvariantCulture)) { name = "ActionGroupCount", pickingMode = PickingMode.Ignore };
+                badge.AddToClassList("terminal-actions-group-detail");
+                badge.AddToClassList("terminal-actions-group-count");
+                button.Add(badge);
+
+                // On narrow screens, show the action count below the group name.
+                Label summary = new(total) { name = "ActionGroupSummary", pickingMode = PickingMode.Ignore };
+                summary.AddToClassList("terminal-actions-group-detail");
+                summary.AddToClassList("terminal-actions-group-summary");
+                button.Add(summary);
+                if (group == _selectedGroup)
                 {
                     button.AddToClassList("terminal-actions-group--active");
                 }
@@ -460,24 +501,29 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _groupButtons.Add(button);
             }
 
+            if (preserveCards && _selectedGroup.IsRecent)
+            {
+                preserveCards = TryReorderRecentCards(_selectedGroup.Cards);
+            }
+
             if (!preserveCards)
             {
                 RebuildCards(shell, context);
             }
         }
 
-        private void SelectGroup(string groupName, CommandShell shell, CommandExecutionContext context)
+        private void SelectGroup(ActionGroup group, CommandShell shell, CommandExecutionContext context)
         {
-            if (string.Equals(_selectedGroup, groupName, StringComparison.OrdinalIgnoreCase))
+            if (group == _selectedGroup || !_groups.Contains(group))
             {
                 return;
             }
 
-            _selectedGroup = groupName;
+            _selectedGroup = group;
             int count = _groupButtons.Count;
             for (int i = 0; i < count; ++i)
             {
-                bool active = string.Equals(_groups[i].Name, _selectedGroup, StringComparison.OrdinalIgnoreCase);
+                bool active = _groups[i] == _selectedGroup;
                 _groupButtons[i].EnableInClassList("terminal-actions-group--active", active);
             }
 
@@ -490,23 +536,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             _cardBindings.Clear();
             _focusRows.Clear();
 
-            ActionGroup activeGroup = null;
-            int groupCount = _groups.Count;
-            for (int i = 0; i < groupCount; ++i)
-            {
-                if (string.Equals(_groups[i].Name, _selectedGroup, StringComparison.OrdinalIgnoreCase))
-                {
-                    activeGroup = _groups[i];
-                    break;
-                }
-            }
-
-            if (activeGroup == null)
-            {
-                return;
-            }
-
-            List<ActionCard> cards = activeGroup.Cards;
+            List<ActionCard> cards = _selectedGroup.Cards;
             int cardCount = cards.Count;
             for (int i = 0; i < cardCount; ++i)
             {
@@ -514,6 +544,50 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 _cardBindings.Add(binding);
                 _cards.Add(binding.CardElement);
             }
+        }
+
+        // Rebuilding the four Recent cards detaches the focused Run button and discards pending edits.
+        private bool TryReorderRecentCards(List<ActionCard> cards)
+        {
+            if (cards.Count != _cardBindings.Count)
+            {
+                return false;
+            }
+
+            int row = 0;
+            for (int i = 0; i < cards.Count; ++i)
+            {
+                int source = i;
+                int sourceRow = row;
+                while (source < cards.Count && !string.Equals(_cardBindings[source].Card.CommandPath, cards[i].CommandPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    sourceRow += _cardBindings[source].FocusRowCount;
+                    ++source;
+                }
+                if (source == cards.Count)
+                {
+                    return false;
+                }
+
+                CardBinding binding = _cardBindings[source];
+                if (source != i)
+                {
+                    binding.CardElement.PlaceBehind(_cardBindings[i].CardElement);
+                    _cardBindings.RemoveAt(source);
+                    _cardBindings.Insert(i, binding);
+                    for (int j = 0; j < binding.FocusRowCount; ++j)
+                    {
+                        (VisualElement Row, VisualElement Control) entry = _focusRows[sourceRow + j];
+                        _focusRows.RemoveAt(sourceRow + j);
+                        _focusRows.Insert(row + j, entry);
+                    }
+                    _revealFocus = true;
+                }
+
+                row += binding.FocusRowCount;
+            }
+
+            return true;
         }
 
         private CardBinding BuildCard(ActionCard card, CommandShell shell, CommandExecutionContext context)
@@ -571,6 +645,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 }
             };
 
+            int firstRow = _focusRows.Count;
             if (0 < fieldCount)
             {
                 VisualElement fieldsRoot = new();
@@ -595,6 +670,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             footer.Add(previewLabel);
             footer.Add(runButton);
             _focusRows.Add((runButton, runButton));
+            binding.FocusRowCount = _focusRows.Count - firstRow;
             cardElement.Add(footer);
 
             UpdateCardPreviewAndRun(binding);
@@ -982,6 +1058,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
             public Label PreviewLabel { get; }
             public Button RunButton { get; }
             public VisualElement FirstFocusableControl { get; set; }
+            public int FocusRowCount { get; set; }
 
             public CardBinding(ActionCard card, VisualElement cardElement, string[] values, Label previewLabel, Button runButton)
             {

@@ -32,6 +32,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
+- Show action counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243))
 - Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
@@ -119,6 +120,10 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Keep every command accessible in Actions when a project names a group **Recent** ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Keep focus on **Run** and preserve edits in other cards when you repeat an action from **Recent** ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Remove the focus outline from unavailable Run buttons in Classic themes ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
+- Show the assigned search shortcut in the log header and hide unavailable search controls ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Give narrow completion rows a 44 px touch target and keep the active argument clear of other hints ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep the focused error in view when resizing the log ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
 - Keep the current log search result in view when the terminal shrinks ([#242](https://github.com/Ambiguous-Interactive/DxTerminal/issues/242)).
