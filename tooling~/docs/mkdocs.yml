@@ -21,6 +21,11 @@ strict: true
 hooks:
   - api_nav.py
 
+plugins:
+  - search:
+      # Quoted labels such as "Copy with trace" need every word in the index.
+      pipeline: []
+
 theme:
   name: material
   icon:
