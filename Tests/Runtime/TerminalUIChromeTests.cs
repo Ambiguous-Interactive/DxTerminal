@@ -1268,6 +1268,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 AssertHeaderText(root, root.Q<Label>("TerminalLogTabText"), "--input-text-color");
                 Color field = root.Q<TextField>("LogSearchInput").Q("unity-text-input").resolvedStyle.backgroundColor;
                 AssertHeaderText(root, root.Q<Label>("LogSearchHint"), "--text-shell", field);
+                AssertHeaderText(root, root.Q<Label>("LogSearchShortcut"), "--text-shell", field);
                 AssertHeaderText(root, messages.Q<Label>("TerminalChipGlyph"), "--text-shell", messages.resolvedStyle.backgroundColor);
                 AssertHeaderText(root, messages.Q<Label>("TerminalChipText"), "--input-text-color", messages.resolvedStyle.backgroundColor);
                 Submit(messages);
@@ -1878,6 +1879,92 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             messageRow.Q<TextField>().Focus();
             yield return WaitForRefresh();
             Assert.That(errorRow.ClassListContains("terminal-log-row--expanded"), Is.False, "Selecting elsewhere collapses the trace");
+        }
+
+        [UnityTest]
+        public IEnumerator ReboundSearchRevealsTheQueryFromWatches()
+        {
+            yield return SpawnOpenTerminal();
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = 390;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            search.value = "checkpoint";
+            _terminal.keyBindings.focusSearch[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F, EventModifiers.Control);
+            _terminal.SelectTab(TerminalTab.Watches);
+            yield return WaitForRefresh();
+            Button watches = root.Q<Button>("TerminalWatchesTab");
+            watches.Focus();
+            yield return WaitForRefresh();
+            Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            using (KeyDownEvent slash = KeyDownEvent.GetPooled('\0', KeyCode.Slash, EventModifiers.None))
+            {
+                watches.SendEvent(slash);
+            }
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Watches));
+            using (KeyDownEvent find = KeyDownEvent.GetPooled('\0', KeyCode.F, EventModifiers.Control))
+            {
+                watches.SendEvent(find);
+            }
+            yield return WaitForRefresh();
+            yield return WaitForRefresh();
+            Assert.That(_terminal.ActiveTab, Is.EqualTo(TerminalTab.Log));
+            Assert.That(search.parent.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(_terminal.SearchOwnsFocus, Is.True);
+            Assert.That(search.value, Is.EqualTo("checkpoint"));
+        }
+
+        [UnityTest]
+        public IEnumerator SearchShortcutTracksBindingsAndLeavesRoomForTheQuery()
+        {
+            yield return SpawnOpenTerminal();
+            Terminal.Buffer.Clear();
+            Terminal.Log("saved draft");
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            root.style.width = FullHeaderWidth;
+            TextField search = root.Q<TextField>("LogSearchInput");
+            Label key = search.Q<Label>("LogSearchShortcut");
+            yield return WaitForRows(1);
+            yield return WaitForRefresh();
+            ResolveStyles(root);
+            Assert.That(search.tooltip, Does.Contain("Press /"));
+            Assert.That(key.text, Is.EqualTo("/"));
+            Assert.That(key.pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(IsDisplayed(key), Is.True, DescribeHeader(root.Q("TerminalHeader")));
+            Assert.That(key.worldBound.xMax, Is.LessThan(search.Q("unity-text-input").worldBound.xMax));
+            Assert.That(IsDisplayed(root.Q("LogSearchPrevious")), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchNext")), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchClear")), Is.False);
+
+            _terminal.keyBindings.focusSearch[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F, EventModifiers.Control);
+            yield return WaitForRefresh();
+            Assert.That(search.tooltip, Does.Contain("Press Ctrl+F").And.Not.Contain("/"));
+            Assert.That(key.text, Is.EqualTo("Ctrl+F"));
+            Assert.That(search.value, Is.Null.Or.Empty);
+            search.Focus();
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.False);
+            search.value = "saved";
+            _terminal._commandInput.Focus();
+            _terminal.keyBindings.focusSearch = new[] { default, new ConsoleKeyBindings.Shortcut(KeyCode.F8) };
+            yield return WaitForRefresh();
+            Assert.That(key.text, Is.EqualTo("F8"));
+            Assert.That(search.value, Is.EqualTo("saved"));
+            Assert.That(IsDisplayed(key), Is.False);
+            Assert.That(IsDisplayed(root.Q("LogSearchNext")), Is.True);
+            Assert.That(IsDisplayed(root.Q("LogSearchClear")), Is.True);
+
+            search.value = string.Empty;
+            root.style.width = NarrowWidth;
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.False);
+            root.style.width = FullHeaderWidth;
+            yield return WaitForRefresh();
+            Assert.That(IsDisplayed(key), Is.True);
+            _terminal.keyBindings.focusSearch = null;
+            yield return WaitForRefresh();
+            Assert.That(search.tooltip, Does.Not.Contain("Press"));
+            Assert.That(IsDisplayed(key), Is.False);
+            Assert.That(search.value, Is.Empty);
         }
 
         [UnityTest]
