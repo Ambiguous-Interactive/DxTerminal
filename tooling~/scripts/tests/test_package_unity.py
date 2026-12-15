@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import redirect_stderr, redirect_stdout
+import errno
 from io import StringIO
 import json
 import os
@@ -582,6 +583,62 @@ class PackageTests(unittest.TestCase):
             finally:
                 if log_stream is not None:
                     log_stream.close()
+
+    def test_only_a_confirmed_windows_sharing_violation_delays_an_ambiguous_read(self) -> None:
+        path = Path("activation.log")
+        for platform, code, opens, delays in [("linux", 32, 0, 0), ("win32", 5, 1, 0), ("win32", 32, 1, 1)]:
+            ambiguous = PermissionError(errno.EACCES, "access denied")
+            native = windows_error(code)
+            with (
+                self.subTest(platform=platform, code=code),
+                patch.object(sys, "platform", platform),
+                patch.object(Path, "read_text", side_effect=[ambiguous, "ok"]),
+                patch.object(runner_workspace, "_open_windows_log", side_effect=native) as opener,
+                patch.object(runner_workspace.time, "sleep") as delay,
+            ):
+                if delays:
+                    self.assertEqual(runner_workspace.read_editor_text(path), "ok")
+                else:
+                    with self.assertRaises(PermissionError) as failure:
+                        runner_workspace.read_editor_text(path)
+                    self.assertIs(failure.exception, native if opens else ambiguous)
+            self.assertEqual(opener.call_count, opens)
+            self.assertEqual(delay.call_count, delays)
+
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows file sharing")
+    def test_read_recovers_from_an_exclusive_windows_log_handle(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "create-project.log"
+            log.write_bytes(b"\xef\xbb\xbfok\r\n\xff")
+            api = ctypes.WinDLL("kernel32.dll", use_last_error=True, winmode=0x0800)
+            api.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            api.CreateFileW.restype = wintypes.HANDLE
+            api.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = api.CreateFileW(str(log), 0x80000000, 0, None, 3, 0, None)
+            self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
+
+            def release(_seconds: float) -> None:
+                nonlocal handle
+                self.assertIsNotNone(handle)
+                self.assertTrue(api.CloseHandle(handle))
+                handle = None
+
+            try:
+                with patch.object(runner_workspace.time, "sleep", side_effect=release) as delay:
+                    self.assertEqual(runner_workspace.read_editor_text(log), "ok\n\ufffd")
+                delay.assert_called_once_with(runner_workspace.SHARING_RETRY_DELAY)
+            finally:
+                if handle is not None:
+                    api.CloseHandle(handle)
+
+            # If the owner exits between opens, read the successful handle and release it.
+            with patch.object(Path, "read_text", side_effect=PermissionError(errno.EACCES, "access denied")):
+                self.assertEqual(runner_workspace.read_editor_text(log), "ok\n\ufffd")
+            log.unlink()
 
     def test_sharing_retries_are_bounded_and_other_errors_fail_immediately(self) -> None:
         for winerror, retries in [(32, runner_workspace.MAX_SHARING_RETRIES), (5, 0)]:

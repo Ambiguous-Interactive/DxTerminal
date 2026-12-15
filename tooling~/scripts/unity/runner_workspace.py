@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import errno
 from pathlib import Path
 import sys
 import tempfile
@@ -117,9 +118,43 @@ def retry_sharing_violation(operation: Callable[[], T], *, log: Path | None = No
             wait.report("read" if log is not None else "cleanup", retries, outcome)
 
 
+def _open_windows_log(name: str, _flags: int) -> int:
+    # Match the read/write sharing used by open(), keeping the Windows error code.
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+    import os
+
+    api = ctypes.WinDLL("kernel32.dll", use_last_error=True, winmode=0x0800)
+    create = api.CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    api.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = create(name, 0x80000000, 0x03, None, 3, 0, None)  # GENERIC_READ, OPEN_EXISTING
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error()) from None
+    try:
+        return msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        api.CloseHandle(handle)  # Ownership passes to the descriptor only on success.
+        raise
+
+
+def _read_log(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except PermissionError as exc:
+        # The Windows CRT can map both sharing violations and access denials to EACCES.
+        if sys.platform != "win32" or exc.errno != errno.EACCES or getattr(exc, "winerror", None) is not None:
+            raise
+    with open(path, encoding="utf-8-sig", errors="replace", opener=_open_windows_log) as stream:
+        return stream.read()
+
+
 def read_editor_text(path: Path) -> str | None:
     try:
-        return retry_sharing_violation(lambda: path.read_text(encoding="utf-8-sig", errors="replace"), log=path)
+        return retry_sharing_violation(lambda: _read_log(path), log=path)
     except FileNotFoundError:
         return None
 
