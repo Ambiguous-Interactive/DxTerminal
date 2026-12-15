@@ -41,28 +41,29 @@ def record(root: Path, selection: str, revision: str) -> Path:
 
 def publish(source: Path, root: Path, selection: str, revision: str) -> int:
     """Verify the full input and stage every composition before changing a destination."""
-    paths = frames.verify(source, selection, revision)
+    count = 0
     with TemporaryDirectory(dir=root, prefix=".capture-") as directory:
         stage = Path(directory)
-        for path in paths:
+        for path, data in frames.verified_frames(source, selection, revision):
             kind, *location = path.relative_to(source).parts
             relative = DESTINATIONS[kind].joinpath(*location)
             dest = stage / relative
             dest.parent.mkdir(parents=True, exist_ok=True)
             if kind == "store":
-                final = compose(path)
+                final = compose(path, data)
                 frames.pixels(final, (2400, 1600))
                 dest.write_bytes(final)
                 dest = dest.parent / "raw" / path.name
                 dest.parent.mkdir(exist_ok=True)
-            shutil.copyfile(path, dest)
+            dest.write_bytes(data)
+            count += 1
         # A locked destination can fail after earlier files have changed.
         # Keep the previous files on the same volume until all writes succeed.
         with ExitStack() as rollback:
             for item in sorted(stage.rglob("*.png")):
                 relative = item.relative_to(stage)
                 target = root / relative
-                if target.is_symlink() or not target.resolve().is_relative_to(root.resolve()):
+                if target.is_symlink() or target.resolve() != root.resolve() / relative:
                     raise ValueError(f"Unexpected capture destination {target}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 backup = stage / ".prior" / relative
@@ -75,7 +76,7 @@ def publish(source: Path, root: Path, selection: str, revision: str) -> int:
                     item.replace(target)
                     rollback.callback(target.unlink, missing_ok=True)
             rollback.pop_all()
-    return len(paths)
+    return count
 
 
 def main(argv: list[str] | None = None) -> int:

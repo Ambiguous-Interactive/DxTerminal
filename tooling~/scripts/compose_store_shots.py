@@ -29,12 +29,12 @@ def _chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def compose(shot: Path) -> bytes:
+def compose(shot: Path, data: bytes) -> bytes:
     """Return a 24-bit RGB store PNG with the shipped UI at its original resolution."""
     if shot.stem not in frames.SHOTS:
         raise ValueError(f"Unknown store screenshot {shot.name}")
     band = frames.pixels((BANDS / shot.name).read_bytes(), (WIDTH, CAPTION))
-    game = frames.pixels(shot.read_bytes(), (WIDTH, HEIGHT))
+    game = frames.pixels(data, (WIDTH, HEIGHT))
     stride = 1 + WIDTH * 3
     rows = band + restart(game[:stride]) + game[stride:]
     header = struct.pack(">IIBBBBB", WIDTH, HEIGHT + CAPTION, 8, 2, 0, 0, 0)
