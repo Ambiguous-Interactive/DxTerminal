@@ -179,6 +179,11 @@ def api_markdown(page: Path) -> str:
             if alias in aliases:
                 continue
             aliases.add(alias)
+        # Material removes the definition list tags from search results.
+        # Keep a space between the label and value in the remaining text.
+        for term in node.iter("dt"):
+            if term.tail is None:
+                term.tail = " "
         node.tail = None
         body = ET.tostring(node, encoding="unicode", method="html")
         if node.get("class") == "typelist inheritedMembers":

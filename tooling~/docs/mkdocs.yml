@@ -25,6 +25,8 @@ plugins:
   - search:
       # Quoted labels such as "Copy with trace" need every word in the index.
       pipeline: []
+      # Readers type TryGet<T> while the API index stores TryGet&lt;T&gt;.
+      separator: '[\s\-<>]+|&[lg]t;'
 
 theme:
   name: material
