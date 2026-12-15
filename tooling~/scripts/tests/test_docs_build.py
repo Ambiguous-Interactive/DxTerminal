@@ -193,7 +193,7 @@ class DocsBuildTests(unittest.TestCase):
             for size in ("s", "m", "l"):
                 self.write(f"Documentation~/images/captures/{size}/{state}.png", (size + state).encode())
         with patch.object(docs_build.subprocess, "run", side_effect=self.render_site):
-            with self.assertRaisesRegex(ValueError, "Invalid PNG"):
+            with self.assertRaisesRegex(ValueError, "signature"):
                 docs_build.build(self.docs, guides_only=True)
             with patch.object(docs_build.media_frames, "pixels") as validate:
                 docs_build.build(self.docs, guides_only=True)
@@ -220,8 +220,12 @@ class DocsBuildTests(unittest.TestCase):
         for uid in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
             self.write(f"licensed/api/{uid}.md", f"# {uid}".encode())
         self.write("licensed/media/revision", sha.encode())
-        for frame in docs_build.media_frames.expected("docs"):
-            self.write("licensed/media/" + frame, frame.encode())
+        from test_media_frames import sample
+
+        # Tiny, distinct RGB files exercise the actual decoder and duplicate check.
+        sizes = {name: (i, 1) for i, name in enumerate(docs_build.media_frames.expected("docs"), 1)}
+        for frame, dimensions in sizes.items():
+            self.write("licensed/media/" + frame, sample(*dimensions))
         self.write("Documentation~/images/captures/m/S1.png", b"out of date")
 
         def render(command: list[str], *, cwd: Path, check: bool) -> None:
@@ -232,13 +236,13 @@ class DocsBuildTests(unittest.TestCase):
         with (
             patch.object(docs_build.subprocess, "check_output", return_value=sha),
             patch.object(docs_build.subprocess, "run", side_effect=render) as run,
-            patch.object(docs_build.media_frames, "pixels", side_effect=lambda content, _: content),
+            patch.object(docs_build.media_frames, "expected", return_value=sizes),
         ):
             docs_build.build(self.docs, guides_only=False, graphics=inputs)
             self.assertEqual(run.call_count, 1)
             site = self.obj / "_site"
             self.assertEqual((site / "images/captures/revision").read_text().strip(), sha)
-            self.assertEqual((site / "images/captures/m/S1.png").read_bytes(), b"docs/m/S1.png")
+            self.assertEqual((site / "images/captures/m/S1.png").read_bytes(), sample(*sizes["docs/m/S1.png"]))
             self.assertEqual(len(list((site / "images/captures").rglob("*.png"))), 33)
             self.assertEqual((self.guides / "api/Terminal.md").read_text(), "# Terminal")
             self.assertFalse((self.guides / "api/ignored.js").exists())
