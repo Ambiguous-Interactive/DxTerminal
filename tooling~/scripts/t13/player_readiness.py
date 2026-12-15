@@ -1,4 +1,4 @@
-"""Measure first readiness in fresh regular Mono players and warmed shell readiness."""
+"""Measure first command readiness and warmed shells in regular Mono or IL2CPP players."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +19,7 @@ SOURCE_HASH = smoke.sha256(Path(__file__))
 SAMPLES = 30
 WARM_SAMPLES = 1000
 BUDGET_MS = 5.0
+BACKENDS = ("Mono", "IL2CPP")
 
 
 def distribution(values: list[float]) -> dict[str, float | int]:
@@ -28,10 +29,13 @@ def distribution(values: list[float]) -> dict[str, float | int]:
     return {"n": len(values), "median": statistics.median(values), "p95": ordered[math.ceil(0.95 * len(values)) - 1], "max": ordered[-1]}
 
 
-def checked_report(file: Path, profile: str, version: str, token: str, pid: int, warm: int, command_count: int = 1000) -> dict[str, Any]:
+def checked_report(file: Path, profile: str, version: str, token: str, pid: int, warm: int,
+                   command_count: int = 1000, backend: str = "Mono") -> dict[str, Any]:
+    if backend not in BACKENDS:
+        raise ValueError("Expected a Mono or IL2CPP player")
     report: dict[str, Any] = json.loads(file.read_text(encoding="utf-8-sig"))
     expected = {"passed": True, "token": token, "pid": pid, "unityVersion": version, "platform": "WindowsPlayer",
-                "batchMode": False, "developmentBuild": False, "monoBackend": True, "il2cppBackend": False,
+                "batchMode": False, "developmentBuild": False, "monoBackend": backend == "Mono", "il2cppBackend": backend == "IL2CPP",
                 "inputSystem": profile != "legacy", "legacyInput": profile != "input-system",
                 "catalogEntries": command_count, "workloadCommands": command_count, "handlerCalls": command_count + 2 if command_count else 0}
     for name, value in expected.items():
@@ -63,7 +67,8 @@ def checked_report(file: Path, profile: str, version: str, token: str, pid: int,
 def summarize(reports: list[dict[str, Any]], command_count: int = 1000) -> dict[str, Any]:
     if len(reports) != SAMPLES or len({report["token"] for report in reports}) != SAMPLES:
         raise ValueError("Need 30 separately owned fresh-player reports")
-    environment = ("unityVersion", "platform", "processor", "processorCount", "os", "graphics", "frequency", "totalCommands")
+    environment = ("unityVersion", "platform", "processor", "processorCount", "os", "graphics", "frequency", "totalCommands",
+                   "monoBackend", "il2cppBackend", "inputSystem", "legacyInput")
     for report in reports:
         if any(report[name] != reports[0][name] for name in environment):
             raise ValueError("Player environments differ within the timing series")
@@ -89,14 +94,17 @@ def verified_payload(leg: dict[str, Any], artifact: Path, project: Path) -> tupl
     return revision, smoke.validate_payload(artifact, project, revision)
 
 
-def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, timeout: int, command_count: int = 1000) -> dict[str, Any]:
+def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, timeout: int,
+            command_count: int = 1000, backend: str = "Mono") -> dict[str, Any]:
+    if backend not in BACKENDS:
+        raise ValueError("Expected a Mono or IL2CPP build")
     output.mkdir(parents=True, exist_ok=False)
     project, unity, artifact = (Path(leg[name]) for name in ("project", "unity", "artifact"))
     profile, version = leg["inputProfile"], leg["editorVersion"]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=smoke.ROOT, text=True).strip()
     record: dict[str, Any] = {"passed": False, "project": str(project), "inputProfile": profile, "editorVersion": version,
                               "harnessRevision": revision, "harnessHashes": {"player_readiness.py": SOURCE_HASH, "player_smoke.py": smoke.HARNESS_SHA256},
-                              "backend": "Mono", "stripping": "Low", "target": "StandaloneWindows64", "commandCount": command_count, "reports": []}
+                              "backend": backend, "stripping": "Low", "target": "StandaloneWindows64", "commandCount": command_count, "reports": []}
     try:
         if leg.get("failed") is not False or leg.get("complete") is not True or leg.get("artifactHashMatches") is not True or leg["git"].get("dirty") is not False:
             raise ValueError("Prior clean import did not pass")
@@ -110,7 +118,7 @@ def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, 
         record["packageSourceRevision"], record["payloadHashes"] = verified_payload(leg, artifact, project)
         record["fixtureHashes"] = smoke.install_fixtures(project, previous, profile, readiness=True, command_count=command_count)
         record["fixtureSources"] = {name: smoke.sha256(smoke.FIXTURES / name) for name in ("ReadinessProbe.cs.txt", "BuildProbe.cs.txt")}
-        environment = dict(os.environ, DX_T13_PLAYER_OUT=str(output), DX_T13_INPUT_PROFILE=profile, DX_T13_BACKEND="Mono", DX_T13_STRIPPING="Low", DX_T13_TARGET="StandaloneWindows64", DX_T13_BUILD_ONLY="1")
+        environment = dict(os.environ, DX_T13_PLAYER_OUT=str(output), DX_T13_INPUT_PROFILE=profile, DX_T13_BACKEND=backend, DX_T13_STRIPPING="Low", DX_T13_TARGET="StandaloneWindows64", DX_T13_BUILD_ONLY="1")
         command = [str(unity), "-batchmode", "-projectPath", str(project), "-buildTarget", "Win64", "-executeMethod", "DxCommandTerminal.T13.PlayerSmoke.Editor.BuildProbe.Run", "-logFile", str(output / "build.log")]
         record["buildArguments"] = command
         with smoke.owned_process(subprocess.Popen(command, env=environment)) as build:
@@ -121,12 +129,14 @@ def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, 
                 raise TimeoutError("Owned readiness build exceeded deadline")
         if record["buildExit"] != 0:
             raise ValueError("Readiness build failed")
-        smoke.checked_build_settings(output, "Mono", "Low")
+        smoke.checked_build_settings(output, backend, "Low")
         if (output / "build-target.txt").read_text(encoding="utf-8-sig") != "StandaloneWindows64":
             raise ValueError("Build target differs")
         result = (output / "build-result.txt").read_text(encoding="utf-8-sig")
         if not result.startswith("Succeeded errors=0 warnings=0 duration=") or smoke.ERRORS.search((output / "build.log").read_text(encoding="utf-8-sig", errors="replace")):
             raise ValueError("Build reports errors or warnings")
+        if backend == "IL2CPP" and not (output / "Player/GameAssembly.dll").is_file():
+            raise ValueError("The IL2CPP player is missing GameAssembly.dll")
         record["playerBinaryHashes"] = {str(file.relative_to(output)): smoke.sha256(file) for file in (output / "Player").rglob("*") if file.is_file()}
         for index in range(SAMPLES):
             folder = output / f"run-{index:02d}"
@@ -145,7 +155,7 @@ def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, 
             (folder / "owner.json").write_text(json.dumps(owner, indent=2))
             if owner["exit"] != 0:
                 raise ValueError(f"Readiness player {index} exited {owner['exit']}")
-            report = checked_report(folder / "report.json", profile, version, token, player.pid, warm, command_count)
+            report = checked_report(folder / "report.json", profile, version, token, player.pid, warm, command_count, backend)
             if smoke.ERRORS.search((folder / "player.log").read_text(encoding="utf-8-sig", errors="replace")):
                 raise ValueError(f"Player log {index} has errors or fallback")
             record["reports"].append(report)
@@ -172,6 +182,7 @@ def main() -> int:
     parser.add_argument("--editor-id", default="unity-2021")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--commands", type=int, choices=(0, 1000), default=1000)
+    parser.add_argument("--backend", choices=BACKENDS, default="Mono")
     parser.add_argument("--timeout", default=1200, type=int)
     args = parser.parse_args()
     if os.name != "nt" or args.out.exists() or args.timeout < 60:
@@ -185,9 +196,14 @@ def main() -> int:
     args.out.mkdir(parents=True)
     (args.out / "readiness-source.py").write_bytes(SOURCE)
     (args.out / "smoke-source.py").write_bytes(smoke.HARNESS_SOURCE)
-    results = [run_leg(leg, args.out / leg["inputProfile"], prior.get(leg["inputProfile"]), args.timeout, args.commands) for leg in legs]
+    results = [
+        run_leg(leg, args.out / leg["inputProfile"], prior.get(leg["inputProfile"]), args.timeout, args.commands, backend=args.backend)
+        for leg in legs
+    ]
     passed = all(result["passed"] for result in results)
-    (args.out / "matrix-manifest.json").write_text(json.dumps({"passed": passed, "scope": "Regular Mono players; first shell readiness after Unity startup; no UI or allocation acceptance", "legs": results}, indent=2))
+    scope = f"First shell readiness after Unity startup in regular {args.backend} players. UI and allocation checks run separately."
+    matrix_result = {"passed": passed, "backend": args.backend, "scope": scope, "legs": results}
+    (args.out / "matrix-manifest.json").write_text(json.dumps(matrix_result, indent=2), encoding="utf-8")
     return 0 if passed else 1
 
 

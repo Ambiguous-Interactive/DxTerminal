@@ -264,6 +264,41 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void RejectedCommandsAreReportedOncePerNameAndRegistration()
+        {
+            MethodInfo method = typeof(CommandDiscoveryProviderTests).GetMethod(nameof(InvalidSignatureMethod), BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method != null);
+            CommandShell.AutoCommand Invalid(string name)
+            {
+                return CommandShell.AutoCommand.FromReflected(method, new RegisterCommandAttribute(name));
+            }
+
+            StubProvider provider = new StubProvider
+            {
+                Producer = _ =>
+                {
+                    return new List<CommandShell.AutoCommand> { Invalid("bad-z"), Invalid("bad-a"), Invalid("BAD-A") };
+                },
+            };
+            Register(provider);
+
+            CommandShell shell = CreateShell();
+            Assert.IsTrue(shell.TryConsumeErrorMessage(out string first));
+            StringAssert.StartsWith("bad-a has an invalid signature", first);
+            Assert.IsTrue(shell.TryConsumeErrorMessage(out string second));
+            StringAssert.StartsWith("bad-z has an invalid signature", second);
+            Assert.IsFalse(shell.HasErrors);
+
+            shell.InitializeAutoRegisteredCommands(new[] { "BAD-Z" }, deferRegistration: true);
+            Assert.IsFalse(shell.HasErrors);
+            shell.EnsureAutoCommandsRegistered();
+            shell.EnsureAutoCommandsRegistered();
+            Assert.IsTrue(shell.TryConsumeErrorMessage(out string remaining));
+            Assert.AreEqual(first, remaining);
+            Assert.IsFalse(shell.HasErrors);
+        }
+
+        [Test]
         public void ProviderCandidatesMapLegacyFlagsAtRegistration()
         {
             MethodInfo method = typeof(CommandDiscoveryProviderTests).GetMethod(nameof(FlagMappingCommand), BindingFlags.Static | BindingFlags.NonPublic);

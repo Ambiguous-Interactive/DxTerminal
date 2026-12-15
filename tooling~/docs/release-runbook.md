@@ -128,7 +128,11 @@ immutable action SHA pins, minimal job permissions, and `persist-credentials=fal
 
 Run
 `uv run --project tooling~ python tooling~/scripts/t13/player_readiness.py --matrix-report <verified-import-matrix.json> --previous-player-report <owned-player-matrix.json> --out C:/dxt13/readiness`
-on the Windows host. The default cohort is Unity 2021 Mono with all three input profiles.
+on the Windows host. The default is Unity 2021 Mono with all three input profiles. Both backends use Low stripping for this test.
+
+To compare IL2CPP, install Windows IL2CPP support and the native toolchain for the same editor. Add `--backend IL2CPP`, use a new `--out` directory and pass the last run's
+`matrix-manifest.json` to `--previous-player-report` for the same projects. Check each backend separately. The build settings and all 30 player reports must match the requested
+backend. The IL2CPP file hashes include `GameAssembly.dll`.
 
 The drill builds 1,000 generated consumer commands and launches 30 regular release players per profile. Each process measures its first shell readiness after Unity startup; the
 first process also measures 1,000 warmed shells after eight warmups. Timings include history/shell construction, deferred configuration, and registration. Catalog validation

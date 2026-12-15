@@ -2,33 +2,52 @@
 
 The package includes allocation tests, timing checks and repeatable profiling workloads. Use the same host and build settings when comparing changes.
 
+## First command
+
+Play Mode normally delays command registration until the first request. Reading `CommandShell.Commands`, completing text or running a command can start discovery. If your game has
+a loading screen, you can choose when to pay this cost. After your startup settings take effect, call `Terminal.Shell.EnsureAutoCommandsRegistered()` once. Use
+`CommandShell.AutoCommandsRegistered` to check whether registration has finished. See [Command lifetime](lifecycle.md) for when a session can replace the shell.
+
+Measure these two cases separately for 1,000 generated commands.
+
+| Case | What to time                                                           | Samples                                           |
+| ---- | ---------------------------------------------------------------------- | ------------------------------------------------- |
+| Cold | The first shell in a fresh release player after Unity starts           | Start 30 processes per configuration.             |
+| Warm | A new shell in a process that has already registered the same commands | Discard eight warmups, then measure 1,000 shells. |
+
+Include history and shell construction, deferred setup and registration. Check that every handler binds and commands run after the timer stops. Report the median, p95 and maximum.
+Record the Unity version, platform, scripting backend, stripping level and input settings with the raw samples. The release target is p95 below 5 ms.
+[Cold Mono readiness remains open](https://github.com/Ambiguous-Interactive/DxTerminal/issues/282). The
+[Windows player procedure](https://github.com/Ambiguous-Interactive/DxTerminal/blob/master/tooling~/docs/release-runbook.md#player-readiness-measurements) covers Mono and IL2CPP.
+
 ## Measured claims
 
-The Editor measurements below came from the maintainer's macOS host running Unity 6000.4.6f1 with Mono. Generator timings use the .NET harness. See
-[the build drills](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38) for IL2CPP and WebGL. The cold Mono player target remains open in
-[issue 282](https://github.com/Ambiguous-Interactive/DxTerminal/issues/282).
+The Editor measurements below came from Unity 6000.4.6f1 with Mono on the maintainer’s Mac. The generator ran in a separate .NET test process. Use the same host and settings to
+compare changes. The targets for provider completion and unused startup cost are both below 1 ms at p95. The local generator target is below 25 ms at p95.
 
-| Claim                                                                                                                                                                                                                               | Pinning test                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Designated hot paths allocate nothing when warmed: typing completion, history traversal + copy + wrap push, borrowed-view dispatch, log writes without stack traces, steady refresh passes, per-keystroke hint sweeps               | `StandardOperationsAllocationTests`, `DispatchAllocationTests`, `TerminalUIAllocationTests`           |
-| Text command execution allocates by design (tokenizing) and is asserted as such, never claimed zero                                                                                                                                 | `StandardOperationsAllocationTests.TextCommandExecutionAllocatesByDesign`                             |
-| First command readiness in a 1,000-command domain: p95 4.498 ms warm (gate < 5 ms, pinned-environment evidence; suite tripwire: warm median < 8 ms, warm p95 < 32 ms)                                                               | `CommandDiscoveryScalingTests.MeasuresReadinessAcrossCommandVolume`                                   |
-| Provider completion with 1,000 candidates: p95 0.105 ms (gate < 1 ms)                                                                                                                                                               | `StandardOperationsBenchmarkTests.MeasuresProviderCompletion`, `ProviderCompletionStaysUnderTripwire` |
-| Unused startup contribution: p95 0.001 ms (gate < 1 ms)                                                                                                                                                                             | `StandardOperationsBenchmarkTests.BackendStartupReuseStaysUnderTripwire`                              |
-| Source generator execution: p95 5.99 ms per assembly (local gate p95 < 25 ms; CI gates median < 25 ms)                                                                                                                              | `GeneratorTimingGateTests.GeneratorExecutionStaysUnderTheTimingGate`                                  |
-| Generated catalogs survive stripping at every level (`[Preserve]`); bake-preserved reflection-bound commands survive IL2CPP/WebGL Medium and High (build-level proof; runtime registration evidenced on a standalone IL2CPP player) | `CommandCompatibilityBakeTests` + local IL2CPP/WebGL strip drills                                     |
+| Workload                                          | p95      | Test                                                                     |
+| ------------------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| Warm Editor command readiness with 1,000 commands | 4.498 ms | `CommandDiscoveryScalingTests.MeasuresReadinessAcrossCommandVolume`      |
+| Completion provider with 1,000 candidates         | 0.105 ms | `StandardOperationsBenchmarkTests.MeasuresProviderCompletion`            |
+| Startup with no commands requested                | 0.001 ms | `StandardOperationsBenchmarkTests.BackendStartupReuseStaysUnderTripwire` |
+| Source generation per assembly                    | 5.99 ms  | `GeneratorTimingGateTests.GeneratorExecutionStaysUnderTheTimingGate`     |
 
 ## How measurement works
 
-- Zero-allocation claims prove the instrument first: a positive control must detect a forced allocation before a zero claim can pass, and a window on an unvalidated instrument can
-  never report zero.
-- Byte-level allocation counters stay inert on Unity's Mono; they report `Unavailable` rather than a fake zero.
-- Timing tripwires in the benchmark suites catch order-of-magnitude regressions. They are guardrails, not benchmarks: do not quote their numbers as performance results.
-- A tripwire failure names the statistic, the sample count, and the margin, plus the measured median, p95, and max for a windowed tripwire, so a trip says which statistic crossed
-  and by how much.
-- Where a tripwire asserts p95 over a window where p95 is effectively a maximum - under roughly 100 samples - a readiness tripwire asserts the warm median against the budget and
-  the warm p95 against a loose multiple of it. At 30 samples p95 is the second-worst one, so two stalled samples on a shared editor cross it.
-- Editor numbers never stand in for player numbers. IL2CPP and WebGL behavior is validated with local build drills.
+The Editor tests allow for stalls on shared machines. For example, the 1,000-command volume test checks a warm median below 8 ms and a warm p95 below 32 ms. With 30 samples, p95 is
+the second slowest result. Run the release player separately to check the 5 ms target. For stripping checks, see [generated registration](generator.md#il2cpp-and-webgl-stripping)
+and the [IL2CPP and WebGL builds](https://github.com/Ambiguous-Interactive/DxTerminal/issues/38).
+
+### Allocations
+
+Warm the code before measuring it. Run the timing and allocation checks separately. Confirm that the counter detects a forced allocation. If that fails, record the byte count as
+unavailable. Some Unity Mono hosts cannot supply it.
+
+- `StandardOperationsAllocationTests` checks that typing completions, reading history and writing logs without traces allocate no memory after warmup. Executing a text command
+  allocates memory to split the text into arguments.
+- `DispatchAllocationTests` checks that borrowed argument dispatch with history off, fixed-capacity history updates and copies into an existing buffer allocate no memory after
+  warmup.
+- `TerminalUIAllocationTests` checks the input highlights and refresh loop. Measure new log entries, stack traces and first use separately from idle frames.
 
 ## Profile log search on Linux
 
@@ -50,11 +69,11 @@ absent. Compare the same architecture, SDK and workload. Verify any player perfo
 
 ## Writing allocation-free commands
 
-Reuse buffers the shell hands you. `PrecedingArguments` on a completion context and the borrowed argument views are views, not copies - do not call `ToArray()` per keystroke. Build
-strings with interpolation, not long `+` chains. Register once, not per frame.
+Register commands once. Reuse the buffers the shell provides. Read `PrecedingArguments` and borrowed argument views during the callback. Calling `ToArray()` on each keystroke
+creates a copy. Copy only the values you need to keep after the callback returns.
 
 ## Where next
 
-- [Source-generated registration](generator.md) - no reflection sweeps at startup.
+- [Source-generated registration](generator.md) explains when the shell scans a plugin assembly.
 - [API Reference](https://ambiguous-interactive.github.io/DxTerminal/api/WallstopStudios.DxCommandTerminal.Backend.CommandShell.html) - `TryComplete`, borrowed views, and history
   buffers.
