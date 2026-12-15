@@ -1,5 +1,6 @@
 """Validate the complete set of publication frames before updating any image."""
 
+from collections.abc import Iterator
 import hashlib
 from pathlib import Path
 import sys
@@ -28,6 +29,8 @@ def expected(selection: str) -> dict[str, tuple[int, int]]:
             if selection in ("all", "baseline"):
                 for width, height in ((397, 489), (640, 360)):
                     frames[f"baseline/{width}x{height}/{size}/{state}.png"] = (width, height)
+        if selection in ("all", "docs"):
+            frames[f"docs/{size}/Search.png"] = (1600, 900)
         if selection in ("all", "store"):
             for index in SHOTS:
                 frames[f"store/{size}/{index}.png"] = (2400, 1300)
@@ -52,10 +55,14 @@ def pixels(data: bytes, dimensions: tuple[int, int]) -> bytes:
 
 
 def verify(root: Path, selection: str, revision: str) -> list[Path]:
+    return [path for path, _ in verified_frames(root, selection, revision)]
+
+
+def verified_frames(root: Path, selection: str, revision: str) -> Iterator[tuple[Path, bytes]]:
+    """Yield checked bytes so a concurrent capture cannot replace them before staging."""
     record = root / "revision"
     if not record.is_file() or record.read_text(encoding="ascii").strip() != revision:
         raise ValueError(f"Capture revision must match {revision}")
-    paths = []
     seen: dict[bytes, str] = {}
     for name, dimensions in expected(selection).items():
         path = root / name
@@ -70,5 +77,4 @@ def verify(root: Path, selection: str, revision: str) -> list[Path]:
         if digest in seen:
             raise ValueError(f"{name} duplicates {seen[digest]}. Recapture both states.")
         seen[digest] = name
-        paths.append(path)
-    return paths
+        yield path, data
