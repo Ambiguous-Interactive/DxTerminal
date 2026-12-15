@@ -281,6 +281,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(original.rootVisualElement.Q("TerminalActionsView"), Is.Null);
                 Assert.That(original.rootVisualElement.Contains(sibling), Is.True);
                 Assert.That(view.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+
+                TextField search = document.rootVisualElement.Q<TextField>("LogSearchInput");
+                Assert.That(search.Q<Label>("LogSearchShortcut").text, Is.EqualTo("/"));
+                Assert.That(search.tooltip, Does.Contain("Press /"));
             }
             finally
             {

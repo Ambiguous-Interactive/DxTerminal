@@ -4731,6 +4731,7 @@
             _logSearchShortcut.AddToClassList("terminal-search-key");
             _logSearchShortcut.style.position = Position.Absolute;
             _logSearchInput.hierarchy.Add(_logSearchShortcut);
+            _displayedSearchShortcut = null;
             RefreshSearchShortcut();
             _logSearchInput
                 .Q(TextField.textInputUssName)
@@ -4964,7 +4965,8 @@
 
             bool empty = string.IsNullOrEmpty(_logSearchInput.value);
             _logSearchHint.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
-            _logSearchShortcut.EnableInClassList("terminal-search-key--available", empty && _logSearchShortcut.text.Length is > 0 and <= 10);
+            int length = _logSearchShortcut.text.Length;
+            _logSearchShortcut.EnableInClassList("terminal-search-key--available", empty && 0 < length && length <= 10);
         }
 
         private void StepLogSearch(bool forward)

@@ -169,7 +169,7 @@
                     KeyCode.DownArrow => "↓",
                     KeyCode.LeftArrow => "←",
                     KeyCode.RightArrow => "→",
-                    >= KeyCode.Exclaim and <= KeyCode.Z => char.ToUpperInvariant((char)key).ToString(),
+                    _ when KeyCode.Exclaim <= key && key <= KeyCode.Z => char.ToUpperInvariant((char)key).ToString(),
                     _ => key.ToString(),
                 };
                 return prefix + name;

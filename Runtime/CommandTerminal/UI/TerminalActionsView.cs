@@ -549,22 +549,23 @@ namespace WallstopStudios.DxCommandTerminal.UI
         // Rebuilding the four Recent cards detaches the focused Run button and discards pending edits.
         private bool TryReorderRecentCards(List<ActionCard> cards)
         {
-            if (cards.Count != _cardBindings.Count)
+            int cardCount = cards.Count;
+            if (cardCount != _cardBindings.Count)
             {
                 return false;
             }
 
             int row = 0;
-            for (int i = 0; i < cards.Count; ++i)
+            for (int i = 0; i < cardCount; ++i)
             {
                 int source = i;
                 int sourceRow = row;
-                while (source < cards.Count && !string.Equals(_cardBindings[source].Card.CommandPath, cards[i].CommandPath, StringComparison.OrdinalIgnoreCase))
+                while (source < cardCount && !string.Equals(_cardBindings[source].Card.CommandPath, cards[i].CommandPath, StringComparison.OrdinalIgnoreCase))
                 {
                     sourceRow += _cardBindings[source].FocusRowCount;
                     ++source;
                 }
-                if (source == cards.Count)
+                if (source == cardCount)
                 {
                     return false;
                 }
