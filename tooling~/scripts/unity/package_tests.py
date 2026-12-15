@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -380,6 +382,98 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(log, target / "logs" / log.name)
 
 
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str, windows: bool) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        if windows:
+            allowed = {"Game.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "D3D12/D3D12Core.dll", "dstorage.dll", "dstoragecore.dll"}
+        payload: dict[str, str] = {}
+        target = stage / ("windows.zip" if windows else "linux.zip")
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        required = ("Game.exe", "UnityPlayer.dll") if windows else ("Game.x86_64", "UnityPlayer.so")
+        for name in (*required, "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def install_keyboard_input(package: Path) -> None:
+    source = package / "Runtime/CommandTerminal/UI/TerminalUI.cs"
+    data = source.read_bytes()
+    anchor = b"            ResetWindowIdempotent(viewport, Screen.safeArea, screenSize, keyboard);"
+    if data.count(anchor) != 1:
+        raise ValueError("Unexpected keyboard input source")
+    prefix = (
+        b'            if (System.AppDomain.CurrentDomain.GetData("DxTerminal.ScreenTrial.Keyboard") is Rect inset)\r\n'
+        b"            {\r\n                keyboard = inset;\r\n            }\r\n"
+    )
+    source.write_bytes(data.replace(anchor, prefix + anchor))
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str, windows: bool) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    name = "windows" if windows else "linux"
+    if windows:
+        duplicate = raw / "w"
+        for part in ("Assets", "Packages", "ProjectSettings"):
+            shutil.copytree(project / part, duplicate / part, ignore=shutil.ignore_patterns(".artifacts"))
+        project = duplicate
+    dest = raw / name
+    dest.mkdir()
+    evidence = out / name
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    # Only the disposable input driver uses a simulated keyboard. Set the single platform reading
+    # before layout. A second layout call after LateUpdate hides the key row during pointer capture.
+    install_keyboard_input(project / "Packages" / PACKAGE)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Win64" if windows else "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-" + name)
+        expected = "StandaloneWindows64" if windows else "StandaloneLinux64"
+        if not (dest / "screen-build.txt").read_text(encoding="utf-8-sig").startswith(expected + " Mono Low "):
+            raise ValueError("Wrong input player platform")
+        save_screen_build(dest / "Player", bundle, version, revision, windows)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
+
+
 def github_actions_args() -> list[str]:
     version = os.environ["UNITY_VERSION"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -394,6 +488,114 @@ def github_actions_args() -> list[str]:
     if os.getenv("CAPTURE_GRAPHICS", "").casefold() == "true":
         args.append("--graphics")
     return args
+
+
+WATCH_REFS = {
+    "before": "4a56a8056efd06f24a4ce2e7d36ecd401fabe5b8",
+    "after": "0318620b906b5b083c12b000bff49a1674e164bd",
+}
+WATCH_CASES = [ASSEMBLIES["PlayMode"] + ".TerminalUIChromeTests.MeasureClassicWatches" + size for size in ("Wide", "Narrow")]
+
+
+def watch_source(revision: str) -> str:
+    previous, primary = WATCH_REFS.values()
+    for ref, expected in ((revision + "^", primary), (revision + "^^", previous)):
+        if subprocess.check_output(["git", "rev-parse", ref], cwd=ROOT, text=True, timeout=20).strip() != expected:
+            raise ValueError("Unexpected watch revision")
+    files = {".github/workflows/unity-tests.yml", "tooling~/scripts/unity/package_tests.py", "tooling~/scripts/unity/WatchTrial.cs.txt"}
+    files.update("tooling~/compat/screen-trial/" + name for name in
+                 ("Build.cs", "ScreenTrial.cs", "desktop.py", "replay.sh", "winapi.py", "windows.py"))
+    changed = subprocess.check_output(["git", "diff", "--name-only", primary, revision], cwd=ROOT, text=True, timeout=20)
+    if set(changed.splitlines()) != files:
+        raise ValueError("Unexpected diagnostic files")
+    return primary
+
+
+def stage_watch(package: Path, ref: str) -> None:
+    root = package / "Tests/Runtime"
+    script = Path(__file__).with_name("WatchTrial.cs.txt").read_text(encoding="utf-8")
+    if hashlib.sha256(script.encode()).hexdigest() != "399e7cf6613c7269da8b8e8430c2831585d57d8ace98fe6216d40a9c83259eb8":
+        raise ValueError("Unexpected watch probe")
+    if ref not in WATCH_REFS.values():
+        raise ValueError("Unexpected watch revision")
+    for suffix in (".uss", ".uss.meta"):
+        path = root / ("HeaderColorOverrides" + suffix)
+        expected = subprocess.check_output(["git", "show", WATCH_REFS["after"] + ":Tests/Runtime/" + path.name], cwd=ROOT, timeout=30)
+        current = subprocess.check_output(["git", "show", ref + ":Tests/Runtime/" + path.name], cwd=ROOT, timeout=30)
+        if path.read_bytes() != current:
+            raise ValueError("Unexpected watch override")
+        path.write_bytes(expected)
+    case = root / "TerminalUIChromeTests.cs"
+    if case.read_bytes() != subprocess.check_output(["git", "show", ref + ":Tests/Runtime/" + case.name], cwd=ROOT, timeout=30):
+        raise ValueError("Source mismatch")
+    text = case.read_text(encoding="utf-8-sig")
+    marker = "        private static void Submit(Button button)"
+    if text.count(marker) != 1:
+        raise ValueError("Missing fixture insertion point")
+    case.write_text(text.replace(marker, script + "\n" + marker), encoding="utf-8")
+
+
+def retain_watch(project: Path, evidence: Path, xml: Path, stage: str) -> None:
+    files = project / "WatchTrial"
+    if files.is_dir():
+        shutil.copytree(files, evidence / "frames")
+    cases = [t for t in ET.parse(xml).iter("test-case") if t.get("fullname") in WATCH_CASES]
+    if {c.get("fullname") for c in cases if c.get("result") == "Passed"} != set(WATCH_CASES) or len(cases) != 2:
+        raise ValueError(f"Missing results for {stage}")
+    traces = {}
+    grid = ["TerminalWatches" + name for name in ("Name", "Source", "Value", "Pin", "Pin")]
+    pins = ["TerminalWatchesHudName", "TerminalWatchesHudValue"]
+    for size, bounds in (("wide", (1280, 720)), ("phone", (390, 844))):
+        for theme in ("dark", "translucent", "black", "restored", "closed"):
+            stem = size + "-" + theme
+            media_frames.pixels((files / (stem + ".png")).read_bytes(), bounds)
+            rows = [line.split() for line in (files / (stem + ".txt")).read_text(encoding="utf-8-sig").splitlines()]
+            names = pins if theme == "closed" else grid + pins
+            if len(rows) != len(names):
+                raise ValueError(f"Unexpected watch count for {stem}")
+            for fields, label in zip(rows, names, strict=True):
+                if len(fields) != 10 or fields[0] != label or any(not re.fullmatch("[A-F0-9]{8}", c) for c in fields[1:5]):
+                    raise ValueError(f"Unexpected watch trace {stem}")
+                ratio, x, y, w, h = map(float, fields[5:])
+                if not (1 <= ratio <= 21.01 and 0 <= x < x + w <= bounds[0] + 0.01 and 0 <= y < y + h <= bounds[1] + 0.01):
+                    raise ValueError(f"Outside watches {fields}")
+                if stage == "after" and ratio < 4.5:
+                    raise ValueError(f"Low contrast {stem}: {ratio}")
+                if stage == "before" and theme in ("translucent", "closed") and ratio >= 4.5:
+                    raise ValueError(f"Failed to reproduce {stem}: {ratio}")
+            traces[stem] = rows
+        for prior, restored in zip(traces[size + "-dark"], traces[size + "-restored"], strict=True):
+            if prior[:6] != restored[:6]:
+                raise ValueError(f"Did not restore {prior[0]}")
+    (evidence / "watches.json").write_text(json.dumps({"commit": WATCH_REFS[stage], "samples": traces}, indent=2), encoding="utf-8")
+
+
+def check_watches(unity: Path, raw: Path, out: Path, version: str, project: Path, errors: list[str]) -> None:
+    for label, ref in WATCH_REFS.items():
+        target = out / "watch" / label
+        target.mkdir(parents=True)
+        try:
+            if label == "after":
+                retain_watch(project, target, raw / "PlayMode.xml", label)
+                continue
+            trial = raw / ("watch-" + label)
+            older = trial / "p"
+            (older / "Assets").mkdir(parents=True)
+            shutil.copytree(project / "ProjectSettings", older / "ProjectSettings")
+            stage_watch(create_project(older, version, ref, graphics=True), ref)
+            xml, log, console = trial / "PlayMode.xml", trial / "PlayMode.log", trial / "console.log"
+            try:
+                status = run_process([str(unity), "-batchmode", "-projectPath", str(older), "-runTests",
+                                      "-testPlatform", "PlayMode", "-assemblyNames", ASSEMBLIES["PlayMode"],
+                                      "-testFilter", ";".join(WATCH_CASES), "-testResults", str(xml), "-logFile", str(log)], 600, console)
+            finally:
+                for path in (xml, log, console):
+                    copy_text(path, target / path.name)
+            retain_watch(older, target, xml, label)
+            if status != 0 or not log.stat().st_size:
+                raise ValueError(f"Failed comparison, exit {status}")
+        except (OSError, ET.ParseError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            errors.append(f"{label} watch: {exc}")
 
 
 def main() -> int:
@@ -434,6 +636,12 @@ def main() -> int:
             report["inputProfile"] = "both"
             package = create_project(project, args.version, revision, graphics=args.graphics)
             shutil.copyfile(project / "Packages/manifest.json", out / "package-manifest.json")
+            compare = os.getenv("DX_PLAYER_INPUT", "").casefold() == "true"
+            if compare:
+                if not args.graphics or args.version != "6000.5.2f1":
+                    raise ValueError("Unexpected diagnostic configuration")
+                report["watchPrimary"] = watch_source(revision)
+                stage_watch(package, WATCH_REFS["after"])
             media = request_media(package, args.version, args.graphics, revision)
             package_suites(unity, project, raw, out, args.graphics, report)
             copy_text(project / "Packages/packages-lock.json", out / "packages-lock.json")
@@ -447,9 +655,19 @@ def main() -> int:
                     retain_captures(package / ".artifacts/t4", out, args.version)
                 except (OSError, ValueError) as exc:
                     report["errors"].append(str(exc))
+            if compare:
+                check_watches(unity, raw, out, args.version, project, report["errors"])
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if os.environ.get("DX_PLAYER_INPUT") == "true":
+                if not media or not report["sampleAssembly"] or args.version != "6000.5.2f1" or not args.graphics:
+                    raise ValueError("Missing required Unity 6 input fixtures")
+                for windows in (True, False):
+                    try:
+                        verify_screen(unity, project, raw, out, args.version, revision, windows)
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                        report["errors"].append(f"Desktop build (windows={windows}): {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

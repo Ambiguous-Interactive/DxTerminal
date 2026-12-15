@@ -1,0 +1,160 @@
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator MeasureClassicWatchesWide()
+        {
+            return MeasureClassicWatches(1280, 720, "wide");
+        }
+
+        [UnityTest]
+        public IEnumerator MeasureClassicWatchesNarrow()
+        {
+            return MeasureClassicWatches(390, 844, "phone");
+        }
+
+        private IEnumerator MeasureClassicWatches(int width, int height, string size)
+        {
+            CommandWatchRegistry original = Terminal.Watches;
+            string pins = UnityEditor.SessionState.GetString(TerminalUI.WatchesPinsSessionKey, string.Empty);
+            RenderTexture texture = new(width, height, 24, RenderTextureFormat.ARGB32);
+            List<WatchHandle> handles = new();
+            try
+            {
+                UnityEditor.SessionState.SetString(TerminalUI.WatchesPinsSessionKey, string.Empty);
+                Assert.That(texture.Create(), Is.True);
+                yield return SpawnOpenTerminal("Packs/Themes/ClassicThemes.asset");
+                Terminal.Watches = new CommandWatchRegistry();
+                List<CommandWatchRegistry.WatchEntry> initial = new();
+                Terminal.Watches.CollectVisibleEntries(CommandTier.Developer, initial);
+                foreach (CommandWatchRegistry.WatchEntry entry in initial)
+                {
+                    Terminal.Watches.RemoveRegistration(entry.RegistrationId);
+                }
+                Add("fps", "59.8", "Frame counter");
+                Add("player.hp", "87 / 100", "PlayerStats.Health");
+                Add("enemies.alive", "14", "EnemyRegistry.Count");
+                Add("time.scale", "1.00", "Time.timeScale");
+                Add("wave", "3", "WaveDirector.Wave");
+                Add("scene", "Arena_02", "Level.Name");
+                _terminal.SetMotionPreset(TerminalMotionPreset.Off);
+                _terminal.SetTextSize(TerminalTextSize.Medium);
+                _terminal.SetTheme("dark-theme");
+                // The overlay uses free space outside the window. At full height it intentionally disappears.
+                _terminal.maxHeight = 0.7f;
+                _terminal.watchesHudEnabled = true;
+                _terminal.watchesHudCorner = TerminalHudCorner.BottomRight;
+                _panelSettings.clearColor = true;
+                _panelSettings.colorClearValue = Color.white;
+                _panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+                _panelSettings.scale = 1f;
+                _panelSettings.targetTexture = texture;
+                VisualElement view = _terminal._uiDocument.rootVisualElement;
+                view.style.backgroundColor = Color.white;
+                VisualElement root = view.Q("TerminalRoot");
+                root.style.width = width;
+                _terminal.SelectTab(TerminalTab.Watches);
+                _terminal.SampleWatchesNow();
+                foreach (string name in new[] { "fps", "player.hp", "enemies.alive" })
+                {
+                    Assert.That(Terminal.Watches.SetPinned(name, true), Is.True, name);
+                }
+                _terminal.SampleWatchesNow();
+                yield return WaitForRefresh();
+                Assert.That(_terminal.CurrentTheme, Is.EqualTo("dark-theme"));
+                VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+                StyleSheet extra = LoadAsset<StyleSheet>("Tests/Runtime/HeaderColorOverrides.uss");
+                Assert.That(extra != null);
+                root.styleSheets.Add(extra);
+                overlay.styleSheets.Add(extra);
+                string output = System.IO.Path.Combine(Application.dataPath, "..", "WatchTrial");
+                System.IO.Directory.CreateDirectory(output);
+                foreach (string variant in new[] { "dark", "translucent", "black", "restored", "closed" })
+                {
+                    foreach (VisualElement document in new[] { root, overlay })
+                    {
+                        document.EnableInClassList("test-translucent-watches", variant != "dark" && variant != "restored");
+                        document.EnableInClassList("test-opaque-button", variant == "black");
+                    }
+                    bool closed = variant == "closed";
+                    if (closed)
+                    {
+                        _terminal.Close();
+                    }
+                    yield return WaitForRefresh();
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    if (!closed)
+                    {
+                        ResolveStyles(root);
+                    }
+                    ResolveStyles(overlay);
+                    string file = System.IO.Path.Combine(output, $"{size}-{variant}");
+                    VisualElement hud = overlay.Q("TerminalWatchesHud");
+                    Assert.That(hud.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+                    Assert.That(IsDisplayed(hud), Is.True);
+                    List<string> rows = new();
+                    if (!closed)
+                    {
+                        Assert.That(root.ClassListContains("terminal-root--narrow"), Is.EqualTo(size == "phone"));
+                        VisualElement grid = root.Q("TerminalWatchesView");
+                        VisualElement window = root.Q("TerminalContainer");
+                        Assert.That(hud.worldBound.Overlaps(window.worldBound), Is.False);
+                        Color terminal = window.resolvedStyle.backgroundColor;
+                        Color layer = grid.resolvedStyle.backgroundColor;
+                        Assert.That(grid.Query<Label>("TerminalWatchesName").ToList().Count, Is.EqualTo(6));
+                        Sample(grid.Q<Label>("TerminalWatchesName"), terminal, layer);
+                        Sample(grid.Q<Label>("TerminalWatchesSource"), terminal, layer);
+                        Sample(grid.Q<Label>("TerminalWatchesValue"), terminal, layer);
+                        List<Button> buttons = grid.Query<Button>("TerminalWatchesPin").ToList();
+                        Assert.That(buttons.Count, Is.EqualTo(6));
+                        Sample(buttons[0], terminal, layer);
+                        Sample(buttons[3], terminal, layer);
+                    }
+                    Color backing = hud.resolvedStyle.backgroundColor;
+                    Assert.That(hud.Query<Label>("TerminalWatchesHudName").ToList().Count, Is.EqualTo(3));
+                    Sample(hud.Q<Label>("TerminalWatchesHudName"), backing, Color.clear);
+                    Sample(hud.Q<Label>("TerminalWatchesHudValue"), backing, Color.clear);
+                    System.IO.File.WriteAllLines(file + ".txt", rows);
+                    CapturePixelMetrics metrics = TerminalSurfaceCapture.CaptureToPng(texture, closed ? overlay : view, file + ".png");
+                    Assert.That(metrics.DistinctColors, Is.GreaterThan(12));
+
+                    void Sample(VisualElement item, Color panel, Color layer)
+                    {
+                        Assert.That(IsDisplayed(item), Is.True);
+                        Color ink = item.resolvedStyle.color;
+                        Color fill = item.resolvedStyle.backgroundColor;
+                        double ratio = ThemeContrast.Measure(ink, panel, layer, fill).Ratio;
+                        Rect box = item.worldBound;
+                        Assert.That(box.width, Is.GreaterThan(2));
+                        Assert.That(box.height, Is.GreaterThan(2));
+                        rows.Add(System.FormattableString.Invariant(
+                            $"{item.name} {Hex(ink)} {Hex(panel)} {Hex(layer)} {Hex(fill)} {ratio:F6} {box.x:F3} {box.y:F3} {box.width:F3} {box.height:F3}"
+                        ));
+                    }
+                }
+            }
+            finally
+            {
+                foreach (WatchHandle handle in handles)
+                {
+                    handle.Dispose();
+                }
+                Terminal.Watches = original;
+                UnityEditor.SessionState.SetString(TerminalUI.WatchesPinsSessionKey, pins);
+                if (_panelSettings != null)
+                {
+                    _panelSettings.targetTexture = null;
+                }
+                texture.Release();
+                Object.DestroyImmediate(texture);
+            }
+
+            void Add(string name, string value, string source)
+            {
+                handles.Add(Terminal.Watches.Watch(name, () => { return value; }, source: source, tier: CommandTier.Player));
+            }
+
+            string Hex(Color color)
+            {
+                return ColorUtility.ToHtmlStringRGBA(color);
+            }
+        }
+#endif
