@@ -44,6 +44,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Recycle offscreen rows in long logs so opening a full buffer uses fewer UI elements ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Build the Actions panel on its first use to reduce the cost of opening the log ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Use JetBrains Mono on newly added terminal components and keep existing font assignments ([#234](https://github.com/Ambiguous-Interactive/DxTerminal/issues/234)).
+- Load command catalogs from plug-ins compiled with DxCommandTerminal 1.0.1 ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Keep 1.0.2 command delegates and flag checks available alongside the typed handlers ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Keep custom button labels and the optional Run button for existing 1.0.x scenes and settings ([#247](https://github.com/Ambiguous-Interactive/DxTerminal/issues/247)).
 - Compact the tabs, window buttons, search and command row on narrow screens to leave more typing space while keeping full touch targets ([#540](https://github.com/Ambiguous-Interactive/DxTerminal/issues/540)).

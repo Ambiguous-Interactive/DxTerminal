@@ -50,13 +50,6 @@
 
             foreach (Assembly assembly in scanCandidates)
             {
-                /*
-                    Catalog-first, matching what registration collects: an
-                    assembly with a non-empty catalog answers from its entries
-                    (one exact-signature lookup per command) and reflection
-                    never walks its types; assemblies without one fall back to
-                    the full reflection sweep with identical results.
-                 */
                 if (TryCollectCatalogRegisteredCommands(assembly, commands))
                 {
                     continue;
@@ -561,6 +554,65 @@
             return AutoCommandSource.Reflected;
         }
 
+        internal static bool TryAppendCatalogMethods(Assembly assembly, List<CommandCatalogEntry> entries, List<(MethodInfo method, RegisterCommandAttribute attribute)> commands)
+        {
+            if (entries.Count == 0)
+            {
+                return false;
+            }
+
+            /*
+                Version 1.0.1 supplies binders without declaring type names. Fall back to
+                reflection before adding any methods so a mixed catalog cannot duplicate
+                its first entries. Listing commands must not call their binders.
+             */
+            foreach (CommandCatalogEntry entry in entries)
+            {
+                if (entry == null || (entry.Binder != null && string.IsNullOrEmpty(entry.DeclaringTypeName) && entry.MethodAccessor == null))
+                {
+                    return false;
+                }
+            }
+
+            foreach (CommandCatalogEntry entry in entries)
+            {
+                MethodInfo method = ResolveCatalogMethod(assembly, entry);
+                if (method == null)
+                {
+                    continue;
+                }
+
+                RegisterCommandAttribute attribute;
+                try
+                {
+                    attribute = Attribute.GetCustomAttribute(method, typeof(RegisterCommandAttribute)) as RegisterCommandAttribute;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError(
+                        LogTextSanitizer.Sanitize($"Failed to resolve attribute for method {method.Name} of type " + $"{method.DeclaringType?.FullName} with exception {e}")
+                    );
+                    continue;
+                }
+
+                if (attribute == null)
+                {
+                    continue;
+                }
+
+#if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
+                if (!TerminalBuildProfile.Current.KeepsPlayerHandler(attribute))
+                {
+                    continue;
+                }
+#endif
+                attribute.NormalizeName(method);
+                commands.Add((method, attribute));
+            }
+
+            return true;
+        }
+
         internal static bool MayContainCommands(Assembly assembly, AssemblyName self)
         {
             if (assembly.IsDynamic)
@@ -831,15 +883,6 @@
             });
         }
 
-        /*
-            Catalog-built discovery for the public RegisteredCommands surface:
-            an assembly with a non-empty catalog answers from its entries, one
-            exact-signature lookup per command, and reflection never walks its
-            types. Mirrors CollectAutoCommands' precedence so the surface
-            previews what registration registers: an empty or failed catalog
-            falls back to the reflection sweep, and the per-command failures
-            are contained exactly as they are there.
-        */
         private static bool TryCollectCatalogRegisteredCommands(Assembly assembly, List<(MethodInfo method, RegisterCommandAttribute attribute)> commands)
         {
             if (!TryGetCatalogCollector(assembly, GetOrCreateDiscoveryCache(assembly), out Action<List<CommandCatalogEntry>> collector))
@@ -848,11 +891,9 @@
             }
 
             List<CommandCatalogEntry> entries = new();
-            bool collected = false;
             try
             {
                 collector(entries);
-                collected = true;
             }
             catch (Exception e)
             {
@@ -861,50 +902,10 @@
                         $"[DxTerminal] Generated command catalog in " + $"{assembly.GetName().Name} failed to collect: {e}; " + $"falling back to reflection discovery"
                     )
                 );
-            }
-
-            if (!collected || entries.Count == 0)
-            {
                 return false;
             }
 
-            foreach (CommandCatalogEntry entry in entries)
-            {
-                MethodInfo method = ResolveCatalogMethod(assembly, entry);
-                if (method == null)
-                {
-                    continue;
-                }
-
-                RegisterCommandAttribute attribute;
-                try
-                {
-                    attribute = Attribute.GetCustomAttribute(method, typeof(RegisterCommandAttribute)) as RegisterCommandAttribute;
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError(
-                        LogTextSanitizer.Sanitize($"Failed to resolve attribute for method {method.Name} of type " + $"{method.DeclaringType?.FullName} with exception {e}")
-                    );
-                    continue;
-                }
-
-                if (attribute == null)
-                {
-                    continue;
-                }
-
-#if UNITY_5_3_OR_NEWER && !UNITY_EDITOR
-                if (!TerminalBuildProfile.Current.KeepsPlayerHandler(attribute))
-                {
-                    continue;
-                }
-#endif
-                attribute.NormalizeName(method);
-                commands.Add((method, attribute));
-            }
-
-            return true;
+            return TryAppendCatalogMethods(assembly, entries, commands);
         }
 
         private static MethodInfo ResolveCatalogMethod(Assembly assembly, CommandCatalogEntry entry)
