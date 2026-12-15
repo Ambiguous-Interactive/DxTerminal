@@ -11,8 +11,9 @@ New terminals use the Dx pack. To use the older themes, select **Classic Themes*
 references. The theme picker shows the lowest text contrast for themes that keep their legacy colors.
 
 Check Classic themes against a bright scene and a dark scene. If text contrast falls below 4.5:1, the terminal can adjust the text color in Quick launch results, validation
-messages, Actions previews, watch readings and the header. The preview checks each command against the input field on its card. The header checks each tab, the search hint and the
-severity chips against their own backgrounds. The header, results and pinned values can also use a solid background. These changes leave the theme asset intact.
+messages, Actions previews, watch readings and the header. The command field and Quick launch check the prompt, hints and typed text against the input background. The preview
+checks each command against the input field on its card. The header checks each tab, the search hint and the severity chips against their own backgrounds. Suggestions use the text
+color for the current row state. The header, suggestions, results and pinned values can also use a solid background. These changes leave the theme asset intact.
 
 `list-themes` and `list-fonts` print every entry in the active packs.
 

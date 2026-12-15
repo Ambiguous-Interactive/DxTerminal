@@ -127,10 +127,10 @@
             return terminal;
         }
 
-        internal static Color HeaderSurface(Color terminal, Color card, Color hover, Color field)
+        internal static Color ControlSurface(Color terminal, Color card, Color hover, Color control)
         {
             Color surface = ResultSurface(terminal, card, hover);
-            return ResultSurface(surface, field, null);
+            return ResultSurface(surface, control, null);
         }
 
         internal static bool UseWatchCard(Color terminal, Color card, Color selected)
@@ -165,6 +165,16 @@
             double dark = Measure(Color.black, terminal, card, control).Ratio;
             double light = Measure(Color.white, terminal, card, control).Ratio;
             return dark < light ? TextInk.White : TextInk.Black;
+        }
+
+        internal static Color FieldText(Color foreground, Color panel, Color field)
+        {
+            return ChooseInk(foreground, panel, field) switch
+            {
+                TextInk.Black => Color.black,
+                TextInk.White => Color.white,
+                _ => foreground,
+            };
         }
 
         internal static (Color Command, Color Muted, Color Error) PreviewText(Color ink, Color error, Color terminal, Color card, Color? field)
