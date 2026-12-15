@@ -473,14 +473,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     _palette.SetTextSize(size);
                 }
-                if (Wants("baseline"))
+                if (Wants("baseline") && !string.Equals(state, "S1", StringComparison.Ordinal))
                 {
                     yield return Draw(state, $"baseline/397x489/{key}/{state}", 397, 489, 1f);
                     yield return Draw(state, $"baseline/640x360/{key}/{state}", 640, 360, 1f);
                 }
                 if (Wants("docs"))
                 {
-                    yield return Draw(state, $"docs/{key}/{state}", 1600, 900, 1.25f);
+                    string view = string.Equals(state, "S1", StringComparison.Ordinal) ? "Search" : state;
+                    yield return Draw(state, $"docs/{key}/{view}", 1600, 900, 1.25f);
                 }
                 if (Wants("store"))
                 {
@@ -513,6 +514,77 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     _terminal.SetTextSize(size);
                     yield return Draw("Completion", $"store/{SizeKey(size)}/01", 2400, 1300, 2f);
+                }
+            }
+
+            if (string.Equals(state, "S1", StringComparison.Ordinal) && (Wants("docs") || Wants("baseline")))
+            {
+                yield return DrawCommandLog();
+            }
+        }
+
+        private IEnumerator DrawCommandLog()
+        {
+            _terminal.ClearLogFilter(false);
+            _terminal._commandInput.value = string.Empty;
+            Terminal.Buffer.Clear();
+            _now = Start.AddMilliseconds(2202);
+            DefaultTerminalInput.Instance.CommandText = "spawn goblin 3";
+            _terminal.EnterCommand();
+            _now = Start.AddMilliseconds(2878);
+            for (int repeat = 0; repeat < 3; ++repeat)
+            {
+                Terminal.Buffer.HandleLog("NavMesh agent 'goblin_02' is outside the arena", string.Empty, TerminalLogType.Warning);
+            }
+
+            _now = Start.AddMilliseconds(3014);
+            Terminal.Log("Wave 4 started with 18 enemies");
+            _now = Start.AddMilliseconds(4439);
+            Terminal.Buffer.HandleLog(
+                "Enemy target is missing",
+                "  at EnemyBrain.Tick () (at Assets/Scripts/AI/EnemyBrain.cs:88)\n  at WaveDirector.Update () (at Assets/Scripts/Waves/Director.cs:142)",
+                TerminalLogType.Error
+            );
+            _now = Start.AddMilliseconds(5000);
+            Terminal.Log("Checkpoint saved in 14 ms");
+            _now = Start.AddMilliseconds(6308);
+            DefaultTerminalInput.Instance.CommandText = "spawn golem 2";
+            _terminal.EnterCommand();
+            _now = Start.AddMilliseconds(7402);
+            Terminal.Buffer.HandleLog("Audio clip 'cave' has no loop points", string.Empty, TerminalLogType.Warning);
+            _now = Start.AddMilliseconds(7898);
+            Terminal.Log("Player entered the crypt");
+            _terminal.RefreshUI();
+            yield return Settle();
+
+            const string draft = "spawn goblin ";
+            TextField input = _terminal._commandInput;
+            input.Focus();
+            input.value = draft;
+            TextSelectionFixture.PrepareCaret(input);
+            input.SelectRange(draft.Length, draft.Length);
+            yield return Settle();
+            VisualElement signature = _content.Q("CommandSignature");
+            Assert.That(signature.Q(className: "completion-argument-active"), Is.Not.Null);
+            TextField error = _content.Q(className: "terminal-log-row--error").Q<TextField>();
+            error.Focus();
+            yield return Settle();
+            Assert.That(_content.Q(className: "terminal-log-row--expanded"), Is.Not.Null);
+            Assert.That(_content.Q<TextField>("LogSearchInput").value, Is.Null.Or.Empty);
+            Assert.That(input.value, Is.EqualTo(draft));
+
+            foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+            {
+                string key = SizeKey(size);
+                _terminal.SetTextSize(size);
+                if (Wants("docs"))
+                {
+                    yield return Draw("S1", $"docs/{key}/S1", 1600, 900, 1.25f);
+                }
+                if (Wants("baseline"))
+                {
+                    yield return Draw("S1", $"baseline/397x489/{key}/S1", 397, 489, 1f);
+                    yield return Draw("S1", $"baseline/640x360/{key}/S1", 640, 360, 1f);
                 }
             }
         }
@@ -752,6 +824,24 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     root.style.left = narrow ? Math.Max(0, (points - 390) * .5f) : 0;
                 }
                 yield return Settle();
+                if (string.Equals(state, "S1", StringComparison.Ordinal) && name.StartsWith("baseline/", StringComparison.Ordinal))
+                {
+                    // Resizing a log at its tail can leave the copy buttons on screen without their error.
+                    ScrollView log = _content.Q<ScrollView>("LogScrollView");
+                    VisualElement error = _content.Q(className: "terminal-log-row--expanded");
+                    Assert.That(error, Is.Not.Null, name);
+                    Rect viewport = log.contentViewport.worldBound;
+                    float space = Math.Max(0f, viewport.height - error.worldBound.height);
+                    log.verticalScroller.value += error.worldBound.yMin - viewport.yMin - (space * 0.5f);
+                    yield return Settle();
+
+                    Rect message = error.Q<TextField>().worldBound;
+                    Rect copy = error.Q<Button>("TerminalLogCopyTrace").worldBound;
+                    Assert.That(message.height, Is.Positive, name);
+                    Assert.That(copy.height, Is.Positive, name);
+                    Assert.That(message.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), name);
+                    Assert.That(copy.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), name);
+                }
                 if (string.Equals(state, "E1", StringComparison.Ordinal))
                 {
                     Assert.That(_content.Q<Button>("FixAppearance"), Is.Null);
