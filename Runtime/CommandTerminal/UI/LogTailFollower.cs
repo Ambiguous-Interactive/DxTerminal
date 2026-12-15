@@ -34,6 +34,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
         }
 
         private float? _pinned;
+        private bool _scrollRequested;
         private int _rowPasses;
         private float _savedOffset;
         private int _restorePasses;
@@ -93,12 +94,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
             caller; `newLogs` says the buffer gained an entry since the last
             observation.
          */
-        public bool Observe(float value, float highValue, bool newLogs, bool rowReady = true)
+        public bool Observe(float value, float highValue, bool newLogs, bool rowReady = true, bool resized = false)
         {
             if (0 < _restorePasses)
             {
                 return false;
             }
+
+            // A layout pass can clamp a pin before the viewport and the range agree.
+            bool layoutMovedPin = resized && !_scrollRequested;
+            _scrollRequested = false;
 
             /*
                 The dynamic list can reset a pending scroll to the old offset
@@ -139,7 +144,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                 Detached = false;
                 _pinned = value;
             }
-            else if (_pinned.HasValue && value < _pinned.GetValueOrDefault())
+            else if (!layoutMovedPin && _pinned.HasValue && value < _pinned.GetValueOrDefault())
             {
                 /* Moved up from a pin this terminal made: the developer scrolled. */
                 Detached = true;
@@ -173,6 +178,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
 
         public void CancelRowRequest()
         {
+            _scrollRequested = true;
             _rowPasses = 0;
             _restorePasses = 0;
         }
@@ -186,6 +192,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
          */
         public void Attach()
         {
+            _scrollRequested = false;
             _rowPasses = 0;
             _restorePasses = 0;
             Detached = false;
@@ -208,20 +215,21 @@ namespace WallstopStudios.DxCommandTerminal.UI
             short of an end that is still growing - the last press of a
             catch-up sweep is exactly the press that did it.
 
-            No pin is written. The flag is the whole signal, and a pin here
-            would outlive the extent it described without anything reading it:
-            the branch that compares against it can only set a flag this
-            method has already set.
+            Replace the old pin with the end the reader reached. The old pin
+            can describe a taller log. Remember this position so the next
+            refresh can recognize a wheel scroll that follows End.
          */
         public void Detach(float value, float highValue)
         {
-            _rowPasses = 0;
-            _restorePasses = 0;
             if (highValue - EndTolerance <= value)
             {
+                Attach();
+                _pinned = value;
                 return;
             }
 
+            _rowPasses = 0;
+            _restorePasses = 0;
             Detached = true;
         }
     }
