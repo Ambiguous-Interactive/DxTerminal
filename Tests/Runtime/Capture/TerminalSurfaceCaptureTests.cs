@@ -179,6 +179,46 @@
         private int _captureWidth;
         private int _captureHeight;
 
+        /*
+            Unity 2021 paints selection behind the text. The most legible pixels can be
+            identical in both frames. Count ink only between patches of changed fill on
+            the same scanline. Unselected background breaks a run.
+         */
+        internal static int CountSelectedInk(Color32[] before, Color32[] after, int width, int backdrop, Color32 fill, double minimum)
+        {
+            Assert.That(width, Is.Positive);
+            Assert.That(after.Length, Is.EqualTo(before.Length));
+            Assert.That(after.Length % width, Is.Zero);
+            int selected = (fill.r << 16) | (fill.g << 8) | fill.b;
+            int letters = 0;
+            for (int start = 0; start < after.Length; start += width)
+            {
+                int candidate = 0;
+                bool inside = false;
+                int end = start + width;
+                for (int i = start; i < end; ++i)
+                {
+                    Color32 pixel = after[i];
+                    if (InkDelta(pixel, selected) == 0 && 4 <= InkDelta(before[i], selected))
+                    {
+                        letters += candidate;
+                        inside = true;
+                        candidate = 0;
+                    }
+                    else if (InkDelta(before[i], backdrop) < 64)
+                    {
+                        inside = false;
+                        candidate = 0;
+                    }
+                    else if (inside && minimum <= ThemeContrast.Measure(new Color32(pixel.r, pixel.g, pixel.b, 255), fill, null).Ratio)
+                    {
+                        ++candidate;
+                    }
+                }
+            }
+            return letters;
+        }
+
         private static string FormatBound(VisualElement element)
         {
             return element != null
@@ -248,6 +288,20 @@
             Assert.That(0 < outcome.Metrics.PngBytes, "The PNG encoder produced a non-empty file");
         }
 
+        private static void AssertThemeBackground(VisualElement container, Color expected)
+        {
+            Color actual = container.resolvedStyle.backgroundColor;
+#if UNITY_2021_3 || UNITY_2022_3
+            Assert.That(actual.r, Is.EqualTo(expected.r));
+            Assert.That(actual.g, Is.EqualTo(expected.g));
+            Assert.That(actual.b, Is.EqualTo(expected.b));
+            // The LTS editors store the resolved USS alpha in eight bits.
+            Assert.That(Mathf.Abs(actual.a - expected.a) * 255f, Is.LessThanOrEqualTo(0.50001f));
+#else
+            Assert.AreEqual(expected, actual);
+#endif
+        }
+
         private static IEnumerator SelectTextRange(TextField field, int cursorIndex, int selectIndex)
         {
             TextSelectionFixture.PrepareCaret(field);
@@ -267,7 +321,7 @@
             fill alone. Find the most common change, then check that the pixels
             that contained ink still contrast with that fill.
          */
-        private static void CheckSelectedInk(string scenario, Color32[] before, Color32[] after, double minimum)
+        private static void CheckSelectedInk(string scenario, Color32[] before, Color32[] after, int width, double minimum)
         {
             Assert.That(after.Length, Is.EqualTo(before.Length));
             Dictionary<int, int> histogram = new();
@@ -292,21 +346,7 @@
                 }
             }
             Assert.That(most, Is.GreaterThanOrEqualTo(MinimumSelectionPixels), scenario + " needs a visible selection");
-            int letters = 0;
-            for (int i = 0; i < after.Length; ++i)
-            {
-                Color32 pixel = after[i];
-                int key = (pixel.r << 16) | (pixel.g << 8) | pixel.b;
-                if (InkDelta(before[i], key) < 2 || InkDelta(before[i], backdrop) < 64)
-                {
-                    continue;
-                }
-                Color32 ink = new(pixel.r, pixel.g, pixel.b, 255);
-                if (minimum <= ThemeContrast.Measure(ink, fill, null).Ratio)
-                {
-                    ++letters;
-                }
-            }
+            int letters = CountSelectedInk(before, after, width, backdrop, fill, minimum);
             Assert.That(letters, Is.GreaterThanOrEqualTo(3), $"{scenario} lost the selected letters on {fill} at {minimum}:1");
         }
 
@@ -437,6 +477,45 @@
             int green = Math.Abs(pixel.g - ((background >> 8) & 0xFF));
             int blue = Math.Abs(pixel.b - (background & 0xFF));
             return Math.Max(red, Math.Max(green, blue));
+        }
+
+        private static void AssertCommandInk(TerminalSurfaceCapture.CapturedFrame plain, TerminalSurfaceCapture.CapturedFrame hidden, Rect field, float panelWidth)
+        {
+            Assert.That(hidden.Width, Is.EqualTo(plain.Width));
+            Assert.That(hidden.Height, Is.EqualTo(plain.Height));
+            float scale = plain.Width / panelWidth;
+            int left = Mathf.Clamp(Mathf.FloorToInt(field.xMin * scale), 0, plain.Width);
+            int right = Mathf.Clamp(Mathf.CeilToInt(field.xMax * scale), 0, plain.Width);
+            int top = Mathf.Clamp(Mathf.FloorToInt(field.yMin * scale), 0, plain.Height);
+            int bottom = Mathf.Clamp(Mathf.CeilToInt(field.yMax * scale), 0, plain.Height);
+            int columns = 0;
+            for (int x = left; x < right; ++x)
+            {
+                for (int y = top; y < bottom; ++y)
+                {
+                    int index = (plain.Height - 1 - y) * plain.Width + x;
+                    Color32 backdrop = hidden.Pixels[index];
+                    int rgb = (backdrop.r << 16) | (backdrop.g << 8) | backdrop.b;
+                    if (MaxInvarianceChannelDelta < InkDelta(plain.Pixels[index], rgb))
+                    {
+                        ++columns;
+                        break;
+                    }
+                }
+            }
+            Assert.That(columns, Is.GreaterThanOrEqualTo(60), "A blinking caret or a change outside the field cannot stand in for native command text.");
+        }
+
+        private static Rect InkRegion(VisualElement row, VisualElement box, float pixelsPerPoint)
+        {
+            Rect rowBound = row.worldBound;
+            Rect boxBound = box.worldBound;
+            return Rect.MinMaxRect(boxBound.xMin * pixelsPerPoint, rowBound.yMin * pixelsPerPoint, boxBound.xMax * pixelsPerPoint, rowBound.yMax * pixelsPerPoint);
+        }
+
+        private static float NativeEchoFontSize(VisualElement row)
+        {
+            return TerminalUIChromeTests.NativeLogText(row).resolvedStyle.fontSize;
         }
 
         private static string FormatInk(bool found, RectInt ink)
@@ -610,6 +689,8 @@
         public IEnumerator CapturesHighlightedCommandInput()
         {
             yield return SpawnTerminal(useEditorDefaults: true);
+            // The open animation can still be moving the field after it accepts focus.
+            _terminal.SetMotionPreset(TerminalMotionPreset.Off);
             _terminal.SetState(TerminalState.OpenSmall);
             yield return WaitForTerminalInputVisible();
             Assert.That(_terminal.CurrentTheme, Is.EqualTo("dx-dark-theme"));
@@ -634,14 +715,10 @@
             try
             {
                 yield return SettleRenders();
-                int attempts = FrameBudget;
-                do
-                {
-                    field.SelectRange(caret, caret);
-                    yield return null;
-                } while (0 < --attempts && field.cursorIndex != caret);
-
-                Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                yield return SelectTextRange(field, caret, caret);
+                ClearCaptureTarget(target);
+                yield return SettleRenders();
+                Rect bounds = field.worldBound;
                 Assert.That(overlay.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                 VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
                 Assert.That(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--dxt-syn-number"), out Color number), Is.True);
@@ -656,19 +733,37 @@
                 CaptureOutcome highlighted = FinishCapture(scenario + "-highlighted", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(highlighted);
 
-                StyleColor nativeColor = nativeText.style.color;
+                CommandInputHighlight highlight = _terminal._commandInputHighlight;
+                Assert.That(nativeText, Is.SameAs(highlight.NativeText));
+                Color32 commandColor = overlay.resolvedStyle.color;
+#if UNITY_6000_0_OR_NEWER
+                TextGeneratorType generator = nativeText.resolvedStyle.unityTextGenerator;
+#endif
                 overlay.style.display = DisplayStyle.None;
-                nativeText.style.color = StyleKeyword.Null;
+                highlight.SetNativeTextVisible(true);
                 try
                 {
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
                     Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(field.selectIndex, Is.EqualTo(caret));
+                    Assert.That(_terminal.InputOwnsFocus, Is.True);
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Positive);
+                    Assert.That((Color32)nativeText.resolvedStyle.color, Is.EqualTo(commandColor));
+#if UNITY_6000_0_OR_NEWER
+                    Assert.That(nativeText.resolvedStyle.unityTextGenerator, Is.EqualTo(generator), "Restoring native ink must preserve text shaping");
+#endif
                     CaptureOutcome plain = FinishCapture(scenario + "-plain", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(plain);
                     Assert.That(TerminalSurfaceCapture.DescribeFrameMismatch(plain.Frame.Value, highlighted.Frame.Value, MaxInvarianceChannelDelta), Is.Not.Null);
 
-                    nativeText.style.color = Color.clear;
+                    highlight.SetNativeTextVisible(false);
+                    ClearCaptureTarget(target);
                     yield return SettleRenders();
+                    Assert.That(field.worldBound, Is.EqualTo(bounds));
+                    Assert.That(field.cursorIndex, Is.EqualTo(caret));
+                    Assert.That(nativeText.resolvedStyle.color.a, Is.Zero);
                     CaptureOutcome hidden = FinishCapture(scenario + "-hidden", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                     AssertAcceptable(hidden);
                     Assert.That(
@@ -676,10 +771,11 @@
                         Is.Not.Null,
                         "The native text draws when the overlay hides (#497)"
                     );
+                    AssertCommandInk(plain.Frame.Value, hidden.Frame.Value, bounds, field.panel.visualTree.worldBound.width);
                 }
                 finally
                 {
-                    nativeText.style.color = nativeColor;
+                    highlight.SetNativeTextVisible(false);
                     overlay.style.display = DisplayStyle.Flex;
                 }
             }
@@ -1358,9 +1454,7 @@
             The palette's native TextField caret is frozen through its
             cursorColor for the capture; a repeat capture past the native
             blink interval must match within the rasterization-noise budget,
-            proving the pixels no longer move with the blink phase. Hosts
-            where the freeze cannot engage skip the invariance proof instead
-            of asserting against an unfrozen caret.
+            proving the pixels no longer move with the blink phase.
          */
         [UnityTest]
         public IEnumerator CapturesCommandPaletteSurface()
@@ -1381,6 +1475,7 @@
             yield return null;
             _palette._input.value = PaletteQuery;
             yield return WaitForPaletteRows(PaletteQuery);
+            yield return SelectTextRange(_palette._input, PaletteQuery.Length, PaletteQuery.Length);
             _terminal.SetCursorBlinkPaused(true);
 
             string scenario = nameof(CapturesCommandPaletteSurface);
@@ -1388,8 +1483,8 @@
             TerminalSurfaceCapture.CursorFreezeScope cursorFreeze = TerminalSurfaceCapture.FreezeCursor(_palette._input);
             try
             {
-                _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
                 yield return SettleRenders();
+                _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
 
                 /*
                     Clear before each readback: the panel render does not
@@ -1400,15 +1495,13 @@
                 ClearCaptureTarget(target);
                 _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(_lastOutcome);
-                if (!cursorFreeze.Engaged)
-                {
-                    Assert.Ignore("The caret freeze could not engage; skipping the blink-invariance " + $"proof ({cursorFreeze.Describe()})");
-                }
+                Assert.That(cursorFreeze.Engaged, Is.True, $"The caret must be hidden for both frames ({cursorFreeze.Describe()})");
 
                 yield return WaitSeconds(BlinkSettleSeconds);
                 ClearCaptureTarget(target);
                 CaptureOutcome repeat = FinishCapture(scenario + "-repeat", target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: true);
                 AssertAcceptable(repeat);
+                Assert.That(cursorFreeze.Engaged, Is.True, $"The caret must stay hidden through the blink interval ({cursorFreeze.Describe()})");
 
                 /*
                     The compare reads both captures' own pixels with the
@@ -1735,18 +1828,6 @@
         }
 #endif
 
-        private static Rect InkRegion(VisualElement row, VisualElement box, float pixelsPerPoint)
-        {
-            Rect rowBound = row.worldBound;
-            Rect boxBound = box.worldBound;
-            return Rect.MinMaxRect(boxBound.xMin * pixelsPerPoint, rowBound.yMin * pixelsPerPoint, boxBound.xMax * pixelsPerPoint, rowBound.yMax * pixelsPerPoint);
-        }
-
-        private static float NativeEchoFontSize(VisualElement row)
-        {
-            return TerminalUIChromeTests.NativeLogText(row).resolvedStyle.fontSize;
-        }
-
         /*
             Light/dark scenario coverage: one run per theme from the shipped
             Medium pack, and both captures must render distinct backgrounds so
@@ -1763,9 +1844,9 @@
             List<CaptureOutcome> themed = new List<CaptureOutcome>(2);
             VisualElement container = _terminal._uiDocument.rootVisualElement.Q("TerminalContainer");
             yield return CaptureThemedSurface(LightThemeName, LightScenarioName, themed, band);
-            Assert.AreEqual(new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(245f / 255f, 245f / 255f, 245f / 255f, 0.7f));
             yield return CaptureThemedSurface(DarkThemeName, DarkScenarioName, themed, band);
-            Assert.AreEqual(new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f), container.resolvedStyle.backgroundColor);
+            AssertThemeBackground(container, new Color(28f / 255f, 28f / 255f, 30f / 255f, 0.9f));
             AssertAcceptable(themed[0]);
             AssertAcceptable(themed[1]);
 
@@ -2303,8 +2384,8 @@
             try
             {
                 _terminal.SetCursorBlinkPaused(true);
-                _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
                 yield return SettleRenders();
+                _diagnosticsSuffix = "cursorFreeze=" + cursorFreeze.Describe();
                 _lastOutcome = FinishCapture(scenario, target, CaptureBounds.Default(), _terminal._uiDocument.rootVisualElement, keepFrame: keepFrame);
             }
             finally
@@ -2417,18 +2498,26 @@
             TextField field = _terminal._commandInput;
             field.value = TargetInputLine;
             field.Focus();
-            TextSelectionFixture.PrepareCaret(field);
-            int frameBudget = FrameBudget;
-            while (0 < frameBudget-- && field.cursorIndex != TargetInputLine.Length)
-            {
-                field.SelectRange(TargetInputLine.Length, TargetInputLine.Length);
-                yield return null;
-            }
-
             _terminal.SetCursorBlinkPaused(true);
-            yield return CaptureSurface(scenario + "-terminal", CaptureBounds.Default(), TargetCaptureWidth, TargetCaptureHeight);
-            AssertAcceptable(_lastOutcome);
-            Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+            string terminalFrame = scenario + "-terminal";
+            RenderTexture target = AttachRenderTarget(terminalFrame, TargetCaptureWidth, TargetCaptureHeight);
+            try
+            {
+                // Unity 2022.3 can reset selection while switching the panel to the capture size.
+                yield return SettleRenders();
+                yield return SelectTextRange(field, TargetInputLine.Length, TargetInputLine.Length);
+                yield return SettleRenders();
+                _lastOutcome = FinishCapture(terminalFrame, target, CaptureBounds.Default(), root);
+                AssertAcceptable(_lastOutcome);
+                TextSelectionFixture.PrepareCaret(field);
+                Assert.That(field.value, Is.EqualTo(TargetInputLine));
+                Assert.That(field.cursorIndex, Is.EqualTo(TargetInputLine.Length), "The caret ends the typed line");
+                Assert.That(field.selectIndex, Is.EqualTo(TargetInputLine.Length), "The capture has no active selection");
+            }
+            finally
+            {
+                DetachRenderTarget(target);
+            }
 
             SubmitButtons(root, new[] { "LogWarnings", "LogMessages" });
             yield return WaitSeconds(SimulatedClickSeconds);
@@ -2602,7 +2691,10 @@
         {
             Terminal.Log("capture-input ready");
             _terminal.SetCursorBlinkPaused(true);
+            yield return SettleRenders();
             _terminal._commandInput.Focus();
+            yield return null;
+            Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input has focus before capture");
             yield return CaptureSurface(scenario + "TerminalFocused", CaptureBounds.Default(), TerminalBandRegion());
             AssertAcceptable(_lastOutcome);
             Assert.That(_terminal.InputOwnsFocus, Is.True, "The terminal input holds focus");
@@ -2678,7 +2770,10 @@
             AssertAcceptable(_lastOutcome);
             Assert.That(field.selectIndex, Is.Zero);
             Assert.That(field.cursorIndex, Is.EqualTo(length));
-            CheckSelectedInk(scenario, collapsed.Frame.Value.Pixels, _lastOutcome.Frame.Value.Pixels, minimum);
+            TerminalSurfaceCapture.CapturedFrame before = collapsed.Frame.Value;
+            TerminalSurfaceCapture.CapturedFrame after = _lastOutcome.Frame.Value;
+            Assert.That(after.Width, Is.EqualTo(before.Width));
+            CheckSelectedInk(scenario, before.Pixels, after.Pixels, before.Width, minimum);
 #if UNITY_6000_3_OR_NEWER
             if (0 < minimumLines)
             {

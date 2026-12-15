@@ -6,6 +6,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
     using System.Text;
     using Backend;
     using Helper;
+    using Themes;
     using UnityEngine;
     using UnityEngine.UIElements;
     using CommandSyntaxRole = Backend.CommandSyntaxClassifier.CommandSyntaxRole;
@@ -77,6 +78,12 @@ namespace WallstopStudios.DxCommandTerminal.UI
         {
             _nativeText = input.Q<TextElement>(className: "unity-text-element") ?? input;
             _labelFollowsNativeScroll = _nativeText is TextElement;
+#if UNITY_6000_5_OR_NEWER
+            if (_nativeText is TextElement text)
+            {
+                text.PostProcessTextVertices += RestoreNativeInk;
+            }
+#endif
             _label = new Label
             {
                 name = "CommandInputHighlight",
@@ -249,9 +256,22 @@ namespace WallstopStudios.DxCommandTerminal.UI
             if (_visible != visible)
             {
                 _visible = visible;
-                _nativeText.style.color = visible ? new StyleColor(Color.clear) : new StyleColor(StyleKeyword.Null);
+                SetNativeTextVisible(!visible);
                 _label.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             }
+        }
+
+        internal void SetNativeTextVisible(bool visible)
+        {
+#if UNITY_6000_4_OR_NEWER
+            // Clearing the inline color can leave transparent glyphs in a focused Unity 6 field.
+            if (visible && _nativeText is TextElement)
+            {
+                _nativeText.style.color = _palette.Ink;
+                return;
+            }
+#endif
+            _nativeText.style.color = visible ? new StyleColor(StyleKeyword.Null) : new StyleColor(Color.clear);
         }
 
         /*
@@ -340,10 +360,61 @@ namespace WallstopStudios.DxCommandTerminal.UI
         }
 #endif
 
+#if UNITY_6000_5_OR_NEWER
+        /*
+            Advanced Text can reuse transparent glyphs when a focused field takes
+            over from syntax highlighting for IME composition. Keep its shaping,
+            selection and caret. Restore only missing ink on the native characters.
+         */
+        private void RestoreNativeInk(TextElement.GlyphsEnumerable glyphs)
+        {
+            IResolvedStyle style = _nativeText.resolvedStyle;
+            Color32 ink = style.color;
+            if (ink.a == 0 || style.unityTextGenerator != TextGeneratorType.Advanced)
+            {
+                return;
+            }
+
+            foreach (TextElement.Glyph glyph in glyphs)
+            {
+                if (glyph.kind != TextElement.GlyphKind.Character)
+                {
+                    continue;
+                }
+
+                Unity.Collections.NativeSlice<Vertex> vertices = glyph.vertices;
+                for (int index = 0; index < vertices.Length; ++index)
+                {
+                    Vertex vertex = vertices[index];
+                    if (vertex.tint.a == 0)
+                    {
+                        vertex.tint = ink;
+                        vertices[index] = vertex;
+                    }
+                }
+            }
+        }
+#endif
+
         private void OnCustomStyleResolved(CustomStyleResolvedEvent evt)
         {
-            _palette.Apply(evt.customStyle);
+            // Inline tags must use the same corrected colors as native text.
+            if (LegacyThemeStyles.TryApplyInput((VisualElement)evt.currentTarget, evt.customStyle, out (Color Command, Color Muted, Color Error) classic))
+            {
+                _palette.ApplyClassic(classic);
+            }
+            else
+            {
+                _palette.Apply(evt.customStyle);
+            }
+
             _label.style.color = _palette.Ink;
+#if UNITY_6000_4_OR_NEWER
+            if (!_visible && _nativeText is TextElement)
+            {
+                _nativeText.style.color = _palette.Ink;
+            }
+#endif
             _labelDirty = true;
             _geometryChanged = true;
         }

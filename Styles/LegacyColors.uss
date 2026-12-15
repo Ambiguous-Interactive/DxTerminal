@@ -356,7 +356,7 @@
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-container .input-container {
-    background-color: var(--terminal-bg);
+    background-color: transparent;
 }
 
 .dxt-legacy.terminal-root--narrow .terminal-severities .terminal-type-chip__face {
@@ -433,6 +433,34 @@
     color: var(--button-hover-text);
 }
 
+.dxt-legacy.dxt-command-black .input-container,
+.dxt-legacy.dxt-command-black .palette-input-container {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-command-white .input-container,
+.dxt-legacy.dxt-command-white .palette-input-container {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-input-hint-black .terminal-input-hints {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-input-hint-white .terminal-input-hints {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-prompt-black .palette-prompt,
+.dxt-legacy.dxt-prompt-black .palette-input {
+    --caret-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-prompt-white .palette-prompt,
+.dxt-legacy.dxt-prompt-white .palette-input {
+    --caret-color: rgba(255, 255, 255, 1);
+}
+
 .dxt-legacy .terminal-input-field > #unity-text-input {
     --unity-selection-color: var(--button-hover-bg);
 }
@@ -477,6 +505,69 @@
 .dxt-legacy.terminal-root--narrow .terminal-scroll-thumb-target:hover .terminal-scroll-thumb,
 .dxt-legacy.terminal-root--narrow .terminal-scroll-thumb-target:active .terminal-scroll-thumb {
     background-color: var(--scroll-active-bg);
+}
+
+.dxt-legacy.dxt-completion-name-black .completion-panel {
+    --input-text-color: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-name-white .completion-panel {
+    --input-text-color: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-help-black .completion-panel {
+    --text-shell: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-help-white .completion-panel {
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-button-black .completion-panel {
+    --button-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-button-white .completion-panel {
+    --button-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-black .completion-panel {
+    --button-hover-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-hover-white .completion-panel {
+    --button-hover-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-black .completion-panel {
+    --button-selected-text: rgba(0, 0, 0, 1);
+}
+
+.dxt-legacy.dxt-completion-selection-white .completion-panel {
+    --button-selected-text: rgba(255, 255, 255, 1);
+}
+
+.dxt-legacy .autocomplete-popup {
+    background-color: transparent;
+}
+
+.dxt-legacy .completion-details {
+    background-color: var(--button-bg);
+}
+
+.dxt-legacy .completion-detail-title,
+.dxt-legacy .completion-detail-description,
+.dxt-legacy .autocomplete-item > .unity-label {
+    color: var(--button-text);
+}
+
+.dxt-legacy .autocomplete-item-selected > .unity-label {
+    color: var(--button-selected-text);
+}
+
+.dxt-legacy .autocomplete-item:hover > .unity-label,
+.dxt-legacy .autocomplete-item-selected:hover > .unity-label {
+    color: var(--button-hover-text);
 }
 
 .dxt-legacy .autocomplete-item {
