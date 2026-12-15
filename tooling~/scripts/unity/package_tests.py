@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import tempfile
 from collections import Counter
 import json
 import os
@@ -346,6 +348,33 @@ def package_suites(unity: Path, project: Path, raw: Path, out: Path, graphics: b
             copy_text(xml, out / xml.name)
 
 
+def retain_timing(source: Path, target: Path) -> None:
+    for name in ("manifest.json", "progress.json", "build.log", "build-settings.txt", "build-target.txt", "build-result.txt"):
+        copy_text(source / name, target / name)
+    for i in range(30):
+        for name in ("report.json", "owner.json", "player.log"):
+            case = f"run-{i:02d}"
+            copy_text(source / case / name, target / case / name)
+
+
+def check_timing(unity: Path, manifest: Path, artifact: Path, raw: Path, out: Path, errors: list[str]) -> None:
+    console = raw / "timing.log"
+    evidence = out / "timing"
+    trial = raw / "timed"
+    try:
+        status = run_process([sys.executable, str(SCRIPTS / "t13/ci_readiness.py"), str(manifest),
+                              str(unity), str(artifact), str(trial)], 5000, console)
+        if status == 3:
+            errors.append("T13 first-command readiness missed the 5 ms budget")
+        elif status:
+            errors.append(f"T13 first-command measurement failed with exit {status}")
+        elif not (trial / "manifest.json").is_file():
+            errors.append("Missing readiness manifest")
+    finally:
+        copy_text(console, evidence / "console.log")
+        retain_timing(trial, evidence)
+
+
 def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str]) -> None:
     artifact = raw / "package.unitypackage"
     export_log = raw / "export.log"
@@ -357,10 +386,12 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
     for leg in legs:
         print(f"Running T13 compatibility fixture {leg}", flush=True)
         workspace = raw / ("t13-" + leg)
+        measure = leg == "unity-6" and os.environ.get("DX_PLAYER_TIMING") == "true"
         try:
             code = run_process([sys.executable, str(SCRIPTS / "t13/compatibility_fixtures.py"),
                                 "--unity", str(unity), "--artifact", str(artifact), "--only", leg,
-                                "--out", str(workspace), "--timeout-minutes", "12"], 3000, raw / (leg + ".log"))
+                                "--out", str(workspace), "--timeout-minutes", "12",
+                                *(["--keep"] if measure else [])], 3000, raw / (leg + ".log"))
             if code:
                 errors.append(f"T13 {leg} exited {code}")
             else:
@@ -370,6 +401,8 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                         or not all((workspace / leg / file).is_file() for file in
                                    ("manifest.json", "results.xml", "playmode-results.xml"))):
                     errors.append(f"T13 {leg} produced an incomplete matrix report")
+                elif measure:
+                    check_timing(unity, workspace / leg / "manifest.json", artifact, raw, out, errors)
         finally:
             target = out / leg
             copy_text(raw / (leg + ".log"), target / "runner.log")
@@ -378,6 +411,86 @@ def run_t13(unity: Path, legs: list[str], raw: Path, out: Path, errors: list[str
                 copy_text(workspace / leg / name, target / name)
             for log in (workspace / leg / "logs").glob("*.log"):
                 copy_text(log, target / "logs" / log.name)
+
+
+def save_screen_build(source: Path, bundle: Path, version: str, revision: str) -> None:
+    # Only the disposable demo game crosses to the unlicensed virtual display runner.
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing screen build identity")
+    # Publish a bundle only once every file and the manifest have been checked.
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as directory:
+        stage = Path(directory) / "player"
+        stage.mkdir()
+        allowed = {"Game.x86_64", "UnityPlayer.so", "UnityCrashHandler64", "libdecor-0.so.0", "libdecor-cairo.so"}
+        payload: dict[str, str] = {}
+        target = stage / "linux.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+            for file in sorted(source.rglob("*")):
+                if not file.is_file():
+                    continue
+                name = file.relative_to(source).as_posix()
+                if "DoNotShip" in name or "DontShip" in name or file.suffix.lower() in {".pdb", ".mdb", ".log"}:
+                    continue
+                if file.is_symlink() or not file.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Unexpected game file")
+                if name not in allowed and not name.startswith(("Game_Data/", "MonoBleedingEdge/")):
+                    raise ValueError(f"Unexpected build output {name}")
+                payload[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+                archive.write(file, name)
+        for name in ("Game.x86_64", "UnityPlayer.so", "Game_Data/Managed/Assembly-CSharp.dll",
+                     "Game_Data/Managed/WallstopStudios.DxCommandTerminal.dll"):
+            if name not in payload:
+                raise ValueError(f"Missing player file {name}")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        data = {"sha": revision, "version": version, "files": payload, "digest": digest}
+        (stage / "build.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        stage.rename(bundle)
+
+
+def install_keyboard_input(package: Path) -> None:
+    source = package / "Runtime/CommandTerminal/UI/TerminalUI.cs"
+    data = source.read_bytes()
+    anchor = b"            ResetWindowIdempotent(viewport, Screen.safeArea, screenSize, keyboard);"
+    if data.count(anchor) != 1:
+        raise ValueError("Unexpected keyboard input source")
+    prefix = (
+        b'            if (System.AppDomain.CurrentDomain.GetData("DxTerminal.ScreenTrial.Keyboard") is Rect inset)\r\n'
+        b"            {\r\n                keyboard = inset;\r\n            }\r\n"
+    )
+    source.write_bytes(data.replace(anchor, prefix + anchor))
+
+
+def verify_screen(unity: Path, project: Path, raw: Path, out: Path, version: str, revision: str) -> None:
+    # This is the final check on the disposable editor project. Keep the production
+    # profile proof isolated and reuse the imported package and Library here.
+    dest = raw / "screen"
+    dest.mkdir()
+    evidence = out / "screen"
+    evidence.mkdir()
+    trial = ROOT / "tooling~/compat/screen-trial"
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    # Only the disposable Linux driver uses a simulated keyboard. Set the single platform reading
+    # before layout. A second layout call after LateUpdate hides the key row during pointer capture.
+    install_keyboard_input(project / "Packages" / PACKAGE)
+    shutil.copyfile(trial / "ScreenTrial.cs", project / "Assets/ScreenTrial.cs")
+    shutil.copyfile(trial / "Build.cs", editor / "BuildScreenTrial.cs")
+    manifest = project / "Packages/manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    data["dependencies"]["com.unity.modules.screencapture"] = "1.0.0"
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        code = run_process([str(unity), "-batchmode", "-nographics", "-projectPath", str(project),
+                            "-buildTarget", "Linux64", "-executeMethod", "DxTerminalScreenTrial.Build.Run",
+                            "-dxOutput", str(dest), "-logFile", str(dest / "build.log")], 450, dest / "build-console.log")
+        if code or not (dest / "screen-build.txt").is_file():
+            raise ValueError(f"Menu scene build exited {code}")
+        bundle = out.with_name(out.name + "-game")
+        save_screen_build(dest / "Player", bundle, version, revision)
+        shutil.copyfile(bundle / "build.json", evidence / "build.json")
+    finally:
+        for filename in ("build.log", "build-console.log", "screen-build.txt"):
+            copy_text(dest / filename, evidence / filename)
 
 
 def github_actions_args() -> list[str]:
@@ -450,6 +563,11 @@ def main() -> int:
             if args.t13:
                 run_t13(unity, args.t13, raw, out, report["errors"])
             report["sampleAssembly"] = verify_sample_assembly(project)
+            if media and report["sampleAssembly"] and args.version == "6000.5.2f1" and os.environ.get("DX_PLAYER_TIMING") == "true":
+                try:
+                    verify_screen(unity, project, raw, out, args.version, revision)
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    report["errors"].append(f"Desktop build: {exc}")
         report["passed"] = not report["errors"]
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         report["errors"].append(str(exc))

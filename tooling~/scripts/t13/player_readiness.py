@@ -144,7 +144,7 @@ def run_leg(leg: dict[str, Any], output: Path, previous: dict[str, Any] | None, 
             token = uuid4().hex
             warm = WARM_SAMPLES if index == 0 else 0
             env = dict(os.environ, DX_T13_PLAYER_REPORT=str(folder / "report.json"), DX_T13_INPUT_PROFILE=profile, DX_T13_RUN_TOKEN=token, DX_T13_WARM_SAMPLES=str(warm))
-            arguments = [str(output / "Player/Smoke.exe"), "-screen-fullscreen", "0", "-screen-width", "96", "-screen-height", "96", "-logFile", str(folder / "player.log")]
+            arguments = [str(output / "Player/Smoke.exe"), "-force-d3d11", "-force-d3d11-bitblt-model", "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "720", "-logFile", str(folder / "player.log")]
             with smoke.owned_process(subprocess.Popen(arguments, env=env)) as player:
                 owner = {"pid": player.pid, "token": token, "arguments": arguments, "warmSamples": warm}
                 (folder / "owner.json").write_text(json.dumps(owner, indent=2))

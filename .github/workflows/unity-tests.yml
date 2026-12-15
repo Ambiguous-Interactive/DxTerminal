@@ -94,8 +94,8 @@ jobs:
           - 2022.3.45f1
           - 6000.5.2f1
         exclude:
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2021.3.45f1' || '' }}
-          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '2022.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972')) && '2021.3.45f1' || '' }}
+          - unity-version: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972')) && '2022.3.45f1' || '' }}
     steps:
       - name: Require current PR head before setup
         timeout-minutes: 2
@@ -214,7 +214,8 @@ jobs:
         env:
           UNITY_VERSION: ${{ matrix.unity-version }}
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
-          CAPTURE_GRAPHICS: ${{ inputs.capture_graphics && matrix.unity-version == '6000.5.2f1' }}
+          CAPTURE_GRAPHICS: ${{ (inputs.capture_graphics || (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972')) && matrix.unity-version == '6000.5.2f1' }}
+          DX_PLAYER_TIMING: ${{ (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972') && matrix.unity-version == '6000.5.2f1' }}
         run: python tooling~/scripts/unity/package_tests.py --github-actions
 
       - name: Upload package test evidence
@@ -319,6 +320,7 @@ jobs:
           BUILD_LOCK_APP_PRIVATE_KEY: ${{ secrets.BUILD_LOCK_APP_PRIVATE_KEY }}
 
       - name: Require confirmed Unity cleanup
+        id: confirmed_cleanup
         if: >-
           ${{ always() &&
             (steps.acquire_lock.outcome != 'skipped' ||
@@ -339,6 +341,109 @@ jobs:
           reservation-state: ${{ steps.release_unity_lock.outputs.reservation-state }}
           reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
           incident-id: ${{ steps.release_unity_lock.outputs.incident-id }}
+
+      - name: Send the standalone build to the hosted desktop after cleanup
+        if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972') && steps.confirmed_cleanup.outcome == 'success' && steps.release_unity_lock.outcome == 'success' && (steps.package_tests.outcome == 'success' || steps.package_tests.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-trial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/window-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Transfer only the temporary input test player after returning the seat
+        if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972') && steps.confirmed_cleanup.outcome == 'success' && steps.release_unity_lock.outcome == 'success' && (steps.package_tests.outcome == 'success' || steps.package_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/dxterminal-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.unity-version }}-game
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  native-view:
+    name: Check actual mouse and keyboard input on the game screen
+    needs: unity-tests
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: input-trial-${{ github.run_id }}
+          path: ${{ runner.temp }}/screen-game
+      - name: Prepare a private X11 display and software rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xclip dbus-daemon ibus python3-xlib libgl1-mesa-dri libglu1-mesa libxrandr2 libxi6
+      - name: Run the Linux player and verify input and the clipboard under Xvfb
+        run: |
+          xvfb-run -a -s '-screen 0 1280x1024x24 -nolisten tcp' dbus-run-session -- bash -eu -s <<'DESKTOP'
+          export DX_TERMINAL_XVFB="$DISPLAY"
+          export HOME="$RUNNER_TEMP/unit-home"
+          export XDG_CONFIG_HOME="$HOME/.config" XDG_RUNTIME_DIR="$HOME/run" LC_ALL=C.UTF-8
+          mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+          export GSETTINGS_BACKEND=memory IBUS_ENABLE_CTRL_SHIFT_U=1 IBUS_ENABLE_CONTROL_SHIFT_U=1
+          export SDL_IM_MODULE=ibus XMODIFIERS=@im=ibus SDL_IME_INTERNAL_EDITING=0 SDL_IME_SUPPORT_EXTENDED_TEXT=0
+          ibus-daemon --single --cache=none --emoji-extension=disable > "$HOME/ibus.log" 2>&1 &
+          ibus_pid=$!
+          trap 'kill "$ibus_pid" 2>/dev/null || true' EXIT
+          for retry in {1..60}; do
+            if ibus engine xkb:us::eng 2>/dev/null; then break; fi
+            sleep 0.2
+          done
+          test "$(ibus engine)" = xkb:us::eng
+          address=$(find "$XDG_CONFIG_HOME/ibus/bus" -type f -print -quit)
+          test -s "$address"
+          IBUS_ADDRESS="$address" /usr/bin/python3 tooling~/compat/screen-trial/desktop.py
+          DESKTOP
+      - name: Save the nineteen game frames and native event records
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-input-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-input
+          if-no-files-found: error
+          retention-days: 14
+
+  hosted-window:
+    name: Test the same release on a hosted Windows desktop
+    needs: unity-tests
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-input-header-and-window-972' }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-trial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/window-hosted
+      - name: Check the original player and collect readiness evidence
+        shell: pwsh
+        run: python tooling~/scripts/t13/release_window.py
+      - name: Keep all thirty owner records, logs and measurements
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: window-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/window-results
+          if-no-files-found: error
+          retention-days: 14
 
   unity-ci-success:
     name: Unity CI Success
