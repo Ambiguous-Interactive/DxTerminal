@@ -302,6 +302,7 @@
         private VisualElement _inputContainer;
         private Label _prompt;
         private Label _recentHeader;
+        private readonly CommandPaletteFooter _footerKeys = new();
         private string _footerHint;
         private readonly List<Label> _rowNameLabels = new();
         private readonly List<Label> _rowHelpLabels = new();
@@ -1278,10 +1279,10 @@
                         _lastObservedCaret = caret;
                         RefreshSignature(line, caret);
                         RefreshGhost(line, caret);
-                        UpdateFooter();
                     }
                 }
 
+                UpdateFooter();
                 ApplyFont(onlyIfChanged: true);
                 _glyphFallback.ObserveInput(_panel, line, _inputHighlight?.NativeText);
                 RefreshValidation(line);
@@ -1432,7 +1433,7 @@
             _feedback.Add(_feedbackMessage);
             _panel.Add(_feedback);
 
-            _footer = new Label(CommandPaletteSearch.EmptyFooterText) { name = PaletteFooterName };
+            _footer = new Label(CommandPaletteSearch.EmptyFooterText) { name = PaletteFooterName, enableRichText = false };
             _footer.AddToClassList("palette-footer");
             _footer.RegisterCallback<GeometryChangedEvent>(OnFooterGeometryChanged);
             _panel.Add(_footer);
@@ -2380,10 +2381,11 @@
                 return;
             }
 
-            string hint = CommandPaletteSearch.FormatFooterHint(_matchNames.Count, !string.IsNullOrEmpty(_ghost), _failedRun);
+            string hint = _footerKeys.Format(KeyBindings, _matchNames.Count, !string.IsNullOrEmpty(_ghost), _failedRun);
             if (!string.Equals(hint, _footerHint, StringComparison.Ordinal))
             {
                 _footerHint = hint;
+                _footer.style.display = string.IsNullOrEmpty(hint) ? DisplayStyle.None : DisplayStyle.Flex;
                 FitFooter();
             }
         }
@@ -2416,8 +2418,40 @@
                 CommandPaletteSearch.MultiRowGhostFooterText => FitsFooterLine(WordAndRun, available)
                     ? "↑↓ select · Tab accept\n" + WordAndRun
                     : "↑↓ select · Tab accept\n→ accept word\n" + Run,
-                _ => _footerHint,
+                _ => WrapFooter(available),
             };
+        }
+
+        private string WrapFooter(float available)
+        {
+            // A custom chord may be wider than the default. Break only between actions.
+            const string separator = " · ";
+            using CachedStringBuilder.Scope scope = CachedStringBuilder.Rent(_footerHint.Length);
+            StringBuilder result = scope.Builder;
+            string line = string.Empty;
+            int start = 0;
+            while (start < _footerHint.Length)
+            {
+                int end = _footerHint.IndexOf(separator, start, StringComparison.Ordinal);
+                string part = end < 0 ? _footerHint[start..] : _footerHint[start..end];
+                string candidate = line.Length == 0 ? part : string.Concat(line, separator, part);
+                if (0 < line.Length && !FitsFooterLine(candidate, available))
+                {
+                    result.Append(line).Append('\n');
+                    line = part;
+                }
+                else
+                {
+                    line = candidate;
+                }
+
+                if (end < 0)
+                {
+                    break;
+                }
+                start = end + separator.Length;
+            }
+            return result.Append(line).ToString();
         }
 
         private bool FitsFooterLine(string text, float width)

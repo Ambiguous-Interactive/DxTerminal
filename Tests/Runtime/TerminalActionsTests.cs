@@ -692,7 +692,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
                 ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
-                Assert.That(groups.Q<Button>("ActionGroup-" + longName), Is.Not.Null);
+                Button entry = groups.Q<Button>("ActionGroup-" + longName);
+                Assert.That(entry, Is.Not.Null);
+                Assert.That(entry.tooltip, Is.EqualTo($"{longName} (1)"));
+                Assert.That(entry.Q<Label>("ActionGroupName").text, Is.EqualTo("Checkpoint\u200BConfiguration\u200BCommands"));
+                Submit(entry);
+                yield return Settle();
+                Assert.That(root.Q("ActionCard-checkpoint-a"), Is.Not.Null);
                 foreach (int width in new[] { 1280, 480, 390, 300 })
                 {
                     panel.style.width = width;
@@ -792,6 +798,8 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     (int width, TerminalTextSize size, float primary, float detail) in new[]
                     {
                         (390, TerminalTextSize.Small, 13f, 11f),
+                        (390, TerminalTextSize.Large, 18f, 15f),
+                        (397, TerminalTextSize.Large, 18f, 15f),
                         (479, TerminalTextSize.Medium, 15f, 13f),
                         (300, TerminalTextSize.Large, 18f, 15f),
                         (300, TerminalTextSize.Small, 13f, 11f),
@@ -804,6 +812,11 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.True);
                     CheckActionText(groups, card, primary, detail);
                     Assert.That(groups.layout.width, Is.LessThan(170f));
+                    if (size == TerminalTextSize.Large && 390 <= width)
+                    {
+                        Assert.That(cards.contentViewport.layout.width, Is.GreaterThanOrEqualTo(213f), "Leave room for the large gamepad card beside the scrollbar.");
+                    }
+
                     foreach (ScrollView column in new[] { groups, cards })
                     {
                         Scroller bar = column.verticalScroller;
