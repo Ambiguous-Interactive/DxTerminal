@@ -13,6 +13,17 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         private const string CatalogTypeName = "WallstopStudios.DxCommandTerminal.Generated.CommandCatalog";
 
+        private static List<CommandCatalogEntry> ReadTestCatalog()
+        {
+            Type catalogType = typeof(CommandCatalogTests).Assembly.GetType(CatalogTypeName, false);
+            Assert.That(catalogType != null, "Sanity: the test assembly carries a catalog");
+
+            MethodInfo collect = catalogType.GetMethod("Collect", BindingFlags.Public | BindingFlags.Static);
+            List<CommandCatalogEntry> entries = new();
+            collect.Invoke(null, new object[] { entries });
+            return entries;
+        }
+
         /*
             The pre-#223 discovery oracle: a direct reflection sweep over the
             assemblies this lane knows carry commands. RegisteredCommands is
@@ -142,12 +153,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         public void CatalogBuiltWithVersion101CanStillBindAndRunACommand()
         {
             int calls = 0;
+            int bindings = 0;
             Action<CommandArg[]> handler = _ =>
             {
                 ++calls;
             };
             Func<Action<CommandArg[]>> binder = () =>
             {
+                ++bindings;
                 return handler;
             };
 
@@ -180,20 +193,28 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.AreEqual(CommandExecutionContexts.EditorEditMode, entry.Contexts);
             Assert.AreEqual(CommandTier.Developer, entry.Tier);
             Assert.That(entry.DeclaringTypeName == null);
+            Assert.That(entry.MethodAccessor == null);
+
+            Assembly assembly = typeof(CommandCatalogTests).Assembly;
+            List<CommandCatalogEntry> entries = ReadTestCatalog();
+            List<(MethodInfo method, RegisterCommandAttribute attribute)> methods = new();
+            Assert.IsTrue(CommandShell.TryAppendCatalogMethods(assembly, entries, methods));
+            Assert.IsNotEmpty(methods);
+            methods.Clear();
+            entries.Add(entry);
+            Assert.IsFalse(CommandShell.TryAppendCatalogMethods(assembly, entries, methods), "Use the reflection fallback for a 1.0.1 catalog.");
+            Assert.IsEmpty(methods, "A mixed catalog must not leave duplicate entries for the fallback.");
+            Assert.AreEqual(0, bindings);
             Assert.AreEqual(0, calls);
             entry.GetHandler()(new[] { new CommandArg("Lin") });
+            Assert.AreEqual(1, bindings);
             Assert.AreEqual(1, calls);
         }
 
         [Test]
         public void CatalogEntryGetHandlerReturnsTheSameDelegateOnASecondCall()
         {
-            Type catalogType = typeof(CommandCatalogTests).Assembly.GetType(CatalogTypeName, false);
-            Assert.That(catalogType != null, "Sanity: the test assembly carries a catalog");
-
-            MethodInfo collect = catalogType.GetMethod("Collect", BindingFlags.Public | BindingFlags.Static);
-            List<CommandCatalogEntry> entries = new();
-            collect.Invoke(null, new object[] { entries });
+            List<CommandCatalogEntry> entries = ReadTestCatalog();
             /*
                 Scope to a legacy (CommandArg[]) entry: typed entries have no
                 binder, so their GetHandler read is null by contract and the

@@ -51,7 +51,7 @@ running component and leave the asset alone. A UI rebuild reapplies the assigned
 | Watches         | Corner                      | Bottom Right | Position the heads-up display.                                            |
 | Watches         | Max rows                    | 6            | Limit how many pinned values appear.                                      |
 | Watches         | Samples (Hz)                | 4            | Set how often the terminal reads the values each second.                  |
-| Commands        | Reset state on start        | Off          | Rebuild the session at startup. See [command lifetime](lifecycle.md).     |
+| Commands        | Reset state on start        | Off          | Reset [command state](lifecycle.md) at startup and on re-enable.          |
 | Commands        | Ignore built-in commands    | Off          | Supply your own command set.                                              |
 | Commands        | Disabled commands           | Empty        | Exclude specific commands from automatic registration.                    |
 
