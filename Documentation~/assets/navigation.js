@@ -27,6 +27,7 @@ window.addEventListener("DOMContentLoaded", () => {
   const toc = matchMedia("(max-width: 59.984375em)")
   const controls = sidebar.querySelectorAll("a, label[for]")
   const sections = sidebar.querySelectorAll(".md-nav__toggle ~ .md-nav")
+  const toggleFor = section => section.parentElement.querySelector(":scope > .md-nav__toggle")
   // Keep Material's checkbox labels. Only their contents act as buttons.
   function trigger(label) {
     const button = document.createElement("span")
@@ -75,15 +76,17 @@ window.addEventListener("DOMContentLoaded", () => {
     sidebar.inert = mobile.matches && !open
     let panel = root
     if (open) {
-      // The selected section can already be open when the page loads.
       const nested = ":scope > .md-nav__list > li > .md-nav__toggle:checked ~ .md-nav"
-      let section = panel.querySelector(nested)
-      while (section?.offsetHeight) {
-        panel = section
-        section = panel.querySelector(nested)
+      // Desktop can expand siblings. In the drawer the last one covers the others.
+      while (true) {
+        const visible = [...panel.querySelectorAll(nested)].filter(section => section.offsetHeight)
+        if (!visible.length) break
+        panel = visible.pop()
+        for (const covered of visible) toggleFor(covered).checked = false
       }
     }
     for (const section of sections) {
+      if (section.hasAttribute("aria-expanded")) section.setAttribute("aria-expanded", String(toggleFor(section).checked))
       section.inert = open && !section.contains(panel)
     }
     for (const el of controls) {

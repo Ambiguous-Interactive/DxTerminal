@@ -326,7 +326,7 @@ check the terminal and Quick launch together. The example changes the background
 }
 ```
 
-## Migrating from Command Terminal
+## <span id="original-command-terminal"></span>Migrating from Command Terminal
 
 DxTerminal is a fork of [Command Terminal](https://github.com/stillwwater/command_terminal). You can still use Tab to complete a command and the arrow keys to browse history. Use
 the [setup menu](install.md#add-a-terminal) to create the terminal and connect the input controller.
