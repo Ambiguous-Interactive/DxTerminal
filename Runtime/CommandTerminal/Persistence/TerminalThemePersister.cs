@@ -12,6 +12,14 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
     [DisallowMultipleComponent]
     public class TerminalThemePersister : MonoBehaviour
     {
+        /*
+            Terminals share a file. Only the main thread starts file operations.
+            Track the task instead of a coroutine owner. Unity can stop a coroutine
+            when its GameObject goes away, even while the file is still open.
+         */
+        private static Task _fileAccess;
+        private static int _writeVersion;
+
         protected virtual string ThemeFile
         {
             get { return Path.Join(Application.persistentDataPath, "DxCommandTerminal", "TerminalTheme.json"); }
@@ -32,6 +40,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
         protected bool _persisting;
         protected Coroutine _persistence;
+        private IEnumerator _pendingSave;
 
         public virtual TerminalThemeConfiguration? GetConfiguration()
         {
@@ -73,7 +82,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 yield break;
             }
 
-            yield return CheckAndPersistAnyChanges(hydrate: true);
+            yield return RunSave(CheckAndPersistAnyChanges(hydrate: true));
         }
 
         protected virtual void Update()
@@ -83,7 +92,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 return;
             }
 
-            if (Time.time <= _nextUpdateTime)
+            if (Time.unscaledTime <= _nextUpdateTime)
             {
                 return;
             }
@@ -95,7 +104,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
             if (_lastSeenFont == terminal.CurrentFont && string.Equals(_lastSeenTheme, terminal.CurrentTheme, StringComparison.OrdinalIgnoreCase))
             {
-                _nextUpdateTime = Time.time + savePeriod;
+                _nextUpdateTime = Time.unscaledTime + savePeriod;
                 return;
             }
 
@@ -109,13 +118,11 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 return;
             }
 
-            _persistence = StartCoroutine(CheckAndPersistAnyChanges(hydrate: false));
+            RunSave(CheckAndPersistAnyChanges(hydrate: false));
         }
 
         protected virtual IEnumerator CheckAndPersistAnyChanges(bool hydrate)
         {
-            _lastSeenFont = terminal.CurrentFont;
-            _lastSeenTheme = terminal.CurrentTheme;
             _persisting = true;
             try
             {
@@ -124,6 +131,8 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     yield break;
                 }
 
+                _lastSeenFont = terminal.CurrentFont;
+                _lastSeenTheme = terminal.CurrentTheme;
                 string themeFile = ThemeFile;
                 string directoryPath = Path.GetDirectoryName(themeFile);
                 if (!string.IsNullOrWhiteSpace(directoryPath))
@@ -132,10 +141,29 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 }
 
                 TerminalThemeConfigurations configurations;
-                if (File.Exists(themeFile))
+                while (true)
                 {
-                    Task<string> readerTask = File.ReadAllTextAsync(themeFile);
-                    while (!readerTask.IsCompleted)
+                    while (_fileAccess != null && !_fileAccess.IsCompleted)
+                    {
+                        yield return null;
+                    }
+                    if (terminal == null)
+                    {
+                        yield break;
+                    }
+                    if (!File.Exists(themeFile))
+                    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        Debug.Log(LogTextSanitizer.Sanitize($"Creating new theme file {themeFile} for terminal {terminal.id} ..."), this);
+#endif
+                        configurations = new TerminalThemeConfigurations();
+                        break;
+                    }
+
+                    int readVersion = _writeVersion;
+                    Task<string> readerTask = ReadThemeFileAsync(themeFile);
+                    _fileAccess = readerTask;
+                    while (_fileAccess != null && !_fileAccess.IsCompleted)
                     {
                         yield return null;
                     }
@@ -149,6 +177,19 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     }
 
                     /*
+                        Another terminal can finish a write before this coroutine resumes.
+                        Merge into that newer file so its settings survive our update.
+                     */
+                    if (readVersion != _writeVersion)
+                    {
+                        continue;
+                    }
+                    if (terminal == null)
+                    {
+                        yield break;
+                    }
+
+                    /*
                         Guarded by the pump above: .Result on a completed task returns
                         synchronously and never blocks; removing the pump is what would
                         deadlock. The allow marker below is the linter's one exemption.
@@ -157,82 +198,33 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                     string inputJson = readerTask.Result;
                     try
                     {
-                        configurations = JsonUtility.FromJson<TerminalThemeConfigurations>(inputJson);
+                        configurations = JsonUtility.FromJson<TerminalThemeConfigurations>(inputJson) ?? new TerminalThemeConfigurations();
                     }
                     catch (Exception e)
                     {
                         Debug.LogError(LogTextSanitizer.Sanitize($"Failed to parse theme file {themeFile}, defaulting to empty theme file: {e}"), this);
                         configurations = new TerminalThemeConfigurations();
                     }
-                }
-                else
-                {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    Debug.Log(LogTextSanitizer.Sanitize($"Creating new theme file {themeFile} for terminal {terminal.id} ..."), this);
-#endif
-                    configurations = new TerminalThemeConfigurations();
+                    break;
                 }
 
-                if (hydrate)
+                if (hydrate && configurations.TryGetConfiguration(terminal, out TerminalThemeConfiguration existingConfiguration))
                 {
-                    if (configurations.TryGetConfiguration(terminal, out TerminalThemeConfiguration existingConfiguration))
+                    // Keep each choice the player made while the file was loading.
+                    if (_lastSeenFont == terminal.CurrentFont)
                     {
-                        int fontIndex;
-                        if (terminal._fontPack == null)
-                        {
-                            fontIndex = -1;
-                        }
-                        else
-                        {
-                            fontIndex = terminal._fontPack._fonts.FindIndex(font =>
-                            {
-                                return font != null && string.Equals(font.name, existingConfiguration.font, StringComparison.OrdinalIgnoreCase);
-                            });
-                        }
-
-                        if (0 <= fontIndex)
-                        {
-                            _lastSeenFont = terminal._fontPack._fonts[fontIndex];
-                            terminal.SetFont(_lastSeenFont, persist: true);
-                        }
-                        else
-                        {
-                            Debug.LogWarning(
-                                LogTextSanitizer.Sanitize($"Failed to find persisted font {existingConfiguration.font} for terminal {terminal.id} while hydrating."),
-                                this
-                            );
-                        }
-
-                        int themeIndex;
-                        if (terminal._themePack == null)
-                        {
-                            themeIndex = -1;
-                        }
-                        else
-                        {
-                            themeIndex = terminal._themePack._themeNames.FindIndex(theme =>
-                            {
-                                return string.Equals(theme, existingConfiguration.theme, StringComparison.OrdinalIgnoreCase);
-                            });
-                        }
-
-                        if (0 <= themeIndex)
-                        {
-                            _lastSeenTheme = terminal._themePack._themeNames[themeIndex];
-                            terminal.SetTheme(_lastSeenTheme, persist: true);
-                        }
-                        else
-                        {
-                            Debug.LogWarning(
-                                LogTextSanitizer.Sanitize($"Failed to find persisted theme {existingConfiguration.theme} for terminal {terminal.id} while hydrating."),
-                                this
-                            );
-                        }
-
-                        yield break;
+                        RestoreFont(existingConfiguration.font);
                     }
+                    if (string.Equals(_lastSeenTheme, terminal.CurrentTheme, StringComparison.OrdinalIgnoreCase))
+                    {
+                        RestoreTheme(existingConfiguration.theme);
+                    }
+                    yield break;
                 }
 
+                // Compare the next change with the choice we save, even if it changed during the read.
+                _lastSeenFont = terminal.CurrentFont;
+                _lastSeenTheme = terminal.CurrentTheme;
                 TerminalThemeConfiguration? maybeCurrentConfiguration = GetConfiguration();
                 if (maybeCurrentConfiguration == null)
                 {
@@ -247,6 +239,8 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
 
                 string outputJson = JsonUtility.ToJson(configurations, prettyPrint: true);
                 Task writerTask = File.WriteAllTextAsync(themeFile, outputJson);
+                ++_writeVersion;
+                _fileAccess = writerTask;
                 while (!writerTask.IsCompleted)
                 {
                     yield return null;
@@ -256,7 +250,7 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
                 {
                     _lastSeenFont = null;
                     _lastSeenTheme = null;
-                    Debug.LogError(LogTextSanitizer.Sanitize($"Failed to write theme file {themeFile} (terminal {terminal.id}): {writerTask.Exception}"), this);
+                    Debug.LogError(LogTextSanitizer.Sanitize($"Failed to write theme file {themeFile} (terminal {currentConfiguration.terminalId}): {writerTask.Exception}"), this);
                 }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 else
@@ -267,10 +261,97 @@ namespace WallstopStudios.DxCommandTerminal.Persistence
             }
             finally
             {
-                _nextUpdateTime = Time.time + savePeriod;
+                if (_fileAccess != null && _fileAccess.IsCompleted)
+                {
+                    _fileAccess = null;
+                }
+                _nextUpdateTime = Time.unscaledTime + savePeriod;
                 _persisting = false;
                 _persistence = null;
             }
+        }
+
+        internal virtual Task<string> ReadThemeFileAsync(string path)
+        {
+            return File.ReadAllTextAsync(path);
+        }
+
+        private void OnDisable()
+        {
+            if (_persistence != null)
+            {
+                StopCoroutine(_persistence);
+                _persistence = null;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (_pendingSave != null && _persistence == null)
+            {
+                RunSave(_pendingSave);
+            }
+        }
+
+        private Coroutine RunSave(IEnumerator save)
+        {
+            Coroutine runner = StartCoroutine(AdvanceSave(save));
+            // A small file can finish before StartCoroutine returns.
+            _persistence = _pendingSave == null ? null : runner;
+            return _persistence;
+        }
+
+        /*
+            Unity stops coroutines on an inactive GameObject. Give Unity the
+            wrapper so we can resume the same read or write when it returns.
+         */
+        private IEnumerator AdvanceSave(IEnumerator save)
+        {
+            while (true)
+            {
+                _pendingSave = null;
+                if (!save.MoveNext())
+                {
+                    _persistence = null;
+                    yield break;
+                }
+                _pendingSave = save;
+                yield return save.Current;
+            }
+        }
+
+        private void RestoreFont(string name)
+        {
+            if (terminal._fontPack != null && terminal._fontPack._fonts != null)
+            {
+                foreach (Font font in terminal._fontPack._fonts)
+                {
+                    if (font != null && string.Equals(font.name, name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastSeenFont = font;
+                        terminal.SetFont(font, persist: true);
+                        return;
+                    }
+                }
+            }
+            Debug.LogWarning(LogTextSanitizer.Sanitize($"Failed to find persisted font {name} for terminal {terminal.id} while hydrating."), this);
+        }
+
+        private void RestoreTheme(string name)
+        {
+            if (terminal._themePack != null && terminal._themePack._themeNames != null)
+            {
+                foreach (string theme in terminal._themePack._themeNames)
+                {
+                    if (!string.IsNullOrWhiteSpace(theme) && string.Equals(theme, name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastSeenTheme = theme;
+                        terminal.SetTheme(theme, persist: true);
+                        return;
+                    }
+                }
+            }
+            Debug.LogWarning(LogTextSanitizer.Sanitize($"Failed to find persisted theme {name} for terminal {terminal.id} while hydrating."), this);
         }
     }
 }
