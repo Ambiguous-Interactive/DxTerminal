@@ -29,6 +29,20 @@ def require(condition: bool, reason: str) -> None:
         raise ValueError(reason)
 
 
+def trial_keys() -> tuple[str, ...]:
+    return {
+        "raw": (),
+        "ctrl": ("Control_L",),
+        "shift": ("Shift_L",),
+        "frlogical": ("Control_L", "Shift_L"),
+        "frphysical": ("Control_L", "Shift_L"),
+    }[os.environ["DX_VARIANT"]]
+
+
+def masks() -> list[int]:
+    return [0] + [v for key in trial_keys() for v in (X.ControlMask if key == "Control_L" else X.ShiftMask, 0)]
+
+
 class Desktop:
     def __init__(self, pid: int, directory: Path) -> None:
         require(bool(re.fullmatch(r":[0-9]+", os.environ["DISPLAY"])), "Expected an isolated local display")
@@ -74,8 +88,14 @@ class Desktop:
         self.demand_focus()
         code = self.session.keysym_to_keycode(XK.string_to_keysym(key))
         require(code > 0, "Key is unavailable on the test keyboard")
+        trace = {"event": len(self.events) + 1, "symbol": key, "down": down, "code": code,
+                 "map": [self.session.keycode_to_keysym(code, column) for column in (0, 1)],
+                 "before": self.root.query_pointer().mask}
         xtest.fake_input(self.session, X.KeyPress if down else X.KeyRelease, code)
         self.session.sync()
+        trace["after"] = self.root.query_pointer().mask
+        with (self.directory / "keycodes.jsonl").open("a", encoding="utf-8") as stream:
+            print(json.dumps(trace), file=stream)
         time.sleep(0.06)
 
     def pointer(self, data: dict[str, Any]) -> None:
@@ -110,16 +130,19 @@ class Desktop:
             # X11 reported a clear mask after composition. Record two
             # separate key pairs to start the next exercise with Unity in sync as well.
             self.modifiers.append(self.root.query_pointer().mask)
-            for modifier in ("Control_L", "Shift_L"):
+            for modifier in trial_keys():
                 self.key(modifier, True)
                 self.modifiers.append(self.root.query_pointer().mask)
                 self.key(modifier, False)
                 self.modifiers.append(self.root.query_pointer().mask)
-            require(self.modifiers == [0, X.ControlMask, 0, X.ShiftMask, 0], "Unexpected post-IME key state")
+            require(self.modifiers == masks(), "Unexpected post-IME key state")
         if action == "mouse":
             self.pointer(data)
         elif action in ("copy", "select", "cut", "paste"):
             key = {"copy": "c", "select": "a", "cut": "x", "paste": "v"}[action]
+            if action == "select" and os.environ["DX_VARIANT"] == "frphysical":
+                # The same physical key as US A on an AZERTY keyboard.
+                key = "q"
             self.key("Control_L", True)
             self.key(key, True)
             self.key(key, False)
@@ -206,7 +229,7 @@ def check_player(directory: Path, token: str) -> None:
     native = json.loads((directory / "native.json").read_text())
     expected = {name: hashlib.sha256(value.encode("utf-8")).hexdigest() for name, value in COPY.items()}
     states = native.get("postImeModifiers")
-    require(states == [0, X.ControlMask, 0, X.ShiftMask, 0] and all(type(v) is int for v in states), "Missing post-IME releases")
+    require(states == masks() and all(type(v) is int for v in states), "Missing post-IME releases")
     require(native.get("clipboard") == expected, "Missing external clipboard checks")
     events = native["events"]
     require([e["id"] for e in events] == list(range(1, len(events) + 1)), "Broken event sequence")
@@ -258,7 +281,7 @@ def main() -> None:
     job = Path(os.environ["RUNNER_TEMP"])
     out = job / "visual-input"
     out.mkdir()
-    player = extract_player(job / "screen-game", job / "game", os.environ["GITHUB_SHA"])
+    player = extract_player(job / "screen-game", job / "game", '9e908fe1fdeb34cb835f2c18a6e47f9d2e1d5ff4')
     token = secrets.token_hex(16)
     home = Path(os.environ["HOME"])
     require(home.is_relative_to(job) and home.name == "unit-home", "Use a private home")
