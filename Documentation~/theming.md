@@ -16,7 +16,7 @@ checks each command against the input field on its card. The header checks each 
 color for the current row state. The header, suggestions and results can also use a solid background. When the scene makes Watches hard to read, the grid and pinned readings use
 the theme's solid button background. If that background is translucent too, they use the panel color at full opacity. These changes leave the theme asset intact.
 
-`list-themes` and `list-fonts` print every entry in the active packs.
+Try the theming commands in Play Mode. Run `list-themes` and `list-fonts` to see the names in the active packs. With the Dx pack, run `set-theme dx-paper` for a light background.
 
 ### Check your theme colors
 

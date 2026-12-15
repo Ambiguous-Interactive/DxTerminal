@@ -24,6 +24,8 @@ as `#tab`. For chords and a gamepad, use [PlayerInput](touch-and-gamepad.md).
 2. Choose **Record** beside the shortcut you want to change. Press a key, optionally with Ctrl, Shift or both. Press Escape to cancel.
 3. Save the scene. Enter Play Mode and try the new shortcut.
 
+**Record** does not accept Alt or Command as modifiers. If you press either one, the previous shortcut stays in place. Release the key and try again.
+
 Recording a toggle for the supplied Input System map leaves the shared actions and gamepad chord intact. For a custom action map, edit the bindings on that map.
 
 If Quick launch shows a settings asset, recording a shortcut updates everyone using that asset. A local recording stays on the component, even if you record Ctrl+Space. Choose

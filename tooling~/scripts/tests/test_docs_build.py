@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -98,6 +99,7 @@ class DocsBuildTests(unittest.TestCase):
                 self.write(f"tooling~/docs/obj/docfx/{name}.html", (
                     f'<header>Old menu</header><article data-uid="{name}">'
                     f'<h1 id="type"><span>Class {name}</span></h1>'
+                    '<div class="facts"><dl><dt>Namespace</dt><dd><span>Example</span>.Game</dd></dl></div>'
                     '<dl class="typelist inheritedMembers"><dt>Inherited Members</dt>'
                     '<dd><div>Base.GetHashCode()</div></dd></dl>'
                     '<h2 id="methods">Methods</h2><a id="group" data-overload></a>'
@@ -408,6 +410,7 @@ class DocsBuildTests(unittest.TestCase):
         api = self.guides / "api"
         page = (api / "Terminal.md").read_text(encoding="utf-8")
         self.assertIn("# Class Terminal", page)
+        self.assertIn("Namespace Example.Game", re.sub(r"<[^>]*>", "", page))
         self.assertIn("## Methods", page)
         self.assertIn("#method", page)
         self.assertEqual(page.count('id="group"'), 1)
@@ -552,6 +555,21 @@ class PublishedGuideTests(unittest.TestCase):
         for script in ("assets/search.js", "assets/tables.js", "assets/navigation.js"):
             self.assertIn(f"- {script}\n", sections[0])
             self.assertTrue((self.guides / script).is_file())
+
+    def test_search_splits_generic_type_names_as_readers_type_them(self) -> None:
+        config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
+        separators = re.findall(r"^ +separator: '([^']+)'$", config, re.MULTILINE)
+        self.assertEqual(len(separators), 1)
+        for title, expected in (
+            ("Class CommandArgumentSpec<T>", ["Class", "CommandArgumentSpec", "T"]),
+            ("TryGet<T>(out T)", ["TryGet", "T", "(out", "T)"]),
+            ("Built-in commands", ["Built", "in", "commands"]),
+            ("Copy with trace", ["Copy", "with", "trace"]),
+        ):
+            for text in (title, html.escape(title)):
+                with self.subTest(text=text):
+                    tokens = [word for word in re.split(separators[0], text) if word]
+                    self.assertEqual(tokens, expected)
 
     def test_required_topics_are_reachable_from_navigation(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")
