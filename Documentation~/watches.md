@@ -16,7 +16,7 @@ On narrow screens the source appears under each reading, with a separate pin but
 Pinned watches use the terminal font, including any change made with `SetFont`. They sit in the selected corner of the game area outside the terminal. If there is too little room,
 the HUD hides until you shrink or close the terminal. Your pins stay in the Watches tab.
 
-If the HUD stays hidden, check **Watches HUD Enabled**, the corner and the row limit in [Settings](settings.md).
+If the HUD stays hidden, open **Watches** in [Settings](settings.md). Check **Show pinned values**, **Corner** and **Max rows**.
 
 ## Expose a game value
 
