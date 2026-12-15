@@ -4,6 +4,7 @@
     "references": [
         "WallstopStudios.DxCommandTerminal",
         "WallstopStudios.DxCommandTerminal.Editor",
+        "WallstopStudios.DxCommandTerminal.Tests.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

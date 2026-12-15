@@ -42,7 +42,7 @@ namespace WallstopStudios.DxCommandTerminal.Backend
 
         public CommandWatchRegistry Watches { get; internal set; }
 
-        public bool HasComponentConfiguration { get; private set; }
+        public bool HasComponentConfiguration { get; internal set; }
 
         /// <summary>
         ///     Applies <paramref name="config"/> to the backend objects. With
