@@ -8,3 +8,18 @@
 .terminal-root.test-translucent-header.test-opaque-button {
     --button-bg: rgba(0, 0, 0, 1);
 }
+
+.dark-theme.test-translucent-watches {
+    --terminal-bg: rgba(122, 122, 122, 0.2);
+    --button-bg: rgba(122, 122, 122, 0.2);
+    --button-selected-bg: rgba(122, 122, 122, 0.2);
+    --button-text: rgba(255, 255, 255, 1);
+    --button-selected-text: rgba(255, 255, 255, 1);
+    --text-message: rgba(255, 255, 255, 1);
+    --text-input-echo: rgba(255, 255, 255, 1);
+    --text-shell: rgba(255, 255, 255, 1);
+}
+
+.dark-theme.test-translucent-watches.test-opaque-button {
+    --button-bg: rgba(0, 0, 0, 1);
+}
