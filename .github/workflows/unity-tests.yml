@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   native-view:
     name: Replay player input on Linux
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-x11-key-state-964' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.capture_graphics && github.ref_name == 'probe/245-ibus-commit-968' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -eu
           failures=0
-          for variant in baseline ctrl shift both pause; do
+          for variant in release reverse space enter both; do
             echo "::group::X11 replay $variant"
             if ! bash -eu "$GITHUB_WORKSPACE/tooling~/compat/screen-trial/replay.sh" "$variant"; then
               echo "Variant $variant failed"

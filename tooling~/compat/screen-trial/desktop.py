@@ -104,21 +104,10 @@ class Desktop:
         if action == "focus":
             self.focus()
         self.demand_focus()
+        variant = os.environ["DX_VARIANT"]
         if order == 78:
             require(action == "mouse" and self.events[-1]["action"] == "commit" and not data["down"], "Expected post-IME move")
-            variant = os.environ["DX_VARIANT"]
-            keys = {"baseline": [], "ctrl": ["Control_L"], "shift": ["Shift_L"], "both": ["Control_L", "Shift_L"], "pause": []}
-            states = [self.root.query_pointer().mask]
-            for key in keys[variant]:
-                self.key(key, True)
-                states.append(self.root.query_pointer().mask)
-                self.key(key, False)
-                states.append(self.root.query_pointer().mask)
-            if variant == "pause":
-                time.sleep(0.3)
-            probe = {"variant": variant, "extraKeys": keys[variant], "masks": states, "request": order}
-            (self.directory / "state.json").write_text(json.dumps(probe), encoding="utf-8")
-            print(probe, flush=True)
+            require(self.root.query_pointer().mask == 0, "Modifier still down")
         if action == "mouse":
             self.pointer(data)
         elif action in ("copy", "select", "cut", "paste"):
@@ -145,14 +134,33 @@ class Desktop:
             self.key("Shift_L", True)
             self.key("u", True)
             self.key("u", False)
-            self.key("Shift_L", False)
-            self.key("Control_L", False)
+            if variant == "both":
+                self.key("Shift_L", False)
+                self.key("Control_L", False)
             for k in ("0", "0", "e", "9"):
                 self.key(k, True)
                 self.key(k, False)
         elif action == "commit":
-            self.key("space", True)
-            self.key("space", False)
+            states = [self.root.query_pointer().mask]
+            if variant in ("space", "enter", "both"):
+                terminator = "Return" if variant == "enter" else "space"
+                self.key(terminator, True)
+                self.key(terminator, False)
+                states.append(self.root.query_pointer().mask)
+            if variant == "both":
+                for key in ("Control_L", "Shift_L"):
+                    self.key(key, True)
+                    states.append(self.root.query_pointer().mask)
+                    self.key(key, False)
+                    states.append(self.root.query_pointer().mask)
+            else:
+                modifiers = ["Control_L", "Shift_L"] if variant == "reverse" else ["Shift_L", "Control_L"]
+                for key in modifiers:
+                    self.key(key, False)
+                    states.append(self.root.query_pointer().mask)
+            probe = {"variant": variant, "masks": states, "request": order}
+            (self.directory / "state.json").write_text(json.dumps(probe), encoding="utf-8")
+            print(probe, flush=True)
         elif action in COPY:
             result = subprocess.run(["xclip", "-selection", "clipboard", "-o"], timeout=5, capture_output=True, check=True)
             require(result.stdout == COPY[action].encode("utf-8"), f"Unexpected X11 clipboard after {action}")
