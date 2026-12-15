@@ -14,6 +14,36 @@ export const hints = {
   clear: "Clear the demo log"
 }
 
+export function createCommandHistory() {
+  const lines = []
+  let index = 0
+  let draft = null
+  return {
+    record(line, fromPrompt) {
+      const browsing = index < lines.length
+      lines.push(line)
+      if (lines.length > 50) {
+        lines.shift()
+        // Keep the place before the oldest entry if the displayed line expires.
+        index = Math.max(-1, index - 1)
+      }
+      if (fromPrompt || !browsing) {
+        index = lines.length
+        draft = null
+      }
+    },
+    move(step, current) {
+      const next = index + step
+      if (next < 0 || next > lines.length) return null
+      if (index === lines.length) draft = current
+      index = next
+      if (index === lines.length) return draft
+      const value = lines[index]
+      return { value, start: value.length, end: value.length }
+    }
+  }
+}
+
 export function complete(line) {
   const words = line.trimStart().toLowerCase().split(/\s+/)
   const token = words.pop()
@@ -28,6 +58,13 @@ export function complete(line) {
 
 function inRange(text, limit) {
   return /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= limit
+}
+
+// Actions reads the numeric value of the field. The prompt still accepts integer tokens only.
+export function previewHeal(amount, target) {
+  const line = `heal ${amount} ${target}`
+  const { warning } = evaluateCommand(line)
+  return warning ? { warning } : { line }
 }
 
 export function evaluateCommand(line) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { complete, evaluateCommand, watchPoints } from "../../../Documentation~/assets/demo-commands.mjs";
+import { complete, createCommandHistory, evaluateCommand, previewHeal, watchPoints } from "../../../Documentation~/assets/demo-commands.mjs";
 
 test("help explains the command shown on the homepage", () => {
   assert.deepEqual(evaluateCommand("HELP  Heal"), {
@@ -14,6 +14,20 @@ test("help explains the command shown on the homepage", () => {
     assert.ok(evaluateCommand(line).warning, line);
   }
   assert.deepEqual(evaluateCommand(" clear "), { clear: true });
+});
+
+test("Actions previews the integer command that runs, including whole values in decimal notation", () => {
+  for (const value of ["25.0", "1e2", "005", "1"]) {
+    const amount = Number(value);
+    const { line } = previewHeal(amount, "ally");
+    assert.equal(line, `heal ${amount} ally`);
+    assert.deepEqual(evaluateCommand(line).watch, { key: "health.ally", change: amount });
+  }
+  for (const value of [NaN, 0, 1.5, 101]) {
+    assert.deepEqual(previewHeal(value, "self"), { warning: "Enter a whole number from 1 to 100." });
+  }
+  assert.ok(previewHeal(20, "goblin").warning);
+  assert.ok(evaluateCommand("heal 25.0 ally").warning);
 });
 
 test("only valid commands update the matching watch", () => {
@@ -67,4 +81,41 @@ test("watch plots show real samples, including flat readings", () => {
   assert.equal(watchPoints([3]), "96,12");
   assert.equal(watchPoints([3, 3]), "0,12 96,12");
   assert.equal(watchPoints([20, 70, 70]), "0,22 48,2 96,2");
+});
+
+test("running an example while browsing history keeps the draft and its selection", () => {
+  const history = createCommandHistory();
+  const draft = { value: "spawn golem 34", start: 6, end: 11, direction: "backward" };
+  assert.equal(history.move(-1, draft), null);
+  history.record("help", true);
+  const previous = history.move(-1, draft);
+  assert.equal(previous.value, "help");
+  assert.equal(previous.start, previous.value.length);
+  assert.equal(history.move(-1, previous), null);
+  history.record("heal 50 ally", false);
+  const example = history.move(1, previous);
+  assert.equal(example.value, "heal 50 ally");
+  assert.deepEqual(history.move(1, example), draft);
+  assert.equal(history.move(1, draft), null);
+
+  history.move(-1, draft);
+  history.record("clear", true);
+  assert.equal(history.move(1, draft), null);
+  const cleared = { value: "", start: 0, end: 0 };
+  assert.equal(history.move(-1, cleared).value, "clear");
+  assert.deepEqual(history.move(1, example), cleared);
+});
+
+test("expiring the displayed entry keeps all 50 new commands reachable", () => {
+  const history = createCommandHistory();
+  history.record("help", true);
+  const draft = { value: "unfinished", start: 3, end: 3 };
+  let shown = history.move(-1, draft);
+  for (let i = 1; i <= 55; i++) history.record("heal " + i, false);
+  assert.equal(history.move(-1, shown), null);
+  for (let i = 6; i <= 55; i++) {
+    shown = history.move(1, shown);
+    assert.equal(shown.value, "heal " + i);
+  }
+  assert.deepEqual(history.move(1, shown), draft);
 });
