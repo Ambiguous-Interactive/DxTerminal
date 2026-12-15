@@ -848,6 +848,11 @@
             _palette.SetQuery("palettecustomkeys");
             Assert.That(_palette._matchNames, Is.EqualTo(new[] { "palettecustomkeys1", "palettecustomkeys2" }));
 
+            Label footer = _palette._paletteRoot.Q<Label>("PaletteFooter");
+            Assert.That(footer.text, Does.Contain("F7 previous").And.Contain("F6 next").And.Not.Contain("F11"));
+            Assert.That(footer.text, Does.Contain("F8 run").And.Contain("F9 close").And.Contain("F10 accept"));
+            Assert.That(footer.text, Does.Not.Contain("Esc close").And.Not.Contain("Enter run"));
+
             KeyCode[] previousKeys = { KeyCode.DownArrow, KeyCode.UpArrow, KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Escape, KeyCode.Tab };
             foreach (KeyCode key in previousKeys)
             {
@@ -879,11 +884,16 @@
 
             _palette.Open();
             _palette.keyBindings.paletteClose = Array.Empty<ConsoleKeyBindings.Shortcut>();
-            string footerText = _palette._paletteRoot.Q<Label>("PaletteFooter").text;
-            Assert.That(footerText, Does.Contain("Esc close"));
+            yield return null;
+            Assert.That(footer.text, Does.Not.Contain("close").And.Contain("F8 run"));
+            _palette.keyBindings.paletteSubmit[0] = new ConsoleKeyBindings.Shortcut(KeyCode.F12);
+            yield return null;
+            Assert.That(footer.text, Does.Contain("F12 run").And.Not.Contain("F8 run"));
             Dispatch(KeyCode.F9, handled: false);
             Assert.That(_palette.IsOpen, Is.True, "An empty shortcut list disables its action");
             _palette.keyBindings.paletteClose = new[] { new ConsoleKeyBindings.Shortcut(KeyCode.F9) };
+            yield return null;
+            Assert.That(footer.text, Does.Contain("F9 close"));
             Dispatch(KeyCode.F9, handled: true);
             Assert.That(_palette.IsOpen, Is.False);
 

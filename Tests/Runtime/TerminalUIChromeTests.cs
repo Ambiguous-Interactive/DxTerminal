@@ -14,6 +14,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using UnityEngine;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
+    using MouseButton = UnityEngine.UIElements.MouseButton;
     using Object = UnityEngine.Object;
 #if ENABLE_INPUT_SYSTEM
     using UnityEngine.InputSystem;
@@ -603,6 +604,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             finally
             {
                 TerminalBuildProfile.Current = original;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchKeysAcceptPrimaryClicksWithModifiersLeftByTextComposition()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.narrowWindowBreakpoint = 10000;
+            Rect viewport = new(0, 0, 390, 640);
+            _terminal.ResetWindowIdempotent(viewport, viewport, viewport.size, new Rect(0, 0, 390, 240));
+            VisualElement row = _terminal._uiDocument.rootVisualElement.Q("TerminalTouchKeys");
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.childCount, Is.EqualTo(4));
+
+            Check(MouseButton.LeftMouse, EventModifiers.None, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Shift, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Control, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Shift | EventModifiers.Control, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Alt, 0);
+            Check(MouseButton.LeftMouse, EventModifiers.Command, 0);
+            Check(MouseButton.RightMouse, EventModifiers.None, 0);
+            Check(MouseButton.MiddleMouse, EventModifiers.Shift, 0);
+
+            void Check(MouseButton button, EventModifiers modifiers, int expected)
+            {
+                Event click = new()
+                {
+                    type = EventType.MouseDown,
+                    button = (int)button,
+                    clickCount = 1,
+                    modifiers = modifiers,
+                };
+                using PointerDownEvent down = PointerDownEvent.GetPooled(click);
+                // Pooling the down event also marks the device button as pressed.
+                click.type = EventType.MouseUp;
+                using PointerUpEvent up = PointerUpEvent.GetPooled(click);
+                foreach (Button key in row.Children())
+                {
+                    int count = 0;
+                    foreach (ManipulatorActivationFilter filter in key.clickable.activators)
+                    {
+                        if (filter.Matches(down))
+                        {
+                            ++count;
+                        }
+                    }
+                    Assert.That(count, Is.EqualTo(expected), $"{key.name}, {button}, {modifiers}");
+                }
             }
         }
 
@@ -2238,6 +2287,31 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             AssertHeaderLayoutClean(header);
             float room = header.Q<TextField>("LogSearchInput").Q("unity-text-input").layout.width;
             Assert.That(room, Is.GreaterThanOrEqualTo(SearchRoomFloor), $"{theme}: the search keeps room for a query\n{boxes}");
+
+            // At 2x, the store capture has 1200 layout points for tabs, search, chips and window controls.
+            terminalRoot.style.width = 1200f;
+            TextField search = header.Q<TextField>("LogSearchInput");
+            search.value = string.Empty;
+            for (int i = 0; i < 9; ++i)
+            {
+                Terminal.Buffer.HandleLog("Checkpoint", string.Empty, TerminalLogType.Message);
+                Terminal.Buffer.HandleLog("Slow frame", string.Empty, TerminalLogType.Warning);
+                Terminal.Buffer.HandleLog("Missing target", string.Empty, TerminalLogType.Error);
+            }
+
+            foreach (TerminalTextSize size in InputRowSizes)
+            {
+                _terminal.SetTextSize(size);
+                yield return WaitForRefresh();
+                yield return WaitForRefresh();
+
+                string idle = DescribeHeader(header);
+                Assert.That(header.Q("LogSearchNext").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), idle);
+                Assert.That(header.layout.height, Is.EqualTo(HeaderRowHeight).Within(0.5f), idle);
+                Assert.That(header.Q("TerminalCloseButton").worldBound.center.y, Is.EqualTo(header.worldBound.center.y).Within(1f), idle);
+                Assert.That(search.Q("unity-text-input").layout.width, Is.GreaterThanOrEqualTo(SearchRoomFloor), idle);
+                AssertHeaderLayoutClean(header);
+            }
         }
 
         private IEnumerator AssertEchoRowDrawsCommandText(string theme)
