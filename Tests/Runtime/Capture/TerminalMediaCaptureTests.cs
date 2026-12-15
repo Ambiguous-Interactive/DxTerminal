@@ -824,6 +824,21 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     root.style.left = narrow ? Math.Max(0, (points - 390) * .5f) : 0;
                 }
                 yield return Settle();
+                if (string.Equals(state, "S6", StringComparison.Ordinal) && name.StartsWith("baseline/", StringComparison.Ordinal))
+                {
+                    ScrollView cards = _content.Q<ScrollView>("ActionsCardsScroll");
+                    VisualElement heal = _content.Q("ActionCard-heal");
+                    Button run = heal.Q<Button>("ActionRunButton");
+                    Assert.That(_content.panel.focusController.focusedElement, Is.SameAs(run), name);
+                    Assert.That(heal.ClassListContains("terminal-actions-card--pad"), Is.True, name);
+                    Rect viewport = cards.contentViewport.worldBound;
+                    string position = $"{name} viewport={viewport} card={heal.worldBound} run={run.worldBound} offset={cards.scrollOffset}";
+                    Assert.That(heal.worldBound.height, Is.Positive, position);
+                    Assert.That(heal.worldBound.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), position);
+                    Assert.That(heal.worldBound.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), position);
+                    Assert.That(heal.Q<Label>("ActionCardTitle").worldBound.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), position);
+                    Assert.That(run.worldBound.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), position);
+                }
                 if (string.Equals(state, "S1", StringComparison.Ordinal) && name.StartsWith("baseline/", StringComparison.Ordinal))
                 {
                     // Resizing a log at its tail can leave the copy buttons on screen without their error.

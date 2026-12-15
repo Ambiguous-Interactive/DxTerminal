@@ -298,6 +298,30 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [Test]
+        public void RecentRunsKeepDistinctNamesWhenProjectGroupsUseTheSameLabels()
+        {
+            _shell.AddCommand(CommandBuilder.Create("first").Group(" recent ").Handler((_, _) => { }), out _);
+            _shell.AddCommand(CommandBuilder.Create("second").Group("RECENT RUNS").Handler((_, _) => { }), out _);
+            _shell.AddCommand(CommandBuilder.Create("third").Group("Recent runs 2").Handler((_, _) => { }), out _);
+            List<RecentEntry> recent = new();
+            TerminalActionsModel.RecordRecent(recent, "first", "first");
+
+            List<ActionGroup> groups = new();
+            TerminalActionsModel.BuildGroups(_shell, new CommandExecutionContext(CommandExecutionContexts.EditorPlayMode), CommandTier.Developer, recent, groups);
+
+            Assert.That(groups.Count, Is.EqualTo(4));
+            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+            foreach (ActionGroup group in groups)
+            {
+                Assert.That(names.Add(group.Name), Is.True, group.Name);
+            }
+            Assert.That(groups[0].IsRecent, Is.True);
+            Assert.That(groups[0].Name, Is.EqualTo("Recent runs 3"));
+            Assert.That(groups[0].Cards[0].CommandPath, Is.EqualTo("first"));
+            Assert.That(names.Contains("recent") && names.Contains("RECENT RUNS") && names.Contains("Recent runs 2"), Is.True);
+        }
+
+        [Test]
         public void RecentGroupPreservesSavedFieldValuesForReplay()
         {
             _shell.AddCommand(

@@ -98,7 +98,36 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(card.Q(className: "unity-toggle__label").resolvedStyle.fontSize, Is.EqualTo(primary), "toggle");
             Assert.That(card.Q(className: "terminal-actions-field-type").resolvedStyle.fontSize, Is.EqualTo(detail), "type");
             Assert.That(groups.Q(className: "terminal-actions-group-title").resolvedStyle.fontSize, Is.EqualTo(detail), "Groups");
-            Assert.That(groups.Q<Button>("ActionGroup-Layout").resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            Button group = groups.Q<Button>("ActionGroup-Layout");
+            Assert.That(group.resolvedStyle.fontSize, Is.EqualTo(primary), "group");
+            Label title = group.Q<Label>("ActionGroupName");
+            Label badge = group.Q<Label>("ActionGroupCount");
+            Label summary = group.Q<Label>("ActionGroupSummary");
+            Assert.That(title.text, Is.EqualTo("Layout"));
+            Assert.That(title.resolvedStyle.fontSize, Is.EqualTo(primary));
+            Assert.That(badge.text, Is.EqualTo("1"));
+            Assert.That(summary.text, Is.EqualTo("1 action"));
+            bool narrow = groups.layout.width < 170f;
+            Label visible = narrow ? summary : badge;
+            Label hidden = narrow ? badge : summary;
+            Assert.That(visible.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(hidden.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(visible.resolvedStyle.fontSize, Is.EqualTo(detail));
+            foreach (Label label in new[] { title, visible })
+            {
+                Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(label.resolvedStyle.color, Is.EqualTo(group.resolvedStyle.color));
+                AssertInside(label.worldBound, group.worldBound, label.name);
+            }
+            if (narrow)
+            {
+                Assert.That(title.worldBound.yMax, Is.LessThanOrEqualTo(summary.worldBound.yMin));
+            }
+            else
+            {
+                Assert.That(title.worldBound.xMax, Is.LessThanOrEqualTo(badge.worldBound.xMin));
+            }
+
             foreach (string kind in new[] { "number", "component-input", "text" })
             {
                 VisualElement input = card.Q(className: $"terminal-actions-{kind}").Q("unity-text-input");
@@ -404,6 +433,131 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator ProjectGroupNamedRecentKeepsItsOtherCommandsAfterRun()
+        {
+            yield return SpawnTerminal(open: true);
+            CommandRegistrationHandle first = default;
+            CommandRegistrationHandle second = default;
+            try
+            {
+                Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("again").Group("Recent").Handler((_, _) => { }), out first), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("another").Group("Recent").Handler((_, _) => { }), out second), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Recent"));
+                yield return Settle();
+                Button run = root.Q("ActionCard-again").Q<Button>("ActionRunButton");
+                run.Focus();
+                Submit(run);
+                yield return Settle();
+
+                Button project = root.Q<Button>("ActionGroup-Recent");
+                Button history = root.Q<Button>("ActionGroup-Recent runs");
+                Assert.That(project.ClassListContains("terminal-actions-group--active"), Is.True);
+                Assert.That(history, Is.Not.Null);
+                Assert.That(history.ClassListContains("terminal-actions-group--active"), Is.False);
+                Assert.That(root.Q("ActionCard-another"), Is.Not.Null);
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(run));
+
+                Submit(history);
+                yield return Settle();
+                Assert.That(root.Q("ActionCard-again"), Is.Not.Null);
+                Assert.That(root.Q("ActionCard-another"), Is.Null);
+                Submit(project);
+                yield return Settle();
+                Assert.That(root.Q("ActionCard-another"), Is.Not.Null);
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ReplayingAnActionKeepsFocusAndOtherRecentEdits()
+        {
+            yield return SpawnTerminal(open: true);
+            int replayCount = 0;
+            CommandBuilder replay = CommandBuilder
+                .Create("repeat")
+                .Group("Tests")
+                .Handler(
+                    (_, _) =>
+                    {
+                        ++replayCount;
+                    }
+                );
+            CommandBuilder edit = CommandBuilder
+                .Create("edit")
+                .Group("Tests")
+                .Arg<bool>("full", arg =>
+                {
+                    return arg.BoolChoices().Default(false);
+                })
+                .Handler((_, _) => { });
+            CommandRegistrationHandle first = default;
+            CommandRegistrationHandle second = default;
+            try
+            {
+                Assert.That(Terminal.Shell.AddCommand(replay, out first), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(edit, out second), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Tests"));
+                yield return Settle();
+                foreach (string command in new[] { "repeat", "edit" })
+                {
+                    Submit(root.Q($"ActionCard-{command}").Q<Button>("ActionRunButton"));
+                    yield return Settle();
+                }
+
+                Submit(root.Q<Button>("ActionGroup-Recent"));
+                yield return Settle();
+
+                VisualElement cards = root.Q("ActionCards");
+                Assert.That(cards[0].name, Is.EqualTo("ActionCard-edit"));
+                Toggle full = cards[0].Q<Toggle>("ActionField-full");
+                full.value = true;
+                Button run = cards[1].Q<Button>("ActionRunButton");
+                run.Focus();
+                yield return Settle();
+                AssertVisibleFocus(root, "The second action has focus before replay.");
+                for (int attempt = 0; attempt < 2; ++attempt)
+                {
+                    Submit(run);
+                    yield return Settle();
+                    Assert.That(replayCount, Is.EqualTo(2 + attempt));
+                    Assert.That(cards[0].name, Is.EqualTo("ActionCard-repeat"));
+                    Assert.That(cards[0].Q<Button>("ActionRunButton"), Is.SameAs(run));
+                    Assert.That(root.panel.focusController.focusedElement, Is.SameAs(run));
+                    AssertVisibleFocus(root, "Run stays visible after replay.");
+                    Assert.That(cards[1].Q<Toggle>("ActionField-full"), Is.SameAs(full));
+                    Assert.That(full.value, Is.True, "Replaying one command leaves another command's edits alone.");
+                }
+
+                _terminal.Navigate(Vector2.down);
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(full));
+                _terminal.Navigate(Vector2.up);
+                yield return Settle();
+                Assert.That(root.panel.focusController.focusedElement, Is.SameAs(run));
+
+                first?.Dispose();
+                first = default;
+                yield return Settle();
+                Assert.That(cards.Q("ActionCard-repeat"), Is.Null, "Unregistering still removes a recent command.");
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ActionCardsWrapWithoutLosingEditsOrTheArgumentRange()
         {
             yield return SpawnTerminal(open: true, themePack: "Packs/Themes/Dx.asset");
@@ -523,6 +677,64 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator LongActionGroupsKeepTheirCountsInsideTheSidebar()
+        {
+            yield return SpawnTerminal(open: true);
+            const string longName = "CheckpointConfigurationCommands";
+            CommandRegistrationHandle first = null;
+            CommandRegistrationHandle second = null;
+            try
+            {
+                Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("checkpoint-a").Group(longName).Handler((_, _) => { }), out first), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(CommandBuilder.Create("checkpoint-b").Group("Recent").Handler((_, _) => { }), out second), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement;
+                VisualElement panel = root.Q("TerminalRoot");
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                Assert.That(groups.Q<Button>("ActionGroup-" + longName), Is.Not.Null);
+                foreach (int width in new[] { 1280, 480, 390, 300 })
+                {
+                    panel.style.width = width;
+                    foreach (TerminalTextSize size in new[] { TerminalTextSize.Small, TerminalTextSize.Medium, TerminalTextSize.Large })
+                    {
+                        _terminal.SetTextSize(size);
+                        yield return Settle();
+                        Rect viewport = groups.contentViewport.worldBound;
+                        bool narrow = width < 480;
+                        Assert.That(panel.ClassListContains("terminal-root--narrow"), Is.EqualTo(narrow));
+                        foreach (Button group in groups.Query<Button>(className: "terminal-actions-group").ToList())
+                        {
+                            string context = $"{width} {size} {group.name}";
+                            Label title = group.Q<Label>("ActionGroupName");
+                            Label count = group.Q<Label>(narrow ? "ActionGroupSummary" : "ActionGroupCount");
+                            Assert.That(group.worldBound.xMin, Is.GreaterThanOrEqualTo(viewport.xMin - 1f), context);
+                            Assert.That(group.worldBound.xMax, Is.LessThanOrEqualTo(viewport.xMax + 1f), context);
+                            Assert.That(count.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), context);
+                            Assert.That(count.worldBound.width, Is.GreaterThan(0f), context);
+                            Assert.That(title.worldBound.width, Is.GreaterThan(0f), context);
+                            AssertInside(title.worldBound, group.worldBound, context);
+                            AssertInside(count.worldBound, group.worldBound, context);
+                            if (narrow)
+                            {
+                                Assert.That(title.worldBound.yMax, Is.LessThanOrEqualTo(count.worldBound.yMin), context);
+                            }
+                            else
+                            {
+                                Assert.That(title.worldBound.xMax, Is.LessThanOrEqualTo(count.worldBound.xMin), context);
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NarrowActionsKeepTouchTargetsInsideTheCards()
         {
             yield return SpawnTerminal(open: true);
@@ -629,6 +841,51 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             finally
             {
                 handle.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicRunFocusStaysDistinctFromAnUnavailableCard()
+        {
+            yield return SpawnTerminal(open: true, themePack: "Packs/Themes/ClassicThemes.asset");
+            CommandTier originalTier = Terminal.Shell.ActiveTier;
+            Terminal.Shell.ActiveTier = CommandTier.Player;
+            CommandRegistrationHandle allowed = default;
+            CommandRegistrationHandle blocked = default;
+            try
+            {
+                CommandBuilder play = CommandBuilder.Create("play-probe").Group("Contrast").Tier(CommandTier.Player).Handler((_, _) => { });
+                CommandBuilder test = CommandBuilder.Create("test-probe").Group("Contrast").Tier(CommandTier.Tester).Handler((_, _) => { });
+                Assert.That(Terminal.Shell.AddCommand(play, out allowed), Is.True);
+                Assert.That(Terminal.Shell.AddCommand(test, out blocked), Is.True);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 1280f;
+                Submit(root.Q<Button>("TerminalActionsTab"));
+                yield return Settle();
+                Submit(root.Q<Button>("ActionGroup-Contrast"));
+                yield return Settle();
+
+                foreach (string theme in new[] { "berry-smoothie-theme", "commodore64-theme", "dracula-theme" })
+                {
+                    _terminal.SetTheme(theme);
+                    yield return Settle();
+                    Button active = root.Q("ActionCard-play-probe").Q<Button>("ActionRunButton");
+                    Button disabled = root.Q("ActionCard-test-probe").Q<Button>("ActionRunButton");
+                    active.Focus();
+                    yield return Settle();
+                    CheckRunFocus(active, "--button-bg", "--button-text");
+                    Assert.That(disabled.enabledInHierarchy, Is.False, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopColor.a, Is.Zero, theme);
+                    Assert.That(disabled.resolvedStyle.borderTopWidth, Is.EqualTo(active.resolvedStyle.borderTopWidth), theme);
+                    Assert.AreEqual((Color32)active.resolvedStyle.color, (Color32)disabled.resolvedStyle.color, theme);
+                    Assert.That(disabled.resolvedStyle.opacity, Is.EqualTo(1f), theme);
+                }
+            }
+            finally
+            {
+                Terminal.Shell.ActiveTier = originalTier;
+                blocked?.Dispose();
+                allowed?.Dispose();
             }
         }
 
@@ -766,6 +1023,44 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return SpawnTerminalWithPlayerInput(shipped: true);
+                _terminal.smallTerminalRatio = 0.1f;
+                _terminal.SetState(TerminalState.OpenSmall);
+                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+                root.style.width = 640f;
+                yield return Settle();
+                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
+                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
+
+                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
+                VisualElement hints = root.Q("ActionPadHints");
+                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
+                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
+                Rect screen = new(0f, 0f, 640f, 480f);
+                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
+                Rect safe = new(0f, 0f, 640f, 100f);
+                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
+
+                InputSystem.RemoveDevice(pad);
+                yield return Settle();
+                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
+            }
+            finally
+            {
+                if (pad.added)
+                {
+                    InputSystem.RemoveDevice(pad);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GamepadHintsFollowRemappedBindingsAndLeaveWithTheController()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
@@ -801,44 +1096,6 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 _terminalObject.GetComponent<TerminalPlayerInputController>().enabled = false;
                 yield return Settle();
                 Assert.That(root.Q("ActionPadHints"), Is.Null);
-            }
-            finally
-            {
-                if (pad.added)
-                {
-                    InputSystem.RemoveDevice(pad);
-                }
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator SmallWindowKeepsGamepadFocusAboveTheHints()
-        {
-            Gamepad pad = InputSystem.AddDevice<Gamepad>();
-            try
-            {
-                yield return SpawnTerminalWithPlayerInput(shipped: true);
-                _terminal.smallTerminalRatio = 0.1f;
-                _terminal.SetState(TerminalState.OpenSmall);
-                VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
-                root.style.width = 640f;
-                yield return Settle();
-                yield return PressGamepadButton(pad, GamepadButton.RightShoulder);
-                AssertVisibleFocus(root, "The button strip must leave room for the selected group.");
-
-                ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
-                VisualElement hints = root.Q("ActionPadHints");
-                Assert.That(groups.contentViewport.layout.height, Is.GreaterThanOrEqualTo(44f));
-                Assert.That(groups.contentViewport.worldBound.yMax, Is.LessThanOrEqualTo(hints.worldBound.yMin));
-                Rect screen = new(0f, 0f, 640f, 480f);
-                float shown = _terminal.ResetWindowIdempotent(screen, screen, screen.size);
-                Rect safe = new(0f, 0f, 640f, 100f);
-                Assert.That(_terminal.ResetWindowIdempotent(screen, safe, screen.size), Is.EqualTo(100f).Within(0.1f));
-
-                InputSystem.RemoveDevice(pad);
-                yield return Settle();
-                Assert.That(hints.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                Assert.That(_terminal.ResetWindowIdempotent(screen, screen, screen.size), Is.LessThan(shown));
             }
             finally
             {
