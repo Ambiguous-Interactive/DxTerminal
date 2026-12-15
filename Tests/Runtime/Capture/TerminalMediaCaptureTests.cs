@@ -27,6 +27,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     {
         private const string Package = "Packages/com.wallstop-studios.dxcommandterminal/";
         private const string Samples = ", WallstopStudios.DxCommandTerminal.Samples.TerminalCommands";
+        private const string LastWarning = "Enemy golem_01 fell out of bounds";
         private const int Seed = 236;
         private static readonly DateTime Start = new(2000, 1, 1, 12, 4, 29, 2, DateTimeKind.Utc);
 
@@ -451,7 +452,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _now = Start.AddMilliseconds(15900);
             Terminal.Buffer.HandleLog("Enemy pool exhausted (64). Spawn skipped.", string.Empty, TerminalLogType.Error);
             _now = Start.AddMilliseconds(22298);
-            Terminal.Buffer.HandleLog("Enemy golem_01 fell out of bounds", string.Empty, TerminalLogType.Warning);
+            Terminal.Buffer.HandleLog(LastWarning, string.Empty, TerminalLogType.Warning);
         }
 
         private IEnumerator Run(string state)
@@ -478,10 +479,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     yield return Draw(state, $"baseline/397x489/{key}/{state}", 397, 489, 1f);
                     yield return Draw(state, $"baseline/640x360/{key}/{state}", 640, 360, 1f);
                 }
+                string view = string.Equals(state, "S1", StringComparison.Ordinal) ? "Search" : state;
                 if (Wants("docs"))
                 {
-                    string view = string.Equals(state, "S1", StringComparison.Ordinal) ? "Search" : state;
-                    yield return Draw(state, $"docs/{key}/{view}", 1600, 900, 1.25f);
+                    yield return Draw(view, $"docs/{key}/{view}", 1600, 900, 1.25f);
                 }
                 if (Wants("store"))
                 {
@@ -495,7 +496,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     };
                     if (shot != null)
                     {
-                        yield return Draw(state, $"store/{key}/{shot}", 2400, 1300, 2f);
+                        yield return Draw(view, $"store/{key}/{shot}", 2400, 1300, 2f);
                     }
                     if (string.Equals(state, "S6", StringComparison.Ordinal))
                     {
@@ -783,6 +784,38 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Assert.That(key.worldBound.width, Is.Positive, key.name);
                 Assert.That(key.worldBound.height, Is.Positive, key.name);
             }
+
+            ScrollView log = _content.Q<ScrollView>("LogScrollView");
+            TextField warning = log.Query<TextField>()
+                .Where(static field =>
+                {
+                    return string.Equals(field.value, LastWarning, StringComparison.Ordinal);
+                })
+                .First();
+            Assert.That(warning, Is.Not.Null, LastWarning);
+            Rect viewport = log.contentViewport.worldBound;
+            Rect message = warning.worldBound;
+            Assert.That(message.height, Is.Positive, LastWarning);
+            Assert.That(message.yMin, Is.GreaterThanOrEqualTo(viewport.yMin - 1f), LastWarning);
+            Assert.That(message.yMax, Is.LessThanOrEqualTo(viewport.yMax + 1f), LastWarning);
+        }
+
+        private IEnumerator WaitForSearchButtons()
+        {
+            Button messages = _content.Q<Button>("LogMessages");
+            Button collapse = _content.Q<Button>("LogCollapse");
+            Button errors = _content.Q<Button>("LogErrors");
+            // A simulated click holds :active for 100 ms, which can outlast the layout frames.
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while (0f < messages.resolvedStyle.backgroundColor.a || collapse.resolvedStyle.backgroundColor != errors.resolvedStyle.backgroundColor)
+            {
+                if (deadline <= Time.realtimeSinceStartup)
+                {
+                    Assert.Fail("Messages or Collapse still looks pressed in the search capture.");
+                }
+
+                yield return null;
+            }
         }
 
         private IEnumerator Draw(string state, string name, int width, int height, float scale, Texture2D combined = null, int offset = 0)
@@ -824,6 +857,10 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                     root.style.left = narrow ? Math.Max(0, (points - 390) * .5f) : 0;
                 }
                 yield return Settle();
+                if (string.Equals(state, "Search", StringComparison.Ordinal))
+                {
+                    yield return WaitForSearchButtons();
+                }
                 if (string.Equals(state, "S6", StringComparison.Ordinal) && name.StartsWith("baseline/", StringComparison.Ordinal))
                 {
                     ScrollView cards = _content.Q<ScrollView>("ActionsCardsScroll");
@@ -876,6 +913,9 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 {
                     Vector2 screen = new(Screen.width, Screen.height);
                     _terminal.ResetWindowIdempotent(_content.panel.visualTree.layout, Screen.safeArea, screen, new Rect(0, 0, Screen.width, 0));
+                    // Let the log follow its tail in the shorter viewport before the next frame hides the simulated keys.
+                    TerminalSurfaceCapture.ForcePanelRender(_content);
+                    _terminal.RefreshUI();
                 }
                 if (editor)
                 {
