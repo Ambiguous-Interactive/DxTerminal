@@ -133,10 +133,11 @@
             return ResultSurface(surface, control, null);
         }
 
-        internal static bool UseWatchCard(Color terminal, Color card, Color selected)
+        internal static Color WatchSurface(Color terminal, Color card, Color selected)
         {
-            // Use the theme's own opaque card when a translucent pin or panel loses contrast over the game.
-            return 1f <= card.a && terminal.a != ResultSurface(terminal, card, selected).a;
+            Color surface = ResultSurface(terminal, card, selected);
+            // Prefer the theme's opaque card. If the card is translucent too, keep the panel color and make it solid.
+            return surface.a != terminal.a && 1f <= card.a ? card : surface;
         }
 
         internal static bool CanTintLogMatches(Color ink, Color tint, Color panel, Color card, Color selection)

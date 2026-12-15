@@ -134,7 +134,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 - Keep Quick launch shortcuts visible in short windows and wrap suggested corrections on narrow screens ([#245](https://github.com/Ambiguous-Interactive/DxTerminal/issues/245)).
 - Keep help text selected during theme changes and use the card colors for examples and signatures ([#194](https://github.com/Ambiguous-Interactive/DxTerminal/issues/194)).
 - Keep command text visible when syntax highlighting pauses on Unity 6 ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
-- Keep the header, command input, suggestions, Quick launch, validation messages and Watches readable in Classic themes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
+- Keep the header, command input, suggestions, Quick launch, validation messages and Watches readable in Classic themes, including pinned readings over bright scenes ([#241](https://github.com/Ambiguous-Interactive/DxTerminal/issues/241)).
 - Skip excluded commands before generating player handler references ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).
 - Fix font pack removal so it only deletes the selected styles ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).
 - Finish closing the window when you disable the terminal, even if a Closed listener throws ([#240](https://github.com/Ambiguous-Interactive/DxTerminal/issues/240)).

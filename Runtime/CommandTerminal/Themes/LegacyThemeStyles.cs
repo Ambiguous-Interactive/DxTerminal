@@ -252,16 +252,7 @@
                 && styles.TryGetValue(HoverFill, out hover)
                 && styles.TryGetValue(background, out control);
             Color surface = available ? ThemeContrast.ControlSurface(panel, card, hover, control) : panel;
-            bool solid = surface.a != panel.a;
-            if (solid || root.ClassListContains(marker))
-            {
-                VisualElement target = root.Q(name);
-                if (target != null)
-                {
-                    target.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
-                    root.EnableInClassList(marker, solid);
-                }
-            }
+            ApplyPanelSurface(root, name, marker, panel, surface);
 
             foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in colors)
             {
@@ -342,6 +333,20 @@
             return result;
         }
 
+        private static void ApplyPanelSurface(VisualElement root, string name, string marker, Color panel, Color surface)
+        {
+            bool solid = surface.a != panel.a;
+            if (solid || root.ClassListContains(marker))
+            {
+                VisualElement target = root.Q(name);
+                if (target != null)
+                {
+                    target.style.backgroundColor = solid ? new StyleColor(surface) : new StyleColor(StyleKeyword.Null);
+                    root.EnableInClassList(marker, solid);
+                }
+            }
+        }
+
         private static void ApplyWatchContrast(VisualElement root, ICustomStyle styles, bool semantic)
         {
             Color terminal = default;
@@ -349,14 +354,14 @@
             Color selected = default;
             bool available =
                 !semantic && styles.TryGetValue(TerminalFill, out terminal) && styles.TryGetValue(CardFill, out card) && styles.TryGetValue(SelectedFill, out selected);
-            bool solid = available && ThemeContrast.UseWatchCard(terminal, card, selected);
-            root.EnableInClassList("dxt-watch-card", solid);
+            Color surface = available ? ThemeContrast.WatchSurface(terminal, card, selected) : terminal;
+            string name = root.ClassListContains("terminal-root") ? "TerminalWatchesView" : "TerminalWatchesHud";
+            ApplyPanelSurface(root, name, "dxt-solid-watches", terminal, surface);
             foreach ((CustomStyleProperty<Color> text, CustomStyleProperty<Color>? fill, string black, string white) in WatchColors)
             {
                 ThemeContrast.TextInk ink = ThemeContrast.TextInk.Theme;
                 if (available && styles.TryGetValue(text, out Color foreground))
                 {
-                    Color surface = solid ? card : terminal;
                     Color? layer = fill is CustomStyleProperty<Color> property && styles.TryGetValue(property, out Color color) ? color : null;
                     ink = ThemeContrast.ChooseInk(foreground, surface, layer);
                 }

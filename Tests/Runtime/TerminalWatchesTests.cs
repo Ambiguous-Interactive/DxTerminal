@@ -847,6 +847,81 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator TranslucentWatchGridAndPinsRestoreTheirBackgroundsAfterAThemeChange()
+        {
+            yield return SpawnTerminal(open: true, themes: "Packs/Themes/ClassicThemes.asset");
+            _terminal.SetTheme("dark-theme");
+            Terminal.Watches.Watch(
+                "hud.surface",
+                () =>
+                {
+                    return "ready";
+                },
+                source: "Tests",
+                tier: CommandTier.Player
+            );
+            _terminal.SelectTab(TerminalTab.Watches);
+            Assert.That(Terminal.Watches.SetPinned("hud.surface", true), Is.True);
+            _terminal.SampleWatchesNow();
+            yield return WaitSeconds(0.1f);
+            VisualElement root = _terminal._uiDocument.rootVisualElement.Q("TerminalRoot");
+            VisualElement overlay = _terminal._watchesHudDocument.rootVisualElement;
+            VisualElement grid = root.Q("TerminalWatchesView");
+            VisualElement hud = overlay.Q("TerminalWatchesHud");
+            Color32 initialGrid = grid.resolvedStyle.backgroundColor;
+            Color32 initialHud = hud.resolvedStyle.backgroundColor;
+            StyleSheet overrides = LoadAsset<StyleSheet>("Tests/Runtime/HeaderColorOverrides.uss");
+            VisualElement[] documents = { root, overlay };
+            foreach (VisualElement document in documents)
+            {
+                document.styleSheets.Add(overrides);
+                document.AddToClassList("test-translucent-watches");
+            }
+            foreach (bool opaque in new[] { false, true, false })
+            {
+                foreach (VisualElement document in documents)
+                {
+                    document.EnableInClassList("test-opaque-button", opaque);
+                }
+                yield return WaitSeconds(0.1f);
+                ResolveStyles();
+                Color32 surface = opaque ? Color.black : new Color32(122, 122, 122, 255);
+                Color32 ink = opaque ? Color.white : Color.black;
+                Assert.AreEqual(surface, (Color32)grid.resolvedStyle.backgroundColor);
+                Assert.AreEqual(surface, (Color32)hud.resolvedStyle.backgroundColor);
+                Button pin = FindRowPin("hud.surface");
+                Assert.That(pin, Is.Not.Null);
+                Assert.AreEqual(ink, (Color32)pin.resolvedStyle.color);
+                foreach (string name in new[] { "TerminalWatchesName", "TerminalWatchesSource", "TerminalWatchesValue" })
+                {
+                    Assert.AreEqual(ink, (Color32)pin.parent.Q<Label>(name).resolvedStyle.color, name);
+                }
+                foreach (string name in new[] { "TerminalWatchesHudName", "TerminalWatchesHudValue" })
+                {
+                    Assert.AreEqual(ink, (Color32)hud.Q<Label>(name).resolvedStyle.color, name);
+                }
+            }
+
+            foreach (VisualElement document in documents)
+            {
+                document.RemoveFromClassList("test-translucent-watches");
+            }
+            yield return WaitSeconds(0.1f);
+            ResolveStyles();
+            Assert.AreEqual(initialGrid, (Color32)grid.resolvedStyle.backgroundColor);
+            Assert.AreEqual(initialHud, (Color32)hud.resolvedStyle.backgroundColor);
+
+            void ResolveStyles()
+            {
+                foreach (VisualElement document in documents)
+                {
+                    document.panel.Pick(Vector2.zero);
+                    document.panel.Pick(Vector2.zero);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HudRootCarriesThemeSheetsAndClass()
         {
             yield return SpawnTerminal(open: true);
