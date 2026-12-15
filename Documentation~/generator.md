@@ -11,13 +11,16 @@ catalog. On first use the session loads the catalog and binds handlers through d
   the handler binds through generated code instead of a by-name lookup. Accessible handlers bind as direct delegates either way; a non-`partial` class with only accessible handlers
   needs nothing extra.
 
-Every assembly that compiles with the package gets its own catalog. A precompiled DLL without one still works - the shell falls back to a reflection walk for that assembly, and
-player builds preserve those handlers (see below).
+The shell checks each assembly for a generated catalog. If an assembly has no catalog, its catalog is empty, collection fails or any entry is missing, the shell tries the
+registered discovery providers. If none claims that assembly, the shell scans its types for attributed methods. This also supports precompiled plugins. An inaccessible handler and
+a missing entry are different cases. The generator can bind an inaccessible handler by its exact signature. See [IL2CPP and WebGL stripping](#il2cpp-and-webgl-stripping) to keep
+those methods in a player.
 
 ## Deferral and timing
 
 The default Play Mode session defers registration until the first request. Reading the command table, completing a line or running a command can start discovery.
-`CommandShell.AutoCommandsRegistered` reports the state. Call `EnsureAutoCommandsRegistered()` to load the catalog early. See [Command lifetime](lifecycle.md).
+`CommandShell.AutoCommandsRegistered` reports the state. Call `EnsureAutoCommandsRegistered()` to load the catalog early. See [Command lifetime](lifecycle.md) and
+[measuring the first command](performance.md#first-command).
 
 ## IL2CPP and WebGL stripping
 
