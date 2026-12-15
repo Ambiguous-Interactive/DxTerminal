@@ -375,6 +375,19 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             Assert.That(follower.Detached, Is.True);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AWheelScrollImmediatelyAfterEndStaysDetached(bool resized)
+        {
+            LogTailFollower follower = AttachedFollower();
+            follower.Detach(20f, Extent);
+            follower.Detach(Extent, Extent);
+            follower.CancelRowRequest();
+
+            Assert.That(follower.Observe(Extent - 20f, Extent, false, resized: resized), Is.False);
+            Assert.That(follower.Detached, Is.True);
+        }
+
         [Test]
         public void UserScrollingDuringAResizeWinsOverThePin()
         {

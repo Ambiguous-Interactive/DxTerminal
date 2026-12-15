@@ -215,15 +215,16 @@ namespace WallstopStudios.DxCommandTerminal.UI
             short of an end that is still growing - the last press of a
             catch-up sweep is exactly the press that did it.
 
-            At the end, clear the old pin too. It can describe a taller log
-            than the developer just reached. A resize before the next pass
-            would otherwise treat that old position as a scroll back up.
+            Replace the old pin with the end the reader reached. The old pin
+            can describe a taller log. Remember this position so the next
+            refresh can recognize a wheel scroll that follows End.
          */
         public void Detach(float value, float highValue)
         {
             if (highValue - EndTolerance <= value)
             {
                 Attach();
+                _pinned = value;
                 return;
             }
 
