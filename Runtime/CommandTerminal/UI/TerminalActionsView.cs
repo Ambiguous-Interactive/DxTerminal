@@ -473,7 +473,7 @@ namespace WallstopStudios.DxCommandTerminal.UI
                     tooltip = $"{groupName} ({count})",
                 };
                 button.AddToClassList("terminal-actions-group");
-                Label title = new(groupName)
+                Label title = new(group.LabelText())
                 {
                     name = "ActionGroupName",
                     enableRichText = false,

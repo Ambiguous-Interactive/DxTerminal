@@ -160,12 +160,17 @@
     2022.3 measured the growing field as the whole header (#477).
  */
 .terminal-header .terminal-search {
-    flex-basis: 360px;
+    flex-basis: 168px;
     flex-grow: 1;
     flex-shrink: 1;
     flex-wrap: nowrap;
     padding: 0;
     background-color: transparent;
+}
+
+/* Only an active filter needs room for a count and navigation beside the field. */
+.terminal-toolbar--filtering .terminal-header .terminal-search {
+    flex-basis: 360px;
 }
 
 /* The Dx boards draw search with no visible label; the field keeps its label text and tooltip. */
@@ -2607,8 +2612,9 @@
 }
 
 .terminal-root--narrow .terminal-actions-sidebar {
-    width: 32%;
+    width: 37%;
     min-width: 128px;
+    max-width: 160px;
     margin-right: 4px;
     padding-right: 4px;
 }
