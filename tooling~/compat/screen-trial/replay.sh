@@ -15,12 +15,21 @@ export SDL_IM_MODULE=ibus XMODIFIERS=@im=ibus SDL_IME_INTERNAL_EDITING=0 SDL_IME
 ibus-daemon --single --cache=none --emoji-extension=disable > "$HOME/ibus.log" 2>&1 &
 ibus_pid=$!
 trap 'kill "$ibus_pid" 2>/dev/null || true' EXIT
+engine=xkb:us::eng
+if [[ "$DX_VARIANT" == frnative ]]; then engine=xkb:fr::fra; fi
 for retry in {1..60}; do
-  if ibus engine xkb:us::eng 2>/dev/null; then break; fi
+  if ibus engine "$engine" 2>/dev/null; then break; fi
   sleep 0.2
 done
-test "$(ibus engine)" = xkb:us::eng
-if [[ "$DX_VARIANT" == fr* ]]; then setxkbmap -layout fr; fi
+test "$(ibus engine)" = "$engine"
+case "$DX_VARIANT" in
+  fr*) setxkbmap -layout fr ;;
+  usintl) setxkbmap -layout us -variant intl ;;
+  uscompose) setxkbmap -layout us -option compose:ralt ;;
+  *) exit 2 ;;
+esac
+setxkbmap -query
+ibus engine
 address=$(find "$XDG_CONFIG_HOME/ibus/bus" -type f -print -quit)
 test -s "$address"
 IBUS_ADDRESS="$address" /usr/bin/python3 tooling~/compat/screen-trial/desktop.py

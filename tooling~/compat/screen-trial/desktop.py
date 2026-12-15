@@ -19,6 +19,7 @@ from Xlib.ext import xtest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/unity"))
 import media_frames
 
+XK.load_keysym_group("xkb")
 SIZE = (960, 720)
 COPY = {"symbols": "Bot 🤖 🔒", "clipboard": "marker", "range": "MARKER", "line": "marker failed", "trace": "marker failed\n  at Game.Start () (at Assets/S.cs:1)"}
 FRAMES = ("initial", "selection", "expanded", "filters", "matches", "narrow", "next", "cut", "pasted", "choices", "chosen", "input", "preedit", "committed", "keys", "keys-selected", "keys-accepted", "symbols", "symbols-selected")
@@ -30,13 +31,7 @@ def require(condition: bool, reason: str) -> None:
 
 
 def trial_keys() -> tuple[str, ...]:
-    return {
-        "raw": (),
-        "ctrl": ("Control_L",),
-        "shift": ("Shift_L",),
-        "frlogical": ("Control_L", "Shift_L"),
-        "frphysical": ("Control_L", "Shift_L"),
-    }[os.environ["DX_VARIANT"]]
+    return ("Control_L", "Shift_L") if os.environ["DX_VARIANT"] in ("frshift", "frnative") else ()
 
 
 def masks() -> list[int]:
@@ -127,8 +122,7 @@ class Desktop:
         self.demand_focus()
         if order == 78:
             require(action == "mouse" and self.events[-1]["action"] == "commit" and not data["down"], "Expected a post-IME move")
-            # X11 reported a clear mask after composition. Record two
-            # separate key pairs to start the next exercise with Unity in sync as well.
+            # Check every modifier transition, including a direct move with no intervening keys.
             self.modifiers.append(self.root.query_pointer().mask)
             for modifier in trial_keys():
                 self.key(modifier, True)
@@ -140,7 +134,7 @@ class Desktop:
             self.pointer(data)
         elif action in ("copy", "select", "cut", "paste"):
             key = {"copy": "c", "select": "a", "cut": "x", "paste": "v"}[action]
-            if action == "select" and os.environ["DX_VARIANT"] == "frphysical":
+            if action == "select" and os.environ["DX_VARIANT"].startswith("fr"):
                 # The same physical key as US A on an AZERTY keyboard.
                 key = "q"
             self.key("Control_L", True)
@@ -161,18 +155,29 @@ class Desktop:
                 self.key(k, True)
                 self.key(k, False)
         elif action == "preedit":
-            self.key("Control_L", True)
-            self.key("Shift_L", True)
-            self.key("u", True)
-            self.key("u", False)
-            self.key("Shift_L", False)
-            self.key("Control_L", False)
-            for k in ("0", "0", "e", "9"):
-                self.key(k, True)
-                self.key(k, False)
+            variant = os.environ["DX_VARIANT"]
+            if variant in ("usintl", "uscompose"):
+                for name in (("dead_acute",) if variant == "usintl" else ("Multi_key", "apostrophe")):
+                    self.key(name, True)
+                    self.key(name, False)
+            else:
+                self.key("Control_L", True)
+                self.key("Shift_L", True)
+                self.key("u", True)
+                self.key("u", False)
+                self.key("Shift_L", False)
+                self.key("Control_L", False)
+                for name in ("0", "0", "e", "9"):
+                    if name.isdigit():
+                        self.key("Shift_L", True)
+                    self.key(name, True)
+                    self.key(name, False)
+                    if name.isdigit():
+                        self.key("Shift_L", False)
         elif action == "commit":
-            self.key("space", True)
-            self.key("space", False)
+            key = "e" if os.environ["DX_VARIANT"].startswith("us") else "space"
+            self.key(key, True)
+            self.key(key, False)
         elif action in COPY:
             result = subprocess.run(["xclip", "-selection", "clipboard", "-o"], timeout=5, capture_output=True, check=True)
             require(result.stdout == COPY[action].encode("utf-8"), f"Unexpected X11 clipboard after {action}")
@@ -214,7 +219,11 @@ def check_player(directory: Path, token: str) -> None:
             and type(report.get("selectionEnd")) is int and report["selectionEnd"] == len(report["selectedDraft"]),
             "Command selection was incomplete")
     require(report.get("before") == "echo t" and report.get("committed") == "echo té", "Input method result differs")
-    require(isinstance(report.get("preedit"), str) and "00e9" in report["preedit"].lower(), "No observed IME composition")
+    preedit = report.get("preedit")
+    if os.environ["DX_VARIANT"].startswith("us"):
+        require(isinstance(preedit, str) and any(c in preedit for c in ("´", "'", "\u0301")), "No observed accent")
+    else:
+        require(isinstance(preedit, str) and preedit.lower() == "u00e9", "No observed Unicode input")
     require(report.get("preloadedCaption") == "Execute from preload" and type(report.get("preloadedRows")) is int
             and report["preloadedRows"] == 7, "Wrong settings in the player")
     require(43.99 <= report["choiceHeight"] <= 44.01, "Unexpected touch target")
