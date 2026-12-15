@@ -200,6 +200,11 @@ import { commands, complete, createCommandHistory, evaluateCommand, hints, previ
   }
   previewAction()
   actions.addEventListener("input", previewAction)
+  // Back can restore form values after load without firing input or change.
+  window.addEventListener("pageshow", () => {
+    previewTheme()
+    previewAction()
+  })
   actions.addEventListener("submit", event => {
     event.preventDefault()
     const line = previewAction()
