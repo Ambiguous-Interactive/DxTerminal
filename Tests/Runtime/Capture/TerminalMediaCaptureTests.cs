@@ -679,9 +679,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             try
             {
                 _terminal.SelectTab(TerminalTab.Log);
+                _terminal.SetState(TerminalState.OpenSmall);
                 yield return Settle();
                 yield return Draw("S5", $"parts/{key}/touch", 780, 1300, 2f, combined);
+                _terminal.SetState(TerminalState.OpenFull);
+                yield return Settle();
                 yield return ShowActions(gamepad: true);
+                Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenFull));
                 yield return Draw("S6", $"parts/{key}/pad", 1620, 1300, 2f, combined, 780);
                 combined.Apply(false, false);
                 string directory = Path.Combine(_output, "store", key);
@@ -696,6 +700,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
 
         private void CheckTouchKeys()
         {
+            Assert.That(_terminal.State, Is.EqualTo(TerminalState.OpenSmall));
             VisualElement keys = _content.Q("TerminalTouchKeys");
             Assert.That(keys, Is.Not.Null);
             Assert.That(keys.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
