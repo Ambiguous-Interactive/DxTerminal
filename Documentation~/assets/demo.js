@@ -1,4 +1,4 @@
-import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-commands.mjs"
+import { commands, complete, createCommandHistory, evaluateCommand, hints, previewHeal, watchPoints } from "./demo-commands.mjs"
 
 (() => {
   "use strict"
@@ -41,7 +41,17 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
   const shot = byId("dx-shot")
   const views = document.querySelector(".dx-viewer .dx-tabs")
   if (shot && views) {
+    const capture = shot.querySelector("img")
+    const { logX, logY } = capture.dataset
     views.hidden = false
+    function focusDetail(view) {
+      if (view === "prompt") {
+        shot.scrollTo(0, shot.scrollHeight)
+      } else if (view === "log") {
+        // Center the error and trace. Skip timestamps when space is tight.
+        shot.scrollTo(shot.clientWidth < 760 ? Number(logX) : 0, Math.max(0, Number(logY) - shot.clientHeight / 2))
+      }
+    }
     for (const button of views.querySelectorAll("button")) {
       button.addEventListener("click", () => {
         select(views, button)
@@ -51,22 +61,36 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
           shot.scrollTo(0, 0)
           return
         }
-        // Use one CSS pixel per image pixel. Leave both axes scrollable for keyboard and touch.
         shot.tabIndex = 0
-        if (view === "prompt") {
-          shot.scrollTo(0, shot.scrollHeight)
-        } else {
-          // Center the warning and error on short screens. Start after the timestamps.
-          shot.scrollTo(shot.clientWidth < 760 ? 98 : 0, Math.max(0, 138 - shot.clientHeight / 2))
-        }
+        focusDetail(view)
       })
+    }
+    // The image can load after a click. Use the current tab even if the viewer kept its size.
+    function focusSelectedDetail() {
+      focusDetail(views.querySelector('[aria-pressed="true"]').dataset.view)
+    }
+    capture.addEventListener("load", focusSelectedDetail)
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(focusSelectedDetail).observe(shot)
     }
   }
 
   // The demo keeps its state in this page. All user text stays in text nodes.
+  const theme = byId("dx-demo-theme")
+  const shell = theme.closest(".dx-shell")
+  function previewTheme() {
+    for (const { value, selected } of theme.options) {
+      if (value) shell.classList.toggle(value, selected)
+    }
+    shell.classList.toggle("dx-themed", Boolean(theme.value))
+  }
+  previewTheme()
+  theme.closest("label").hidden = false
+  theme.addEventListener("change", previewTheme)
+
   const input = byId("dx-input")
   const log = byId("dx-log")
-  const history = []
+  const history = createCommandHistory()
   const hint = byId("dx-hint")
   function suggest() {
     const token = input.value.trimStart().split(/\s+/)[0].toLowerCase()
@@ -80,8 +104,6 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
     hint.replaceChildren(title, " " + hints[match])
   }
   input.addEventListener("input", suggest)
-  let historyIndex = 0
-  let draft = ""
   let seconds = 0
 
   function show(pane) {
@@ -145,16 +167,16 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
       }
     }
   }
-  function run(raw) {
+  function run(raw, fromPrompt = false) {
     const line = raw.trim()
     if (!line) return
-    history.push(line)
-    if (history.length > 50) history.shift()
-    historyIndex = history.length
-    draft = ""
+    history.record(line, fromPrompt)
     show("log")
-    input.value = ""
-    suggest()
+    // Commands from a card or example must leave the prompt draft and selection intact.
+    if (fromPrompt) {
+      input.value = ""
+      suggest()
+    }
     input.focus({preventScroll: true})
     append(line, "request")
     const result = evaluateCommand(line)
@@ -168,11 +190,20 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
   }
   byId("dx-prompt").addEventListener("submit", event => {
     event.preventDefault()
-    run(input.value)
+    run(input.value, true)
   })
-  byId("dx-actions").addEventListener("submit", event => {
+  const actions = byId("dx-actions")
+  function previewAction() {
+    const { line, warning } = previewHeal(byId("heal-amount").valueAsNumber, byId("heal-target").value)
+    byId("dx-preview").value = warning || line
+    return line
+  }
+  previewAction()
+  actions.addEventListener("input", previewAction)
+  actions.addEventListener("submit", event => {
     event.preventDefault()
-    run(`heal ${byId("heal-amount").value} ${byId("heal-target").value}`)
+    const line = previewAction()
+    if (line) run(line)
   })
   for (const button of document.querySelectorAll("[data-cmd]")) {
     button.addEventListener("click", () => run(button.dataset.cmd))
@@ -187,11 +218,13 @@ import { commands, complete, evaluateCommand, hints, watchPoints } from "./demo-
       suggest()
     }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-    if (historyIndex === history.length) draft = input.value
-    historyIndex = Math.max(0, Math.min(history.length, historyIndex + (event.key === "ArrowUp" ? -1 : 1)))
     event.preventDefault()
-    input.value = history[historyIndex] ?? draft
+    const entry = history.move(event.key === "ArrowUp" ? -1 : 1, {
+      value: input.value, start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection
+    })
+    if (!entry) return
+    input.value = entry.value
     suggest()
-    input.setSelectionRange(input.value.length, input.value.length)
+    input.setSelectionRange(entry.start, entry.end, entry.direction)
   })
 })()

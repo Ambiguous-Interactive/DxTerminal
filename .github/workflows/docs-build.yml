@@ -1,7 +1,7 @@
 name: Docs Build
 
 # Guide previews build on ordinary hosted runners. The licensed 2021.3
-# job builds the complete API site, validates xrefs, and retains docs-site.
+# job builds the API site. Pages also needs the gallery from Unity 6.
 on:
   push:
     branches:
@@ -15,6 +15,7 @@ on:
       - "Fonts/IBM_Plex_Sans/**"
       - "Fonts/JetBrains_Mono/**"
       - "Samples~/**"
+      - "Styles/Themes/DxThemes.uss"
       - "Runtime/**"
       - "Tests/Runtime/Capture/Baselines~/**"
       - "tooling~/docs/**"
@@ -32,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       licensed_run_id:
-        description: Leave empty for a guide preview or supply the successful Unity Tests run at this commit for Pages deployment
+        description: Leave empty for a guide preview. To deploy Pages, supply the Unity Tests run with graphics for this commit.
         required: false
         type: string
 
@@ -56,6 +57,7 @@ jobs:
         Fonts/IBM_Plex_Sans/**
         Fonts/JetBrains_Mono/**
         Samples~/**
+        Styles/Themes/DxThemes.uss
         Runtime/**
         Tests/Runtime/Capture/Baselines~/**
         tooling~/docs/**
@@ -135,6 +137,7 @@ jobs:
             and .path == ".github/workflows/unity-tests.yml"'
           gh run download "$RUN_ID" -n docs-site -D "$RUNNER_TEMP/full-docs"
           test -s "$RUNNER_TEMP/full-docs/api/WallstopStudios.DxCommandTerminal.Backend.Terminal.html"
+          python tooling~/docs/build.py --verify-pages "$RUNNER_TEMP/full-docs"
 
       - name: Upload Pages artifact
         if: github.event_name == 'workflow_dispatch' && github.repository == 'Ambiguous-Interactive/DxTerminal' && github.ref == 'refs/heads/master' && inputs.licensed_run_id != ''

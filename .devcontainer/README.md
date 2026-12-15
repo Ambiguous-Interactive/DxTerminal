@@ -15,9 +15,16 @@ The Windows **Unity Tests** workflow runs the package's EditMode and PlayMode as
 fixtures. Download the `unity-<editor>-<attempt>` artifact from the Actions run for test XML, logs, the tested revision and timings. Use the manual graphics option for UI captures.
 Use a built player for player performance measurements.
 
-Docs Build creates a guide preview. The licensed Unity 2021.3 job also uploads the full API site as `docs-site`. Review that artifact before deployment. On
-`Ambiguous-Interactive/DxTerminal`, run Docs Build manually on `master` with the ID of a successful scheduled or manual Unity Tests run at the same commit. Leave `licensed_run_id`
-empty for a preview.
+Docs Build creates a guide preview. To include the Unity screenshots, run **Unity Tests** on `master` with **capture_graphics**. The hosted gallery job combines the Unity 2021.3
+API pages with the Unity 6 captures from that commit. Review the `docs-site` artifact. Check the home page, the three text sizes in the gallery and the API links. Scheduled and
+manual runs without graphics build the full API site with the reference images only.
+
+At phone width, press Tab to reach **Navigation**. Open it with Enter, then open **Get started**. Check that Tab reaches **Install**, Escape returns to **Navigation** and Tab can
+reach the page without visiting links in the closed menu. Check **Copy C#** once with the keyboard and once on a touchscreen.
+
+To publish the reviewed artifact on `Ambiguous-Interactive/DxTerminal`, run **Docs Build** manually on `master` at the same commit. Enter the successful Unity Tests run ID in
+`licensed_run_id`. Leave it empty for a preview. The deployment checks the gallery revision, the links on `screenshots.html` and all 33 images before uploading the site. To check a
+downloaded site locally, check out the same commit and run `python tooling~/docs/build.py --verify-pages path/to/docs-site`.
 
 Enable the licensed job by setting the repository Actions variable `DXT_UNITY_CI_ENABLED=true` after the organization enrollment is accepted and the runner subscription is verified
 for unattended testing. The hosted preflight reports a disabled job until then. Require `Unity CI Success` on the default branch after a failed test and a passing rerun both return

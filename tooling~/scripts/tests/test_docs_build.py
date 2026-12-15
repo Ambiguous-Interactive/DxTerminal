@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,7 @@ class DocsBuildTests(unittest.TestCase):
         )
         self.write("tooling~/docs/mkdocs.yml", b"site_name: DxTerminal")
         self.write("Documentation~/guide.md", self.guide)
+        self.write("Styles/Themes/DxThemes.uss", b".dx-dark-theme { --dxt-ink: rgba(230, 237, 243, 1); }")
         for font in ("IBMPlexSans-Regular", "IBMPlexSans-SemiBold"):
             self.write(f"Fonts/IBM_Plex_Sans/{font}.ttf", b"plex")
         for font in ("JetBrainsMono-Regular", "JetBrainsMono-Bold"):
@@ -118,6 +120,37 @@ class DocsBuildTests(unittest.TestCase):
             for name in docs_build.REQUIRED_API_PAGES:
                 self.write(f"tooling~/docs/obj/_site/api/{name}.html", b"api")
 
+    def test_changelog_bookmarks_keep_their_release_after_grouping_and_rotation(self) -> None:
+        past = "".join(f"## [{tag}] - date\n### Added\n### Changed\n" for tag in ("1.0.2", "1.0.1", "1.0.0-rc25.0"))
+        release = "## [1.1.0] - date\n"
+        for heading in ("", release, "### Changed\n## [1.1.1] - date\n### Changed\n" + release):
+            source = "## Unreleased\n" + heading + "### Changed\n" + past
+            self.write("CHANGELOG.md", source.encode())
+            docs_build.stage_guides(self.root, self.docs, guides_only=True)
+            text = (self.guides / "changelog.md").read_text(encoding="utf-8")
+            self.assertEqual(text.count('id="changed_1"'), 1)
+            if heading.startswith("###"):
+                self.assertIn("### Changed { #unreleased-changed }", text)
+                self.assertIn("### Changed { #1.1.1-changed }", text)
+            self.assertIn('### Changed <span id="changed_1"></span> { #changed }', text)
+            for index, tag in enumerate(("1.0.2", "1.0.1", "1.0.0-rc25.0"), 1):
+                self.assertIn(
+                    f"## [{tag}] - date\n### Added {{ #added_{index} }}\n### Changed {{ #changed_{index + 1} }}", text,
+                )
+            self.assertEqual((self.root / "CHANGELOG.md").read_text(encoding="utf-8"), source)
+
+    def test_demo_uses_the_current_package_theme_colors(self) -> None:
+        source = self.root / "Styles/Themes/DxThemes.uss"
+        output = self.guides / "assets/demo-themes.css"
+        for palette in (source.read_bytes(), source.read_bytes().replace(b"230", b"200")):
+            source.write_bytes(palette)
+            docs_build.stage_guides(self.root, self.docs, guides_only=True)
+            self.assertEqual(output.read_bytes(), palette)
+        source.unlink()
+        with self.assertRaises(FileNotFoundError):
+            docs_build.stage_guides(self.root, self.docs, guides_only=True)
+        self.assertFalse(output.exists())
+
     def test_preflight_keeps_the_previous_site_on_success_and_failure(self) -> None:
         self.write("tooling~/docs/overrides/main.html", b"template")
         self.write("tooling~/docs/api_nav.py", b"# navigation hook")
@@ -196,6 +229,92 @@ class DocsBuildTests(unittest.TestCase):
                 self.assertIn(f'href="{name}"', screen)
                 self.assertEqual((self.guides / name).read_bytes(), (size + state).encode())
                 validate.assert_any_call((size + state).encode(), (1600, 900))
+
+    def test_graphics_site_joins_the_licensed_api_and_all_three_sizes_at_one_revision(self) -> None:
+        inputs = self.root / "licensed"
+        sha = "b" * 40
+        self.write("licensed/api/revision", (sha + "\r\n").encode())
+        self.write("licensed/api/xrefmap.yml", b"references: []")
+        self.write("licensed/api/ignored.js", b"not for the site")
+        for uid in [*docs_build.REQUIRED_API_PAGES, "Terminal", "CommandArg"]:
+            self.write(f"licensed/api/{uid}.md", f"# {uid}".encode())
+        self.write("licensed/media/revision", sha.encode())
+        from test_media_frames import sample
+
+        # Tiny, distinct RGB files exercise the actual decoder and duplicate check.
+        sizes = {name: (i, 1) for i, name in enumerate(docs_build.media_frames.expected("docs"), 1)}
+        for frame, dimensions in sizes.items():
+            self.write("licensed/media/" + frame, sample(*dimensions))
+        self.write("Documentation~/images/captures/m/S1.png", b"out of date")
+
+        def render(command: list[str], *, cwd: Path, check: bool) -> None:
+            self.assertEqual(command[0], "uv")
+            self.render_site(command, cwd=cwd, check=check)
+            shutil.copytree(self.guides / "images", self.obj / "_site/images")
+
+        with (
+            patch.object(docs_build.subprocess, "check_output", return_value=sha),
+            patch.object(docs_build.subprocess, "run", side_effect=render) as run,
+            patch.object(docs_build.media_frames, "expected", return_value=sizes),
+        ):
+            docs_build.build(self.docs, guides_only=False, graphics=inputs)
+            self.assertEqual(run.call_count, 1)
+            site = self.obj / "_site"
+            self.assertEqual((site / "images/captures/revision").read_text().strip(), sha)
+            self.assertEqual((site / "images/captures/m/S1.png").read_bytes(), sample(*sizes["docs/m/S1.png"]))
+            self.assertEqual(len(list((site / "images/captures").rglob("*.png"))), 33)
+            self.assertEqual((self.guides / "api/Terminal.md").read_text(), "# Terminal")
+            self.assertFalse((self.guides / "api/ignored.js").exists())
+            self.assertIn("(api/CommandArg.md)", (self.guides / "guide.md").read_text())
+            for folder, message in (("api", "API revision"), ("media", "Capture revision")):
+                with self.subTest(folder=folder):
+                    self.write(f"licensed/{folder}/revision", b"bad")
+                    with self.assertRaisesRegex(ValueError, message):
+                        docs_build.build(self.docs, guides_only=False, graphics=inputs)
+                    self.write(f"licensed/{folder}/revision", sha.encode())
+            (inputs / "media/docs/l/E4.png").unlink()
+            with self.assertRaisesRegex(ValueError, "Capture missing"):
+                docs_build.build(self.docs, guides_only=False, graphics=inputs)
+            self.assertEqual(run.call_count, 1)
+
+    def test_pages_rejects_a_preview_missing_an_image_or_link(self) -> None:
+        from test_media_frames import sample
+
+        site = self.root / "published"
+        sha = "b" * 40
+        self.write("published/screenshots.html", b"<h1>Screenshots</h1>")
+        with self.assertRaisesRegex(ValueError, "gallery revision"):
+            docs_build.verify_pages(site, sha)
+        self.write("published/images/captures/revision", ("a" * 40).encode())
+        with self.assertRaisesRegex(ValueError, "gallery revision"):
+            docs_build.verify_pages(site, sha)
+        self.write("published/images/captures/revision", (sha + "\n").encode())
+        sizes = {name: (i, 1) for i, name in enumerate(docs_build.media_frames.expected("docs"), 1)}
+        links = []
+        for name, dimensions in sizes.items():
+            frame = "images/captures/" + name.removeprefix("docs/")
+            self.write("published/" + frame, sample(*dimensions))
+            links.append(f'<a href="{frame}">Open</a>')
+        with patch.object(docs_build.media_frames, "expected", return_value=sizes):
+            text = "".join(links)
+            page = site / "screenshots.html"
+            page.write_text(text, encoding="utf-8")
+            docs_build.verify_pages(site, sha)
+            page.write_text(text.replace("images/", "../images/", 1), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "gallery link"):
+                docs_build.verify_pages(site, sha)
+            page.write_text(text, encoding="utf-8")
+            missing = site / "images/captures/l/E4.png"
+            missing.unlink()
+            with self.assertRaisesRegex(ValueError, "l/E4.png"):
+                docs_build.verify_pages(site, sha)
+            missing.write_bytes(b"partial")
+            with self.assertRaisesRegex(ValueError, "l/E4.png"):
+                docs_build.verify_pages(site, sha)
+
+    def test_graphics_site_cannot_fall_back_to_a_guide_preview(self) -> None:
+        with self.assertRaisesRegex(ValueError, "API"):
+            docs_build.build(self.docs, guides_only=True, graphics=self.root)
 
     def test_preview_keeps_sample_bytes_and_prefers_pinned_images(self) -> None:
         self.write("tooling~/docs/obj/_site/stale.html", b"stale")
@@ -303,8 +422,16 @@ class DocsBuildTests(unittest.TestCase):
         for name in ("Stale.md", "manifest.json", "public", "Terminal.html"):
             self.assertFalse((api / name).exists(), name)
 
+    def test_home_uses_the_new_unity_frame_only_in_builds_with_a_gallery(self) -> None:
+        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [], "extra": {"other": True}}
+        api_nav.on_config(config)
+        self.assertEqual(config["extra"], {"other": True, "unity_gallery": False})
+        self.write("tooling~/docs/obj/guides/images/captures/m/S1.png", b"published")
+        api_nav.on_config(config)
+        self.assertEqual(config["extra"], {"other": True, "unity_gallery": True})
+
     def test_api_navigation_keeps_namespaces_and_nested_types_together(self) -> None:
-        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [{"API": "api/index.md"}]}
+        config: api_nav.SiteConfig = {"docs_dir": str(self.guides), "nav": [{"API": "api/index.md"}], "extra": {}}
         api_nav.on_config(config)
         self.assertEqual(config["nav"], [{"API": "api/index.md"}])
         prefix = "WallstopStudios.DxCommandTerminal."
@@ -375,6 +502,21 @@ class PublishedGuideTests(unittest.TestCase):
     guides = root / "Documentation~"
     runtime = root / "Runtime/CommandTerminal"
 
+    def test_demo_offers_each_dx_theme_and_uses_defined_roles(self) -> None:
+        styles = (self.root / "Styles/Themes/DxThemes.uss").read_text(encoding="utf-8-sig")
+        template = (self.root / "tooling~/docs/overrides/main.html").read_text(encoding="utf-8")
+        home = (self.guides / "assets/home.css").read_text(encoding="utf-8")
+        blocks = dict(re.findall(r"\.([\w-]+-theme)\s*\{([^}]+)\}", styles))
+        choices = re.findall(r'<option value="([\w-]+-theme)">', template)
+        roles = set(re.findall(r"var\((--dxt-[\w-]+)\)", home))
+        self.assertIn("--dxt-accent", roles)
+        self.assertIn("dx-dark-theme", choices)
+        self.assertCountEqual(blocks.keys(), choices)
+        for name, block in blocks.items():
+            with self.subTest(theme=name):
+                declared = set(re.findall(r"(--dxt-[\w-]+)\s*:", block))
+                self.assertFalse(roles - declared, f"Missing theme roles in {name}")
+
     def test_gallery_titles_identify_each_screenshot(self) -> None:
         catalog = self.root / "tooling~/scripts/t11/scenario-catalog.json"
         entries = json.loads(catalog.read_text(encoding="utf-8"))["scenarios"]
@@ -390,6 +532,18 @@ class PublishedGuideTests(unittest.TestCase):
                 titles.append(title)
         self.assertTrue(titles)
         self.assertEqual(len(titles), len(set(titles)))
+
+    def test_homepage_example_has_one_copy_control(self) -> None:
+        template = (self.root / "tooling~/docs/overrides/main.html").read_text(encoding="utf-8")
+        self.assertEqual(template.count('id="copy-code"'), 1)
+        # Without no-copy, Material inserts another button before the example.
+        self.assertRegex(template, r'<pre [^>]*class="no-copy"[^>]*>\s*<code id="dx-source">')
+
+    def test_homepage_names_the_command_field_and_focusable_example(self) -> None:
+        template = (self.root / "tooling~/docs/overrides/main.html").read_text(encoding="utf-8")
+        self.assertIn('<label for="dx-input" aria-hidden="true">', template)
+        self.assertRegex(template, r'<input id="dx-input" [^>]*aria-label="Example command"')
+        self.assertRegex(template, r'<pre [^>]*tabindex="0" role="region" aria-label="C# example"')
 
     def test_guide_scripts_load_together(self) -> None:
         config = (self.root / "tooling~/docs/mkdocs.yml").read_text(encoding="utf-8")

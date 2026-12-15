@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -186,12 +187,41 @@ def api_markdown(page: Path) -> str:
     return "\n\n".join(result) + "\n"
 
 
-def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple[int, int]:
+def changelog_markdown(source: str) -> str:
+    # MkDocs numbers repeated headings by position. Keep the published fragments when
+    # releases move down the page. Both old Changed groups now point to the same notes.
+    published = {
+        "1.0.2": {"Added": "added_1", "Changed": "changed_2", "Fixed": "fixed_1"},
+        "1.0.1": {"Added": "added_2", "Changed": "changed_3", "Fixed": "fixed_2"},
+        "1.0.0-rc25.0": {"Added": "added_3", "Changed": "changed_4", "Removed": "removed", "Fixed": "fixed_3"},
+    }
+    grouped = "1.1.0" if re.search(r"^## \[1\.1\.0\] - ", source, re.MULTILINE) else "Unreleased"
+    release = ""
+    lines = source.replace("](Documentation~/", "](").split("\n")
+    for index, line in enumerate(lines):
+        if match := re.fullmatch(r"## (Unreleased|\[[0-9][\w.+-]*\])(?: - .+)?", line):
+            release = match[1].strip("[]")
+        elif release and (group := re.fullmatch(r"### (Added|Changed|Deprecated|Fixed|Removed|Security)", line)):
+            title = group[1]
+            if release == grouped and title == "Changed":
+                lines[index] = '### Changed <span id="changed_1"></span> { #changed }'
+            elif anchor := published.get(release, {}).get(title):
+                lines[index] = f"{line} {{ #{anchor} }}"
+            elif release != grouped:
+                lines[index] = f"{line} {{ #{release.lower()}-{title.lower()} }}"
+    return "\n".join(lines)
+
+
+def stage_guides(
+    repo_root: Path, docs_dir: Path, *, guides_only: bool, licensed_api: Path | None = None
+) -> tuple[int, int]:
     guides = docs_dir / "obj/guides"
     remove_tree(guides)
     samples = guides / "samples"
     samples.mkdir(parents=True)
     shutil.copytree(repo_root / "Documentation~" / "assets", guides / "assets")
+    # The four Unity themes use CSS custom properties. Serve the same declarations to the demo.
+    shutil.copyfile(repo_root / "Styles/Themes/DxThemes.uss", guides / "assets/demo-themes.css")
     for family, files in (
         ("IBM_Plex_Sans", ("IBMPlexSans-Regular.ttf", "IBMPlexSans-SemiBold.ttf")),
         ("JetBrains_Mono", ("static/JetBrainsMono-Regular.ttf", "static/JetBrainsMono-Bold.ttf")),
@@ -202,7 +232,7 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
             shutil.copyfile(repo_root / "Fonts" / family / filename, folder / Path(filename).name)
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8")
     (guides / "changelog.md").write_text(
-        changelog.replace("](Documentation~/", "]("), encoding="utf-8"
+        changelog_markdown(changelog), encoding="utf-8"
     )
     sample_sources = sorted((repo_root / "Samples~/TerminalCommands").glob("*.cs"))
     for file in sample_sources:
@@ -220,14 +250,20 @@ def stage_guides(repo_root: Path, docs_dir: Path, *, guides_only: bool) -> tuple
             "(https://github.com/Ambiguous-Interactive/DxTerminal/tree/master/Runtime)",
         ))
     else:
-        rendered = docs_dir / "obj/docfx"
-        remove_tree(rendered)
-        subprocess.run(["dotnet", "docfx", "build", "docfx.json"], cwd=docs_dir, check=True)
-        # Leave the second theme and absolute checkout paths in DocFX's scratch tree.
-        shutil.copyfile(rendered / "xrefmap.yml", api / "xrefmap.yml")
-        for page in sorted(rendered.glob("*.html")):
-            if page.name != "toc.html":
-                (api / (page.stem + ".md")).write_text(api_markdown(page), encoding="utf-8")
+        if licensed_api is not None:
+            shutil.copyfile(licensed_api / "xrefmap.yml", api / "xrefmap.yml")
+            for page in licensed_api.glob("*.md"):
+                if page.name != "index.md":
+                    shutil.copyfile(page, api / page.name)
+        else:
+            rendered = docs_dir / "obj/docfx"
+            remove_tree(rendered)
+            subprocess.run(["dotnet", "docfx", "build", "docfx.json"], cwd=docs_dir, check=True)
+            # Leave the second theme and absolute checkout paths in DocFX's scratch tree.
+            shutil.copyfile(rendered / "xrefmap.yml", api / "xrefmap.yml")
+            for page in sorted(rendered.glob("*.html")):
+                if page.name != "toc.html":
+                    (api / (page.stem + ".md")).write_text(api_markdown(page), encoding="utf-8")
         index.extend((
             "Search for a type or method such as `RunCommand`. Open a result to see",
             "its C# signature and a link you can share with your team.",
@@ -315,6 +351,7 @@ EDITOR_VIEWS = {
 def stage_publication(source: Path, images: Path) -> tuple[list[str], int]:
     """Keep game and Editor captures separate from the historic renderer baselines."""
     if not source.exists():
+        print("[docs] Preview with reference images. A Pages deployment requires the Unity gallery.")
         return [], 0
     expected = {Path(name).relative_to("docs"): size for name, size in media_frames.expected("docs").items()}
     if {path.stem for path in expected} != set(GAME_VIEWS) | set(EDITOR_VIEWS):
@@ -479,18 +516,36 @@ def check_guides(docs_dir: Path) -> None:
         build(preview, guides_only=True, repo_root=docs_dir.parents[1])
 
 
-def build(docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None) -> None:
+def build(
+    docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None, graphics: Path | None = None
+) -> None:
     if repo_root is None:
         repo_root = docs_dir.parents[1]
-    if not guides_only:
+    publication = repo_root / "Documentation~/images/captures"
+    licensed_api = None
+    revision = ""
+    if graphics is not None:
+        if guides_only:
+            raise ValueError("A graphics build requires the full API")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_root, text=True).strip()
+        licensed_api = graphics / "api"
+        receipt = licensed_api / "revision"
+        if not receipt.is_file() or receipt.read_text(encoding="ascii").strip() != revision:
+            raise ValueError(f"API revision must match {revision}")
+        media_frames.verify(graphics / "media", "docs", revision)
+        publication = graphics / "media/docs"
+        mode = f"licensed API and Unity captures from {revision}"
+    elif guides_only:
+        mode = "guides-only"
+    else:
         subprocess.run(["dotnet", "tool", "restore"], cwd=repo_root, check=True)
-    mode = "guides-only" if guides_only else f"{build_api(docs_dir)} reference DLLs"
-    guides, samples = stage_guides(repo_root, docs_dir, guides_only=guides_only)
+        mode = f"{build_api(docs_dir)} reference DLLs"
+    guides, samples = stage_guides(repo_root, docs_dir, guides_only=guides_only, licensed_api=licensed_api)
     screenshots, negatives = generate_screenshots(
         repo_root / "tooling~/scripts/t11",
         repo_root / "Tests/Runtime/Capture/Baselines~",
         docs_dir / "obj/guides",
-        publication=repo_root / "Documentation~/images/captures",
+        publication=publication,
     )
     site = docs_dir / "obj/_site"
     remove_tree(site)
@@ -506,6 +561,13 @@ def build(docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None) -
         for uid in REQUIRED_API_PAGES:
             if not (site / f"api/{uid}.html").is_file():
                 raise ValueError(f"Published API is missing {uid}.html")
+    if graphics is not None:
+        published = site / "images/captures"
+        for name in media_frames.expected("docs"):
+            path = Path(name).relative_to("docs")
+            if (published / path).read_bytes() != (publication / path).read_bytes():
+                raise ValueError(f"Published frame changed: {name}")
+        (published / "revision").write_text(revision + "\n", encoding="ascii")
     pages = sum(1 for _ in site.glob("*.html"))
     try:
         display_path = os.path.relpath(site)
@@ -518,17 +580,54 @@ def build(docs_dir: Path, guides_only: bool, *, repo_root: Path | None = None) -
     )
 
 
+class GalleryLinks(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.links.add(href)
+
+
+def verify_pages(site: Path, revision: str) -> None:
+    """Check the downloaded site before publishing. A valid guide preview can omit the gallery."""
+    receipt = site / "images/captures/revision"
+    if not receipt.is_file() or receipt.read_text(encoding="ascii").strip() != revision:
+        raise ValueError(f"The gallery revision must match {revision}. Run Unity Tests with capture_graphics.")
+    # The gallery lives at screenshots.html, beside the images directory.
+    gallery = GalleryLinks()
+    gallery.feed((site / "screenshots.html").read_text(encoding="utf-8"))
+    gallery.close()
+    for name, dimensions in media_frames.expected("docs").items():
+        path = "images/captures/" + name.removeprefix("docs/")
+        if path not in gallery.links:
+            raise ValueError(f"Missing gallery link to {path}")
+        try:
+            media_frames.pixels((site / path).read_bytes(), dimensions)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"Invalid gallery image {path}: {error}") from error
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--guides-only", action="store_true", help="build the preview without API extraction")
     mode.add_argument("--check-guides", action="store_true", help="check the guides in a temporary directory")
+    mode.add_argument("--from-graphics", type=Path, help="combine the api and media folders from one Unity run")
+    mode.add_argument("--verify-pages", type=Path, help="check a downloaded Pages gallery against this commit")
     args = parser.parse_args()
     try:
-        if args.check_guides:
+        if args.verify_pages is not None:
+            revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=DOCS_DIR, text=True).strip()
+            verify_pages(args.verify_pages, revision)
+            print(f"[docs] Verified the Unity gallery for {revision}")
+        elif args.check_guides:
             check_guides(DOCS_DIR)
         else:
-            build(DOCS_DIR, args.guides_only)
+            build(DOCS_DIR, args.guides_only, graphics=args.from_graphics)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"[docs] {error}", file=sys.stderr)
         return 1

@@ -12,6 +12,7 @@
   {% if page and page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url | e }}">{% endif %}
   {% if page and page.is_homepage %}
     <link rel="preload" href="assets/fonts/Space_Grotesk/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="stylesheet" href="assets/demo-themes.css">
     <script type="module" src="assets/demo.js"></script>
   {% elif page and page.file.src_uri == "screenshots.md" %}
     <link rel="stylesheet" href="assets/captures.css">
@@ -53,11 +54,21 @@
             <button type="button" data-pane="actions" aria-controls="dx-actions" aria-pressed="false">Actions</button>
             <button type="button" data-pane="watches" aria-controls="dx-watches" aria-pressed="false">Watches</button>
           </div>
-          <span class="dx-tag">Browser demo</span>
+          <span class="dx-tag"><span>Browser </span>demo</span>
+          <label class="dx-paint" title="Preview a terminal theme" hidden>
+            {% include ".icons/material/palette-outline.svg" %}
+            <select id="dx-demo-theme" aria-label="Demo theme">
+              <option value="">Match page</option>
+              <option value="dx-dark-theme">Dx Dark</option>
+              <option value="dx-paper-theme">Dx Paper</option>
+              <option value="phosphor-theme">Phosphor</option>
+              <option value="dx-high-contrast-theme">Dx High Contrast</option>
+            </select>
+          </label>
         </div>
         <div id="dx-console">
           <div id="dx-log" role="log" tabindex="0" aria-label="Command results">
-            <div><time>12:34:56</time><span>·</span><span>Scene “Arena_02” loaded in 412 ms</span></div>
+            <div><time>12:34:56</time><span>·</span><span>Scene “Arena_02” loaded in 412&nbsp;ms</span></div>
             <div class="dx-request"><time>12:34:57</time><span>›</span><span>spawn <b>goblin</b> <em>3</em></span></div>
             <div><time>12:34:57</time><span>·</span><span>Spawned 3 × goblin</span></div>
             <div class="dx-warning"><time>12:34:58</time><span>▲</span><span>Ally health is low</span></div>
@@ -66,7 +77,7 @@
           </div>
           <div id="dx-hint"><b>heal</b> amount:<em>int 1–100</em> [target:<b>self | ally | enemy</b>]</div>
           <form id="dx-prompt" autocomplete="off">
-            <label for="dx-input" aria-label="Example command">›</label>
+            <label for="dx-input" aria-hidden="true">›</label>
             <input id="dx-input" value="heal 50 ally" maxlength="100" aria-label="Example command" spellcheck="false" autocapitalize="off" aria-describedby="dx-hint">
             <button type="submit">Run <span aria-hidden="true">↵</span></button>
           </form>
@@ -79,6 +90,7 @@
               <option>self</option><option selected>ally</option><option>enemy</option>
             </select>
           </label>
+          <output id="dx-preview" for="heal-amount heal-target" aria-label="Command preview"></output>
           <button type="submit">Run heal</button>
         </form>
         <div id="dx-watches" hidden>
@@ -107,20 +119,20 @@
     </div>
     <div class="dx-code">
       <div class="dx-code-title"><span>CheatCommands.cs</span><span class="dx-feedback" role="status"></span><button type="button" id="copy-code">Copy C#</button></div>
-      <pre tabindex="0" aria-label="C# example"><code id="dx-source"><span><i>using</i> WallstopStudios.<wbr>DxCommandTerminal.<wbr>Attributes;</span>
+      <pre class="no-copy" tabindex="0" role="region" aria-label="C# example"><code id="dx-source"><span><i>using</i> WallstopStudios.<wbr>DxCommandTerminal.<wbr>Attributes;</span>
 <span><i>using</i> WallstopStudios.<wbr>DxCommandTerminal.<wbr>Backend;</span>
 
 <span><i>public static class</i> <b>CheatCommands</b></span>
 {
-<span class="dx-member">    [<b>RegisterCommand</b>(<u>"heal"</u>, <span>Help = <u>"Heals a target"</u>,</span></span>
-<span class="dx-body">        Group = <u>"Cheats"</u>, <span>Tier = <b>CommandTier</b>.Tester)]</span></span>
-<span class="dx-member">    <i>public static void</i> <strong>Heal</strong>(</span>
-<span class="dx-body">        [<b>Arg</b>(Min = <em>1</em>, Max = <em>100</em>)] <span><i>int</i> amount,</span></span>
-<span class="dx-body">        [<b>Arg</b>(Choices = <i>new</i>[] { <u>"self"</u>, <u>"ally"</u>, <u>"enemy"</u> })]</span>
-<span class="dx-body">        <i>string</i> target = <u>"self"</u>)</span>
-<span class="dx-member">    {</span>
-<span class="dx-body">        Terminal.Log(<span><u>"Healed {0} for {1} HP."</u>,</span> <span>target, amount);</span></span>
-<span class="dx-member">    }</span>
+<span class="dx-member"><span class="dx-indent">    </span>[<b>RegisterCommand</b>(<u>"heal"</u>, <span>Help = <u>"Heals a target"</u>,</span></span>
+<span class="dx-body"><span class="dx-indent">        </span>Group = <u>"Cheats"</u>, <span>Tier = <b>CommandTier</b>.Tester)]</span></span>
+<span class="dx-member"><span class="dx-indent">    </span><i>public static void</i> <strong>Heal</strong>(</span>
+<span class="dx-body"><span class="dx-indent">        </span>[<b>Arg</b>(Min = <em>1</em>, Max = <em>100</em>)] <span><i>int</i> amount,</span></span>
+<span class="dx-body"><span class="dx-indent">        </span>[<b>Arg</b>(Choices = <i>new</i>[] { <u>"self"</u>, <u>"ally"</u>, <u>"enemy"</u> })]</span>
+<span class="dx-body"><span class="dx-indent">        </span><i>string</i> target = <u>"self"</u>)</span>
+<span class="dx-member"><span class="dx-indent">    </span>{</span>
+<span class="dx-body"><span class="dx-indent">        </span>Terminal.Log(<span><u>"Healed {0} for {1} HP."</u>,</span> <span>target, amount);</span></span>
+<span class="dx-member"><span class="dx-indent">    </span>}</span>
 }</code></pre>
       <div class="dx-result"><span>› heal 50 ally</span> Healed ally for 50 HP.</div>
     </div>
@@ -129,9 +141,14 @@
     <div>
       <div class="dx-eyebrow">02 · In Unity</div>
       <h2>See what happened.</h2>
-      <p>Find a message in the log. Hide a severity, collapse repeats, or select the exact text you want to share.</p>
-      <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
+      <p>Open an error to see which line of code reported it. Copy the message or include the stack trace.</p>
+      <div class="dx-related">
+        <a href="screenshots.html">Browse Unity screenshots <span aria-hidden="true">→</span></a>
+        <a href="theming.html">Explore themes and text sizes <span aria-hidden="true">→</span></a>
+      </div>
     </div>
+    {% set gallery = config.extra.unity_gallery %}
+    {% set frame = "images/captures/m/S1.png" if gallery else "assets/terminal.png" %}
     <figure class="dx-viewer">
       <figcaption>
         <div class="dx-tabs" role="group" aria-label="Unity capture detail" hidden>
@@ -139,10 +156,14 @@
           <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="log" aria-label="Log detail">Log</button>
           <button type="button" aria-pressed="false" aria-controls="dx-shot" data-view="prompt">Prompt</button>
         </div>
-        <a href="assets/terminal.png">Full image <span aria-hidden="true">↗</span></a>
+        <a href="{{ frame }}">Full image <span aria-hidden="true">↗</span></a>
       </figcaption>
       <div id="dx-shot" class="dx-shot" role="region" aria-label="Unity capture">
-        <img loading="lazy" src="assets/terminal.png" width="1280" height="720" alt="Dx Dark in Unity showing a spawn command, a navigation warning and a script error">
+        {% if gallery %}
+        <img loading="lazy" src="{{ frame }}" data-log-x="130" data-log-y="248" width="1600" height="900" alt="Dx Dark in Unity with a spawn command, a navigation warning and a stack trace for a missing enemy target">
+        {% else %}
+        <img loading="lazy" src="{{ frame }}" data-log-x="98" data-log-y="138" width="1280" height="720" alt="Dx Dark in Unity showing a spawn command, a navigation warning and a script error">
+        {% endif %}
       </div>
     </figure>
   </section>
