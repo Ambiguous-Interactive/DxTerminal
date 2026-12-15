@@ -13,6 +13,15 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Editor
 
     public sealed class TerminalSetupWindowTests
     {
+        [InitializeOnLoadMethod]
+        private static void RegisterSetupCapture()
+        {
+            Runtime.TerminalMediaCaptureTests.RegisterSetupWindow<TerminalSetupWindow>(window =>
+            {
+                window.CreateGUI();
+            });
+        }
+
         [Test]
         public void TheSetupCommandAppliesTheWindowChoicesBeforeTheWindowCloses()
         {

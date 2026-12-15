@@ -9,28 +9,26 @@ from unittest.mock import patch
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from t11.comparator import png_chunk as chunk
 from unity import media_frames as media, package_tests as runner
 
 
-def sample(width: int, height: int, *, color: int = 2, seed: int = 0) -> bytes:
-    def chunk(kind: bytes, payload: bytes) -> bytes:
-        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
-
-    pixels = (b"\0" + bytes((seed + i) % 256 for i in range(3 * width))) * height
+def sample(width: int, height: int, *, color: int = 2, up: bool = False) -> bytes:
+    first = b"\0" + bytes(i % 256 for i in range(3 * width))
+    pixels = first + (b"\2" + bytes(3 * width) if up else first) * (height - 1)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
 class FrameTests(unittest.TestCase):
-    def test_identical_capture_for_two_states_needs_a_recapture(self) -> None:
+    def test_duplicate_pixels_with_different_row_filters_need_a_recapture(self) -> None:
         with TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "revision").write_text("a" * 40, encoding="ascii")
             source = root / "docs/s"
             source.mkdir(parents=True)
-            data = sample(1600, 900)
-            (source / "S1.png").write_bytes(data)
-            (source / "S2.png").write_bytes(data)
+            (source / "S1.png").write_bytes(sample(1600, 900))
+            (source / "S2.png").write_bytes(sample(1600, 900, up=True))
             with self.assertRaisesRegex(ValueError, "S2.png.*S1.png"):
                 media.verify(root, "docs", "a" * 40)
 
@@ -56,7 +54,7 @@ class FrameTests(unittest.TestCase):
         data = sample(2, 2)
         self.assertEqual(media.pixels(data, (2, 2)), (b"\x00\x00\x01\x02\x03\x04\x05" * 2))
         for broken in (b"", data[:-1], data + b"x", data[:-9] + b"\xff" + data[-8:],
-                       sample(2, 2, color=6), sample(2, 2, color=3), sample(1, 2)):
+                       data[:33] + chunk(b"tRNS", bytes(6)) + data[33:], sample(2, 2, color=6), sample(2, 2, color=3), sample(1, 2)):
             with self.subTest(length=len(broken)), self.assertRaises(ValueError):
                 media.pixels(broken, (2, 2))
 

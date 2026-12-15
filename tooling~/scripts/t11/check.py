@@ -32,7 +32,7 @@ class PngPayload:
     compressed: bytes
 
 
-def png_payload(data: bytes) -> PngPayload:
+def png_payload(data: bytes, *, opaque_rgb: bool = False) -> PngPayload:
     if not data.startswith(PNG_SIGNATURE):
         raise ValueError("bad signature")
 
@@ -73,6 +73,10 @@ def png_payload(data: bytes) -> PngPayload:
                 raise ValueError(f"unsupported color type {color_type}")
             dimensions = width, height
             channels = PNG_CHANNELS[color_type]
+            if opaque_rgb and channels != 3:
+                raise ValueError("expected 24-bit RGB")
+        elif opaque_rgb and kind in (b"tRNS", b"PLTE"):
+            raise ValueError("unexpected transparency or palette in an RGB capture")
         elif kind == b"PLTE":
             if dimensions is None or compressed or seen_palette:
                 raise ValueError("PLTE may appear once between IHDR and IDAT")

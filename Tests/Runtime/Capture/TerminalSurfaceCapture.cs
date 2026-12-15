@@ -257,7 +257,14 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 + $"#{actualPixel.r:X2}{actualPixel.g:X2}{actualPixel.b:X2}";
         }
 
-        internal static CapturedFrame CaptureFrame(RenderTexture target, VisualElement contentRoot, string pngOutputPath, Rect? metricsRegion, bool keepPixels)
+        internal static CapturedFrame CaptureFrame(
+            RenderTexture target,
+            VisualElement contentRoot,
+            string pngOutputPath,
+            Rect? metricsRegion,
+            bool keepPixels,
+            Action beforeReadback = null
+        )
         {
             if (target == null)
             {
@@ -285,6 +292,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 }
 
                 readback = new Texture2D(target.width, target.height, TextureFormat.RGB24, false, false) { name = "T4CaptureReadback", hideFlags = HideFlags.HideAndDontSave };
+                beforeReadback?.Invoke();
                 readback.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
                 readback.Apply(false, false);
 
