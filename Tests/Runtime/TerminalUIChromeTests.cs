@@ -790,7 +790,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             };
             foreach (string path in paths)
             {
-                Font face = LoadAsset<Font>("Fonts/" + path + ".ttf");
+                Font face = LoadAsset<Font>($"Fonts/{path}.ttf");
                 Assert.That(face != null, Is.True, path);
                 Assert.That(pack.Fonts, Does.Contain(face), path);
                 Assert.That(face.HasCharacter('A'), Is.True, path);
