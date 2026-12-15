@@ -22,6 +22,32 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
             _shell.ClearAllCommands();
         }
 
+        [TestCase("BuiltInCommands", "Built\u200BIn\u200BCommands")]
+        [TestCase("BakeTests+GUICommands", "Bake\u200BTests+\u200BGUI\u200BCommands")]
+        [TestCase("UI2DTools", "UI2D\u200BTools")]
+        [TestCase("spawnNPC", "spawn\u200BNPC")]
+        [TestCase("Level2Tools", "Level2\u200BTools")]
+        [TestCase("ÉclairBleu", "Éclair\u200BBleu")]
+        public void SidebarSuggestsWordBreaksWithoutChangingTheGroup(string name, string expected)
+        {
+            ActionGroup group = new(name, new List<ActionCard>(), isRecent: false);
+            Assert.That(group.LabelText(), Is.EqualTo(expected));
+            Assert.That(group.Name, Is.SameAs(name));
+        }
+
+        [TestCase("Recent runs")]
+        [TestCase("UI")]
+        [TestCase("Area 51")]
+        [TestCase("HUD 3D")]
+        [TestCase("C++")]
+        [TestCase("Équipe 👋")]
+        [TestCase("First\u200BAid")]
+        public void SidebarReusesNamesWithoutWordBreaks(string name)
+        {
+            ActionGroup group = new(name, new List<ActionCard>(), isRecent: false);
+            Assert.That(group.LabelText(), Is.SameAs(name));
+        }
+
         [Test]
         public void BuildGroupsSortsGroupsRespectsHideFromActionsAndFlattensSubcommands()
         {

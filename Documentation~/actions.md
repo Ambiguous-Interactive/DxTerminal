@@ -39,6 +39,8 @@ The command now appears under **Combat**. Its audience is Tester or Developer. `
 Use a short help sentence that explains the effect. Give optional arguments sensible defaults. Avoid putting information the user needs to keep private in a command line or an
 example. The terminal can retain the line in history.
 
+Use a short group name for phones. On narrow screens, the action count appears below the name. A name like `LevelTools` can wrap before `Tools`.
+
 ## Reuse a command
 
 **Recent** holds up to four entries. If your project has a group named **Recent**, look for **Recent runs** at the top of the sidebar. To repeat a specific line or edit part of it,

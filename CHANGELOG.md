@@ -32,7 +32,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Changed
 
-- Show action counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243))
+- Wrap long group names between words in Actions. Show counts beside each group on wide screens and below the name on narrow screens ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Group project defaults and settings assets into sections that fit a narrow Inspector ([#239](https://github.com/Ambiguous-Interactive/DxTerminal/issues/239)).
 - Update Cousine, Roboto Mono and Roboto Condensed to SIL Open Font License releases and include a license index for all fonts ([#248](https://github.com/Ambiguous-Interactive/DxTerminal/issues/248)).
 - Exclude attributed commands without a Player context from player catalogs and linker preservation ([#246](https://github.com/Ambiguous-Interactive/DxTerminal/issues/246)).

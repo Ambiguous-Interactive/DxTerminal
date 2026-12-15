@@ -2612,8 +2612,9 @@
 }
 
 .terminal-root--narrow .terminal-actions-sidebar {
-    width: 32%;
+    width: 37%;
     min-width: 128px;
+    max-width: 160px;
     margin-right: 4px;
     padding-right: 4px;
 }

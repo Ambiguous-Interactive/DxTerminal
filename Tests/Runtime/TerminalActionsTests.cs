@@ -692,7 +692,13 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
                 Submit(root.Q<Button>("TerminalActionsTab"));
                 yield return Settle();
                 ScrollView groups = root.Q<ScrollView>("ActionsGroupSidebar");
-                Assert.That(groups.Q<Button>("ActionGroup-" + longName), Is.Not.Null);
+                Button entry = groups.Q<Button>("ActionGroup-" + longName);
+                Assert.That(entry, Is.Not.Null);
+                Assert.That(entry.tooltip, Is.EqualTo($"{longName} (1)"));
+                Assert.That(entry.Q<Label>("ActionGroupName").text, Is.EqualTo("Checkpoint\u200BConfiguration\u200BCommands"));
+                Submit(entry);
+                yield return Settle();
+                Assert.That(root.Q("ActionCard-checkpoint-a"), Is.Not.Null);
                 foreach (int width in new[] { 1280, 480, 390, 300 })
                 {
                     panel.style.width = width;
