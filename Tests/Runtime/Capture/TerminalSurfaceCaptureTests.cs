@@ -479,6 +479,45 @@
             return Math.Max(red, Math.Max(green, blue));
         }
 
+        private static void AssertCommandInk(TerminalSurfaceCapture.CapturedFrame plain, TerminalSurfaceCapture.CapturedFrame hidden, Rect field, float panelWidth)
+        {
+            Assert.That(hidden.Width, Is.EqualTo(plain.Width));
+            Assert.That(hidden.Height, Is.EqualTo(plain.Height));
+            float scale = plain.Width / panelWidth;
+            int left = Mathf.Clamp(Mathf.FloorToInt(field.xMin * scale), 0, plain.Width);
+            int right = Mathf.Clamp(Mathf.CeilToInt(field.xMax * scale), 0, plain.Width);
+            int top = Mathf.Clamp(Mathf.FloorToInt(field.yMin * scale), 0, plain.Height);
+            int bottom = Mathf.Clamp(Mathf.CeilToInt(field.yMax * scale), 0, plain.Height);
+            int columns = 0;
+            for (int x = left; x < right; ++x)
+            {
+                for (int y = top; y < bottom; ++y)
+                {
+                    int index = (plain.Height - 1 - y) * plain.Width + x;
+                    Color32 backdrop = hidden.Pixels[index];
+                    int rgb = (backdrop.r << 16) | (backdrop.g << 8) | backdrop.b;
+                    if (MaxInvarianceChannelDelta < InkDelta(plain.Pixels[index], rgb))
+                    {
+                        ++columns;
+                        break;
+                    }
+                }
+            }
+            Assert.That(columns, Is.GreaterThanOrEqualTo(60), "A blinking caret or a change outside the field cannot stand in for native command text.");
+        }
+
+        private static Rect InkRegion(VisualElement row, VisualElement box, float pixelsPerPoint)
+        {
+            Rect rowBound = row.worldBound;
+            Rect boxBound = box.worldBound;
+            return Rect.MinMaxRect(boxBound.xMin * pixelsPerPoint, rowBound.yMin * pixelsPerPoint, boxBound.xMax * pixelsPerPoint, rowBound.yMax * pixelsPerPoint);
+        }
+
+        private static float NativeEchoFontSize(VisualElement row)
+        {
+            return TerminalUIChromeTests.NativeLogText(row).resolvedStyle.fontSize;
+        }
+
         private static string FormatInk(bool found, RectInt ink)
         {
             return found ? $"x {ink.xMin}-{ink.xMax - 1} y {ink.yMin}-{ink.yMax - 1}" : "none";
@@ -645,33 +684,6 @@
             }
         }
 #endif
-
-        private static void AssertCommandInk(TerminalSurfaceCapture.CapturedFrame plain, TerminalSurfaceCapture.CapturedFrame hidden, Rect field, float panelWidth)
-        {
-            Assert.That(hidden.Width, Is.EqualTo(plain.Width));
-            Assert.That(hidden.Height, Is.EqualTo(plain.Height));
-            float scale = plain.Width / panelWidth;
-            int left = Mathf.Clamp(Mathf.FloorToInt(field.xMin * scale), 0, plain.Width);
-            int right = Mathf.Clamp(Mathf.CeilToInt(field.xMax * scale), 0, plain.Width);
-            int top = Mathf.Clamp(Mathf.FloorToInt(field.yMin * scale), 0, plain.Height);
-            int bottom = Mathf.Clamp(Mathf.CeilToInt(field.yMax * scale), 0, plain.Height);
-            int columns = 0;
-            for (int x = left; x < right; ++x)
-            {
-                for (int y = top; y < bottom; ++y)
-                {
-                    int index = (plain.Height - 1 - y) * plain.Width + x;
-                    Color32 backdrop = hidden.Pixels[index];
-                    int rgb = (backdrop.r << 16) | (backdrop.g << 8) | backdrop.b;
-                    if (MaxInvarianceChannelDelta < InkDelta(plain.Pixels[index], rgb))
-                    {
-                        ++columns;
-                        break;
-                    }
-                }
-            }
-            Assert.That(columns, Is.GreaterThanOrEqualTo(60), "A blinking caret or a change outside the field cannot stand in for native command text.");
-        }
 
         [UnityTest]
         public IEnumerator CapturesHighlightedCommandInput()
@@ -1815,18 +1827,6 @@
             Assert.AreEqual("dx-dark-theme", _terminal.CurrentTheme);
         }
 #endif
-
-        private static Rect InkRegion(VisualElement row, VisualElement box, float pixelsPerPoint)
-        {
-            Rect rowBound = row.worldBound;
-            Rect boxBound = box.worldBound;
-            return Rect.MinMaxRect(boxBound.xMin * pixelsPerPoint, rowBound.yMin * pixelsPerPoint, boxBound.xMax * pixelsPerPoint, rowBound.yMax * pixelsPerPoint);
-        }
-
-        private static float NativeEchoFontSize(VisualElement row)
-        {
-            return TerminalUIChromeTests.NativeLogText(row).resolvedStyle.fontSize;
-        }
 
         /*
             Light/dark scenario coverage: one run per theme from the shipped
