@@ -477,6 +477,8 @@
         private readonly CommandInputHighlight.Palette _syntaxPalette = new();
         private CommandInputHighlight.Palette _classicEcho;
         private CommandInputHighlight.Palette _classicHelp;
+        private CommandInputHighlight.Palette _classicPreview;
+        private long _previewPaletteVersion;
         private readonly LegacyThemeStyles.LogColors _logColors = new();
         private readonly CommandSyntaxClassifier _echoClassifier = new();
         private readonly List<CommandSyntaxClassifier.CommandSyntaxSpan> _echoSpans = new();
@@ -2892,7 +2894,7 @@
             _watchesView?.SetVisible(showingWatches);
             if (showingActions)
             {
-                _actionsView?.RefreshIfNeeded(Terminal.Shell, CommandExecutionContext.Current, _syntaxPalette.Version);
+                _actionsView?.RefreshIfNeeded(Terminal.Shell, CommandExecutionContext.Current, _previewPaletteVersion);
             }
             else if (showingWatches)
             {
@@ -4429,7 +4431,7 @@
 
                 ResetAutoComplete();
                 _validationView?.Refresh(Terminal.Shell, string.Empty, open: false);
-                _actionsView?.RefreshIfNeeded(Terminal.Shell, CommandExecutionContext.Current, _syntaxPalette.Version);
+                _actionsView?.RefreshIfNeeded(Terminal.Shell, CommandExecutionContext.Current, _previewPaletteVersion);
                 if (moveFocus)
                 {
                     _actionsView?.FocusInitialControl();
@@ -4691,7 +4693,8 @@
             }
 
             _echoClassifier.Classify(line, Terminal.Shell, _echoSpans);
-            return _syntaxPalette.FormatEchoLine(line, _echoSpans, _commandInputHighlight?.MonoTag);
+            CommandInputHighlight.Palette palette = _logColors.IsClassic ? _classicPreview : _syntaxPalette;
+            return palette.FormatEchoLine(line, _echoSpans, _commandInputHighlight?.MonoTag);
         }
 
         private void SetupLogSearch(VisualElement header)
@@ -6473,8 +6476,19 @@
         {
             VisualElement root = (VisualElement)evt.currentTarget;
             root.EnableInClassList("terminal-root--light", evt.customStyle.TryGetValue(HeaderSurface, out Color surface) && 0.5f <= surface.grayscale);
+            bool wasClassic = _logColors.IsClassic;
             bool syntaxChanged = _syntaxPalette.Apply(evt.customStyle);
             bool logChanged = _logColors.Apply(evt.customStyle, _syntaxPalette.Ink, _syntaxPalette.MatchTint);
+            bool previewChanged = false;
+            if (_logColors.IsClassic)
+            {
+                _classicPreview ??= new CommandInputHighlight.Palette();
+                previewChanged = _classicPreview.ApplyClassic(LegacyThemeStyles.PreviewText(evt.customStyle, _syntaxPalette.Ink, _syntaxPalette.Error));
+            }
+            if (previewChanged || syntaxChanged || wasClassic != _logColors.IsClassic)
+            {
+                ++_previewPaletteVersion;
+            }
             if (logChanged || syntaxChanged)
             {
                 if (logChanged && _logColors.IsClassic)
