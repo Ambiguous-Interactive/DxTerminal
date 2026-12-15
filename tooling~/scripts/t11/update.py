@@ -5,9 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
-import re
 import shutil
 import stat
 import sys
@@ -20,13 +18,15 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 if __package__:
-    from .check import DEFAULT_STORE, REGISTRY, is_positive_integer, is_positive_number
+    from .capture_evidence import manifest_problems, read_capture_png
+    from .check import DEFAULT_STORE, REGISTRY, SCENARIO, reject_json_constant
     from .comparator import (
         BASELINE_STORE_VERSION, Index, Outcome, compare_scenario, decode_png, emit_comparison_artifacts,
         baseline_index_bytes, environment_key, provenance_of, read_baseline_index,
     )
 else:
-    from check import DEFAULT_STORE, REGISTRY, is_positive_integer, is_positive_number
+    from capture_evidence import manifest_problems, read_capture_png
+    from check import DEFAULT_STORE, REGISTRY, SCENARIO, reject_json_constant
     from comparator import (
         BASELINE_STORE_VERSION, Index, Outcome, compare_scenario, decode_png, emit_comparison_artifacts,
         baseline_index_bytes, environment_key, provenance_of, read_baseline_index,
@@ -34,7 +34,6 @@ else:
 
 DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[3] / ".artifacts/t11"
 MANIFEST_SUFFIX = ".manifest.json"
-SCENARIO = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 
 
 @dataclass(frozen=True)
@@ -111,55 +110,27 @@ def newest_manifests(root: Path, scenario_names: Sequence[str]) -> list[Candidat
 
 
 def capture_data(candidate: Candidate) -> Capture:
-    raw: object = json.loads(candidate.file.read_bytes())
+    raw: object = json.loads(candidate.file.read_bytes(), parse_constant=reject_json_constant)
     if not isinstance(raw, dict):
         raise ValueError("manifest is not a JSON object")
     if raw.get("scenario") != candidate.scenario:
         raise ValueError(f"manifest scenario {raw.get('scenario')!r} does not match its filename ({candidate.scenario})")
-    problems: list[str] = []
-    for name in ("capturedUtc", "unityVersion", "graphicsApi", "png"):
-        if not isinstance(raw.get(name), str) or not raw[name]:
-            problems.append(f"missing {name}")
-    for name in ("theme", "colorSpace"):
-        if not isinstance(raw.get(name), str) or not raw[name]:
-            problems.append(f"{name} must be a non-empty string")
-    if "font" not in raw or (raw["font"] is not None and (not isinstance(raw["font"], str) or not raw["font"])):
-        problems.append("font must be a non-empty string or null")
-    if not is_positive_number(raw.get("logicalScale")):
-        problems.append("environment logicalScale must be a finite positive number")
-    identity = provenance_of(raw)
-    width, height = identity.get("width"), identity.get("height")
-    if not is_positive_integer(width) or not is_positive_integer(height):
-        problems.append("resolution must record positive integer width/height")
-    metrics = raw.get("metrics")
-    distinct = metrics.get("distinctColors") if isinstance(metrics, dict) else None
-    fraction = metrics.get("backgroundFraction") if isinstance(metrics, dict) else None
-    png_bytes = metrics.get("pngBytes") if isinstance(metrics, dict) else None
-    valid_fraction = (
-        isinstance(fraction, (int, float)) and not isinstance(fraction, bool)
-        and 0 <= fraction <= 1 and math.isfinite(fraction)
-    )
-    if not is_positive_integer(distinct) or not valid_fraction or not is_positive_integer(png_bytes):
-        problems.append("metrics must record distinctColors, backgroundFraction, and pngBytes")
-    violations = raw.get("violations")
-    if not isinstance(violations, list):
-        problems.append("violations must be an array")
-    if raw.get("complete") is not True:
-        reason = "; ".join(map(str, violations)) if isinstance(violations, list) else ""
-        problems.append(f"capture incomplete: {reason or 'unknown'}")
-    elif violations:
-        problems.append("complete manifest must have no violations")
+    problems = manifest_problems(raw, expect_complete=True)
+    if raw.get("theme") is None:
+        problems.append("theme must be a non-empty string")
     if problems:
         raise ValueError("; ".join(problems))
 
-    assert isinstance(metrics, dict) and is_positive_integer(distinct) and isinstance(fraction, (int, float))
-    filename = raw["png"]
-    if filename in (".", "..") or "/" in filename or "\\" in filename or Path(filename).drive:
-        raise ValueError("manifest png must name a file beside its manifest")
-    png = (candidate.file.parent / filename).read_bytes()
+    identity = provenance_of(raw)
+    width, height = identity["width"], identity["height"]
+    metrics = raw["metrics"]
+    distinct, fraction = metrics["distinctColors"], metrics["backgroundFraction"]
+    png = read_capture_png(candidate.file, candidate.scenario)
     decoded = decode_png(png)
     if (decoded.width, decoded.height) != (width, height):
         raise ValueError("PNG dimensions do not match capture resolution")
+    if metrics["pngBytes"] != len(png):
+        raise ValueError("metrics.pngBytes does not match the file")
     normalized = CaptureMetrics(
         distinctColors=int(distinct), backgroundFraction=float(fraction),
         backgroundRgb=metrics.get("backgroundRgb"),

@@ -39,14 +39,17 @@ class Profiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"missing --unity-2021"):
             runner.resolve_legs(incomplete, matrix)
 
-    def test_only_unity_six_settle_uses_a_single_import_worker(self) -> None:
+    def test_limit_import_workers_during_unity_six_settle_and_play_mode_reload(self) -> None:
         for leg in load_matrix(runner.MATRIX).editors:
             with self.subTest(leg=leg.id), tempfile.TemporaryDirectory() as scratch:
                 root = Path(scratch)
                 phases = runner.unity_phases(root, root / "project", runner.Options(root / "package.unitypackage"), leg)
                 self.assertEqual([p.name for p in phases], ["import", "settle", "tests", "playmode-tests"])
                 for phase in phases:
-                    single = leg.id in ("unity-6", "unity-6-no-reload") and phase.name == "settle"
+                    single = (
+                        (phase.name == "settle" and leg.id in ("unity-6", "unity-6-no-reload"))
+                        or (phase.name == "playmode-tests" and leg.id == "unity-6")
+                    )
                     for flag in ("-desiredWorkerCount", "-standbyWorkerCount"):
                         self.assertEqual(phase.args.count(flag), int(single))
                         if single:

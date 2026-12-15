@@ -270,10 +270,9 @@ def unity_phases(directory: Path, project: Path, options: Options, leg: Leg) -> 
     }
     imported = logs / "import.log"
     settled = logs / "settle.log"
-    settle_args = settle_unity_args(project, settled)
-    if leg.family.startswith("6000."):
-        # Unity 6 can start another indexing worker as the short settle process exits.
-        settle_args.extend(["-desiredWorkerCount", "1", "-standbyWorkerCount", "1"])
+    # Unity 6 can start a second import worker during shutdown or the Play Mode domain reload.
+    worker_limit = ("-desiredWorkerCount", "1", "-standbyWorkerCount", "1") if leg.family.startswith("6000.") else ()
+    settle_args = [*settle_unity_args(project, settled), *worker_limit]
     phases = [
         Phase("import", import_unity_args(project, options.artifact, imported), imported),
         Phase("settle", settle_args, settled, SETTLE_PHASE_ENV),
@@ -282,7 +281,10 @@ def unity_phases(directory: Path, project: Path, options: Options, leg: Leg) -> 
         ("tests", "editmode", "results.xml"), ("playmode-tests", "playmode", "playmode-results.xml"),
     ):
         result, log = directory / file, logs / f"{name}.log"
-        phases.append(Phase(name, unity_test_args(project, result, log, platform), log, env, result))
+        args = unity_test_args(project, result, log, platform)
+        if platform == "playmode" and profile.domain_reload_enabled:
+            args.extend(worker_limit)
+        phases.append(Phase(name, args, log, env, result))
     return tuple(phases)
 
 

@@ -179,6 +179,12 @@ def create_project(project: Path, version: str, revision: str, *, graphics: bool
                     "package.json", "package.json.meta", "Samples~", *roots, *(s + ".meta" for s in roots)],
                    cwd=ROOT, check=True, timeout=90)
     with zipfile.ZipFile(archive) as source:
+        if graphics:
+            # git archive records its source commit in the ZIP comment. The disposable
+            # Unity project has no .git directory for the capture fixture to query.
+            if source.comment != revision.encode("ascii") or not re.fullmatch("[0-9a-f]{40}", revision):
+                raise ValueError(f"Capture source archive does not match commit {revision}")
+            (project / ".dxt-capture-revision").write_text(revision + "\n", encoding="ascii")
         source.extractall(package)
     runtime = package / "Tests/Runtime"
     if needs_panel_clipboard(version, graphics):
@@ -286,22 +292,30 @@ def retain_media(source: Path, target: Path, revision: str) -> int:
     return len(frames)
 
 
-def retain_captures(captures: Path, out: Path, version: str) -> None:
+def retain_captures(captures: Path, out: Path, version: str, revision: str) -> None:
     required = {
         "CapturesTerminalSmallSurface",
         "CapturesLightThemeSurface",
         "CapturesDarkThemeSurface",
     }
-    verified: set[str] = set()
+    manifests: list[Path] = []
     for file in captures.glob("*/*"):
         if file.suffix not in (".json", ".png") or not file.is_file():
             continue
         target = out / "captures" / file.relative_to(captures)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, target)
+        if file.name.endswith(".manifest.json"):
+            manifests.append(target)
+
+    # Preserve all PNGs and diagnostics even if the first manifest fails.
+    verified: set[str] = set()
+    for file in manifests:
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or data.get("revision") != revision:
+            raise ValueError(f"{file.name} must identify capture revision {revision}")
         scenario = file.name.removesuffix(".manifest.json")
-        if scenario in required and file.name.endswith(".manifest.json"):
-            data = json.loads(file.read_text(encoding="utf-8-sig"))
+        if scenario in required:
             png = file.with_name(scenario + ".png")
             if (data.get("scenario") == scenario and data.get("complete") is True and data.get("unityVersion") == version
                     and data.get("graphicsApi") not in ("Null", "", None) and data.get("png") == png.name
@@ -444,7 +458,7 @@ def main() -> int:
                     report["errors"].append(f"Publication frames: {exc}")
             if args.graphics:
                 try:
-                    retain_captures(package / ".artifacts/t4", out, args.version)
+                    retain_captures(package / ".artifacts/t4", out, args.version, revision)
                 except (OSError, ValueError) as exc:
                     report["errors"].append(str(exc))
             if args.t13:

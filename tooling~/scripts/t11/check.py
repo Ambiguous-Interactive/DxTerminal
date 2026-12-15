@@ -18,6 +18,7 @@ from typing import NoReturn, TypeGuard
 DEFAULT_STORE = Path(__file__).resolve().parents[3] / "Tests/Runtime/Capture/Baselines~"
 REGISTRY = Path(__file__).with_name("scenario-registry.json")
 BASELINE_STORE_VERSION = 1
+SCENARIO = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
 INFLATE_BLOCK_BYTES = 64 * 1024
@@ -162,10 +163,12 @@ def scale_key(scale: int | float) -> str:
 def check_environment(
     environment: dict[str, object], key: str, problems: list[str]
 ) -> tuple[int, int] | None:
+    if "pinned" in environment and not isinstance(environment["pinned"], bool):
+        problems.append("environment.pinned must be a boolean")
     key_parts: list[str] = []
     for field in ("unityVersion", "graphicsApi", "colorSpace"):
         value = environment.get(field)
-        if isinstance(value, str) and value:
+        if isinstance(value, str) and value.strip():
             key_parts.append(value)
         else:
             problems.append(f"environment.{field} must be a non-empty string")
@@ -194,6 +197,9 @@ def check_entry(
     directory: Path, name: str, entry: object, dimensions: tuple[int, int] | None,
     problems: list[str],
 ) -> bool:
+    if not SCENARIO.fullmatch(name):
+        problems.append(f"invalid scenario name: {name}")
+        return False
     if not isinstance(entry, dict):
         problems.append(f"{name}: entry is not an object")
         return False
@@ -203,7 +209,7 @@ def check_entry(
             problems.append(f"{name}: missing {field}")
     for field in ("theme", "font"):
         value = entry.get(field)
-        if field not in entry or (value is not None and (not isinstance(value, str) or not value)):
+        if field not in entry or (value is not None and (not isinstance(value, str) or not value.strip())):
             problems.append(f"{name}: {field} must be a non-empty string or null")
 
     filename = f"{name}.png"
@@ -249,7 +255,7 @@ def read_index(path: Path) -> tuple[dict[str, object], dict[str, object]]:
     if not isinstance(index, dict):
         raise ValueError("index must be a JSON object")
     version = index.get("version")
-    if not is_positive_integer(version) or version != BASELINE_STORE_VERSION:
+    if type(version) is not int or version != BASELINE_STORE_VERSION:
         raise ValueError(f"unsupported version {version!r}")
     environment = index.get("environment")
     if not isinstance(environment, dict):
