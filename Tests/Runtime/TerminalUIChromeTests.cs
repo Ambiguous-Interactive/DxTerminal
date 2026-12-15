@@ -607,6 +607,54 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
         }
 
         [UnityTest]
+        public IEnumerator TouchKeysAcceptPrimaryClicksWithModifiersLeftByTextComposition()
+        {
+            yield return SpawnOpenTerminal();
+            _terminal.narrowWindowBreakpoint = 10000;
+            Rect viewport = new(0, 0, 390, 640);
+            _terminal.ResetWindowIdempotent(viewport, viewport, viewport.size, new Rect(0, 0, 390, 240));
+            VisualElement row = _terminal._uiDocument.rootVisualElement.Q("TerminalTouchKeys");
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.childCount, Is.EqualTo(4));
+
+            Check(MouseButton.LeftMouse, EventModifiers.None, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Shift, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Control, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Shift | EventModifiers.Control, 1);
+            Check(MouseButton.LeftMouse, EventModifiers.Alt, 0);
+            Check(MouseButton.LeftMouse, EventModifiers.Command, 0);
+            Check(MouseButton.RightMouse, EventModifiers.None, 0);
+            Check(MouseButton.MiddleMouse, EventModifiers.Shift, 0);
+
+            void Check(MouseButton button, EventModifiers modifiers, int expected)
+            {
+                Event click = new()
+                {
+                    type = EventType.MouseDown,
+                    button = (int)button,
+                    clickCount = 1,
+                    modifiers = modifiers,
+                };
+                using PointerDownEvent down = PointerDownEvent.GetPooled(click);
+                // Pooling the down event also marks the device button as pressed.
+                click.type = EventType.MouseUp;
+                using PointerUpEvent up = PointerUpEvent.GetPooled(click);
+                foreach (Button key in row.Children())
+                {
+                    int count = 0;
+                    foreach (ManipulatorActivationFilter filter in key.clickable.activators)
+                    {
+                        if (filter.Matches(down))
+                        {
+                            ++count;
+                        }
+                    }
+                    Assert.That(count, Is.EqualTo(expected), $"{key.name}, {button}, {modifiers}");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator KeyboardRaisesTheSheetAndShowsFourLargeKeys()
         {
             yield return SpawnOpenTerminal();

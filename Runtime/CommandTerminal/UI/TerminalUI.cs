@@ -3796,6 +3796,10 @@
             void AddKey(string caption, string label, Action invoke)
             {
                 Button key = AddToolbarButton(_touchKeys, label, caption, invoke);
+                // On Linux an IME can leave Shift and Control on pointer events after both keys are up.
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift });
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Control });
+                key.clickable.activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift | EventModifiers.Control });
                 key.tooltip = label;
                 key.focusable = false;
                 key.style.minWidth = 44;
