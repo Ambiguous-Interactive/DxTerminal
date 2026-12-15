@@ -14,6 +14,7 @@ namespace WallstopStudios.DxCommandTerminal.Tests.Runtime
     using UnityEngine;
     using UnityEngine.TestTools;
     using UnityEngine.UIElements;
+    using MouseButton = UnityEngine.UIElements.MouseButton;
     using Object = UnityEngine.Object;
 #if ENABLE_INPUT_SYSTEM
     using UnityEngine.InputSystem;
