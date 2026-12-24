@@ -7,7 +7,8 @@
       "rulesetName": "Require licensed Unity CI",
       "enforcement": "active",
       "requiredContexts": [
-        "Unity CI Success"
+        "Unity CI Success",
+        "merge-gate"
       ],
       "bypassActors": []
     }
