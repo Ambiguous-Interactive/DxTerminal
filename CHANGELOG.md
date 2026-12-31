@@ -117,6 +117,7 @@ Entry style follows [unity-helpers](https://github.com/Ambiguous-Interactive/uni
 
 ### Fixed
 
+- Fix repeated memory allocations on each editor update in Play Mode while terminal settings stay the same ([#605](https://github.com/Ambiguous-Interactive/DxTerminal/issues/605)).
 - Keep every command accessible in Actions when a project names a group **Recent** ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Keep focus on **Run** and preserve edits in other cards when you repeat an action from **Recent** ([#243](https://github.com/Ambiguous-Interactive/DxTerminal/issues/243)).
 - Fix command discovery when a generated catalog contains a missing entry ([#282](https://github.com/Ambiguous-Interactive/DxTerminal/issues/282)).
