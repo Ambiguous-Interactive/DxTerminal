@@ -434,19 +434,7 @@
         private IInputHandler[] _inputHandlers;
 
 #if UNITY_EDITOR
-        private readonly Dictionary<string, object> _propertyValues = new(StringComparer.Ordinal);
-        private readonly List<SerializedProperty> _uiProperties = new();
-        private readonly List<SerializedProperty> _themeProperties = new();
-        private readonly List<SerializedProperty> _cursorBlinkProperties = new();
-        private readonly List<SerializedProperty> _fontProperties = new();
-        private readonly List<SerializedProperty> _fontPackProperties = new();
-        private readonly List<SerializedProperty> _textSizeProperties = new();
-        private readonly List<SerializedProperty> _motionPresetProperties = new();
-        private readonly List<SerializedProperty> _staticStateProperties = new();
-        private readonly List<SerializedProperty> _windowProperties = new();
-        private readonly List<SerializedProperty> _logUnityMessageProperties = new();
-        private readonly List<SerializedProperty> _autoCompleteProperties = new();
-        private SerializedObject _serializedObject;
+        private readonly TerminalEditorChanges _editorChanges = new();
 #endif
 
         /*
@@ -808,78 +796,7 @@
             CommandPaletteUI.SyncMotionPresetFromTerminal();
 
 #if UNITY_EDITOR
-            _serializedObject = new SerializedObject(this);
-
-            string[] uiPropertiesTracked = { nameof(_uiDocument) };
-            TrackProperties(uiPropertiesTracked, _uiProperties);
-
-            string[] themePropertiesTracked = { nameof(_themePack) };
-            TrackProperties(themePropertiesTracked, _themeProperties);
-
-            string[] cursorBlinkPropertiesTracked = { nameof(_cursorBlinkRateMilliseconds) };
-            TrackProperties(cursorBlinkPropertiesTracked, _cursorBlinkProperties);
-
-            string[] fontPropertiesTracked = { nameof(_persistedFont) };
-            TrackProperties(fontPropertiesTracked, _fontProperties);
-
-            string[] fontPackPropertiesTracked = { nameof(_fontPack) };
-            TrackProperties(fontPackPropertiesTracked, _fontPackProperties);
-
-            string[] textSizePropertiesTracked = { nameof(_persistedTextSize) };
-            TrackProperties(textSizePropertiesTracked, _textSizeProperties);
-
-            string[] motionPresetPropertiesTracked = { nameof(_persistedMotionPreset) };
-            TrackProperties(motionPresetPropertiesTracked, _motionPresetProperties);
-
-            string[] staticStaticPropertiesTracked =
-            {
-                nameof(_logBufferSize),
-                nameof(_historyBufferSize),
-                nameof(_ignoredLogTypes),
-                nameof(_disabledCommands),
-                nameof(ignoreDefaultCommands),
-                nameof(_stackTraceMode),
-            };
-            TrackProperties(staticStaticPropertiesTracked, _staticStateProperties);
-
-            string[] windowPropertiesTracked = { nameof(maxHeight), nameof(smallTerminalRatio), nameof(narrowWindowBreakpoint), nameof(narrowWindowMinimumHeight) };
-            TrackProperties(windowPropertiesTracked, _windowProperties);
-
-            string[] logUnityMessagePropertiesTracked = { nameof(_logUnityMessages) };
-            TrackProperties(logUnityMessagePropertiesTracked, _logUnityMessageProperties);
-
-            string[] autoCompletePropertiesTracked = { nameof(hintDisplayMode), nameof(_disabledCommands), nameof(ignoreDefaultCommands) };
-            TrackProperties(autoCompletePropertiesTracked, _autoCompleteProperties);
-
-            void TrackProperties(string[] properties, List<SerializedProperty> storage)
-            {
-                foreach (string propertyName in properties)
-                {
-                    SerializedProperty property = _serializedObject.FindProperty(propertyName);
-                    if (property != null)
-                    {
-                        storage.Add(property);
-                        object value = property.GetValue();
-                        switch (value)
-                        {
-                            case List<string> stringList:
-                                value = new List<string>(stringList);
-                                break;
-                            case List<TerminalLogType> logTypeList:
-                                value = new List<TerminalLogType>(logTypeList);
-                                break;
-                            case List<Font> fontList:
-                                value = new List<Font>(fontList);
-                                break;
-                        }
-                        _propertyValues[property.name] = value;
-                    }
-                    else
-                    {
-                        Debug.LogWarning(LogTextSanitizer.Sanitize($"Failed to track/find window property {propertyName}, updates to this property will be ignored."), this);
-                    }
-                }
-            }
+            _editorChanges.Read(this);
 #endif
         }
 
@@ -1129,8 +1046,8 @@
                 return;
             }
 
-            _serializedObject.Update();
-            if (CheckForRefresh(_uiProperties))
+            _editorChanges.Read(this);
+            if (_editorChanges.Document)
             {
                 SetupUI();
             }
@@ -1139,7 +1056,7 @@
                 The editor re-themes through InitializeTheme; mirror the
                 sheets and class onto the HUD at the same boundary.
              */
-            if (CheckForRefresh(_themeProperties))
+            if (_editorChanges.Theme)
             {
                 if (_uiDocument != null && _terminalContainer != null)
                 {
@@ -1150,12 +1067,12 @@
                 SyncHudTheme();
             }
 
-            if (CheckForRefresh(_cursorBlinkProperties))
+            if (_editorChanges.CursorBlink)
             {
                 ScheduleBlinkingCursor();
             }
 
-            if (CheckForRefresh(_fontProperties))
+            if (_editorChanges.Font)
             {
                 SetFont(_persistedFont);
             }
@@ -1166,7 +1083,7 @@
                 refresh never touches fonts. Guarded on a built tree: a
                 closed terminal re-resolves on the next open.
              */
-            if (CheckForRefresh(_fontPackProperties))
+            if (_editorChanges.FontPack)
             {
                 if (_uiDocument != null && _terminalContainer != null)
                 {
@@ -1175,27 +1092,27 @@
                 }
             }
 
-            if (CheckForRefresh(_textSizeProperties))
+            if (_editorChanges.TextSize)
             {
                 SetTextSize(_persistedTextSize);
             }
 
-            if (CheckForRefresh(_motionPresetProperties))
+            if (_editorChanges.Motion)
             {
                 SetMotionPreset(_persistedMotionPreset);
             }
 
-            if (CheckForRefresh(_staticStateProperties))
+            if (_editorChanges.Session)
             {
                 RefreshStaticState(force: false);
             }
 
-            if (CheckForRefresh(_windowProperties))
+            if (_editorChanges.Window)
             {
                 ResetWindowIdempotent();
             }
 
-            if (CheckForRefresh(_logUnityMessageProperties))
+            if (_editorChanges.LogMessages)
             {
                 if (_logUnityMessages && !_unityLogAttached)
                 {
@@ -1209,51 +1126,9 @@
                 }
             }
 
-            if (CheckForRefresh(_autoCompleteProperties))
+            if (_editorChanges.AutoComplete)
             {
                 ResetAutoComplete();
-            }
-
-            return;
-
-            bool CheckForRefresh(List<SerializedProperty> properties)
-            {
-                bool needRefresh = false;
-                foreach (SerializedProperty property in properties)
-                {
-                    object propertyValue = property.GetValue();
-                    object previousValue = _propertyValues[property.name];
-                    if (propertyValue is List<string> currentStringList && previousValue is List<string> previousStringList)
-                    {
-                        if (!ListsEqual(currentStringList, previousStringList))
-                        {
-                            needRefresh = true;
-                            _propertyValues[property.name] = new List<string>(currentStringList);
-                        }
-
-                        continue;
-                    }
-                    if (propertyValue is List<TerminalLogType> currentLogTypeList && previousValue is List<TerminalLogType> previousLogTypeList)
-                    {
-                        if (!ListsEqual(currentLogTypeList, previousLogTypeList))
-                        {
-                            needRefresh = true;
-                            _propertyValues[property.name] = new List<TerminalLogType>(currentLogTypeList);
-                        }
-
-                        continue;
-                    }
-
-                    if (Equals(propertyValue, previousValue))
-                    {
-                        continue;
-                    }
-
-                    needRefresh = true;
-                    _propertyValues[property.name] = propertyValue;
-                }
-
-                return needRefresh;
             }
         }
 #endif
@@ -1700,31 +1575,6 @@
             }
 
             return null;
-        }
-
-        private static bool ListsEqual<T>(List<T> left, List<T> right)
-        {
-            if (ReferenceEquals(left, right))
-            {
-                return true;
-            }
-
-            if (left.Count != right.Count)
-            {
-                return false;
-            }
-
-            EqualityComparer<T> comparer = EqualityComparer<T>.Default;
-            int leftCount = left.Count;
-            for (int index = 0; index < leftCount; ++index)
-            {
-                if (!comparer.Equals(left[index], right[index]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         /// <summary>Closes the terminal if it already has the requested state. Otherwise switches to that state.</summary>
